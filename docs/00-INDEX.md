@@ -114,8 +114,9 @@
 
 | 我要 | 打开 |
 |---|---|
-| 症状 → 办法 | `docs/ops/troubleshooting.md` |
+| 症状 → 办法 | `docs/ops/troubleshooting.md` · skill `ugb-ops` |
 | 现象 → 文件 | `docs/ops/code-map.md` |
+| **线上事故运维 skills** | `.agents/OPS_SKILLS_INDEX.md` |
 | **真实并发观测报告** | `docs/ops/concurrency-report-2026-11-02.md` |
 | 高并发门槛 / 隔离 | `docs/specs/high-concurrency.md` |
 | 压测脚本（阶梯 / 万级 / 写满载） | `scripts/stress/`（见 §D2） |
@@ -149,6 +150,7 @@
 | 功能技能 | `.agents/skills/ugb-dev/SKILL.md` |
 | 构建验证技能 | `.agents/skills/verify/SKILL.md` |
 | 诊断技能 | `.agents/skills/diagnose/SKILL.md` |
+| **生产运维 / 线上出事** | **`.agents/skills/ugb-ops/SKILL.md`** · 索引 `.agents/OPS_SKILLS_INDEX.md` |
 | `/verify` `/loop` `/handoff` | `.claude/commands/` |
 | Cursor 规则 | `.cursor/rules/000-core.mdc` |
 

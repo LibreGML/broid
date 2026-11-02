@@ -320,6 +320,8 @@ Test/
 | Android 闭环技能 | `.agents/skills/android-verify/SKILL.md` |
 | 自部署技能 | `.agents/skills/server-deploy/SKILL.md` |
 | ugb-dev | `.agents/skills/ugb-dev/SKILL.md` |
+| **生产运维总入口** | `.agents/skills/ugb-ops/SKILL.md` |
+| 运维 skills 索引 | `.agents/OPS_SKILLS_INDEX.md`（SRE/Nginx/MySQL/Redis/Go…） |
 | Cursor 核心规则 | `.cursor/rules/000-core.mdc` |
 | 仓根 MCP 占位 | `.mcp.json`（业务 MCP 以 `ugb-ios/.cursor/mcp.json` 为准） |
 
