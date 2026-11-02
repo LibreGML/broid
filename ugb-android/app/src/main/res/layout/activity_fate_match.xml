@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/bg_fate_planet_page"
+    android:clipChildren="true"
+    android:clipToPadding="true">
+
+    <View
+        android:id="@+id/statusBarSpace"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" />
+
+    <!-- 顶栏：标题相对整栏水平居中；左右控件 overlay，不得挤偏标题（质量杠 §5.6） -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:paddingHorizontal="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="随缘匹配"
+            android:textColor="#EEF5FF"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <ImageButton
+            android:id="@+id/backButton"
+            style="@style/Widget.Ugb.BackButton"
+            android:layout_gravity="start|center_vertical"
+            android:contentDescription="返回"
+            app:tint="@color/ugb_back_tint_on_dark" />
+
+        <TextView
+            android:id="@+id/genderFilterButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_gravity="end|center_vertical"
+            android:minWidth="72dp"
+            android:paddingHorizontal="12dp"
+            android:gravity="center"
+            android:background="@drawable/bg_fate_gender_filter"
+            android:text="筛选 · 不限"
+            android:textColor="#B8F5E8"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="性别筛选" />
+    </FrameLayout>
+
+    <!-- 标题区：固定高度，不与星球抢空间 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✦ 缘 分 星 球 ✦"
+            android:textColor="#79D6CA"
+            android:textSize="10sp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="在同一颗星球，遇见你"
+            android:textColor="#F0F5FF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="滑动旋转星球，轻点头像仅预览 · 匹配真随机"
+            android:textColor="#879BB8"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- 星球独占弹性区：始终完整落在底栏之上，禁止被按钮遮盖 -->
+    <FrameLayout
+        android:id="@+id/planetStage"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:paddingBottom="4dp"
+        android:clipChildren="true"
+        android:clipToPadding="true">
+
+        <ge.mo.lin.feature.message.FateWheelView
+            android:id="@+id/wheel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:clipChildren="true"
+            android:clipToPadding="true" />
+    </FrameLayout>
+
+    <!-- 匹配文案：在星球与按钮之间，不覆盖星球 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="8dp"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:background="@drawable/bg_fate_planet_panel">
+
+        <TextView
+            android:id="@+id/heroName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="正在点亮你的缘分星球"
+            android:textColor="#EFF7FF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/heroMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="真实游伴 · 真实相遇"
+            android:textColor="#93A8C3"
+            android:textSize="12sp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <!-- 底栏固定：显示「打个招呼」时只压缩星球区，不叠在星球上 -->
+    <LinearLayout
+        android:id="@+id/bottomDock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="26dp"
+        android:paddingTop="4dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:id="@+id/startButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_fate_planet_start"
+            android:text="开始匹配"
+            android:gravity="center"
+            android:textColor="#092D30"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/rematchButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="继续探索星球"
+            android:gravity="center"
+            android:paddingHorizontal="24dp"
+            android:textColor="#8ADCCA"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/remainText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="正在同步今日次数"
+            android:textColor="#7F94B0"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/unlockHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="8dp"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="次数用尽后，可消耗 5U币 解锁今日无限匹配"
+            android:textColor="#6F8AA8"
+            android:textSize="11sp"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/navBarSpace"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" />
+</LinearLayout>

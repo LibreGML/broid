@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<title>星野潮玩</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0B0712;--card:#15101C;--line:rgba(255,255,255,.08);
+  --pink:#FF6B9D;--violet:#A078FF;--text:#F7F2FA;--muted:rgba(247,242,250,.62);
+}
+html,body{min-height:100%;background:var(--bg);color:var(--text);
+  font-family:"SF Pro Display","PingFang SC","Noto Sans SC",sans-serif}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0;opacity:.5}
+.orb-a{width:280px;height:280px;left:-80px;top:-20px;background:radial-gradient(circle,rgba(255,107,157,.55),transparent 70%)}
+.orb-b{width:240px;height:240px;right:-60px;top:40px;background:radial-gradient(circle,rgba(160,120,255,.5),transparent 70%)}
+.wrap{position:relative;z-index:1}
+.hero{padding:calc(16px + var(--native-top, env(safe-area-inset-top, 0px))) 22px 8px}
+.kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;
+  background:rgba(255,255,255,.08);font-size:11px;font-weight:700;
+  letter-spacing:.14em;color:rgba(255,209,224,.95)}
+.kicker i{width:6px;height:6px;border-radius:50%;background:var(--pink)}
+h1{margin-top:18px;font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1.05}
+h1 span{background:linear-gradient(120deg,#fff 20%,#FFB3D0 55%,#C7B0FF);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin-top:12px;max-width:20em;font-size:13px;line-height:1.65;color:var(--muted)}
+.stats{display:flex;gap:10px;margin-top:22px}
+.stat{flex:1;padding:14px 12px;border-radius:18px;background:rgba(255,255,255,.05);
+  border:1px solid var(--line)}
+.stat b{display:block;font-size:18px;font-weight:800}
+.stat em{display:block;margin-top:4px;font-style:normal;font-size:11px;color:var(--muted)}
+.panel{margin-top:26px;padding:22px 16px 8px;border-radius:28px 28px 0 0;
+  background:linear-gradient(180deg,rgba(28,20,36,.96),rgba(11,7,18,.98));
+  border-top:1px solid var(--line)}
+.sec{display:flex;align-items:center;justify-content:space-between;padding:0 6px 14px}
+.sec h2{font-size:16px;font-weight:800}.sec span{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border-radius:22px;overflow:hidden;background:var(--card);border:1px solid var(--line);
+  transition:transform .25s ease}
+.card:active{transform:scale(.98)}
+.pic{height:118px;padding:12px;display:flex;align-items:flex-end;justify-content:space-between;
+  font-size:11px;font-weight:800;letter-spacing:.04em}
+.pic span{padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.28)}
+.p1{background:linear-gradient(145deg,#FF6B9D,#7B4DFF)}
+.p2{background:linear-gradient(145deg,#7B5CFF,#4EC8FF)}
+.p3{background:linear-gradient(145deg,#FFB347,#FF6B9D)}
+.p4{background:linear-gradient(145deg,#5B6CFF,#FF7EB5)}
+.body{padding:12px 12px 14px}
+.body .t{font-size:13px;font-weight:800}
+.body .d{margin-top:4px;font-size:11px;color:var(--muted);line-height:1.4}
+.body .row{margin-top:10px;display:flex;align-items:center;justify-content:space-between}
+.body .p{font-size:13px;font-weight:800;color:#FF9CC0}
+.body .cta{font-size:10px;font-weight:700;padding:5px 9px;border-radius:999px;
+  background:rgba(255,107,157,.16);color:#FFB3D0}
+.note{margin:18px 4px 8px;padding:16px;border-radius:18px;
+  background:linear-gradient(135deg,rgba(255,107,157,.12),rgba(160,120,255,.1));
+  border:1px solid rgba(255,107,157,.18);font-size:12px;line-height:1.6;color:rgba(255,209,224,.88)}
+</style>
+</head>
+<body>
+<div class="orb orb-a"></div><div class="orb orb-b"></div>
+<div class="wrap">
+  <div class="hero">
+    <div class="kicker"><i></i>STARFIELD · TOY</div>
+    <h1>星野<br/><span>潮玩馆</span></h1>
+    <p class="lead">手办 · 盲盒 · 亚克力。沉浸式品牌馆示意，呈现入驻后的旗舰店气质。</p>
+    <div class="stats">
+      <div class="stat"><b>128+</b><em>周边 SKU</em></div>
+      <div class="stat"><b>4.9</b><em>口碑指数</em></div>
+      <div class="stat"><b>24h</b><em>发货示意</em></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="sec"><h2>本季精选</h2><span>本季上新</span></div>
+    <div class="grid">
+      <div class="card"><div class="pic p1"><span>LIMITED</span></div><div class="body"><div class="t">星野联名公仔</div><div class="d">软绒填充 · 15cm</div><div class="row"><div class="p">¥128 起</div><div class="cta">预览</div></div></div></div>
+      <div class="card"><div class="pic p2"><span>NEW</span></div><div class="body"><div class="t">亚克力立牌组</div><div class="d">双面印刷 · 收藏级</div><div class="row"><div class="p">¥49 起</div><div class="cta">预览</div></div></div></div>
+      <div class="card"><div class="pic p3"><span>BLIND</span></div><div class="body"><div class="t">星轨盲盒三件组</div><div class="d">随机隐藏款</div><div class="row"><div class="p">¥89 起</div><div class="cta">预览</div></div></div></div>
+      <div class="card"><div class="pic p4"><span>METAL</span></div><div class="body"><div class="t">金属徽章套装</div><div class="d">烤漆工艺</div><div class="row"><div class="p">¥36 起</div><div class="cta">预览</div></div></div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,125 @@
+package admin
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+)
+
+func (h handler) listPartyCategories(c *gin.Context) {
+	var rows []legacy.PartyCategory
+	if err := h.svc.db.WithContext(c.Request.Context()).Order("sortOrder ASC").Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) patchPartyCategory(c *gin.Context) {
+	cid := c.Param("id")
+	var body struct {
+		Enabled   *bool   `json:"enabled"`
+		SortOrder *int    `json:"sortOrder"`
+		Label     *string `json:"label"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	values := map[string]any{"updatedAt": time.Now().UTC()}
+	if body.Enabled != nil {
+		values["enabled"] = *body.Enabled
+	}
+	if body.SortOrder != nil {
+		values["sortOrder"] = *body.SortOrder
+	}
+	if body.Label != nil {
+		values["label"] = *body.Label
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.PartyCategory{}).Where("id = ?", cid).Updates(values)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "分类不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listPartyRoomMembers(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var rows []legacy.PartyMember
+	q := h.svc.db.WithContext(c.Request.Context()).Where("roomId = ?", rid).Order("id ASC")
+	if err := q.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) kickPartyRoomMember(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	uid, _ := strconv.ParseInt(c.Param("userId"), 10, 64)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.PartyMember{}).
+		Where("roomId = ? AND userId = ? AND status = ?", rid, uid, "ACTIVE").
+		Updates(map[string]any{"status": "LEFT", "leftAt": now, "updatedAt": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "成员不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "PARTY_KICK", fmt.Sprintf("room:%d:user:%d", rid, uid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listPartyRoomSeats(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var rows []legacy.PartySeat
+	if err := h.svc.db.WithContext(c.Request.Context()).Where("roomId = ?", rid).Order("seatNo ASC").Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) forceOffPartySeat(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	seatNo, _ := strconv.Atoi(c.Param("seatNo"))
+	now := time.Now().UTC()
+	err := h.svc.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		var seat legacy.PartySeat
+		if err := tx.Where("roomId = ? AND seatNo = ?", rid, seatNo).Take(&seat).Error; err != nil {
+			return err
+		}
+		return tx.Model(&seat).Updates(map[string]any{
+			"occupantMemberId": nil, "status": "EMPTY", "occupiedAt": nil, "updatedAt": now,
+		}).Error
+	})
+	if err != nil {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "麦位不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listPartyAudits(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	q := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.PartyAuditEvent{}).Order("id DESC").Limit(limit)
+	if rid := c.Query("roomId"); rid != "" {
+		if id, err := strconv.ParseInt(rid, 10, 64); err == nil {
+			q = q.Where("roomId = ?", id)
+		}
+	}
+	var rows []legacy.PartyAuditEvent
+	if err := q.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 聊天：浅粉实心主按钮 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#FFFF8FB8"
+                android:startColor="#FFFFB0D0" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</ripple>

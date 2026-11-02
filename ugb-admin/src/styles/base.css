@@ -1,0 +1,206 @@
+@import './tokens.css';
+@import './shell.css';
+@import './surfaces.css';
+@import './table.css';
+@import './antd-md3.css';
+@import './motion.css';
+@import './mobile.css';
+@import './wallet-adjust.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  /* 吸顶顶栏不得遮挡键盘焦点（WCAG 2.2 Focus Not Obscured） */
+  scroll-padding-top: calc(var(--shell-topbar) + var(--sp-4));
+}
+
+body {
+  margin: 0;
+  font-family: var(--md-font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-background);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition:
+    background-color var(--md-dur-medium) var(--md-ease-standard),
+    color var(--md-dur-medium) var(--md-ease-standard);
+}
+
+/* 换肤插值走 html.theme-morphing 的 @property，不再给 * 强制 transition */
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure {
+  margin: 0;
+}
+
+a {
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+}
+
+/* 金额 / ID / 时间戳：等宽数字，列对齐才不会跳 */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.mono {
+  font-family: var(--md-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+/* ---- MD3 排版级别 ---- */
+.md-display-small {
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.md-headline-medium {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.md-headline-small {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.md-title-large {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.md-title-medium {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.md-title-small {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.md-body-large {
+  font-size: 15px;
+  line-height: 23px;
+}
+.md-body-medium {
+  font-size: 14px;
+  line-height: 21px;
+}
+.md-body-small {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.md-label-large {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.md-label-medium {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.text-variant {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---- 焦点可见性：2px 实线 + offset，满足 3:1 ---- */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+  border-radius: var(--md-shape-xs);
+}
+
+/* ---- 滚动条：细、跟随主题、hover 才明显 ---- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--md-sys-color-outline-variant);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--md-shape-full);
+  transition: background-color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--md-sys-color-outline);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::selection {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* ---- 入场动效：MD3 emphasized-decelerate ---- */
+@keyframes md-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.md-enter {
+  animation: md-fade-rise var(--md-dur-long) var(--md-ease-emphasized-decelerate) both;
+}
+
+/* 列表/卡片逐项错峰，错峰上限 8 项，再多就同时出现以免等待感 */
+.md-stagger > * {
+  animation: md-fade-rise var(--md-dur-long) var(--md-ease-emphasized-decelerate) both;
+}
+.md-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.md-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.md-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.md-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.md-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.md-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.md-stagger > *:nth-child(7) { animation-delay: 240ms; }
+.md-stagger > *:nth-child(n + 8) { animation-delay: 280ms; }

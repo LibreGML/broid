@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CUCU layout_exist_voice_room：单聊顶栏「正在 xx 房间中」横幅 -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+            android:id="@+id/existRoomRoot"
+    android:layout_width="match_parent"
+    android:layout_height="36dp"
+    android:background="@drawable/bg_exist_voice_room_new"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <TextView
+        android:id="@+id/roomTypeTag"
+        android:layout_width="wrap_content"
+        android:layout_height="18dp"
+        android:background="@drawable/bg_chat_room_type_tag"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:text="@string/chat_room_tag_goddess"
+        android:textColor="#FFFFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/existRoomHint"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="12dp"
+        android:ellipsize="marquee"
+        android:includeFontPadding="false"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:singleLine="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/joinRoomBtn"
+        app:layout_constraintStart_toEndOf="@id/roomTypeTag"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="正在 神明.你还在就好了 房间中" />
+
+    <TextView
+        android:id="@+id/joinRoomBtn"
+        android:layout_width="64dp"
+        android:layout_height="24dp"
+        android:background="@drawable/shape_white40_r12"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="@string/chat_join_room"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

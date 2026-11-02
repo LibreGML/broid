@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <!-- 与入驻横幅/UGB MERCH 同系：粉紫渐变，无描边 -->
+    <gradient
+        android:angle="135"
+        android:endColor="#FFFF8BB8"
+        android:startColor="#FFC77BFF"
+        android:type="linear" />
+    <corners android:radius="999dp" />
+</shape>

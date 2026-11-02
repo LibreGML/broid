@@ -1,0 +1,114 @@
+package minigame
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type Type string
+
+const (
+	Gomoku    Type = "gomoku"
+	Cards     Type = "cards"
+	Fight     Type = "fight"
+	DrawGuess Type = "drawguess"
+	Mines     Type = "mines"
+	LittleGo  Type = "littlego"
+)
+
+type Parsed struct {
+	Type   Type
+	GameID int64
+}
+
+var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|drawguess|mines|littlego):(\d+)\s*$`)
+
+func InviteText(t Type, gameID int64) string {
+	switch t {
+	case Gomoku:
+		return fmt.Sprintf("五子棋邀请\nugb_gomoku:%d\n点开即可进入对局", gameID)
+	case Cards:
+		return fmt.Sprintf("掼蛋邀请\nugb_cards:%d\n点开即可进入对局", gameID)
+	case Fight:
+		return fmt.Sprintf("标枪对决邀请\nugb_fight:%d\n点开即可进入对局", gameID)
+	case DrawGuess:
+		return fmt.Sprintf("你画我猜邀请\nugb_drawguess:%d\n点开即可进入对局", gameID)
+	case Mines:
+		return fmt.Sprintf("双人扫雷邀请\nugb_mines:%d\n点开即可进入对局", gameID)
+	case LittleGo:
+		return fmt.Sprintf("小围棋邀请\nugb_littlego:%d\n点开即可进入对局 · 吃3子胜", gameID)
+	default:
+		return fmt.Sprintf("小游戏邀请\nugb_%s:%d\n点开即可进入对局", t, gameID)
+	}
+}
+
+func PreviewLabel(t Type) string {
+	switch t {
+	case Gomoku:
+		return "[五子棋邀请]"
+	case Cards:
+		return "[掼蛋邀请]"
+	case Fight:
+		return "[标枪对决邀请]"
+	case DrawGuess:
+		return "[你画我猜邀请]"
+	case Mines:
+		return "[双人扫雷邀请]"
+	case LittleGo:
+		return "[小围棋邀请]"
+	default:
+		return "[小游戏邀请]"
+	}
+}
+
+func Parse(content string) (Parsed, bool) {
+	m := markerRe.FindStringSubmatch(content)
+	if len(m) != 3 {
+		// also accept marker anywhere on a line
+		for _, line := range strings.Split(content, "\n") {
+			line = strings.TrimSpace(line)
+			for _, t := range []Type{Gomoku, Cards, Fight, DrawGuess, Mines, LittleGo} {
+				prefix := "ugb_" + string(t) + ":"
+				if strings.HasPrefix(line, prefix) {
+					id, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(line, prefix)), 10, 64)
+					if err == nil && id > 0 {
+						return Parsed{Type: t, GameID: id}, true
+					}
+				}
+			}
+		}
+		return Parsed{}, false
+	}
+	id, err := strconv.ParseInt(m[2], 10, 64)
+	if err != nil || id <= 0 {
+		return Parsed{}, false
+	}
+	return Parsed{Type: Type(m[1]), GameID: id}, true
+}
+
+func PreviewOfText(text string) (string, bool) {
+	if p, ok := Parse(text); ok {
+		return PreviewLabel(p.Type), true
+	}
+	checks := []struct {
+		needle string
+		label  string
+	}{
+		{"五子棋邀请", "[五子棋邀请]"},
+		{"掼蛋邀请", "[掼蛋邀请]"},
+		{"打牌邀请", "[掼蛋邀请]"}, // 历史文案兼容
+		{"标枪对决邀请", "[标枪对决邀请]"},
+		{"双人格斗邀请", "[标枪对决邀请]"}, // 历史文案兼容
+		{"你画我猜邀请", "[你画我猜邀请]"},
+		{"双人扫雷邀请", "[双人扫雷邀请]"},
+		{"小围棋邀请", "[小围棋邀请]"},
+	}
+	for _, c := range checks {
+		if strings.Contains(text, c.needle) || text == c.label {
+			return c.label, true
+		}
+	}
+	return "", false
+}

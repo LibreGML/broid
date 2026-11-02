@@ -1,0 +1,78 @@
+package redis
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/yougeban/ugb-server/internal/config"
+)
+
+var ErrUnconfigured = errors.New("redis is not configured")
+
+// Store isolates the Go service from every non-ugb Redis keyspace.
+type Store struct {
+	client *redis.Client
+	prefix string
+}
+
+func New(cfg config.Config) (*Store, error) {
+	store := &Store{prefix: "ugb:" + normalizedEnv(cfg.Env) + ":v1"}
+	if cfg.RedisAddr == "" {
+		return store, nil
+	}
+	poolSize := cfg.RedisPoolSize
+	if poolSize < 1 {
+		poolSize = 32
+	}
+	minIdle := poolSize / 4
+	if minIdle < 2 {
+		minIdle = 2
+	}
+	store.client = redis.NewClient(&redis.Options{
+		Addr:                  cfg.RedisAddr,
+		Password:              cfg.RedisPassword,
+		DB:                    cfg.RedisDB,
+		PoolSize:              poolSize,
+		MinIdleConns:          minIdle,
+		PoolTimeout:           3 * time.Second,
+		ContextTimeoutEnabled: true,
+		DialTimeout:           2 * time.Second,
+		ReadTimeout:           2 * time.Second,
+		WriteTimeout:          2 * time.Second,
+	})
+	return store, nil
+}
+
+func (s *Store) Health(ctx context.Context) error {
+	if s.client == nil {
+		return ErrUnconfigured
+	}
+	if err := s.client.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("ping redis: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) KeyPrefix() string { return s.prefix }
+
+// Client is supplied to namespaced domain stores by the composition root only.
+func (s *Store) Client() *redis.Client { return s.client }
+
+func (s *Store) Close() error {
+	if s.client == nil {
+		return nil
+	}
+	return s.client.Close()
+}
+
+func normalizedEnv(env string) string {
+	env = strings.ToLower(strings.TrimSpace(env))
+	if env == "" {
+		return "local"
+	}
+	return env
+}

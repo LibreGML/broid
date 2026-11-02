@@ -1,0 +1,278 @@
+{
+  "component": "SVGAPlayer-Android",
+  "version": "2.6.1",
+  "license": "Apache-2.0",
+  "copyrightNotice": "Copyright 2016 YY Inc.",
+  "sourceArchive": {
+    "url": "https://jitpack.io/com/github/yyued/SVGAPlayer-Android/2.6.1/SVGAPlayer-Android-2.6.1-sources.jar",
+    "sha256": "2ddb361d28f451dbb765bd335597f1f64b1d450e717635f8531ca34d5064c7e4",
+    "identicalMirrorUrl": "https://mirrors.tencent.com/nexus/repository/maven-public/com/github/yyued/SVGAPlayer-Android/2.6.1/SVGAPlayer-Android-2.6.1-sources.jar",
+    "mirrorBytesIdentical": true
+  },
+  "aarArchive": {
+    "url": "https://jitpack.io/com/github/yyued/SVGAPlayer-Android/2.6.1/SVGAPlayer-Android-2.6.1.aar",
+    "sha256": "65caa7ffa6547dd21cfb1549242cb56acd775f552946b515c0f9e00c829bc534",
+    "matchesExistingGradleAar": true
+  },
+  "upstreamLicense": {
+    "url": "https://raw.githubusercontent.com/yyued/SVGAPlayer-Android/2.6.1/LICENSE",
+    "path": "LICENSE",
+    "sha256": "9186b7fac9c31d8fc6ae742ba1cd0c6c258c6dd49daeba25c1fae1e5cc9355db",
+    "modified": false
+  },
+  "manifest": {
+    "url": "https://raw.githubusercontent.com/yyued/SVGAPlayer-Android/2.6.1/library/src/main/AndroidManifest.xml",
+    "upstreamSha256": "e1b5d63c4b213c79e2d2f7d325f4b60673d099f65870412243a6bd54cd3b2437",
+    "path": "src/main/AndroidManifest.xml",
+    "change": "Remove package attribute; namespace is declared in the AGP 9 library build. Original application attributes retained."
+  },
+  "integrationChanges": [
+    "New AGP built-in Kotlin Android library, namespace com.opensource.svgaplayer, compileSdk 37, minSdk 24, Java 17.",
+    "Recompile unchanged upstream Java sources against Wire runtime 6.4.5, including enum adapter factory calls.",
+    "Consumer rule preserves generated fromValue(int) methods used by Wire enum adapter reflection.",
+    "Kotlin compatibility only: non-null Android override parameters; stable Any monitor instead of boxed Int; require non-null freshly allocated bitmap; preserve empty Path when optional shape path is absent. No Java proto or resource contents changed.",
+    "Modified source hashes include localSha256 for original worktree bytes and gitLfSha256 for the canonical Git LF representation. Verbatim upstream SVGAVideoEntity/SVGAScaleInfo whitespace is retained."
+  ],
+  "files": [
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/IClickAreaListener.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/IClickAreaListener.kt",
+      "sha256": "3a3cf7d5743c52ab79b9fcc8656a1fe644dc8f7db97bc1c4b088aa655621ea4e",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGACache.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGACache.kt",
+      "sha256": "41fb73d1ead7b942b410ebe19cfbc52664b05e49f65bd31959f679f6caf2cf82",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGACallback.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGACallback.kt",
+      "sha256": "9742068839c13455c5db2702c629524fa8e37fcc65b184bbbc982ea430274d71",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGAClickAreaListener.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGAClickAreaListener.kt",
+      "sha256": "2bfe92ea1f9d0e018bfde3aa1ab0f9d5dab9d265d2f62b6261aebb1e5862c632",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGADrawable.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGADrawable.kt",
+      "sha256": "11ae98c827c788415fb56290eda4a8f7612e5cec476ca1299481baad9b277c5e",
+      "modified": true,
+      "localSha256": "fd55b9e61d69dda2a13f79b577316c981ef9dfebc2da183246902294fc136034",
+      "change": "Android SDK 37 / Kotlin 2.4 source compatibility; see integrationChanges.",
+      "gitLfSha256": "4cb2b8b625fc20ca1f1532f1dc7c649cd3aa8e39278ffc7f0bb6620f37963e1e"
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGADynamicEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGADynamicEntity.kt",
+      "sha256": "71d580a006f45396bba30da3ed5cff81af7e2b3d30db4b09b9d85dd45d732c67",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGAImageView.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGAImageView.kt",
+      "sha256": "05559b2984d032a402a184f3ab050390618b95a8c1e74f238b1d45b36906a326",
+      "modified": true,
+      "localSha256": "8361eeead024ca6557f68415eb698ce73eb38486d95bd5584af2d67a56f28ef0",
+      "change": "Android SDK 37 / Kotlin 2.4 source compatibility; see integrationChanges.",
+      "gitLfSha256": "3a3ef600b0993a35dfac4b7403341d3cc90edf22fa1aa9f5f6ee2dd7f90cf5c8"
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGAParser.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGAParser.kt",
+      "sha256": "1869e8a3f484f08ba9b9a1fc061c40c34bd70d5ac06f4a8a4c130eebc6e61504",
+      "modified": true,
+      "localSha256": "f9dd67c97d3207a79a81d4c42df3c9da842336e8be619d641d3d57e32857c7a1",
+      "change": "Android SDK 37 / Kotlin 2.4 source compatibility; see integrationChanges.",
+      "gitLfSha256": "e95b6f9613f91f39972aaf5de2a83feded86dc4deb29bc3825bc35dbe4ec2336"
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGAPlayer.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGAPlayer.kt",
+      "sha256": "0f8fa2992be095923504d891dfb5e35821df41ff70b1faa18d7089d7dd7746ab",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGASoundManager.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGASoundManager.kt",
+      "sha256": "c00488b4a3d049a38c323618baa150e4fafdc70b72a7a7ec01a9421897460a13",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/SVGAVideoEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/SVGAVideoEntity.kt",
+      "sha256": "83672d161633a986a2003451b94452b4615a36e9771fc70abb83e0a11cfa1e2e",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/bitmap/BitmapSampleSizeCalculator.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/bitmap/BitmapSampleSizeCalculator.kt",
+      "sha256": "2e258f1f463e733e0193fb986356cd9fffb92be23154a19ff620531f43adee70",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/bitmap/SVGABitmapByteArrayDecoder.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/bitmap/SVGABitmapByteArrayDecoder.kt",
+      "sha256": "65a156f7046cf840ecaae888e2f206017cadd9c8c31dd545ab4c1fcec6d9023c",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/bitmap/SVGABitmapDecoder.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/bitmap/SVGABitmapDecoder.kt",
+      "sha256": "93010b5d23dfba5a00ab7a9a1c09c14e333a52cdd33f308199713aa0c598aaed",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/bitmap/SVGABitmapFileDecoder.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/bitmap/SVGABitmapFileDecoder.kt",
+      "sha256": "802b8f799fe31d6d219000c930e3a012e25d8d5acb724e7d62071e34420a3015",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/drawer/SGVADrawer.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/drawer/SGVADrawer.kt",
+      "sha256": "dc028716f50461f2902fcdacd94aad16f1ac45e6ddaccb2399436408c14357b9",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/drawer/SVGACanvasDrawer.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/drawer/SVGACanvasDrawer.kt",
+      "sha256": "40b3d067a45a007068a21b394d8ec295c2e89c676c7b81c0c0f35c7f0dc073b6",
+      "modified": true,
+      "localSha256": "598afdf5be625f21e526e93dca093d2702598cf0d72d14f2bbdd388ea594c74f",
+      "change": "Android SDK 37 / Kotlin 2.4 source compatibility; see integrationChanges.",
+      "gitLfSha256": "3923d9d18649cf79dde5db01b4a5a72c17183da1e624fe7fdf8d719ff0b275f4"
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/entities/SVGAAudioEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/entities/SVGAAudioEntity.kt",
+      "sha256": "efaaf87b1c4c0200b3172f7d69445daa7068ff018e06eb4c483ad78716c6228f",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/entities/SVGAPathEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/entities/SVGAPathEntity.kt",
+      "sha256": "351af576b725378a51387d2a5803ca30d173bd6b29781f161aade5eb2f6d04a2",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/entities/SVGAVideoShapeEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/entities/SVGAVideoShapeEntity.kt",
+      "sha256": "997bd26637327e8d598ce8ee3bfd446bfd97d4d5dfee64b15125108c49fb84fc",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/entities/SVGAVideoSpriteEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/entities/SVGAVideoSpriteEntity.kt",
+      "sha256": "f9f56e3f108adfe27b371f62edcdc1c7f8baa8aa76b5ee8d64a48d689ec99b3a",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/entities/SVGAVideoSpriteFrameEntity.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/entities/SVGAVideoSpriteFrameEntity.kt",
+      "sha256": "c6ed9ea39d2098a18ed4967fb078dc9d07d23215c08b29b451eda300a134d0ee",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/AudioEntity.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/AudioEntity.java",
+      "sha256": "f7c3e7b755b051af5ec9b06835105d4c130ea033a9e82efd8a09c9e7a7cd9a50",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/FrameEntity.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/FrameEntity.java",
+      "sha256": "137f6693c1ba28a20e63fb11e897d6f902a28c579f5b0c8ca34dad4b0c2a5979",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/Layout.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/Layout.java",
+      "sha256": "b16c9f52e6e8471f9c3a4efe6ce06096eb638e142e10ef8be4e15fb99c67bec8",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/MovieEntity.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/MovieEntity.java",
+      "sha256": "44a3af90283e90cf3e06c0b19fab3311ffd5b9bc10ddc827063a667074b1402f",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/MovieParams.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/MovieParams.java",
+      "sha256": "fad5e2da2efd2396bcb7b801ca451b57c083c3bc13d685fbc0c6b491d651f18d",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/ShapeEntity.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/ShapeEntity.java",
+      "sha256": "7c9d1e8df1483f9073678eae95ffc37e2db3d80e0bd81e2d2a2f7c82c08de357",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/SpriteEntity.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/SpriteEntity.java",
+      "sha256": "dd834f08a8b11fe16e2fd05241a1909501e710380421466c536ce17f1eb02d9a",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/proto/Transform.java",
+      "origin": "sources.jar!/com/opensource/svgaplayer/proto/Transform.java",
+      "sha256": "d0f2fdbf3fff82b246ec8edb7e312961966fef76b45c07c7d04f8d82a72f8c7b",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/Pools.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/Pools.kt",
+      "sha256": "f39702ffab19984e1f657acf2549e17aaa6a382928aa7e8ef287a07f8417c2e9",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/SVGAScaleInfo.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/SVGAScaleInfo.kt",
+      "sha256": "6c478d4e0602a0240d8e7d4b850d6aea8bd1b456556dbff42a1bd362dc87b62d",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/SVGAStructs.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/SVGAStructs.kt",
+      "sha256": "80f79cd0057e699c2b94f9a5ca0d14a00e4ba628b8f82daa6a5657307279997a",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/log/DefaultLogCat.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/log/DefaultLogCat.kt",
+      "sha256": "4980efa2ae672470f9edfc911c510f56832420844d723f86f52c28a31405b7a9",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/log/ILogger.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/log/ILogger.kt",
+      "sha256": "a77e5aa7d0386ea35c76479207c4dc4d5888446e9326a677e7edcbbe16a56907",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/log/LogUtils.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/log/LogUtils.kt",
+      "sha256": "4c0a49a5bad799d190e3ce0b781256ffc7eab6dc05a204fc1f7df2f2c60c8234",
+      "modified": false
+    },
+    {
+      "path": "src/main/java/com/opensource/svgaplayer/utils/log/SVGALogger.kt",
+      "origin": "sources.jar!/com/opensource/svgaplayer/utils/log/SVGALogger.kt",
+      "sha256": "b3fe1a790858a423752022b30bdb762fa011d822712139c0214a89a32e854835",
+      "modified": false
+    },
+    {
+      "path": "src/main/res/values/values.xml",
+      "origin": "aar!/res/values/values.xml",
+      "sha256": "ac25f77d33342239984bed3204675849ca09965e556bc80324330db63fdf25d6",
+      "modified": false
+    }
+  ]
+}

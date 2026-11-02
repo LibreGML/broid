@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<title>软萌造物</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#F5F7FC;--ink:#1A2340;--blue:#5B8DEF;--lilac:#8B7CFF;--mint:#4FB8B4;
+  --muted:#7A87A6;--card:#fff;--line:rgba(26,35,64,.06);
+}
+html,body{min-height:100%;background:
+  radial-gradient(80% 50% at 0% 0%,rgba(91,141,239,.14),transparent 50%),
+  radial-gradient(70% 45% at 100% 5%,rgba(139,124,255,.12),transparent 45%),
+  var(--bg);
+  color:var(--ink);font-family:"PingFang SC","SF Pro Display","Noto Sans SC",sans-serif}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.head{padding:calc(14px + var(--native-top, env(safe-area-inset-top, 0px))) 22px 6px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;
+  background:rgba(255,255,255,.85);box-shadow:0 8px 24px rgba(91,141,239,.1);
+  color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.08em}
+.chip i{width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--lilac))}
+h1{margin-top:16px;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+h1 span{background:linear-gradient(120deg,var(--blue),var(--lilac));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin-top:10px;max-width:20em;color:var(--muted);font-size:13px;line-height:1.65}
+.mosaic{display:grid;grid-template-columns:1.2fr .8fr;grid-template-rows:132px 132px;gap:12px;padding:20px 16px 8px}
+.m{border-radius:26px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;
+  position:relative;overflow:hidden;box-shadow:0 16px 36px rgba(91,141,239,.16)}
+.m::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.28))}
+.m > *{position:relative;z-index:1}
+.m1{grid-row:1/3;background:linear-gradient(165deg,#5B8DEF 0%,#8AB4FF 55%,#6B7CFF 100%);
+  animation:soft 8s ease-in-out infinite}
+.m2{background:linear-gradient(160deg,#7C6CFF,#B8A6FF)}
+.m3{background:linear-gradient(160deg,#4FB8B4,#9DE8E4);color:#123}
+@keyframes soft{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+.m .t{font-size:17px;font-weight:800}.m .s{margin-top:6px;font-size:12px;opacity:.92}
+.list{padding:10px 16px 8px;display:grid;gap:10px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 14px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);box-shadow:0 8px 22px rgba(26,35,64,.04)}
+.dot{width:48px;height:48px;border-radius:16px;flex-shrink:0;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.d1{background:linear-gradient(135deg,#5B8DEF,#B8D0FF)}
+.d2{background:linear-gradient(135deg,#7C6CFF,#D2C8FF)}
+.d3{background:linear-gradient(135deg,#4FB8B4,#C9F3F3)}
+.row b{display:block;font-size:14px;font-weight:800}
+.row span{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+.row .price{margin-left:auto;font-size:13px;font-weight:800;color:var(--blue);white-space:nowrap}
+.tip{margin:16px 16px 28px;padding:16px;border-radius:18px;text-align:center;
+  background:rgba(255,255,255,.7);border:1px solid var(--line);color:var(--muted);
+  font-size:12px;line-height:1.65;backdrop-filter:blur(8px)}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="chip"><i></i>SOFT · STUDIO</div>
+  <h1>软萌<br/><span>造物所</span></h1>
+  <p class="lead">玩偶与家居周边。明亮却克制的展陈，适合潮玩家居品牌旗舰示意。</p>
+</div>
+<div class="mosaic">
+  <div class="m m1"><div class="t">云朵抱枕</div><div class="s">¥98</div></div>
+  <div class="m m2"><div class="t">耳朵拖鞋</div><div class="s">¥68</div></div>
+  <div class="m m3"><div class="t">桌面摆件</div><div class="s">¥45</div></div>
+</div>
+<div class="list">
+  <div class="row"><div class="dot d1"></div><div><b>软萌兔玩偶</b><span>家居场景示意商品</span></div><div class="price">¥128</div></div>
+  <div class="row"><div class="dot d2"></div><div><b>亚克力支架</b><span>可替换真实库存与价格</span></div><div class="price">¥56</div></div>
+  <div class="row"><div class="dot d3"></div><div><b>香片礼盒</b><span>轻礼路线示意</span></div><div class="price">¥72</div></div>
+</div>
+</body>
+</html>

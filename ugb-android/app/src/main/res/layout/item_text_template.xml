@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="5dp">
+
+    <ImageView
+        android:id="@+id/thumbImage"
+        android:layout_width="73dp"
+        android:layout_height="94dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:src="@drawable/bg_text_tpl_1" />
+
+    <ImageView
+        android:id="@+id/vipBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="16dp"
+        android:contentDescription="@null"
+        android:src="@drawable/icon_vip"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="@id/thumbImage"
+        app:layout_constraintTop_toTopOf="@id/thumbImage"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/selectedCheck"
+        android:layout_width="36dp"
+        android:layout_height="20dp"
+        android:background="@drawable/icon_image_checked"
+        android:contentDescription="@null"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/thumbImage"
+        app:layout_constraintEnd_toEndOf="@id/thumbImage"
+        tools:visibility="visible" />
+</androidx.constraintlayout.widget.ConstraintLayout>

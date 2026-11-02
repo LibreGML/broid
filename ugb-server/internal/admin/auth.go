@@ -1,0 +1,244 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+const (
+	roleSuperAdmin   = "super_admin"
+	roleOpsAdmin     = "ops_admin"
+	roleFinanceAdmin = "finance_admin"
+	roleCSAgent      = "cs_agent"
+	roleAuditor      = "auditor"
+
+	tokenTypeAdmin = "admin"
+	adminCtxKey    = "ugbAdminIdentity"
+
+	adminAccessTTL = 7 * 24 * time.Hour // 管理台保留登录：JWT 7 天，前端 localStorage 同步过期
+)
+
+type Identity struct {
+	ID          int64
+	Username    string
+	DisplayName string
+	Roles       []string
+}
+
+type adminJWTClaims struct {
+	Username string   `json:"username"`
+	Roles    []string `json:"roles"`
+	TokenTyp string   `json:"typ"`
+	jwt.RegisteredClaims
+}
+
+func parseRoles(raw []byte) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var roles []string
+	_ = json.Unmarshal(raw, &roles)
+	return roles
+}
+
+func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSecret, mfaEncKey string) (token string, displayName string, roles []string, expiresIn int, err error) {
+	var row AdminUser
+	err = s.db.WithContext(ctx).Where("username = ?", username).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", "", nil, 0, errInvalidCredentials
+	}
+	if err != nil {
+		return "", "", nil, 0, err
+	}
+	if row.Status != "ACTIVE" {
+		return "", "", nil, 0, errDisabled
+	}
+	if bcrypt.CompareHashAndPassword([]byte(row.PasswordHash), []byte(password)) != nil {
+		return "", "", nil, 0, errInvalidCredentials
+	}
+	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
+		secret := loadMFASecret(*row.MFASecret, mfaEncKey)
+		if strings.TrimSpace(mfaCode) == "" {
+			return "", "", nil, 0, errNeedMFA
+		}
+		if !validateTOTP(secret, mfaCode) {
+			return "", "", nil, 0, errInvalidCredentials
+		}
+	}
+	roles = parseRoles(row.Roles)
+	now := time.Now().UTC()
+	_ = s.db.WithContext(ctx).Model(&row).Update("last_login_at", now).Error
+	token, err = signAdminToken(row.ID, row.Username, roles, jwtSecret)
+	if err != nil {
+		return "", "", nil, 0, err
+	}
+	return token, row.DisplayName, roles, int(adminAccessTTL.Seconds()), nil
+}
+
+var (
+	errInvalidCredentials = errors.New("invalid credentials")
+	errDisabled           = errors.New("admin disabled")
+	errNeedMFA            = errors.New("need mfa")
+	errUnauthorized       = errors.New("unauthorized")
+	errForbidden          = errors.New("forbidden")
+)
+
+func signAdminToken(adminID int64, username string, roles []string, secret string) (string, error) {
+	now := time.Now().UTC()
+	claims := adminJWTClaims{
+		Username: username,
+		Roles:    roles,
+		TokenTyp: tokenTypeAdmin,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   strconv.FormatInt(adminID, 10),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(adminAccessTTL)),
+		},
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+}
+
+func parseAdminToken(raw, secret string) (Identity, error) {
+	claims := adminJWTClaims{}
+	token, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (any, error) {
+		if t.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("invalid algorithm")
+		}
+		return []byte(secret), nil
+	}, jwt.WithExpirationRequired(), jwt.WithIssuedAt())
+	if err != nil || !token.Valid || claims.TokenTyp != tokenTypeAdmin {
+		return Identity{}, errUnauthorized
+	}
+	id, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil || id <= 0 {
+		return Identity{}, errUnauthorized
+	}
+	return Identity{ID: id, Username: claims.Username, Roles: claims.Roles}, nil
+}
+
+func CurrentAdmin(c *gin.Context) Identity {
+	if v, ok := c.Get(adminCtxKey); ok {
+		if id, ok := v.(Identity); ok {
+			return id
+		}
+	}
+	return Identity{}
+}
+
+func HasRole(roles []string, want ...string) bool {
+	for _, r := range roles {
+		if r == roleSuperAdmin {
+			return true
+		}
+		for _, w := range want {
+			if r == w {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func HasPerm(roles []string, perm string) bool {
+	if HasRole(roles, roleSuperAdmin) {
+		return true
+	}
+	switch perm {
+	case "finance":
+		return HasRole(roles, roleFinanceAdmin)
+	case "cs":
+		return HasRole(roles, roleCSAgent, roleOpsAdmin)
+	case "write":
+		return HasRole(roles, roleOpsAdmin, roleFinanceAdmin, roleCSAgent)
+	case "read":
+		return HasRole(roles, roleAuditor, roleOpsAdmin, roleFinanceAdmin, roleCSAgent)
+	case "staff":
+		return HasRole(roles, roleSuperAdmin)
+	default:
+		return HasRole(roles, roleOpsAdmin)
+	}
+}
+
+type authGuard struct {
+	svc     *Service
+	secret  string
+	enabled bool
+}
+
+func (g authGuard) middleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !g.enabled {
+			c.Set(adminCtxKey, Identity{ID: 1, Username: "admin", DisplayName: "dev-bypass", Roles: []string{roleSuperAdmin}})
+			c.Next()
+			return
+		}
+		hdr := c.GetHeader("Authorization")
+		if !strings.HasPrefix(hdr, "Bearer ") {
+			response.Error(c, http.StatusUnauthorized, "ADMIN_UNAUTHORIZED", "请先登录")
+			c.Abort()
+			return
+		}
+		raw := strings.TrimSpace(hdr[len("Bearer "):])
+		id, err := parseAdminToken(raw, g.secret)
+		if err != nil {
+			response.Error(c, http.StatusUnauthorized, "ADMIN_UNAUTHORIZED", "登录已失效")
+			c.Abort()
+			return
+		}
+		var row AdminUser
+		if err := g.svc.db.WithContext(c.Request.Context()).Take(&row, id.ID).Error; err != nil || row.Status != "ACTIVE" {
+			response.Error(c, http.StatusUnauthorized, "ADMIN_UNAUTHORIZED", "账号不可用")
+			c.Abort()
+			return
+		}
+		id.DisplayName = row.DisplayName
+		if len(id.Roles) == 0 {
+			id.Roles = parseRoles(row.Roles)
+		}
+		c.Set(adminCtxKey, id)
+		c.Next()
+	}
+}
+
+func requireSuperAdmin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !HasRole(CurrentAdmin(c).Roles, roleSuperAdmin) {
+			response.Error(c, http.StatusForbidden, "ADMIN_FORBIDDEN", "需要超级管理员")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func requirePerm(perm string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		actor := CurrentAdmin(c)
+		if !HasPerm(actor.Roles, perm) {
+			response.Error(c, http.StatusForbidden, "ADMIN_FORBIDDEN", "权限不足")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func clientIP(c *gin.Context) string {
+	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		return strings.TrimSpace(parts[0])
+	}
+	return c.ClientIP()
+}

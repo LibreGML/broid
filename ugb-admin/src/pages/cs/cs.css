@@ -1,0 +1,193 @@
+/* 客服工作台：两栏，各自独立滚动，整页不滚 */
+
+.cs {
+  display: grid;
+  grid-template-columns: 332px 1fr;
+  gap: var(--sp-4);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.cs__list,
+.cs__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  overflow: hidden;
+}
+
+.cs__search {
+  flex: 0 0 auto;
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.cs__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2);
+}
+
+.cs__thread {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3);
+  margin-bottom: 2px;
+  border: 0;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.cs__thread:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+}
+
+.cs__thread--active {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.cs__avatar {
+  flex: 0 0 auto;
+  background: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+}
+
+.cs__thread-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cs__thread-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.cs__thread-top b {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs__time {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 11px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs__preview {
+  font-size: 12.5px;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs__panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 0 0 auto;
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.cs__panel-head > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cs__messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.cs__bubble-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.cs__bubble-row--me {
+  justify-content: flex-end;
+}
+
+.cs__bubble {
+  position: relative;
+  max-width: min(70%, 620px);
+  padding: 10px 14px 22px;
+  border-radius: var(--md-shape-md);
+  border-end-start-radius: var(--md-shape-xs);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: md-fade-rise var(--md-dur-medium2) var(--md-ease-emphasized-decelerate) both;
+}
+
+.cs__bubble--me {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-end-start-radius: var(--md-shape-md);
+  border-end-end-radius: var(--md-shape-xs);
+}
+
+.cs__bubble-time {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  font-size: 10.5px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  flex: 0 0 auto;
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.cs__composer .ant-input {
+  border-radius: var(--md-shape-md) !important;
+}
+
+@media (max-width: 1000px) {
+  .cs {
+    grid-template-columns: 1fr;
+  }
+  .cs__list {
+    max-height: 280px;
+  }
+}

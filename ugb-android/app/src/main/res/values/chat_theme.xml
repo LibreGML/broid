@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scope system editing controls and Material popups to chat, not login or other tabs. -->
+    <style name="Theme.Ugbandroid.Chat" parent="Theme.Ugbandroid">
+        <item name="android:windowBackground">@color/chat_page_background</item>
+        <item name="colorPrimary">@color/chat_composer_accent</item>
+        <item name="colorPrimaryContainer">@color/chat_composer_soft</item>
+        <item name="colorSecondary">@color/chat_composer_accent</item>
+        <item name="colorAccent">@color/chat_editor_indicator</item>
+        <item name="android:colorAccent">@color/chat_editor_indicator</item>
+        <item name="colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:textColorHighlight">@color/chat_editor_selection</item>
+    </style>
+    <style name="Widget.Ugb.ChatEditor" parent="Widget.AppCompat.EditText">
+        <item name="android:textCursorDrawable">@drawable/chat_editor_cursor</item>
+        <item name="android:textSelectHandle">@drawable/chat_editor_handle</item>
+        <item name="android:textSelectHandleLeft">@drawable/chat_editor_handle_left</item>
+        <item name="android:textSelectHandleRight">@drawable/chat_editor_handle_right</item>
+        <item name="android:textColorHighlight">@color/chat_editor_selection</item>
+    </style>
+
+    <!-- 在线客服：私聊同构 + 天蓝主题 -->
+    <style name="Theme.Ugbandroid.CsChat" parent="Theme.Ugbandroid">
+        <item name="android:windowBackground">@color/cs_page_background</item>
+        <item name="colorPrimary">@color/cs_composer_accent</item>
+        <item name="colorPrimaryContainer">@color/cs_composer_soft</item>
+        <item name="colorSecondary">@color/cs_composer_accent</item>
+        <item name="colorAccent">@color/cs_editor_indicator</item>
+        <item name="android:colorAccent">@color/cs_editor_indicator</item>
+        <item name="colorControlActivated">@color/cs_editor_indicator</item>
+        <item name="android:colorControlActivated">@color/cs_editor_indicator</item>
+        <item name="android:textColorHighlight">@color/cs_editor_selection</item>
+    </style>
+    <style name="Widget.Ugb.CsChatEditor" parent="Widget.AppCompat.EditText">
+        <item name="android:textCursorDrawable">@drawable/cs_editor_cursor</item>
+        <item name="android:textColorHighlight">@color/cs_editor_selection</item>
+        <item name="android:textDirection">ltr</item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:layoutDirection">ltr</item>
+        <item name="android:gravity">top|start</item>
+    </style>
+</resources>
+

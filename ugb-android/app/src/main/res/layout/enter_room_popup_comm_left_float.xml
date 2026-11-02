@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 对齐 CUCU enter_room_popup_comm_left_float：左侧滑入进场条 -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/enterRoomCl"
+    android:layout_width="240dp"
+    android:layout_height="55dp"
+    android:layout_marginStart="10dp"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <ImageView
+        android:id="@+id/welcomeEnterRoomBgImg"
+        android:layout_width="240dp"
+        android:layout_height="55dp"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_room_enter_strip"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <ImageView
+        android:id="@+id/welcomeEnterAvatar"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_avatar_circle"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ugb_avatar_host_woman"
+        app:layout_constraintBottom_toBottomOf="@id/welcomeEnterRoomBgImg"
+        app:layout_constraintStart_toStartOf="@id/welcomeEnterRoomBgImg"
+        app:layout_constraintTop_toTopOf="@id/welcomeEnterRoomBgImg" />
+
+    <TextView
+        android:id="@+id/welcomeHintTxt"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="16dp"
+        android:ellipsize="marquee"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:includeFontPadding="false"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:singleLine="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/welcomeEnterRoomBgImg"
+        app:layout_constraintEnd_toEndOf="@id/welcomeEnterRoomBgImg"
+        app:layout_constraintStart_toEndOf="@id/welcomeEnterAvatar"
+        app:layout_constraintTop_toTopOf="@id/welcomeEnterRoomBgImg"
+        tools:text="用户8000 进入了房间" />
+</androidx.constraintlayout.widget.ConstraintLayout>

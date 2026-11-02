@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Continuous dark field + soft top bloom (QQ-about style). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#05060A" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#14101C"
+                android:endColor="#05060A"
+                android:startColor="#1A1428"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

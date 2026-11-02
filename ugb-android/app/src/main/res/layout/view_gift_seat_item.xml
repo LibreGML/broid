@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/giftSeatItemRoot"
+    android:layout_width="36dp"
+    android:layout_height="44dp"
+    android:clipChildren="false"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="30dp"
+        android:layout_height="30dp">
+
+        <View
+            android:id="@+id/giftSeatSelectRing"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/shape_circle_17d2de"
+            android:visibility="invisible" />
+
+        <ImageView
+            android:id="@+id/giftSeatAvatar"
+            android:layout_width="25dp"
+            android:layout_height="25dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:src="@drawable/gift_icon_holder" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/giftSeatNo"
+        android:layout_width="wrap_content"
+        android:layout_height="12dp"
+        android:layout_marginTop="-2dp"
+        android:background="@drawable/gift_seat_label_bg"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minWidth="12dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:textColor="#181818"
+        android:textSize="8sp"
+        tools:text="1" />
+</LinearLayout>

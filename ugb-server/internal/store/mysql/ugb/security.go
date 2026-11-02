@@ -1,0 +1,56 @@
+package ugb
+
+import "time"
+
+type SecurityOperation struct {
+	ID          int64     `gorm:"column:id;primaryKey"`
+	ActorUserID int64     `gorm:"column:actor_user_id"`
+	Operation   string    `gorm:"column:operation"`
+	RequestID   string    `gorm:"column:request_id"`
+	RequestHash string    `gorm:"column:request_hash"`
+	Status      string    `gorm:"column:status"`
+	ResultJSON  *string   `gorm:"column:result_json"`
+	CreatedAt   time.Time `gorm:"column:created_at"`
+	UpdatedAt   time.Time `gorm:"column:updated_at"`
+}
+
+func (SecurityOperation) TableName() string { return "ugb_security_operation" }
+
+type AssetLedger struct {
+	ID                  int64     `gorm:"column:id;primaryKey" json:"id"`
+	UserID              int64     `gorm:"column:user_id" json:"userId"`
+	Currency            string    `gorm:"column:currency" json:"currency"`
+	Delta               int64     `gorm:"column:delta" json:"delta"`
+	DeltaWelfare        int64     `gorm:"column:delta_welfare" json:"deltaWelfare"`
+	DeltaPaid           int64     `gorm:"column:delta_paid" json:"deltaPaid"`
+	BalanceAfter        int64     `gorm:"column:balance_after" json:"balanceAfter"`
+	BalanceWelfareAfter int64     `gorm:"column:balance_welfare_after" json:"balanceWelfareAfter"`
+	BalancePaidAfter    int64     `gorm:"column:balance_paid_after" json:"balancePaidAfter"`
+	BizType             string    `gorm:"column:biz_type" json:"bizType"`
+	BizID               string    `gorm:"column:biz_id" json:"bizId"`
+	OperationID         *int64    `gorm:"column:operation_id" json:"operationId"`
+	CreatedAt           time.Time `gorm:"column:created_at" json:"createdAt"`
+}
+
+func (AssetLedger) TableName() string { return "ugb_asset_ledger" }
+
+type AuthRefreshRetry struct {
+	SessionID    int64     `gorm:"column:session_id;primaryKey"`
+	RequestID    string    `gorm:"column:request_id;primaryKey"`
+	UserID       int64     `gorm:"column:user_id"`
+	OldTokenHash string    `gorm:"column:old_token_hash"`
+	ResultCipher []byte    `gorm:"column:result_cipher"`
+	Kind         string    `gorm:"column:kind"`
+	ExpiresAt    time.Time `gorm:"column:expires_at"`
+	CreatedAt    time.Time `gorm:"column:created_at"`
+}
+
+func (AuthRefreshRetry) TableName() string { return "ugb_auth_refresh_retry" }
+
+type UserDomainLock struct {
+	UserID    int64     `gorm:"column:user_id;primaryKey"`
+	Domain    string    `gorm:"column:domain;primaryKey"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+}
+
+func (UserDomainLock) TableName() string { return "ugb_user_domain_lock" }

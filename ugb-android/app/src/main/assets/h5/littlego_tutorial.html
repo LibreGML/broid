@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-R6lSSwTitXvCnVWv/GtK5RVTF4I3NNTLmFrhTSzVVsM='">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>小围棋教程 · 九路吃子</title>
+<style>
+:root{
+  --bg:#faf6f1; --card:#fff; --soft:#f7f2ec;
+  --ink:#3a332f; --ink2:#6b605a; --ink3:#948983;
+  --line:#ece3d9; --line2:#e2d7ca;
+  --rose:#e0647a; --rose-bg:#fdeff2;
+  --teal:#2f9c8f; --teal-bg:#e9f6f3;
+  --amber:#c9821f; --amber-bg:#fdf4e5;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+a{text-decoration:none!important;-webkit-text-decoration:none!important;color:inherit}
+body{margin:0;padding:0 0 70px;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:15.5px;line-height:1.75;letter-spacing:.2px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:0 15px}
+svg{display:block;max-width:100%}
+b,strong{font-weight:800}
+
+#prog{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:100;
+  background:linear-gradient(90deg,var(--rose),var(--amber),var(--teal));transition:width .1s}
+
+header{background:radial-gradient(700px 280px at 8% -20%,#ffe7dd 0,transparent 62%),
+  radial-gradient(620px 260px at 96% 6%,#e7f5f1 0,transparent 64%),linear-gradient(168deg,#fff7f0,#fdf3e7 58%,#f8f1e9);
+  padding:24px 0 18px;border-bottom:1px solid var(--line)}
+.hero{display:flex;align-items:center;gap:14px}
+.hero .ht{flex:1 1 auto;min-width:0}
+.hero .ha{flex:0 0 auto;width:104px}
+h1{font-size:23px;font-weight:800;letter-spacing:.4px;line-height:1.3;margin:0}
+h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);margin-top:5px;line-height:1.6}
+
+nav{position:sticky;top:0;z-index:60;background:var(--bg);padding:8px 0 9px;border-bottom:1px solid var(--line)}
+nav .ni{max-width:760px;margin:0 auto;padding:0 15px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav .ni::-webkit-scrollbar{display:none}
+nav .seg{display:flex;gap:3px;background:#f0eae3;border-radius:999px;padding:3px;width:max-content}
+nav a{flex:0 0 auto;display:block;font-size:13px;line-height:1;font-weight:500;letter-spacing:0;
+  color:var(--ink2);background:transparent;border:0;border-radius:999px;padding:7px 13px;
+  white-space:nowrap;transition:.18s}
+nav a.on{background:var(--ink);color:#fff;font-weight:600;box-shadow:0 1px 4px rgba(58,51,47,.25)}
+
+section{margin:34px 0 0;scroll-margin-top:56px}
+.sec-hd{display:flex;align-items:flex-start;gap:11px}
+.no{flex:0 0 auto;width:27px;height:27px;border-radius:14px;
+  background:linear-gradient(135deg,var(--rose),#ef8aa4);color:#fff;font-size:13px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 7px rgba(224,100,122,.28);margin-top:3px}
+h2{font-size:19.5px;font-weight:800;line-height:1.35;margin:2px 0 0}
+.lead{color:var(--ink2);font-size:13px;line-height:1.6;margin:5px 0 0 38px}
+h3{font-size:16px;font-weight:800;margin:20px 0 6px;padding-left:10px;border-left:4px solid var(--rose);line-height:1.45}
+p{margin:8px 0}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:11px 0;
+  box-shadow:0 3px 14px rgba(130,100,80,.06)}
+.box{border-radius:13px;padding:10px 12px;margin:11px 0;font-size:14px;line-height:1.7;border:1px solid transparent}
+.box .bt{font-weight:800;font-size:14px;margin-bottom:3px}
+.box p:first-of-type{margin-top:0}.box p:last-child{margin-bottom:0}
+.warn{background:var(--rose-bg);border-color:#f8d6dd}.warn .bt{color:#b63d59}
+.key{background:var(--amber-bg);border-color:#f2e0bd}.key .bt{color:#a36a15}
+
+ul,ol{margin:8px 0;padding-left:19px}
+li{margin:4px 0}
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:10px 0}
+ol.steps>li{counter-increment:s;position:relative;padding-left:32px;margin:9px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:12px;
+  background:linear-gradient(135deg,var(--rose),#ef8aa4);color:#fff;font-size:12.5px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(224,100,122,.26)}
+ul.ck{list-style:none;padding:0}
+ul.ck>li{position:relative;padding-left:22px;margin:5px 0}
+ul.ck>li::before{content:"";position:absolute;left:4px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--rose)}
+
+/* ===== 棋盘 ===== */
+.fig{margin:0;text-align:center}
+.fig svg{margin:0 auto;width:100%;height:auto;touch-action:manipulation}
+.fig .cap{font-size:12px;color:var(--ink2);margin-top:5px;line-height:1.6}
+.tb{display:flex;gap:5px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:7px}
+.tb .sc{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--ink2);
+  background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:3px 8px}
+.tb .sc .d{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+.tb .sc .d.b{background:radial-gradient(circle at 34% 30%,#5b5450,#211e1c)}
+.tb .sc .d.w{background:radial-gradient(circle at 34% 30%,#fff,#d6cfc4);border:1px solid #c3bcae}
+.tb .sc.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tb button{font-family:inherit;font-size:11px;font-weight:700;border-radius:10px;
+  border:1px solid var(--line2);background:#fff;color:var(--ink2);padding:3px 8px;cursor:pointer}
+.tb button:active{transform:translateY(1px)}
+.tb button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.bn{display:none;font-size:12.5px;font-weight:800;padding:6px 8px;border-radius:9px;margin-top:6px;
+  background:linear-gradient(120deg,#ffe9c9,#ffd9e2);color:#8a4a20}
+.bn.show{display:block}
+
+.row{display:flex;gap:9px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:11px 0}
+.row>.fig{flex:1 1 172px;min-width:136px}
+@media(max-width:400px){.row>.fig{flex:1 1 130px;min-width:124px}}
+
+.legend{display:flex;flex-wrap:wrap;gap:7px 13px;justify-content:center;background:var(--soft);
+  border:1px dashed var(--line2);border-radius:13px;padding:9px 11px;margin:11px 0}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.lg i{width:15px;height:15px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.lg .b{background:radial-gradient(circle at 34% 28%,#615a55,#1c1917)}
+.lg .w{background:radial-gradient(circle at 34% 28%,#fff,#ddd6c9);border:1px solid #c3bcae}
+.lg .q{background:#2f9c8f}
+.lg .s{border:2px dashed #e08a00;background:none;border-radius:50%}
+.lg .r{border:2px solid var(--rose);background:none;border-radius:50%}
+.lg .x{background:none;color:var(--rose);font-weight:900;font-size:14px;width:auto;height:auto;line-height:1}
+
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;margin:11px 0;
+  border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;text-align:left;vertical-align:top;line-height:1.6}
+th{background:#f7f0e8;font-weight:800;font-size:12.5px;color:var(--ink)}
+td+td,th+th{border-left:1px solid var(--line)}
+tr+tr td{border-top:1px solid var(--line)}
+tbody tr:nth-child(even) td{background:#fdfaf6}
+td .n{font-weight:800;color:var(--rose)}
+
+.tech{border:1px solid var(--line);border-radius:var(--r);background:#fff;margin:13px 0;overflow:hidden;
+  box-shadow:0 3px 14px rgba(130,100,80,.06)}
+.tech-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:linear-gradient(180deg,#fffaf6,#fdf5ee);border-bottom:1px solid var(--line)}
+.tn{flex:0 0 auto;width:29px;height:29px;border-radius:15px;background:linear-gradient(135deg,var(--rose),#f091a8);
+  color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(224,100,122,.28)}
+.tt{flex:1 1 auto;min-width:0}
+.tname{font-size:15.5px;font-weight:800;line-height:1.35}
+.tsub{font-size:12px;color:var(--ink2);line-height:1.5;margin-top:1px}
+.ttag{flex:0 0 auto;font-size:11px;font-weight:700;color:#1c7a6f;background:var(--teal-bg);
+  border:1px solid #cfe9e4;border-radius:11px;padding:3px 8px;white-space:nowrap}
+.tech-bd{padding:11px 12px 12px}
+.tech-bd p{margin:7px 0;font-size:14.5px}
+.slogan{display:flex;align-items:center;gap:9px;background:var(--amber-bg);border:1px solid #f2e0bd;
+  border-radius:11px;padding:8px 11px;margin:9px 0 0}
+.slogan .lb{flex:0 0 auto;font-size:11px;font-weight:800;color:#a36a15;background:#fff;
+  border:1px solid #f2e0bd;border-radius:9px;padding:2px 7px}
+.slogan .tx{font-size:14px;font-weight:800;color:#8a5a12;line-height:1.55}
+
+.rhyme{background:linear-gradient(150deg,#fff7ea,#fceef1 56%,#eaf5f2);border:1px solid #f2e0d6;
+  border-radius:var(--r);padding:13px 14px;margin:11px 0}
+.rhyme .rw{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(190,160,140,.3)}
+.rhyme .rw:last-child{border-bottom:none}
+.rhyme .rw .a{flex:0 0 50px;font-weight:800;color:var(--rose);font-size:14px;line-height:1.7}
+.rhyme .rw .b{flex:1;font-size:14px;line-height:1.7}
+footer{text-align:center;color:var(--ink3);font-size:11.5px;margin:38px 0 6px;line-height:1.9}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);
+  background:rgba(43,38,35,.95);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;
+  opacity:0;transition:.24s;pointer-events:none;z-index:120;max-width:84%;text-align:center;line-height:1.5}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+
+<header><div class="wrap hero">
+  <div class="ht"><h1>小围棋教程<small>九路「吃子棋」· 零基础 · 所有棋盘都能真下</small></h1></div>
+  <div class="ha"><div class="fig" id="f-hero"></div></div>
+</div></header>
+
+<nav><div class="ni"><div class="seg">
+  <a href="#s0">3句话</a><a href="#s1">棋盘</a><a href="#s2">气</a><a href="#s3">连块</a><a href="#s4">吃子</a>
+  <a href="#s5">打吃</a><a href="#s6">自杀</a><a href="#s7">逃命</a><a href="#s8">打劫</a><a href="#s9">算赢</a>
+  <a href="#s10">十招</a><a href="#s11">对杀</a><a href="#s12">8坑</a><a href="#s13">口诀</a><a href="#s14">实战盘</a>
+</div></div></nav>
+
+<div class="wrap">
+
+<section id="s0">
+  <div class="sec-hd"><span class="no">0</span><h2>记住这 3 句就能开局</h2></div>
+  <div class="card"><ol class="steps">
+    <li>棋子下在<b>线的交叉点</b>上，不是格子里。</li>
+    <li>棋子靠<b>气</b>活着：气 = 上下左右紧挨的<b>空格</b>。气被堵光 = 死 = 被拿走。</li>
+    <li><b>先吃满 3 颗就赢。</b>黑先，一人一步。</li>
+  </ol></div>
+  <div class="box warn"><div class="bt">⚠️ 斜着一律不算</div>
+    <p>"连成块""数气""吃子"全部只算<b>上下左右</b>，斜线永远不算相邻。</p></div>
+  <div class="legend">
+    <div class="lg"><i class="b"></i>黑</div><div class="lg"><i class="w"></i>白</div>
+    <div class="lg"><i class="q"></i>气</div><div class="lg"><i class="s"></i>★关键落点</div>
+    <div class="lg"><i class="r"></i>刚落的子</div><div class="lg"><i class="x">✕</i>禁着点</div>
+  </div>
+  <p class="lead" style="margin:8px 0 0;text-align:center">除封面小图外，全书每一块棋盘都可以点击落子，规则与本教程完全一致</p>
+</section>
+
+<section id="s1">
+  <div class="sec-hd"><span class="no">1</span><h2>棋盘</h2></div>
+  <p class="lead">9 条横线 × 9 条竖线 = 81 个交叉点。</p>
+  <div class="fig" id="f-board"></div>
+  <div class="card"><ul>
+    <li><b>角</b>（4 个）· <b>边</b>（4 条）· <b>中腹</b>（中间）。</li>
+    <li>盘上的小黑点叫<b>星位</b>，只是装饰，跟规则无关。</li>
+  </ul></div>
+</section>
+
+<section id="s2">
+  <div class="sec-hd"><span class="no">2</span><h2>气：棋子的呼吸</h2></div>
+  <p class="lead">上下左右紧挨的空格就是气。对方/自己占的点、棋盘外、斜着的空格都不算气。</p>
+  <div class="fig" id="f-qi"></div>
+  <table>
+    <thead><tr><th style="width:30%">位置</th><th style="width:22%">几口气</th><th>原因</th></tr></thead>
+    <tbody>
+      <tr><td><b>中腹</b></td><td><span class="n">4 口</span></td><td>上下左右都有空位</td></tr>
+      <tr><td><b>边上</b></td><td><span class="n">3 口</span></td><td>有一条边在棋盘外</td></tr>
+      <tr><td><b>角上</b></td><td><span class="n">2 口</span></td><td>有两条边在棋盘外</td></tr>
+    </tbody>
+  </table>
+  <div class="box key"><div class="bt">🔥 核心结论</div>
+    <p>吃中间的子要 4 手，边上 3 手，角上<b>只要 2 手</b>。所以永远优先<b>把对方往边角赶</b>。</p></div>
+</section>
+
+<section id="s3">
+  <div class="sec-hd"><span class="no">3</span><h2>连成一块：同生共死</h2></div>
+  <p class="lead">横竖紧挨的同色棋子自动成为一整块，气要合并去重后一起数。</p>
+  <div class="row"><div class="fig" id="f-link1"></div><div class="fig" id="f-link2"></div></div>
+  <div class="card"><ul>
+    <li><b>横竖紧挨</b> = 一块，气共用（左图 6 气）。</li>
+    <li><b>斜着挨着</b> = <b style="color:var(--rose)">两块孤儿</b>（右图各 4 气），会被逐个吃掉。</li>
+  </ul></div>
+</section>
+
+<section id="s4">
+  <div class="sec-hd"><span class="no">4</span><h2>吃子：把气堵光</h2></div>
+  <p class="lead">整块气变 0 → 整块立刻拿走，提几颗得几分。</p>
+  <div class="row"><div class="fig" id="f-cap1"></div><div class="fig" id="f-cap2"></div><div class="fig" id="f-cap3"></div></div>
+  <div class="card"><ol class="steps">
+    <li><b>找块</b> — 看清对方哪几颗是一块。</li>
+    <li><b>数气</b> — 数这块还有几口气。</li>
+    <li><b>堵气</b> — 一手一手堵，堵光最后一口即提走。</li>
+  </ol></div>
+  <div class="box warn"><div class="bt">⚠️ 铁律</div>
+    <p><b>整块提走</b>（不是只拿挨着那颗）· <b>气=0 才提</b>（剩 1 口叫打吃）· <b>按子数计分</b>（一次提 4 颗直接 +4）。</p></div>
+</section>
+
+<section id="s5">
+  <div class="sec-hd"><span class="no">5</span><h2>打吃：只剩最后一口气</h2></div>
+  <p class="lead">剩 1 口气 = 打吃中，还不能拿走；剩 0 口气 = 已吃掉。这是所有招法的起点。</p>
+  <div class="row"><div class="fig" id="f-atari1"></div><div class="fig" id="f-atari2"></div></div>
+  <div class="box key"><div class="bt">🔥 打吃不是目的，是手段</div>
+    <p>光打吃没用，对方一跑就没了。真正吃子靠的是：<b>打吃之后对方跑不掉</b> —— 这正是第 10 课十招在做的事。</p></div>
+</section>
+
+<section id="s6">
+  <div class="sec-hd"><span class="no">6</span><h2>不能自杀 &amp; 眼</h2></div>
+  <p class="lead">不能下"把自己整块弄成 0 口气"的棋 —— 除非这一手同时提掉对方。</p>
+  <div class="row"><div class="fig" id="f-sui1"></div><div class="fig" id="f-sui2"></div></div>
+  <div class="box warn"><div class="bt">⚠️ 例外（很重要）</div>
+    <p>这一手若<b>同时能吃掉对方</b>，就算"看起来自杀"也允许下 —— 因为对方被拿走后你的气回来了。这就是<b>扑吃</b>。</p></div>
+</section>
+
+<section id="s7">
+  <div class="sec-hd"><span class="no">7</span><h2>被叫吃：三条逃命路</h2></div>
+  <div class="card"><ul class="ck">
+    <li><b>长</b> — 往空处接一颗，气变多。最常用。</li>
+    <li><b>连</b> — 和自己的另一块握手，两块合并气更多。</li>
+    <li><b>反打吃</b> — 不跑，反过来叫吃对方。最好用。</li>
+  </ul></div>
+  <div class="row"><div class="fig" id="f-esc1"></div><div class="fig" id="f-esc2"></div></div>
+  <div class="box warn"><div class="bt">⚠️ 该不该逃</div>
+    <p>逃一步之后<b>还是只有 1 口气</b> → 别逃了，去反打吃，或干脆弃掉。</p></div>
+</section>
+
+<section id="s8">
+  <div class="sec-hd"><span class="no">8</span><h2>打劫：不能立刻抢回</h2></div>
+  <p class="lead">提 1 颗、自己那颗也只剩 1 口气，对方马上提回 = 无限循环，所以禁一手。</p>
+  <div class="fig" id="f-ko"></div>
+  <div class="card"><ul>
+    <li>对方<b>不能立刻提回</b>，须先去别处下（<b>找劫材</b>），你应了之后它才能提。</li>
+    <li>只在<b>紧接的一手</b>有效，过一手自动解除。</li>
+    <li><b>提 2 颗以上永远不是劫</b>，对方可立刻回下。</li>
+  </ul></div>
+</section>
+
+<section id="s9">
+  <div class="sec-hd"><span class="no">9</span><h2>怎么算赢</h2></div>
+  <div class="card"><ul>
+    <li>吃子数<b>先到 3 颗（≥3）</b>立刻获胜，对局结束。</li>
+    <li>按<b>子数</b>计分，不是块数。一次提 4 颗 = +4，直接赢。</li>
+    <li>界面 <b>吃子 2:1</b> = 黑 : 白。</li>
+    <li>不点目、不数空、不贴目。只盯吃子数。</li>
+  </ul></div>
+</section>
+
+<section id="s10">
+  <div class="sec-hd"><span class="no">10</span><h2>十大吃子招法</h2></div>
+  <p class="lead">全部用规则引擎逐步验算过的典型形。看懂形 + 记住口诀，并且都可以亲手下一遍。</p>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">1</div><div class="tt"><div class="tname">赶边角</div>
+      <div class="tsub">利用地形杀子，后面九招的总思路</div></div><div class="ttag">总纲</div></div>
+    <div class="tech-bd">
+      <p>把对方往边线推、往角落逼 —— 它自动从 4 气变 3 气再变 2 气。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">能吃边别吃中，能逼角别吃边。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">2</div><div class="tt"><div class="tname">打吃</div>
+      <div class="tsub">堵到对方只剩 1 口气</div></div><div class="ttag">基础</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-da1"></div><div class="fig" id="f-da2"></div></div>
+      <p>白 2 口气 → 黑下 ★ 堵掉一口 → 白<b>只剩 1 口气</b>。白不跑，下一手被提。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">堵到剩一气，不跑就提掉。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">3</div><div class="tt"><div class="tname">双打吃</div>
+      <div class="tsub">一手同时叫吃两块，只能救一边</div></div><div class="ttag">最该先练</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-sd1"></div><div class="fig" id="f-sd2"></div></div>
+      <p>找那个<b>同时贴着对方两块</b>的空点下子 → 两块同时只剩 1 口气，白只能救一边。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">两块没连，中间下子，两头叫吃。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">4</div><div class="tt"><div class="tname">抱吃</div>
+      <div class="tsub">贴身三面抱住，越跑越憋死</div></div><div class="ttag">最贴身</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-bao1"></div><div class="fig" id="f-bao2"></div><div class="fig" id="f-bao3"></div></div>
+      <p><b>①</b> 黑三面抱住，白只剩 1 口气 → <b>②</b> 白往角上逃，黑继续贴，白<b>仍是 1 口气</b> → <b>③</b> 黑落玫红圈处，<b>提掉 2 颗</b>。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">贴着抱，往角撵，越跑气越少。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">5</div><div class="tt"><div class="tname">门吃（关门吃）</div>
+      <div class="tsub">门早就关好，把它赶进去撞死</div></div><div class="ttag">最痛快</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-men1"></div><div class="fig" id="f-men2"></div><div class="fig" id="f-men3"></div></div>
+      <p><b>①</b> 黑在 ★ 的<b>门</b>已摆好，白贴着边线 → <b>②</b> 黑一路打吃，白沿边逃到撞门，<b>只剩 1 口气</b> → <b>③</b> 黑落玫红圈处，<b>一次提掉 3 颗</b>。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">先关好门，再把它赶进去。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">6</div><div class="tt"><div class="tname">接不归</div>
+      <div class="tsub">唯一的活路是「接」，接了反而死更多</div></div><div class="ttag">最阴</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-jb1"></div><div class="fig" id="f-jb2"></div><div class="fig" id="f-jb3"></div></div>
+      <p><b>①</b> 黑下 ★ 打吃白两子 → <b>②</b> 白「接」回右边连成 4 颗，<b>反而只剩 1 口气</b> → <b>③</b> 黑落玫红圈处，<b>4 颗一起被提</b>。<br>
+      不接只丢 2 颗，接了丢 4 颗 —— 这个"接"回不去，故名接不归。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">看着能接，接上更亏。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">7</div><div class="tt"><div class="tname">扑吃（倒扑）</div>
+      <div class="tsub">先送一颗，再整块提回来</div></div><div class="ttag">最妙</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-pu1"></div><div class="fig" id="f-pu2"></div><div class="fig" id="f-pu3"></div></div>
+      <p><b>①</b> 白两子只有这 2 口气 → <b>②</b> 黑往 ★ 扑一手（白提掉它，白 +1）→ <b>③</b> 黑下回同一位置，<b>白 3 颗全提</b>，黑净赚 2 颗。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">送一颗，换一串。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">8</div><div class="tt"><div class="tname">断吃</div>
+      <div class="tsub">先切断联络，再各个击破</div></div><div class="ttag">最狠</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-du1"></div><div class="fig" id="f-du2"></div></div>
+      <p>★ 是两块白之间的<b>断点</b>。黑断下去 → 两块<b>再也接不上</b>，且各自只剩 1 口气，直接变成双打吃。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">先断联络，再分头吃。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">9</div><div class="tt"><div class="tname">征吃（征子 / 扭羊头）</div>
+      <div class="tsub">一路打吃，把它赶到边线撞死</div></div><div class="ttag">最爽</div></div>
+    <div class="tech-bd">
+      <div class="fig" id="f-ladder"></div>
+      <p>连续打吃，逼对方斜着往边线跑；你在它斜前方一挡，它继续跑你继续挡，直到撞线<b>整条一次提走</b>（白 1,3,5…17；黑 2,4,6…16，末手白 <b>9 颗全提</b>）。</p>
+      <div class="box warn" style="margin:9px 0 0"><div class="bt">⚠️ 开征前先看一眼</div>
+        <p>逃跑路线上若有<b>白自己的接应子</b>，它一碰头就活了，你去征 = 白送一堆死子（<b>征子不利</b>）。判断不了就改用枷吃。</p></div>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">一打一挡，斜着赶羊，赶到底线一锅端。</span></div>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tech-hd"><div class="tn">10</div><div class="tt"><div class="tname">枷吃</div>
+      <div class="tsub">不贴着打吃，跳过去罩住</div></div><div class="ttag">最巧</div></div>
+    <div class="tech-bd">
+      <div class="row"><div class="fig" id="f-jia1"></div><div class="fig" id="f-jia2"></div></div>
+      <p><b>①</b> 白只剩这 2 口气 → <b>②</b> 黑在 ★ <b>跳一格罩住</b>。注意白<b>仍是 2 口气、没被打吃</b> —— 这正是枷吃区别于打吃的地方。</p>
+      <div class="row"><div class="fig" id="f-jia3"></div><div class="fig" id="f-jia4"></div></div>
+      <p><b>③</b> 白往上冲 → 只剩 1 口气，黑下一手<b>提 2 颗</b>。<br><b>④</b> 白往右冲 → 同样只剩 1 口气，黑下一手<b>提 2 颗</b>。两个方向都撞墙。</p>
+      <div class="slogan"><span class="lb">口诀</span><span class="tx">征吃追不动，就跳过去罩。</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-hd"><span class="no">11</span><h2>对杀：互相咬住怎么办</h2></div>
+  <div class="card"><ul class="ck">
+    <li><b>先数气</b> — 我几口、它几口，别凭感觉。</li>
+    <li><b>气多的赢</b> — 我 4 气它 3 气，稳赢。</li>
+    <li><b>气一样，先动手的赢</b> — 轮到你别犹豫。</li>
+    <li><b>先紧外气，最后再动公气。</b></li>
+  </ul></div>
+  <div class="box warn"><div class="bt">⚠️ 动手前必看</div>
+    <p>你叫吃它的同时，<b>它是不是也在叫吃你</b>？若是 —— 轮到谁走谁赢这一处。</p></div>
+</section>
+
+<section id="s12">
+  <div class="sec-hd"><span class="no">12</span><h2>新手 8 个坑</h2></div>
+  <table>
+    <thead><tr><th style="width:8%">#</th><th style="width:46%">❌ 错的想法</th><th>✅ 正确认识</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1</td><td>斜着的空格也算气</td><td>斜的永远不算，只数上下左右</td></tr>
+      <tr><td class="n">2</td><td>叫吃 = 已经吃掉</td><td>剩 1 口气还活着，得再下一手</td></tr>
+      <tr><td class="n">3</td><td>边上的子也是 4 口气</td><td>边 3 口、角 2 口</td></tr>
+      <tr><td class="n">4</td><td>斜着挨着就算连上了</td><td>斜着是两块，会被逐个吃掉</td></tr>
+      <tr><td class="n">5</td><td>只顾追，没看自己也被叫吃</td><td>下手前回头看自己的气</td></tr>
+      <tr><td class="n">6</td><td>往自己眼里下子</td><td>那是自杀（除非能提子）</td></tr>
+      <tr><td class="n">7</td><td>提子后对方不能回提</td><td>只有"提 1 颗 + 自己仅 1 口气"才是劫</td></tr>
+      <tr><td class="n">8</td><td>必须正好吃满 3 颗</td><td>≥3 就赢，一次提 4 颗一样赢</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s13">
+  <div class="sec-hd"><span class="no">13</span><h2>速记口诀卡</h2></div>
+  <div class="rhyme">
+    <div class="rw"><div class="a">气</div><div class="b">中间四、边上三、角上二；斜的不算。</div></div>
+    <div class="rw"><div class="a">块</div><div class="b">横竖相连是一家，斜着挨着是两家；气合并去重。</div></div>
+    <div class="rw"><div class="a">吃</div><div class="b">气归零整块提；剩一气叫打吃。</div></div>
+    <div class="rw"><div class="a">禁手</div><div class="b">不许自杀，除非同时能提子。</div></div>
+    <div class="rw"><div class="a">逃</div><div class="b">一长、二连、三反打吃。</div></div>
+    <div class="rw"><div class="a">劫</div><div class="b">提一子禁回提，先找劫材再提回。</div></div>
+    <div class="rw"><div class="a">胜负</div><div class="b">先吃满三颗即赢；按子数不按块数。</div></div>
+    <div class="rw"><div class="a">十招</div><div class="b">赶边角、打吃、双打吃、抱吃、门吃、接不归、扑吃、断吃、征吃、枷吃。</div></div>
+    <div class="rw"><div class="a">总纲</div><div class="b">贴上去 → 数清气 → 找双打 → 往边角赶。</div></div>
+  </div>
+</section>
+
+<section id="s14">
+  <div class="sec-hd"><span class="no">14</span><h2>实战盘：完整九路</h2></div>
+  <p class="lead">完整规则（提子 / 禁着点 / 打劫 / 吃满 3 子获胜）。自己跟自己下，把各课的形摆一遍。</p>
+  <div class="fig" id="f-play"></div>
+</section>
+
+<footer>小围棋教程 · 九路吃子版<br>规则经全量穷举与百万手随机对弈校验<br>祝你在 app 里连赢三盘 🎉</footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ==========================================================================
+   规则引擎（支持任意 n）
+   ========================================================================== */
+function NB(n, i){
+  const r = (i / n) | 0, c = i % n, a = [];
+  if(r > 0)     a.push(i - n);
+  if(r < n - 1) a.push(i + n);
+  if(c > 0)     a.push(i - 1);
+  if(c < n - 1) a.push(i + 1);
+  return a;
+}
+function GRP(n, b, i){
+  const col = b[i], S = new Set(), L = new Set(), V = new Set([i]), st = [i];
+  while(st.length){
+    const j = st.pop(); S.add(j);
+    const ns = NB(n, j);
+    for(let k = 0; k < ns.length; k++){
+      const t = ns[k];
+      if(b[t] === 0) L.add(t);
+      else if(b[t] === col && !V.has(t)){ V.add(t); st.push(t); }
+    }
+  }
+  return {stones:S, libs:L};
+}
+function PLAY(n, b, i, col, ko, koC){
+  const o = 3 - col;
+  if(b[i] !== 0) return {ok:false, reason:'occupied'};
+  if(ko != null && i === ko && col === koC) return {ok:false, reason:'ko'};
+  const nb = b.slice(); nb[i] = col;
+  const cap = new Set(); const ns = NB(n, i);
+  for(let k = 0; k < ns.length; k++){
+    const t = ns[k];
+    if(nb[t] === o){
+      const g = GRP(n, nb, t);
+      if(g.libs.size === 0) g.stones.forEach(function(v){ cap.add(v); });
+    }
+  }
+  cap.forEach(function(v){ nb[v] = 0; });
+  const me = GRP(n, nb, i);
+  if(cap.size === 0 && me.libs.size === 0) return {ok:false, reason:'suicide'};
+  let koNew = null;
+  if(cap.size === 1){
+    const q = cap.values().next().value;
+    if(me.stones.size === 1 && me.libs.size === 1 && me.libs.has(q)) koNew = q;
+  }
+  return {ok:true, board:nb, captured:Array.from(cap), ko:koNew, koColor: koNew != null ? o : null};
+}
+function HAS_DEAD(n, b){
+  const seen = new Set();
+  for(let i = 0; i < n*n; i++){
+    if(b[i] && !seen.has(i)){
+      const g = GRP(n, b, i);
+      g.stones.forEach(function(v){ seen.add(v); });
+      if(g.libs.size === 0) return true;
+    }
+  }
+  return false;
+}
+
+/* ==========================================================================
+   棋盘渲染 —— 棋子永不越界
+   pad = 棋子半径 + 描边 + 坐标区 + 安全余量，另加 clipPath 兜底
+   ========================================================================== */
+let UID = 0;
+function drawSVG(st){
+  const n     = st.n, cell = st.cell;
+  const R     = cell * 0.45, rim = 1.2;
+  const coord = st.coords ? cell * 0.62 : 0;
+  const pad   = Math.ceil(R + rim + coord + cell * 0.16);
+  const W = pad * 2 + cell * (n - 1), H = W;
+  const X = c => pad + c * cell, Y = r => pad + r * cell;
+  const uid = 'g' + (++UID);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" xmlns="http://www.w3.org/2000/svg">';
+  s += '<defs>';
+  s += '<linearGradient id="w' + uid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f6dfb0"/><stop offset="55%" stop-color="#f0d29a"/><stop offset="100%" stop-color="#e8c58a"/></linearGradient>';
+  s += '<radialGradient id="bs' + uid + '" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#615a55"/><stop offset="60%" stop-color="#332f2c"/><stop offset="100%" stop-color="#1c1917"/></radialGradient>';
+  s += '<radialGradient id="ws' + uid + '" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="62%" stop-color="#f7f4ee"/><stop offset="100%" stop-color="#ddd6c9"/></radialGradient>';
+  s += '<filter id="sh' + uid + '" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="' + (cell*0.05).toFixed(1) + '" stdDeviation="' + (cell*0.055).toFixed(1) + '" flood-color="#6b4a24" flood-opacity="0.34"/></filter>';
+  s += '<clipPath id="cp' + uid + '"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="12"/></clipPath></defs>';
+  s += '<g clip-path="url(#cp' + uid + ')">';
+  s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="12" fill="url(#w' + uid + ')"/>';
+  s += '<g opacity="0.12" stroke="#8a5f2c" fill="none">';
+  for(let k = 1; k <= 5; k++){ const yy = H*k/6;
+    s += '<path d="M0 ' + yy.toFixed(1) + ' C ' + (W*0.3).toFixed(1) + ' ' + (yy-5) + ', ' + (W*0.7).toFixed(1) + ' ' + (yy+5) + ', ' + W + ' ' + yy.toFixed(1) + '" stroke-width="1"/>'; }
+  s += '</g>';
+  s += '<rect x="0.7" y="0.7" width="' + (W-1.4) + '" height="' + (H-1.4) + '" rx="11.5" fill="none" stroke="#c39a5e" stroke-width="1.2"/>';
+  const lw = n >= 9 ? 1.05 : 1.2;
+  for(let i = 0; i < n; i++){
+    s += '<line x1="' + X(0) + '" y1="' + Y(i) + '" x2="' + X(n-1) + '" y2="' + Y(i) + '" stroke="#8a6a45" stroke-width="' + lw + '" stroke-linecap="round"/>';
+    s += '<line x1="' + X(i) + '" y1="' + Y(0) + '" x2="' + X(i) + '" y2="' + Y(n-1) + '" stroke="#8a6a45" stroke-width="' + lw + '" stroke-linecap="round"/>';
+  }
+  if(n === 9){ [[2,2],[2,6],[6,2],[6,6],[4,4]].forEach(function(p){
+    s += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="' + (cell*0.085).toFixed(1) + '" fill="#7d5c34"/>'; }); }
+  if(st.coords){ const L = 'ABCDEFGHI';
+    for(let i = 0; i < n; i++){
+      s += '<text x="' + X(i) + '" y="' + (Y(n-1)+cell*0.52).toFixed(1) + '" font-size="' + (cell*0.34).toFixed(1) + '" fill="#8a6a45" text-anchor="middle" font-family="Helvetica,Arial">' + L[i] + '</text>';
+      s += '<text x="' + (X(0)-cell*0.50).toFixed(1) + '" y="' + (Y(i)+cell*0.13).toFixed(1) + '" font-size="' + (cell*0.34).toFixed(1) + '" fill="#8a6a45" text-anchor="middle" font-family="Helvetica,Arial">' + (i+1) + '</text>'; } }
+  (st.libs || []).forEach(function(p){
+    s += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="' + (cell*0.155).toFixed(1) + '" fill="#fff" stroke="#c9c1b4" stroke-width="1"/>';
+    s += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="' + (cell*0.072).toFixed(1) + '" fill="#2f9c8f"/>'; });
+  (st.cross || []).forEach(function(p){ const d = cell*0.26;
+    s += '<line x1="' + (X(p[1])-d) + '" y1="' + (Y(p[0])-d) + '" x2="' + (X(p[1])+d) + '" y2="' + (Y(p[0])+d) + '" stroke="#e0647a" stroke-width="3.2" stroke-linecap="round"/>';
+    s += '<line x1="' + (X(p[1])+d) + '" y1="' + (Y(p[0])-d) + '" x2="' + (X(p[1])-d) + '" y2="' + (Y(p[0])+d) + '" stroke="#e0647a" stroke-width="3.2" stroke-linecap="round"/>'; });
+  (st.pos || []).forEach(function(row, r){ for(let c = 0; c < row.length; c++){
+    const ch = row.charAt(c); if(ch === '.' || ch === ' ') continue; const isB = (ch === 'X');
+    s += '<circle cx="' + X(c) + '" cy="' + Y(r) + '" r="' + R.toFixed(1) + '" fill="' + (isB?'url(#bs'+uid+')':'url(#ws'+uid+')') + '" stroke="' + (isB?'#151211':'#b3ab9d') + '" stroke-width="' + rim + '" filter="url(#sh'+uid+')"/>'; } });
+  (st.nums || []).forEach(function(t){ const isB = ((st.pos[t[0]]||'').charAt(t[1]) === 'X');
+    s += '<text x="' + X(t[1]) + '" y="' + (Y(t[0])+cell*0.15).toFixed(1) + '" font-size="' + (cell*0.36).toFixed(1) + '" font-weight="700" fill="' + (isB?'#fff':'#33302c') + '" text-anchor="middle" font-family="Helvetica,Arial">' + t[2] + '</text>'; });
+  (st.star || []).forEach(function(p){
+    s += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="' + (cell*0.33).toFixed(1) + '" fill="none" stroke="#e08a00" stroke-width="2.4" stroke-dasharray="4 3"/>';
+    s += '<text x="' + X(p[1]) + '" y="' + (Y(p[0])+cell*0.17).toFixed(1) + '" font-size="' + (cell*0.4).toFixed(1) + '" font-weight="800" fill="#e08a00" stroke="#fff" stroke-width="2.6" paint-order="stroke" text-anchor="middle">★</text>'; });
+  (st.ring || []).forEach(function(p){
+    s += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="' + (R*0.62).toFixed(1) + '" fill="none" stroke="#e0647a" stroke-width="2.2"/>'; });
+  s += '</g></svg>';
+  return {html:s, W:W, cell:cell, pad:pad, n:n};
+}
+
+/* ==========================================================================
+   可交互棋盘控件
+   ========================================================================== */
+const toast = document.getElementById('toast');
+function say(m){
+  toast.textContent = m; toast.classList.add('show');
+  clearTimeout(say.t); say.t = setTimeout(function(){ toast.classList.remove('show'); }, 1800);
+}
+
+function mountBoard(el, opt){
+  const n = opt.n;
+  const cell = opt.cell || (n <= 4 ? 44 : (n <= 5 ? 44 : (n <= 6 ? 40 : (n <= 7 ? 36 : 36))));
+  function parse(rows){
+    const b = new Array(n*n).fill(0);
+    rows.forEach(function(row, r){
+      for(let c = 0; c < n; c++){
+        const ch = row.charAt ? row.charAt(c) : '.';
+        b[r*n + c] = (ch === 'X') ? 1 : (ch === 'O') ? 2 : 0;
+      }
+    });
+    return b;
+  }
+  /* 坐标标注统一成 [[r,c],...] 形式，兼容 [r,c] 写法 */
+  function norm2(a){
+    if(!a || !a.length) return null;
+    return Array.isArray(a[0]) ? a : [a];
+  }
+  /* 初始劫点：opt.ko=[r,c]，opt.koFor=被禁方(1黑/2白) */
+  const ko0 = opt.ko ? opt.ko[0]*n + opt.ko[1] : null;
+  const koC0 = opt.ko ? (opt.koFor || null) : null;
+  const st = {
+    n:n, cell:cell, coords:!!opt.coords,
+    origin: parse(opt.pos || []),
+    ov: {libs:norm2(opt.libs), cross:norm2(opt.cross), star:norm2(opt.star),
+         nums:opt.nums||null, ring:norm2(opt.ring)},
+    board:null, turn:opt.turn || 1, capB:0, capW:0, ko:ko0, koC:koC0, last:null, over:false,
+    hist:[], dirty:false, showLib:false, showBan:false
+  };
+  st.board = st.origin.slice();
+
+  /* -- DOM -- */
+  el.className = 'fig';
+  const holder = document.createElement('div');
+  const bar = document.createElement('div'); bar.className = 'tb';
+  const scB = document.createElement('span'); scB.className = 'sc';
+  scB.innerHTML = '<span class="d b"></span><span class="v">0</span>';
+  const scW = document.createElement('span'); scW.className = 'sc';
+  scW.innerHTML = '<span class="d w"></span><span class="v">0</span>';
+  const bn = document.createElement('div'); bn.className = 'bn';
+  const mk = function(txt, title){ const b = document.createElement('button'); b.textContent = txt; b.title = title; return b; };
+  const bLib = mk('气', '显示所有块的气');
+  const bBan = mk('禁', '显示禁着点');
+  const bUndo = mk('悔', '悔棋');
+  const bSwap = mk('换', '换先手');
+  const bRst = mk('↺', '恢复初始局面');
+  bar.appendChild(scB); bar.appendChild(scW);
+  bar.appendChild(bLib); bar.appendChild(bBan); bar.appendChild(bUndo); bar.appendChild(bSwap); bar.appendChild(bRst);
+  el.appendChild(holder); el.appendChild(bar); el.appendChild(bn);
+  if(opt.cap){ const d = document.createElement('div'); d.className = 'cap'; d.innerHTML = opt.cap; el.appendChild(d); }
+
+  let geo = null;
+  function render(){
+    /* 当前局面 → 行字符串 */
+    const pos = [];
+    for(let r = 0; r < n; r++){
+      let s = '';
+      for(let c = 0; c < n; c++){ const v = st.board[r*n+c]; s += v === 1 ? 'X' : (v === 2 ? 'O' : '.'); }
+      pos.push(s);
+    }
+    const spec = {n:n, cell:cell, coords:st.coords, pos:pos};
+    /* 教学标注只在未改动时显示 */
+    if(!st.dirty){
+      if(st.ov.libs)  spec.libs  = st.ov.libs;
+      if(st.ov.cross) spec.cross = st.ov.cross;
+      if(st.ov.star)  spec.star  = st.ov.star;
+      if(st.ov.nums)  spec.nums  = st.ov.nums;
+      if(st.ov.ring)  spec.ring  = st.ov.ring;
+    } else if(st.last != null){
+      spec.ring = [[(st.last / n) | 0, st.last % n]];
+    }
+    if(st.showLib){
+      const L = new Set(), seen = new Set();
+      for(let i = 0; i < n*n; i++){
+        if(st.board[i] && !seen.has(i)){
+          const g = GRP(n, st.board, i);
+          g.stones.forEach(function(v){ seen.add(v); });
+          g.libs.forEach(function(v){ L.add(v); });
+        }
+      }
+      spec.libs = Array.from(L).map(function(v){ return [(v/n)|0, v%n]; });
+    }
+    if(st.showBan && !st.over){
+      const bad = [];
+      for(let i = 0; i < n*n; i++){
+        if(st.board[i] === 0){
+          const r = PLAY(n, st.board, i, st.turn, st.ko, st.koC);
+          if(!r.ok && r.reason !== 'occupied') bad.push([(i/n)|0, i%n]);
+        }
+      }
+      if(bad.length) spec.cross = bad;
+    }
+    const out = drawSVG(spec);
+    holder.innerHTML = out.html;
+    geo = out;
+
+    scB.querySelector('.v').textContent = st.capB;
+    scW.querySelector('.v').textContent = st.capW;
+    scB.className = 'sc' + (!st.over && st.turn === 1 ? ' cur' : '');
+    scW.className = 'sc' + (!st.over && st.turn === 2 ? ' cur' : '');
+    bLib.className = st.showLib ? 'on' : '';
+    bBan.className = st.showBan ? 'on' : '';
+    if(st.over){
+      bn.innerHTML = (st.capB >= 3 ? '⚫ 黑棋获胜' : '⚪ 白棋获胜') + '　吃子 ' + st.capB + ':' + st.capW;
+      bn.classList.add('show');
+    } else bn.classList.remove('show');
+  }
+
+  function move(i){
+    if(st.over){ say('已分胜负，点 ↺ 重来'); return; }
+    const r = PLAY(n, st.board, i, st.turn, st.ko, st.koC);
+    if(!r.ok){
+      if(r.reason === 'occupied') say('这里已经有棋子啦');
+      else if(r.reason === 'suicide') say('❌ 禁着点：下这里你自己就没气了');
+      else if(r.reason === 'ko') say('❌ 打劫：不能立刻提回，先去别处下一手');
+      return;
+    }
+    st.hist.push({board:st.board.slice(), turn:st.turn, capB:st.capB, capW:st.capW,
+                  ko:st.ko, koC:st.koC, last:st.last, dirty:st.dirty});
+    st.board = r.board;
+    if(st.turn === 1) st.capB += r.captured.length; else st.capW += r.captured.length;
+    st.ko = r.ko; st.koC = r.koColor; st.last = i; st.dirty = true;
+    if(r.captured.length) say('✅ 提掉 ' + r.captured.length + ' 颗！');
+    if(st.capB >= 3 || st.capW >= 3) st.over = true;
+    st.turn = 3 - st.turn;
+    render();
+  }
+
+  holder.addEventListener('click', function(ev){
+    const svg = holder.querySelector('svg'); if(!svg || !geo) return;
+    const rect = svg.getBoundingClientRect();
+    const scale = rect.width / geo.W;
+    const x = (ev.clientX - rect.left) / scale, y = (ev.clientY - rect.top) / scale;
+    const c = Math.round((x - geo.pad) / geo.cell), r = Math.round((y - geo.pad) / geo.cell);
+    if(r < 0 || c < 0 || r >= n || c >= n) return;
+    const dx = (x - geo.pad) - c*geo.cell, dy = (y - geo.pad) - r*geo.cell;
+    if(Math.sqrt(dx*dx + dy*dy) > geo.cell * 0.55) return;
+    move(r * n + c);
+  });
+
+  bLib.onclick  = function(){ st.showLib = !st.showLib; render(); };
+  bBan.onclick  = function(){ st.showBan = !st.showBan; render(); };
+  bUndo.onclick = function(){
+    if(!st.hist.length){ say('还没下子呢'); return; }
+    const h = st.hist.pop();
+    st.board = h.board; st.turn = h.turn; st.capB = h.capB; st.capW = h.capW;
+    st.ko = h.ko; st.koC = h.koC; st.last = h.last; st.dirty = h.dirty; st.over = false;
+    render();
+  };
+  bSwap.onclick = function(){ st.turn = 3 - st.turn; st.hist = []; render(); };
+  bRst.onclick  = function(){
+    st.board = st.origin.slice(); st.turn = opt.turn || 1; st.capB = st.capW = 0;
+    st.ko = ko0; st.koC = koC0; st.last = null; st.over = false; st.hist = []; st.dirty = false;
+    render();
+  };
+
+  render();
+  return st;
+}
+
+/* 纯展示棋盘（不可落子，用于封面小图） */
+function staticFig(el, spec, cap){
+  el.className = 'fig';
+  const out = drawSVG(spec);
+  el.innerHTML = out.html;
+  if(cap){ const d = document.createElement('div'); d.className = 'cap'; d.innerHTML = cap; el.appendChild(d); }
+}
+
+/* 7 路统一背景配子（远离主形，不影响气） */
+const CTX7 = ['.......','.......','.......','.......','.......','....X..','...O...'];
+function C7(core){
+  const out = [];
+  for(let i = 0; i < 7; i++){
+    const a = core[i] || '.......'; let s = '';
+    for(let k = 0; k < 7; k++) s += (a[k] !== '.' ? a[k] : CTX7[i][k]);
+    out.push(s);
+  }
+  return out;
+}
+
+/* ============================ 各课棋盘 ============================ */
+staticFig(document.getElementById('f-hero'),
+  {n:5, cell:25, pos:['..X..','.XOX.','XOXXO','.XOX.','..X..']});
+
+mountBoard(document.getElementById('f-board'),
+  {n:9, coords:true, cell:34, pos:['.........','.........','.........','.........','.........','.........','.........','.........','.........'],
+   cap:'9×9 = 81 个交叉点。四个角、四条边、中间是中腹。'});
+
+mountBoard(document.getElementById('f-qi'),
+  {n:5, pos:['.X...','.....','..X..','.....','....X'],
+   libs:[[0,0],[0,2],[1,1],[1,2],[3,2],[2,1],[2,3],[3,4],[4,3]],
+   cap:'边上 3 口 · 中间 4 口 · 角上 2 口（绿点＝气）'});
+
+mountBoard(document.getElementById('f-link1'),
+  {n:4, pos:['....','.XX.','....','....'], libs:[[0,1],[0,2],[1,0],[1,3],[2,1],[2,2]],
+   cap:'横竖相连＝一整块，共 6 口气'});
+mountBoard(document.getElementById('f-link2'),
+  {n:4, pos:['....','.X..','..X.','....'], libs:[[0,1],[1,0],[1,2],[2,1],[3,2],[2,3]],
+   cap:'斜着挨着＝两块孤儿，各 4 口气'});
+
+mountBoard(document.getElementById('f-cap1'), {n:5, pos:['.....','.....','..O..','.....','.....'],
+  libs:[[1,2],[2,1],[2,3],[3,2]], cap:'① 白子 4 口气'});
+mountBoard(document.getElementById('f-cap2'), {n:5, pos:['.....','..X..','.XOX.','.....','.....'],
+  libs:[[3,2]], cap:'② 堵 3 口 → 打吃'});
+mountBoard(document.getElementById('f-cap3'), {n:5, pos:['.....','..X..','.X.X.','..X..','.....'],
+  ring:[[3,2]], cap:'③ 气归零 → 提掉'});
+
+mountBoard(document.getElementById('f-atari1'), {n:5, pos:['.....','..X..','.XOX.','.....','.....'],
+  libs:[[3,2]], cap:'剩 1 口气＝打吃中，还不能拿'});
+mountBoard(document.getElementById('f-atari2'), {n:5, pos:['.....','..X..','.X.X.','..X..','.....'],
+  ring:[[3,2]], cap:'剩 0 口气＝已吃掉'});
+
+mountBoard(document.getElementById('f-sui1'), {n:4, pos:['.O..','O...','....','....'],
+  cross:[[0,0]], cap:'黑下 ✕ 自己 0 口气 → 禁止'});
+mountBoard(document.getElementById('f-sui2'), {n:5, pos:['.OOO.','OXXX.','OX.XO','OXXXO','.OOO.'],
+  libs:[[2,2]], cross:[[2,2]],
+  cap:'自己围出的中间空格＝<b>眼</b>。往眼里下子＝自杀；但对方下进去可提掉整块'});
+
+mountBoard(document.getElementById('f-esc1'), {n:5, pos:['.....','.X.X.','.O.O.','.X.X.','.....'],
+  cap:'白两块孤儿，各 2 口气'});
+mountBoard(document.getElementById('f-esc2'), {n:5, pos:['.....','.X.X.','.OOO.','.X.X.','.....'],
+  star:[[2,2]], cap:'白下 ★：两块合并气变 4 口；黑下 ★：两块白同时被叫吃'});
+
+mountBoard(document.getElementById('f-ko'), {n:5, pos:['X.X..','OX.X.','.OX..','.....','.....'],
+  ring:[[0,0]], star:[[0,1]], ko:[0,1], koFor:2, turn:2,
+  cap:'黑刚在玫红圈处提掉白 1 颗，<b>现在轮白</b>。白<b style="color:#e0647a">不能马上</b>下 ★ 提回，须先找劫材'});
+
+/* ---- 十招：7 路经典形 ---- */
+mountBoard(document.getElementById('f-da1'),
+  {n:7, pos:C7(['.......','.......','..X....','..O....','..X....']), libs:[[3,1],[3,3]], cap:'白有 <b>2 口气</b>'});
+mountBoard(document.getElementById('f-da2'),
+  {n:7, pos:C7(['.......','.......','..X....','..O.X..','..X....']), star:[[3,3]], libs:[[3,1]],
+   cap:'黑下 ★ 堵一口 → 白<b style="color:#e0647a">只剩 1 口气</b>'});
+
+mountBoard(document.getElementById('f-sd1'),
+  {n:7, pos:C7(['.......','.......','..X.X..','..O.O..','..X.X..']), cap:'两块白并排，中间有共同的气'});
+mountBoard(document.getElementById('f-sd2'),
+  {n:7, pos:C7(['.......','.......','..X.X..','..OXO..','..X.X..']), star:[[3,3]],
+   cap:'黑下 ★ → <b>两块同时只剩 1 口气</b>'});
+
+mountBoard(document.getElementById('f-bao1'),
+  {n:7, pos:C7(['.X.....','.OX....','XX.....']), libs:[[1,0]], cap:'① 黑三面抱住，白只剩 1 口气'});
+mountBoard(document.getElementById('f-bao2'),
+  {n:7, pos:C7(['.X.....','OOX....','XX.....']), libs:[[0,0]], cap:'② 白往角上逃，<b>仍是 1 口气</b>'});
+mountBoard(document.getElementById('f-bao3'),
+  {n:7, pos:C7(['XX.....','..X....','XX.....']), ring:[[0,0]], cap:'③ 黑落玫红圈处，<b>提掉 2 颗</b>'});
+
+mountBoard(document.getElementById('f-men1'),
+  {n:7, pos:C7(['.O..X..','.X.....']), star:[[0,4]], libs:[[0,0],[0,2]],
+   cap:'① 黑在 ★ 的<b>门</b>已摆好，白贴着边线'});
+mountBoard(document.getElementById('f-men2'),
+  {n:7, pos:C7(['XOOOX..','.XX....']), star:[[0,4]], libs:[[1,3]],
+   cap:'② 黑一路打吃，白沿边逃到撞门，<b>只剩 1 口气</b>'});
+mountBoard(document.getElementById('f-men3'),
+  {n:7, pos:C7(['X...X..','.XXX...']), ring:[[1,3]], cap:'③ 黑落玫红圈处，<b>一次提掉 3 颗</b>'});
+
+mountBoard(document.getElementById('f-jb1'),
+  {n:7, pos:C7(['O.O....','OXX....']), star:[[2,0]], cap:'① 黑下 ★ 打吃白两子'});
+mountBoard(document.getElementById('f-jb2'),
+  {n:7, pos:C7(['OOO....','OXX....','X......']), libs:[[0,3]],
+   cap:'② 白「接」回右边连成 4 颗 → <b>反而只剩 1 口气</b>'});
+mountBoard(document.getElementById('f-jb3'),
+  {n:7, pos:C7(['...X...','.XX....','X......']), ring:[[0,3]], cap:'③ 黑落玫红圈处 → <b>4 颗一起被提</b>'});
+
+mountBoard(document.getElementById('f-pu1'),
+  {n:7, pos:C7(['..X....','OOX....','XX.....']), libs:[[0,0],[0,1]], cap:'① 白两子只有这 2 口气'});
+mountBoard(document.getElementById('f-pu2'),
+  {n:7, pos:C7(['X.X....','OOX....','XX.....']), star:[[0,0]], cap:'② 黑往 ★ 扑一手（白提掉它，白 +1）'});
+mountBoard(document.getElementById('f-pu3'),
+  {n:7, pos:C7(['X.X....','..X....','XX.....']), ring:[[0,0]], cap:'③ 黑下回同一位置 → <b>白 3 颗全提</b>，净赚 2'});
+
+mountBoard(document.getElementById('f-du1'),
+  {n:7, pos:C7(['.......','..X.X..','..O.O..','..X.X..']), star:[[2,3]], cap:'★ 是两块白之间的<b>断点</b>'});
+mountBoard(document.getElementById('f-du2'),
+  {n:7, pos:C7(['.......','..X.X..','..OXO..','..X.X..']), star:[[2,3]],
+   cap:'黑断下去 → <b>两块再也接不上</b>，各剩 1 口气'});
+
+(function(){
+  const n = 9, pos = [];
+  for(let r = 0; r < n; r++) pos.push('.'.repeat(n));
+  let r0 = '', r1 = '';
+  for(let c = 0; c < 9; c++) r0 += 'O';
+  for(let c = 0; c < 8; c++) r1 += 'X'; r1 += '.';
+  pos[0] = r0; pos[1] = r1;
+  const nums = [];
+  for(let c = 0; c < 9; c++) nums.push([0, c, 1 + 2*c]);
+  for(let c = 0; c < 8; c++) nums.push([1, c, 2 + 2*c]);
+  mountBoard(document.getElementById('f-ladder'),
+    {n:9, cell:32, pos:pos, nums:nums, star:[[1,8]],
+     cap:'征吃：白 1,3,5…17 一路被赶到边线；黑 2,4,6…16 一路挡。<br>黑落 ★ → 白 <b>9 颗一次性全提</b>，当场吃满 3 颗获胜。'});
+})();
+
+mountBoard(document.getElementById('f-jia1'),
+  {n:7, pos:C7(['X......','XO.X...','.XX....']), libs:[[0,1],[1,2]], cap:'① 白只剩这 <b>2 口气</b>'});
+mountBoard(document.getElementById('f-jia2'),
+  {n:7, pos:C7(['X.X....','XO.X...','.XX....']), star:[[0,2]], libs:[[0,1],[1,2]],
+   cap:'② 黑在 ★ <b>跳一格罩住</b> —— 白<b style="color:#e0647a">仍是 2 口气，没被打吃</b>'});
+mountBoard(document.getElementById('f-jia3'),
+  {n:7, pos:C7(['XOX....','XO.X...','.XX....']), libs:[[1,2]], cap:'③ 白往上冲 → 只剩 <b>1 口气</b>，黑下一手提 2 颗'});
+mountBoard(document.getElementById('f-jia4'),
+  {n:7, pos:C7(['X.X....','XOOX...','.XX....']), libs:[[0,1]], cap:'④ 白往右冲 → 同样只剩 <b>1 口气</b>，黑下一手提 2 颗'});
+
+mountBoard(document.getElementById('f-play'),
+  {n:9, coords:true, cell:36,
+   pos:['.........','.........','.........','.........','.........','.........','.........','.........','.........']});
+
+/* ============================ 进度 + 导航 ============================ */
+const prog = document.getElementById('prog');
+window.addEventListener('scroll', function(){
+  const h = document.documentElement.scrollHeight - window.innerHeight;
+  prog.style.width = (h > 0 ? (window.scrollY / h * 100) : 0) + '%';
+}, {passive:true});
+(function(){
+  const links = document.querySelectorAll('nav a'), secs = document.querySelectorAll('section[id]');
+  if(!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(function(es){ es.forEach(function(e){
+    if(!e.isIntersecting) return;
+    for(let i = 0; i < links.length; i++) links[i].classList.remove('on');
+    const cur = document.querySelector('nav a[href="#' + e.target.id + '"]'); if(!cur) return;
+    cur.classList.add('on');
+    const nav = document.querySelector('nav .ni');
+    nav.scrollTo({left: Math.max(0, cur.offsetLeft - nav.clientWidth/2 + cur.offsetWidth/2), behavior:'smooth'});
+  }); }, {rootMargin:'-56px 0px -72% 0px'});
+  for(let i = 0; i < secs.length; i++) io.observe(secs[i]);
+})();
+</script>
+</body>
+</html>

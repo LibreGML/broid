@@ -1,0 +1,90 @@
+package admin
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+func (h handler) mfaSetup(c *gin.Context) {
+	actor := CurrentAdmin(c)
+	var row AdminUser
+	if err := h.svc.db.WithContext(c.Request.Context()).Take(&row, actor.ID).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	secret, url, err := generateTOTPSecret("UGB-Admin", row.Username)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "生成失败")
+		return
+	}
+	stored := storeMFASecret(secret, h.opts.MFAEncryptionKey)
+	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", stored).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
+		return
+	}
+	out := gin.H{"otpauthUrl": url}
+	if h.opts.MFAEncryptionKey == "" && h.opts.Env != "production" && h.opts.Env != "staging" {
+		out["warning"] = "ADMIN_MFA_ENCRYPTION_KEY unset; secret stored without encryption (non-prod only)"
+	}
+	response.Data(c, http.StatusOK, out)
+}
+
+func (h handler) mfaEnable(c *gin.Context) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Code) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "code 必填")
+		return
+	}
+	actor := CurrentAdmin(c)
+	var row AdminUser
+	if err := h.svc.db.WithContext(c.Request.Context()).Take(&row, actor.ID).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	if row.MFASecret == nil {
+		response.Error(c, http.StatusBadRequest, "MFA_NOT_SETUP", "请先 setup")
+		return
+	}
+	secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
+	if !validateTOTP(secret, body.Code) {
+		response.Error(c, http.StatusBadRequest, "INVALID_CODE", "验证码错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "mfaEnabled": true})
+}
+
+func (h handler) mfaDisable(c *gin.Context) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Code) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "code 必填")
+		return
+	}
+	actor := CurrentAdmin(c)
+	var row AdminUser
+	if err := h.svc.db.WithContext(c.Request.Context()).Take(&row, actor.ID).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	if row.MFASecret == nil {
+		response.Data(c, http.StatusOK, gin.H{"ok": true})
+		return
+	}
+	secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
+	if !validateTOTP(secret, body.Code) {
+		response.Error(c, http.StatusBadRequest, "INVALID_CODE", "验证码错误")
+		return
+	}
+	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", nil).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "关闭失败")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}

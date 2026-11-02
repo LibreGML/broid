@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="60dp"
+    android:paddingStart="16dp"
+    android:paddingEnd="15dp">
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginEnd="60dp"
+        android:includeFontPadding="false"
+        android:textColor="#FF333333"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/switchPref"
+        android:layout_width="50dp"
+        android:layout_height="29dp"
+        android:layout_gravity="end|center_vertical"
+        android:thumb="@drawable/switch_thumb"
+        app:track="@drawable/switch_track_selector" />
+</FrameLayout>

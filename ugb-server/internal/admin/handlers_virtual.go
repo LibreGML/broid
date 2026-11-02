@@ -1,0 +1,102 @@
+package admin
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+)
+
+func (h handler) patchGiftCatalog(c *gin.Context) {
+	gid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Status       *int    `json:"status"`
+		SortOrder    *int    `json:"sortOrder"`
+		Name         *string `json:"name"`
+		PriceDiamond *int64  `json:"priceDiamond"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	values := map[string]any{"updated_at": time.Now().UTC()}
+	if body.Status != nil {
+		values["status"] = *body.Status
+	}
+	if body.SortOrder != nil {
+		values["sort_order"] = *body.SortOrder
+	}
+	if body.Name != nil {
+		values["name"] = *body.Name
+	}
+	if body.PriceDiamond != nil {
+		values["price_diamond"] = *body.PriceDiamond
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.Gift{}).Where("id = ?", gid).Updates(values)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "礼物不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) createGiftCatalog(c *gin.Context) {
+	var body ugb.Gift
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Name) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "name 必填")
+		return
+	}
+	now := time.Now().UTC()
+	body.CreatedAt = now
+	body.UpdatedAt = now
+	if body.Status == 0 {
+		body.Status = 1
+	}
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&body).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "创建失败")
+		return
+	}
+	response.Data(c, http.StatusCreated, body)
+}
+
+func (h handler) listUserItems(c *gin.Context) {
+	uid, _ := strconv.ParseInt(c.Query("userId"), 10, 64)
+	if uid <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "userId 必填")
+		return
+	}
+	var rows []ugb.UserItem
+	_ = h.svc.db.WithContext(c.Request.Context()).Where("user_id = ?", uid).Order("id DESC").Find(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) grantUserItem(c *gin.Context) {
+	var body struct {
+		UserID int64 `json:"userId"`
+		ItemID int64 `json:"itemId"`
+		Qty    int   `json:"qty"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.UserID <= 0 || body.ItemID <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "userId 与 itemId 必填")
+		return
+	}
+	if body.Qty <= 0 {
+		body.Qty = 1
+	}
+	now := time.Now().UTC()
+	err := h.svc.db.WithContext(c.Request.Context()).Exec(
+		`INSERT INTO ugb_user_item (user_id, item_id, quantity, worn, status, created_at, updated_at)
+		 VALUES (?, ?, ?, 0, 'ACTIVE', ?, ?)
+		 ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity), updated_at = VALUES(updated_at)`,
+		body.UserID, body.ItemID, body.Qty, now, now).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "发放失败")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}

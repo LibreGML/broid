@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="login_probe_background">#F7F7F7</color>
+    <color name="login_link">#63D4E5</color>
+    <color name="login_input_background">#F0F0F0</color>
+    <color name="login_hint">#999999</color>
+
+    <!-- 底栏选中态：粉紫渐变锚点（与 tab_icon_*_sel 一致） -->
+    <color name="ugb_tab_selected">#FF7AB8</color>
+    <color name="ugb_primary">#C77BFF</color>
+    <color name="devices_primary">#FF1B6EF3</color>
+    <color name="ugb_primary_soft">#FF7AB8</color>
+    <color name="ugb_secondary">#FF7AB8</color>
+    <color name="ugb_primary_deep">#A85EE8</color>
+    <color name="ugb_primary_muted">#FFF0E8FF</color>
+    <color name="ugb_primary_stroke">#40C77BFF</color>
+
+    <!-- 顶约 1/4 饱和紫 → 正常页底白 -->
+    <color name="ugb_lavender_top">#FFB89AFF</color>
+    <color name="ugb_lavender_mid">#FFE8DAFF</color>
+    <color name="ugb_lavender_bottom">#FFF7F7F7</color>
+    <color name="ugb_page_bg">#FFF7F7F7</color>
+    <color name="ugb_card">#FFFFFFFF</color>
+    <color name="ugb_card_soft">#F7FFFFFF</color>
+    <color name="ugb_field">#FFF5F2FA</color>
+    <color name="ugb_ink_soft">#FF7A6B9A</color>
+    <color name="ugb_icon_muted">#997A6B9A</color>
+
+    <color name="ugb_home_accent_pink">#FF7AB8</color>
+    <color name="ugb_home_accent_purple">#C77BFF</color>
+    <color name="ugb_home_accent_cyan">#17D2DE</color>
+    <!-- Home UGB wordmark: saturated pink→magenta→indigo (readable on mist header) -->
+    <color name="ugb_brand_mark_start">#FFFF5FA8</color>
+    <color name="ugb_brand_mark_mid">#FFC45CFF</color>
+    <color name="ugb_brand_mark_end">#FF7A5CFF</color>
+    <color name="ugb_brand_mark_shadow">#668A5CB8</color>
+    <color name="ugb_home_tab_normal">#C46B8F</color>
+
+    <!-- 动态城市标签：浅蓝胶囊文字 -->
+    <color name="trend_city_chip_text">#FF3B82B8</color>
+</resources>

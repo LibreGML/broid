@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home_page"
+    android:clipChildren="false">
+
+    <!-- 插画半透 + 淡紫雾面，与底栏粉紫 / 参考图渐变统一 -->
+    <ImageView
+        android:id="@+id/headerBackground"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:alpha="0.28"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/home_bg"
+        app:layout_constraintBottom_toTopOf="@id/categoryScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:id="@+id/headerMist"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_ugb_header_mist"
+        app:layout_constraintBottom_toTopOf="@id/categoryScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 吸顶：顶 0.85 紫 → 底全透明；向下多延伸 56dp 淡出，盖住分界硬边 -->
+    <View
+        android:id="@+id/stickyHeaderBg"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_home_sticky_header"
+        android:clickable="false"
+        android:elevation="10dp"
+        android:focusable="false"
+        android:outlineProvider="none"
+        app:layout_constraintBottom_toBottomOf="@id/categoryScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        android:layout_marginBottom="-32dp" />
+
+    <!-- 顶栏：一体玻璃条 — UGB | 分隔 | 搜索，整条连贯不空旷 -->
+    <LinearLayout
+        android:id="@+id/searchRow"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="11dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:outlineProvider="none"
+        android:paddingBottom="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:id="@+id/searchButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/shape_home_brand_search_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp">
+
+            <ge.mo.lin.common.ui.HomeBrandMarkView
+                android:id="@+id/homeBrandMark"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:minWidth="52dp"
+                android:textSize="18sp" />
+
+            <View
+                android:layout_width="1.5dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/shape_home_brand_divider" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/v3_recommend_search_ic"
+                app:tint="@color/ugb_ink_soft" />
+
+            <TextView
+                android:id="@+id/searchHint"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/home_search_bar_hint"
+                android:textColor="@color/ugb_ink_soft"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/createRoomButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/voice_create_room"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/v3_recommend_create_room_ic" />
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/categoryScroll"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:elevation="11dp"
+        android:fillViewport="false"
+        android:outlineProvider="none"
+        android:overScrollMode="never"
+        android:paddingBottom="2dp"
+        android:scrollbars="none"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/searchRow">
+
+        <LinearLayout
+            android:id="@+id/categoryContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp" />
+    </HorizontalScrollView>
+
+    <!-- 列表延伸到顶栏下方，滚动时可透过粉色玻璃看见内容 -->
+    <ge.mo.lin.common.ui.SpringRefreshLayout
+        android:id="@+id/refreshLayout"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/contentScroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="never">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:orientation="vertical"
+                android:paddingBottom="8dp">
+
+                <!-- 游戏 Tab 顶栏：玩法入口 / 更多玩法 / 找房间 -->
+                <include
+                    android:id="@+id/gameTabHeader"
+                    layout="@layout/view_recommend_game_tab"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- 运营组合卡：紧贴分类栏下方 -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/hotConfigLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="15dp"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginEnd="15dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <Space
+                        android:id="@+id/hotSpace"
+                        android:layout_width="12dp"
+                        android:layout_height="1dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/hotFeatureBox"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintDimensionRatio="168:168"
+                        app:layout_constraintEnd_toStartOf="@id/hotSpace"
+                        app:layout_constraintHorizontal_chainStyle="packed"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <ImageView
+                            android:id="@+id/hotFeatureImage"
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:contentDescription="@null"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/home_hot_feature"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintDimensionRatio="168:162.5"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent" />
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <ImageView
+                        android:id="@+id/hotMatchImage"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/home_hot_match"
+                        app:layout_constraintBottom_toTopOf="@id/hotSongImage"
+                        app:layout_constraintDimensionRatio="168:79"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toEndOf="@id/hotSpace"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintVertical_chainStyle="spread_inside" />
+
+                    <ImageView
+                        android:id="@+id/hotSongImage"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_marginTop="10dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/home_hot_song"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintDimensionRatio="168:79"
+                        app:layout_constraintEnd_toEndOf="@id/hotMatchImage"
+                        app:layout_constraintStart_toStartOf="@id/hotMatchImage"
+                        app:layout_constraintTop_toBottomOf="@id/hotMatchImage" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <!-- 礼物横幅：对齐原版 v3_view_recommend_notice(_item).xml，35dp 高 -->
+                <LinearLayout
+                    android:id="@+id/giftBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="35dp"
+                    android:layout_marginStart="15dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="15dp"
+                    android:background="@drawable/v3_recommend_notice_bg"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:id="@+id/giftBannerAvatar"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_mine_avatar"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop" />
+
+                    <TextView
+                        android:id="@+id/giftBannerText"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/color_5d558b"
+                        android:textSize="12dp"
+                        tools:text="忽晚 送给了 侯景桓 星愿x1 去围观" />
+
+                    <ImageView
+                        android:id="@+id/giftBannerWatch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@string/home_watch_party"
+                        android:src="@drawable/icon_arrow_right_black" />
+                </LinearLayout>
+
+                <include
+                    android:id="@+id/roomSubTabs"
+                    layout="@layout/view_home_room_sub_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/roomList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingStart="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="10dp"
+                    tools:listitem="@layout/item_party_room" />
+
+                <!-- 房间空态：紧跟分栏下方（同消息页好友空态），不整页垂直居中 -->
+                <LinearLayout
+                    android:id="@+id/stateEmptyBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingStart="24dp"
+                    android:paddingTop="48dp"
+                    android:paddingEnd="24dp"
+                    android:paddingBottom="100dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:id="@+id/stateEmptyImage"
+                        android:layout_width="132dp"
+                        android:layout_height="132dp"
+                        android:adjustViewBounds="true"
+                        android:background="@android:color/transparent"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/home_empty_rooms" />
+
+                    <TextView
+                        android:id="@+id/stateMessage"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:lineSpacingExtra="2dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="8dp"
+                        android:textColor="#FF6F677A"
+                        android:textSize="14sp"
+                        tools:text="暂无开放房间" />
+                </LinearLayout>
+
+                <!-- 底部福袋/运营横幅已按产品要求移除；保留 id 避免 binding 断链 -->
+                <ImageView
+                    android:id="@+id/footerBanner"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </ge.mo.lin.common.ui.SpringRefreshLayout>
+
+    <!-- 随机匹配贴图已按产品要求移除；保留 id 避免 binding 断链，永久 GONE -->
+    <ImageView
+        android:id="@+id/matchFab"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:contentDescription="@null"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- CUCU VoiceRoomMiniEntry：贴右下角（不再依赖匹配浮标） -->
+    <include
+        android:id="@+id/lastRoomBar"
+        layout="@layout/view_last_room_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="72dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <ProgressBar
+        android:id="@+id/loading"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/refreshLayout"
+        app:layout_constraintEnd_toEndOf="@id/refreshLayout"
+        app:layout_constraintStart_toStartOf="@id/refreshLayout"
+        app:layout_constraintTop_toTopOf="@id/refreshLayout" />
+</androidx.constraintlayout.widget.ConstraintLayout>

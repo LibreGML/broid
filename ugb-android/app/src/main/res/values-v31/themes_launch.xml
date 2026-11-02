@@ -1,0 +1,13 @@
+<resources>
+    <!-- This routing Activity draws the complete opaque kitten scene in its first frame.
+         A translucent starting theme prevents a separate system icon-only starting window.
+         Main and all business Activities retain their normal opaque themes. -->
+    <style name="Theme.Ugbandroid.Splash" parent="Theme.Ugbandroid">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@drawable/bg_launch_portal</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.Fade</item>
+    </style>
+</resources>

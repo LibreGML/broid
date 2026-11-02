@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 轻量底缘阴影（无 elevation，避免四角团状阴影） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:left="5dp"
+        android:right="5dp"
+        android:top="5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#0A152033" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+    <item
+        android:left="2dp"
+        android:right="2dp"
+        android:top="3dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#0C152033" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="0.5dp"
+                android:color="#0F152033" />
+        </shape>
+    </item>
+</layer-list>

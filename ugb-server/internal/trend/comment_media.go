@@ -1,0 +1,96 @@
+package trend
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/yougeban/ugb-server/internal/upload"
+)
+
+// The existing 500-character column stores a bounded versioned envelope. API
+// content remains readable text for older clients; no shared/schema changes.
+const commentMediaPrefix = "\x1eugb-comment-v1:"
+
+type CommentMedia struct {
+	Type            string `json:"type"`
+	URL             string `json:"url"`
+	DurationSeconds int    `json:"durationSeconds,omitempty"`
+}
+
+type commentEnvelope struct {
+	Text  string       `json:"text"`
+	Media CommentMedia `json:"media"`
+}
+
+func commentSummary(text string, media *CommentMedia) string {
+	if text != "" || media == nil {
+		return text
+	}
+	if media.Type == "IMAGE" {
+		return "[图片]"
+	}
+	return "[语音]"
+}
+
+func validateCommentMedia(media *CommentMedia) bool {
+	if media == nil {
+		return false
+	}
+	_, valid := upload.ReferencePath(media.URL)
+	if !valid {
+		return false
+	}
+	switch media.Type {
+	case "IMAGE":
+		return media.DurationSeconds == 0
+	case "AUDIO":
+		return media.DurationSeconds >= 1 && media.DurationSeconds <= 60
+	default:
+		return false
+	}
+}
+
+func (s *Service) encodeComment(ctx context.Context, actor int64, text string, media *CommentMedia) (string, error) {
+	if media == nil {
+		return text, nil
+	}
+	if !validateCommentMedia(media) {
+		return "", errComment
+	}
+	gs, ok := s.store.(gormStore)
+	if !ok {
+		return "", errComment
+	} // Never bypass ownership validation.
+	kind := upload.KindTrend
+	if media.Type == "AUDIO" {
+		kind = upload.KindTrendVoice
+	}
+	asset, err := upload.Reference(ctx, gs.db, actor, media.URL, []string{kind}, false)
+	if err != nil {
+		return "", errComment
+	}
+	if (media.Type == "IMAGE" && !strings.HasPrefix(asset.Mime, "image/")) ||
+		(media.Type == "AUDIO" && !strings.HasPrefix(asset.Mime, "audio/")) {
+		return "", errComment
+	}
+	// Canonical short path also bounds storage independently of deployment host.
+	media.URL = "/api/ugb/media/file/" + asset.Path
+	data, err := json.Marshal(commentEnvelope{Text: text, Media: *media})
+	stored := commentMediaPrefix + string(data)
+	if err != nil || len([]rune(stored)) > 500 {
+		return "", errComment
+	}
+	return stored, nil
+}
+
+func decodeComment(stored string) (string, *CommentMedia) {
+	if !strings.HasPrefix(stored, commentMediaPrefix) {
+		return stored, nil
+	}
+	var body commentEnvelope
+	if json.Unmarshal([]byte(strings.TrimPrefix(stored, commentMediaPrefix)), &body) != nil || !validateCommentMedia(&body.Media) {
+		return stored, nil
+	}
+	return body.Text, &body.Media
+}

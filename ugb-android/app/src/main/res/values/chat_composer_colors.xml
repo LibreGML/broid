@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One anchor: tool/header icons and active tabs use the bubble's middle purple. -->
+    <color name="chat_composer_accent">@color/chat_outgoing_bubble</color>
+    <color name="chat_composer_soft">#F1EDF8</color>
+    <color name="chat_composer_button">#DFD9EE</color>
+    <color name="chat_composer_on_button">#66518D</color>
+    <color name="chat_composer_border">#E3DDEE</color>
+    <color name="chat_composer_focus">#B3A4D5</color>
+    <color name="chat_composer_hint">#A49AB5</color>
+    <color name="chat_composer_ink">#3D3647</color>
+    <color name="chat_composer_ripple">#268068BA</color>
+    <color name="chat_editor_indicator">#B3A4D5</color>
+    <color name="chat_editor_selection">#40B3A4D5</color>
+    <color name="chat_chrome_soft">#CCF1EDF8</color>
+    <color name="chat_page_background">#F7F5FA</color>
+    <color name="chat_bubble_start">#9063B2</color>
+    <color name="chat_outgoing_bubble">#8068BA</color>
+    <color name="chat_bubble_end">#6F6FB7</color>
+    <color name="chat_header_accent">@color/chat_outgoing_bubble</color>
+    <color name="chat_receipt_read">#A18AC8</color>
+</resources>

@@ -1,0 +1,1 @@
+﻿{"status":"ok","uptimeSec":59,"requests":15,"qps":0.2542372881355932,"errors5xx":0,"authFail":0,"redisErrors":0,"mysqlWait":0,"latencyMs":{"samples":15,"p50":0,"p95":0,"p99":0},"slo":{"l1ReadP95Ms":300,"l1WriteP95Ms":800,"l1ErrorRate":0.005,"l2Max5xxRate":0.01}}

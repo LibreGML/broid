@@ -1,0 +1,7 @@
+<resources>
+    <string name="chat_delivery_read">已读</string>
+    <string name="chat_delivery_delivered">送达</string>
+    <string name="chat_delivery_sending">发送中</string>
+    <string name="chat_delivery_unconfirmed">发送未确认</string>
+    <string name="chat_delivery_sent">已发送</string>
+</resources>

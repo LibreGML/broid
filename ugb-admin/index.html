@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="aurora" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#FBF8FD" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>游个伴 · 管理端</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      /* 首屏防闪白：在样式表生效前就把主题与明暗写到 <html> 上 */
+      (function () {
+        try {
+          var raw = localStorage.getItem('ugb-admin-theme');
+          var state = raw ? (JSON.parse(raw) || {}).state || {} : {};
+          var theme = state.themeId || 'aurora';
+          var mode = state.mode || 'system';
+          if (mode === 'system') {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          var el = document.documentElement;
+          el.setAttribute('data-theme', theme);
+          el.setAttribute('data-mode', mode);
+          el.style.colorScheme = mode;
+          el.style.background = mode === 'dark' ? '#0F0E11' : '#FBF8FD';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

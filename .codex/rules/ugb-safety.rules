@@ -1,0 +1,23 @@
+# UGB 命令前缀策略（Codex）
+# 格式：allow | prompt | forbidden + 前缀
+
+allow: go build
+allow: go test
+allow: adb devices
+allow: adb install
+allow: adb shell
+allow: adb -s
+allow: powershell -File scripts\
+allow: .\gradlew.bat
+allow: gradlew.bat
+
+prompt: git commit
+prompt: git push
+prompt: deploy\deploy.ps1
+prompt: ugb-server\deploy\deploy.ps1
+
+forbidden: adb pm clear
+forbidden: git push --force
+forbidden: git reset --hard
+forbidden: docker rm
+forbidden: DROP TABLE

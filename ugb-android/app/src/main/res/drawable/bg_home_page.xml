@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶约 1/5 饱和紫 → 页底；在分类栏下方已是正常底色，便于吸顶无缝 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/ugb_lavender_bottom"
+        android:centerY="0.18"
+        android:endColor="@color/ugb_lavender_bottom"
+        android:startColor="@color/ugb_lavender_top"
+        android:type="linear" />
+</shape>

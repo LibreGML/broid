@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 在线客服：私聊同构（亚克力顶/底栏 + 作曲栏），天蓝主题 -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cs_page_background"
+    android:clipChildren="false">
+
+    <ge.mo.lin.common.widget.BlurCaptureFrameLayout
+        android:id="@+id/chatBlurCapture"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/messageList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@android:color/transparent"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingBottom="8dp"
+                tools:listitem="@layout/item_cs_chat_peer" />
+
+            <ImageButton
+                android:id="@+id/scrollToBottomButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_chat_scroll_bottom"
+                android:contentDescription="@string/chat_scroll_to_bottom"
+                android:elevation="6dp"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_chat_scroll_down"
+                app:tint="@color/cs_composer_accent"
+                android:visibility="gone" />
+        </FrameLayout>
+    </ge.mo.lin.common.widget.BlurCaptureFrameLayout>
+
+    <FrameLayout
+        android:id="@+id/topChrome"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:elevation="8dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ge.mo.lin.common.widget.AcrylicBlurView
+            android:id="@+id/topChromeBlur"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:id="@+id/topChromeContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <View
+                android:id="@+id/statusBarSpace"
+                android:layout_width="match_parent"
+                android:layout_height="0dp" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="8dp">
+
+                    <TextView
+                        android:id="@+id/peerName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="@string/settings_customer_service"
+                        android:textColor="#FF181818"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/onlineStatusRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/onlineDot"
+                            android:layout_width="6dp"
+                            android:layout_height="6dp"
+                            android:background="@drawable/bg_cs_online_dot" />
+
+                        <TextView
+                            android:id="@+id/onlineStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="5dp"
+                            android:includeFontPadding="false"
+                            android:textColor="#FF6B7280"
+                            android:textSize="11sp"
+                            tools:text="客服在线" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/backButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="start|center_vertical"
+                    android:contentDescription="@string/back"
+                    android:padding="8dp"
+                    android:src="@drawable/bar_icon_back_black"
+                    app:tint="@color/cs_header_accent" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 公告条：单层纯圆角，clip 裁切亚克力，无底缘白矩形 -->
+    <FrameLayout
+        android:id="@+id/noticeBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_cs_notice_card"
+        android:clipChildren="true"
+        android:clipToOutline="true"
+        android:outlineProvider="background"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topChrome"
+        tools:visibility="visible">
+
+        <ge.mo.lin.common.widget.AcrylicBlurView
+            android:id="@+id/noticeBlur"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/cs_notice_label"
+                android:textColor="@color/cs_composer_on_button"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/noticeText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:textColor="#FF5C6370"
+                android:textSize="12sp"
+                tools:text="工作时间 9:00–22:00" />
+
+            <ImageView
+                android:id="@+id/noticeClose"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="@string/account_devices_close"
+                android:padding="6dp"
+                android:src="@drawable/ic_close"
+                app:tint="@color/cs_composer_accent" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/bottomChrome"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:elevation="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ge.mo.lin.common.widget.AcrylicBlurView
+            android:id="@+id/bottomChromeBlur"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:id="@+id/bottomChromeContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="8dp">
+
+            <HorizontalScrollView
+                android:id="@+id/quickFaqRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingHorizontal="12dp"
+                android:paddingBottom="6dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/faqRecharge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_cs_faq_chip"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="@string/cs_faq_recharge"
+                        android:textColor="@color/cs_composer_on_button"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/faqAccount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_cs_faq_chip"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="@string/cs_faq_account"
+                        android:textColor="@color/cs_composer_on_button"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/faqReport"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_cs_faq_chip"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="@string/cs_faq_report"
+                        android:textColor="@color/cs_composer_on_button"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <LinearLayout
+                android:id="@+id/composerSurface"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:id="@+id/compactEditor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:addStatesFromChildren="true"
+                    android:background="@drawable/bg_cs_composer_field">
+
+                    <ge.mo.lin.feature.mine.CsComposerEditText
+                        android:id="@+id/messageInput"
+                        style="@style/Widget.Ugb.CsChatEditor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@android:color/transparent"
+                        android:gravity="top|start"
+                        android:hint="@string/cs_input_hint"
+                        android:imeOptions="actionSend"
+                        android:importantForAutofill="no"
+                        android:inputType="textMultiLine|textShortMessage"
+                        android:layoutDirection="ltr"
+                        android:maxLength="1800"
+                        android:maxHeight="90dp"
+                        android:minHeight="54dp"
+                        android:paddingStart="18dp"
+                        android:paddingTop="14dp"
+                        android:paddingEnd="18dp"
+                        android:paddingBottom="12dp"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/cs_composer_ink"
+                        android:textColorHint="@color/cs_composer_hint"
+                        android:textDirection="ltr"
+                        android:textLocale="zh-Hans-CN"
+                        android:textSize="16sp" />
+
+                    <ge.mo.lin.feature.trend.CommentVoiceHoldView
+                        android:id="@+id/voiceHoldButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_cs_voice_hold"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/chat_hold_to_talk"
+                        android:textColor="@color/cs_composer_accent"
+                        android:textSize="15sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/inputRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp">
+
+                    <ImageView
+                        android:id="@+id/btnAudio"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/bg_cs_composer_tool"
+                        android:clickable="true"
+                        android:contentDescription="@string/chat_voice"
+                        android:focusable="true"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_composer_voice"
+                        app:tint="@color/cs_composer_accent" />
+
+                    <ImageView
+                        android:id="@+id/btnImg"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/bg_cs_composer_tool"
+                        android:clickable="true"
+                        android:contentDescription="@string/chat_image"
+                        android:focusable="true"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_composer_photo"
+                        app:tint="@color/cs_composer_accent" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/sendButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_cs_composer_tool"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minWidth="64dp"
+                        android:paddingHorizontal="14dp"
+                        android:text="@string/room_send"
+                        android:textColor="@color/cs_send_ink"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:id="@+id/navBarSpace"
+                android:layout_width="match_parent"
+                android:layout_height="0dp" />
+        </LinearLayout>
+    </FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>
+

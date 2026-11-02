@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-dTFcTN7gJr5U4gNFeNelAhlc4CE3IP7r55aF0LmZ96o='">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>钱包</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; background: #F7F8FA; color: #181818; padding: 12px 16px 24px; }
+    .card { border-radius: 16px; padding: 18px 16px 16px; background: linear-gradient(90deg, #7EC8F8 0%, #A8B4F0 100%); color: #fff; }
+    .card .label { font-size: 13px; opacity: .85; }
+    .card .value { font-size: 36px; font-weight: 700; margin-top: 4px; line-height: 1.1; }
+    .row-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .exchange {
+      border: 1px solid rgba(255,255,255,.9); border-radius: 14px; padding: 6px 14px; font-size: 12px;
+      background: rgba(255,255,255,.18); cursor: pointer; user-select: none;
+    }
+    .divider { height: 1px; background: rgba(255,255,255,.35); margin: 14px 0 12px; }
+    .stats { display: flex; }
+    .stats > div { flex: 1; }
+    .stats .n { font-size: 18px; font-weight: 700; }
+    .stats .t { font-size: 12px; opacity: .85; margin-top: 2px; }
+    .tips {
+      margin: 12px 0 12px; padding: 12px 14px; background: #fff; border-radius: 12px;
+      color: #888; font-size: 12px; line-height: 1.75;
+    }
+    .tips a { color: #4A90E2; text-decoration: underline; }
+    .mall { background: #fff; border-radius: 12px; padding: 14px 12px; display: flex; align-items: center; margin-bottom: 12px; }
+    .mall .icon {
+      width: 36px; height: 36px; border-radius: 10px; margin-right: 10px;
+      background: #FFE8F0 url("img/ugb_mall_entry_icon.webp") center / cover no-repeat;
+      flex-shrink: 0;
+    }
+    .mall .name { flex: 1; font-size: 15px; font-weight: 500; }
+    .mall .arrow { color: #C8C8C8; font-size: 18px; }
+    .detail { background: #fff; border-radius: 12px; padding: 16px 12px 28px; min-height: 220px; }
+    .detail h3 { font-size: 16px; margin-bottom: 16px; }
+    .empty { text-align: center; color: #999; font-size: 13px; padding-top: 24px; }
+    .cactus { width: 140px; height: 140px; margin: 0 auto 12px; object-fit: contain; display: block; }
+    .ledger { list-style: none; }
+    .ledger li {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 2px; border-bottom: 1px solid #F0F2F5;
+    }
+    .ledger li:last-child { border-bottom: none; }
+    .ledger .left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .ledger .title { font-size: 14px; color: #20242A; font-weight: 500; }
+    .ledger .time { font-size: 11px; color: #999; }
+    .ledger .amt { font-size: 15px; font-weight: 700; color: #3CB371; white-space: nowrap; }
+    .ledger .amt.neg { color: #E07050; }
+    .mask {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      align-items: center; justify-content: center; z-index: 20;
+    }
+    .mask.show { display: flex; }
+    .sheet {
+      width: 92%; max-width: 420px; background: #fff; border-radius: 20px; padding: 18px 16px 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.18); margin-bottom: 40px;
+    }
+    .sheet h4 { text-align: center; font-size: 16px; margin-bottom: 6px; }
+    .sheet .sub { text-align: center; color: #999; font-size: 12px; margin-bottom: 16px; }
+    .sheet .row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .sheet input {
+      flex: 1; height: 44px; border: 1px solid #E6E6E6; border-radius: 12px;
+      padding: 0 12px; font-size: 15px; outline: none;
+    }
+    .sheet .quick { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .sheet .quick button {
+      border: none; background: #F3F5F8; color: #333; border-radius: 999px;
+      padding: 8px 14px; font-size: 12px;
+    }
+    .sheet .actions { display: flex; flex-direction: column; gap: 10px; }
+    .sheet .actions button {
+      width: 100%; height: 56px; border: none; border-radius: 28px; font-size: 16px; font-weight: 600;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .sheet .cancel { background: #F3F5F8; color: #666; order: 2; }
+    .sheet .ok { background: linear-gradient(90deg, #7EC8F8, #A8B4F0); color: #fff; order: 1; }
+    .toast {
+      display: none; position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%);
+      background: rgba(0,0,0,.78); color: #fff; padding: 10px 16px; border-radius: 20px;
+      font-size: 13px; z-index: 30;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="row-top">
+      <div>
+        <div class="label">当前U币(个)</div>
+        <div class="value" id="silverValue">0</div>
+      </div>
+      <div class="exchange" id="exchangeBtn">充值U币</div>
+    </div>
+    <div class="divider"></div>
+    <div class="stats">
+      <div><div class="n" id="todaySilver">0</div><div class="t">今日U币(个)</div></div>
+      <div><div class="n" id="totalSilver">0</div><div class="t">累计获得U币(个)</div></div>
+    </div>
+  </div>
+  <div class="tips">
+    <p>* 收到礼物可充值为U币，10U币=1U币，<a href="#" id="tipExchange">点击充值U币</a></p>
+    <p>* 单次可充值10–80000U币，数量须为10的整数倍；不足10U币将保留余额</p>
+  </div>
+  <div class="mall" id="mallEntry">
+    <div class="icon"></div>
+    <div class="name">周边商家</div>
+    <div class="arrow">›</div>
+  </div>
+  <div class="detail">
+    <h3>U币明细</h3>
+    <ul class="ledger" id="ledgerList"></ul>
+    <div class="empty" id="ledgerEmpty" style="display:none">
+      <img class="cactus" src="empty_cactus.webp" alt="" />
+      暂无U币明细～
+    </div>
+  </div>
+
+  <div class="mask" id="mask">
+    <div class="sheet">
+      <h4>充值U币</h4>
+      <div class="sub">10 U币 = 1 U币 · 当前U币 <span id="diamondHint">0</span></div>
+      <div class="row">
+        <input id="silverInput" type="number" min="10" step="10" max="80000" placeholder="输入充值U币数量" />
+      </div>
+      <div class="quick">
+        <button type="button" data-v="10">10</button>
+        <button type="button" data-v="50">50</button>
+        <button type="button" data-v="100">100</button>
+        <button type="button" data-v="all">全部</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="cancel" id="cancelBtn">取消</button>
+        <button type="button" class="ok" id="confirmBtn">确认充值</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var silver = 0;
+    var diamond = 0;
+
+    function toast(msg) {
+      var el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(function () { el.classList.remove("show"); }, 1800);
+    }
+
+    function render() {
+      document.getElementById("silverValue").textContent = String(silver);
+      document.getElementById("todaySilver").textContent = "—";
+      document.getElementById("totalSilver").textContent = "—";
+      document.getElementById("diamondHint").textContent = String(diamond);
+      renderLedger();
+    }
+
+    function renderLedger() {
+      var list = document.getElementById("ledgerList");
+      var empty = document.getElementById("ledgerEmpty");
+      list.replaceChildren();
+      var rows = [];
+      try {
+        if (!window.UGB || !UGB.uLedgerJson) throw new Error();
+        var result = JSON.parse(UGB.uLedgerJson());
+        if (result.error || !Array.isArray(result.items)) throw new Error();
+        rows = result.items;
+        empty.textContent = "暂无已记录的U币明细；历史余额不会补造流水";
+      } catch (e) { empty.textContent = "U币明细暂时无法加载，请稍后重试"; }
+      empty.style.display = rows.length ? "none" : "block";
+      rows.forEach(function (r) {
+        var li = document.createElement("li");
+        var left = document.createElement("div"); left.className = "left";
+        var title = document.createElement("div"); title.className = "title"; title.textContent = r.title;
+        var time = document.createElement("div"); time.className = "time"; time.textContent = String(r.createdAt || "").replace("T", " ");
+        var amt = document.createElement("div"); amt.className = "amt" + (r.delta < 0 ? " neg" : ""); amt.textContent = (r.delta > 0 ? "+" : "") + r.delta;
+        left.append(title, time); li.append(left, amt); list.append(li);
+      });
+    }
+
+    function openSheet() {
+      document.getElementById("silverInput").value = silver > 0 ? String(Math.floor(Math.min(silver, 100) / 10) * 10) : "";
+      document.getElementById("mask").classList.add("show");
+    }
+
+    function closeSheet() {
+      document.getElementById("mask").classList.remove("show");
+    }
+
+    function loadWallet() {
+      try {
+        if (!window.UGB || !UGB.walletMeJson) { toast("钱包桥接不可用"); render(); return; }
+        var d = JSON.parse(UGB.walletMeJson() || "{}");
+        if (d.error) { toast(String(d.error)); render(); return; }
+        silver = Number(d.balanceU || 0);
+        diamond = Number(d.balanceDiamond || 0);
+        render();
+      } catch (e) { toast("钱包加载失败"); render(); }
+    }
+
+    var exchanging = false;
+    function doExchange() {
+      if (exchanging) return;
+      var v = Number(document.getElementById("silverInput").value || 0);
+      if (!Number.isInteger(v) || v < 10 || v > 80000 || v % 10 !== 0) { toast("请输入10–80000之间、10的整数倍U币"); return; }
+      if (v > silver) { toast("U币不足"); return; }
+      exchanging = true;
+      document.getElementById("confirmBtn").disabled = true;
+      try {
+        if (window.UGB && UGB.unusedExchange) {
+          var raw = UGB.unusedExchange(v);
+          var d = JSON.parse(raw || "{}");
+          exchanging = false;
+          document.getElementById("confirmBtn").disabled = false;
+          if (d.error) { toast(String(d.error)); alert(String(d.error)); return; }
+          if (typeof d.balanceU !== "number" || typeof d.balanceDiamond !== "number" || typeof d.gainedDiamond !== "number") { toast("充值结果需刷新确认"); loadWallet(); return; }
+          silver = d.balanceU;
+          diamond = d.balanceDiamond;
+          render();
+          closeSheet();
+          toast("充值成功，获得 " + d.gainedDiamond + " U币");
+          return;
+        }
+      } catch (e) {
+        exchanging = false;
+        document.getElementById("confirmBtn").disabled = false;
+        toast("充值失败:" + e);
+        alert("充值失败:" + e);
+        return;
+      }
+      exchanging = false;
+      document.getElementById("confirmBtn").disabled = false;
+      toast("充值桥接不可用");
+    }
+
+    document.getElementById("exchangeBtn").onclick = openSheet;
+    document.getElementById("exchangeBtn").ontouchend = function (e) { e.preventDefault(); openSheet(); };
+    document.getElementById("tipExchange").onclick = function (e) { e.preventDefault(); openSheet(); };
+    document.getElementById("tipExchange").ontouchend = function (e) { e.preventDefault(); openSheet(); };
+    var mallOpening = false;
+    function goMall(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (mallOpening) return;
+      mallOpening = true;
+      setTimeout(function () { mallOpening = false; }, 800);
+      try {
+        if (window.UGB && UGB.openMall) { UGB.openMall(); return; }
+      } catch (err) {}
+      location.href = "ugb://mall";
+    }
+    // 只绑 click：真机 touchend+click 会连开两个商城 Activity，返回需按两次。
+    document.getElementById("mallEntry").onclick = goMall;
+    document.getElementById("cancelBtn").onclick = closeSheet;
+    document.getElementById("mask").onclick = function (e) {
+      if (e.target === document.getElementById("mask")) closeSheet();
+    };
+    document.getElementById("confirmBtn").addEventListener("click", function (e) {
+      e.preventDefault();
+      doExchange();
+    });
+    document.querySelectorAll(".quick button").forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.getAttribute("data-v");
+        document.getElementById("silverInput").value = k === "all" ? String(Math.floor(Math.min(silver, 80000) / 10) * 10) : k;
+      };
+    });
+
+    loadWallet();
+  </script>
+</body>
+</html>

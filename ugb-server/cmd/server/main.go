@@ -1,0 +1,370 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/yougeban/ugb-server/internal/admin"
+	"github.com/yougeban/ugb-server/internal/auth"
+	"github.com/yougeban/ugb-server/internal/cards"
+	"github.com/yougeban/ugb-server/internal/chat"
+	"github.com/yougeban/ugb-server/internal/config"
+	"github.com/yougeban/ugb-server/internal/cs"
+	"github.com/yougeban/ugb-server/internal/drawguess"
+	"github.com/yougeban/ugb-server/internal/fate"
+	"github.com/yougeban/ugb-server/internal/fight"
+	"github.com/yougeban/ugb-server/internal/geo"
+	"github.com/yougeban/ugb-server/internal/gift"
+	"github.com/yougeban/ugb-server/internal/gomoku"
+	"github.com/yougeban/ugb-server/internal/home"
+	"github.com/yougeban/ugb-server/internal/im"
+	"github.com/yougeban/ugb-server/internal/littlego"
+	"github.com/yougeban/ugb-server/internal/mall"
+	"github.com/yougeban/ugb-server/internal/mine"
+	"github.com/yougeban/ugb-server/internal/mines"
+	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/party"
+	"github.com/yougeban/ugb-server/internal/pay"
+	"github.com/yougeban/ugb-server/internal/relation"
+	"github.com/yougeban/ugb-server/internal/risk"
+	"github.com/yougeban/ugb-server/internal/schema_guard"
+	"github.com/yougeban/ugb-server/internal/securityops"
+	"github.com/yougeban/ugb-server/internal/server"
+	"github.com/yougeban/ugb-server/internal/social"
+	"github.com/yougeban/ugb-server/internal/sticker"
+	mysqlstore "github.com/yougeban/ugb-server/internal/store/mysql"
+	redisstore "github.com/yougeban/ugb-server/internal/store/redis"
+	"github.com/yougeban/ugb-server/internal/trend"
+	"github.com/yougeban/ugb-server/internal/upload"
+	"github.com/yougeban/ugb-server/internal/user"
+	"github.com/yougeban/ugb-server/internal/vip"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("load configuration", "error", err)
+		os.Exit(1)
+	}
+	if cfg.Env == "production" || cfg.Env == "staging" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel()}))
+	mysql, err := mysqlstore.New(cfg)
+	if err != nil {
+		logger.Error("create mysql store", "error", err)
+		os.Exit(1)
+	}
+	defer mysql.Close()
+
+	redis, err := redisstore.New(cfg)
+	if err != nil {
+		logger.Error("create redis store", "error", err)
+		os.Exit(1)
+	}
+	defer redis.Close()
+	authService, err := auth.New(mysql.GORM(), redis.Client(), auth.Config{
+		Environment: cfg.Env, AccessSecret: cfg.JWTAccessSecret, RefreshSecret: cfg.JWTRefreshSecret,
+		HMACSecret: cfg.AuthHMACSecret, AccessTTL: time.Duration(cfg.JWTAccessTTLSeconds) * time.Second,
+		RefreshTTL:           time.Duration(cfg.JWTRefreshTTLSeconds) * time.Second,
+		UserAgreementVersion: cfg.UserAgreementVersion, PrivacyPolicyVersion: cfg.PrivacyPolicyVersion,
+		SmsDevFixedCode:   cfg.SmsDevFixedCode,
+		SecuritySessionV2: cfg.SecuritySessionV2,
+	}, nil)
+	if err != nil {
+		logger.Error("create auth service", "error", err)
+		os.Exit(1)
+	}
+	userService := user.New(mysql.GORM(), geo.Config{
+		Provider: cfg.MapProvider,
+		MapKey:   cfg.TencentMapKey,
+		Timeout:  time.Duration(cfg.TencentMapTimeoutMs) * time.Millisecond,
+	})
+	partyService := party.New(mysql.GORM())
+	imService, err := im.New(im.Config{
+		Environment: cfg.Env, SDKAppID: cfg.TencentIMSDKAppID, SecretKey: cfg.TencentIMSecretKey,
+		UserSigTTL:     time.Duration(cfg.TencentIMUserSigTTL) * time.Second,
+		DataGeneration: cfg.DataGeneration, AdminUser: cfg.TencentIMAdminUser,
+		EnvelopeSecret: cfg.TencentIMEnvelopeSecret, CallbackToken: cfg.TencentIMCallbackToken,
+		StrictCallback: cfg.SecurityStrictIMCallback,
+	})
+	if err != nil {
+		logger.Error("create Tencent IM service", "error", err)
+		os.Exit(1)
+	}
+	chatService := chat.NewService(chat.New(mysql.GORM()))
+	noticePublisher := notice.NewPublisher(mysql.GORM())
+	noticeService := notice.NewService(notice.New(mysql.GORM()))
+	noticeService.SetPublisher(noticePublisher)
+	userService.SetNotices(noticePublisher)
+	vipService := vip.NewService(vip.New(mysql.GORM()))
+	vipService.SetNotices(noticePublisher)
+
+	if cfg.SchemaGuardEnabled {
+		guardCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err = schema_guard.Run(guardCtx, mysql.SQLDB(), redis, schema_guard.Options{
+			CheckIndexes: cfg.SchemaGuardCheckIndexes,
+		})
+		cancel()
+		if err != nil {
+			logger.Error("schema guard rejected startup", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("schema guard passed")
+	} else {
+		logger.Warn("schema guard disabled; local-only skeleton mode")
+	}
+
+	if cfg.SchemaGuardEnabled {
+		assetCtx, assetCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		err = securityops.Prepare(assetCtx, mysql.GORM(), cfg.SecurityAssetsV3)
+		assetCancel()
+		if err != nil {
+			logger.Error("asset protocol preparation failed")
+			os.Exit(1)
+		}
+	}
+
+	httpServer := &http.Server{
+		Addr: cfg.HTTPAddr,
+		Handler: server.NewWithOptions(logger, mysql, redis, server.Options{
+			RedisClient: redis.Client(),
+			RedisPrefix: redis.KeyPrefix(),
+		},
+			func(router *gin.Engine) {
+				risk.Register(router, authService.RequireAuth(), redis.Client(), redis.KeyPrefix(), cfg.RASPMode, logger)
+			},
+			func(router *gin.Engine) { auth.Register(router, authService) },
+			func(router *gin.Engine) { user.Register(router, userService, authService.RequireAuth()) },
+			func(router *gin.Engine) { party.Register(router, partyService, authService.RequireAuth()) },
+			func(router *gin.Engine) {
+				giftService := gift.NewService(gift.New(mysql.GORM()), partyService)
+				giftService.SetNotices(noticePublisher, mysql.GORM())
+				giftService.SetIM(imService)
+				giftService.SetChat(chatService)
+				gift.Register(router, giftService, partyService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				notice.Register(router, noticeService, authService.RequireAuth())
+			},
+			func(router *gin.Engine) {
+				cs.Register(router, cs.NewService(cs.New(mysql.GORM())), authService.OptionalAuth())
+			},
+			func(router *gin.Engine) {
+				home.Register(router, home.NewService(home.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				mineService := mine.NewService(mine.New(mysql.GORM()))
+				mineService.SetNotices(noticePublisher)
+				mine.Register(router, mineService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				mallService := mall.NewService(mall.New(mysql.GORM()))
+				mallService.SetNotices(noticePublisher)
+				mallService.SetAdminToken(os.Getenv("UGB_MALL_ADMIN_TOKEN"))
+				mall.Register(router, mallService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				vip.Register(router, vipService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				trendService := trend.NewService(trend.New(mysql.GORM()))
+				trendService.SetNotices(noticePublisher)
+				trend.Register(router, trendService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				relationService := relation.NewService(relation.New(mysql.GORM()), imService)
+				relationService.SetNotices(noticePublisher)
+				relation.Register(router, relationService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				social.Register(router, social.NewService(social.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				fateService := fate.NewService(
+					fate.NewStore(mysql.GORM()),
+					chatService,
+					redis.Client(),
+					redis.KeyPrefix(),
+				)
+				fateService.SetNotices(noticePublisher)
+				fate.Register(router, fateService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				upload.Register(router, mysql.GORM(), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				chat.Register(router, chatService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				im.RegisterCallback(router, imService, chatService)
+				im.RegisterOutbound(router, imService, chatService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				sticker.Register(router, sticker.NewService(sticker.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				gomoku.Register(router, gomoku.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				littlego.Register(router, littlego.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				mines.Register(router, mines.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				cards.Register(router, cards.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				fight.Register(router, fight.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				drawguess.Register(router, drawguess.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+			},
+			func(router *gin.Engine) {
+				im.Register(router, imService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				}, im.NewAccountValidator(mysql.GORM()))
+			},
+			func(router *gin.Engine) {
+				paySvc, payErr := pay.New(mysql.GORM(), pay.Config{
+					Enabled:        cfg.WechatPayEnabled,
+					AppID:          cfg.WechatPayAppID,
+					MchID:          cfg.WechatPayMchID,
+					APIKey:         cfg.WechatPayAPIKey,
+					MchSerialNo:    cfg.WechatPayMchSerialNo,
+					PubKeyID:       cfg.WechatPayPubKeyID,
+					PrivateKeyPath: cfg.WechatPayPrivateKeyPath,
+					PublicKeyPath:  cfg.WechatPayPublicKeyPath,
+					NotifyURL:      cfg.WechatPayNotifyURL,
+				})
+				if payErr != nil {
+					logger.Error("create wechat pay service", "error", payErr)
+					os.Exit(1)
+				}
+				paySvc.SetNotices(noticePublisher)
+				paySvc.SetVIP(vipService)
+				if regErr := pay.Register(router, paySvc, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				}); regErr != nil {
+					logger.Error("register wechat pay routes", "error", regErr)
+					os.Exit(1)
+				}
+			},
+			func(router *gin.Engine) {
+				adminSvc := admin.NewService(mysql.GORM())
+				secret := cfg.AdminJWTAccessSecret
+				if secret == "" {
+					secret = cfg.JWTAccessSecret
+				}
+				rdb := redis.Client()
+				admin.Register(router, adminSvc, admin.RegisterOptions{
+					JWTSecret:                secret,
+					Enabled:                  cfg.AdminAuthEnabled,
+					Env:                      cfg.Env,
+					MFAEncryptionKey:         cfg.AdminMFAEncryptionKey,
+					TencentSecretID:          cfg.TencentSecretID,
+					TencentSecretKey:         cfg.TencentSecretKey,
+					ImageAuditCallbackSecret: cfg.ImageAuditCallbackSecret,
+					WechatPayEnabled:         cfg.WechatPayEnabled,
+					PingRedis: func(ctx context.Context) error {
+						return rdb.Ping(ctx).Err()
+					},
+				})
+			},
+		).Router(),
+		// Aligned with OpenResty proxy_read_timeout (30s) + upstream keepalive.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+
+	go func() {
+		logger.Info("http server starting", "addr", cfg.HTTPAddr, "env", cfg.Env, "redisPrefix", redis.KeyPrefix())
+		if serveErr := httpServer.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			logger.Error("http server stopped unexpectedly", "error", serveErr)
+			os.Exit(1)
+		}
+	}()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				cleanupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				err := authService.CleanupRetryReceipts(cleanupCtx)
+				cancel()
+				if err != nil && ctx.Err() == nil {
+					logger.Warn("refresh receipt cleanup unavailable")
+				}
+			}
+		}
+	}()
+	<-ctx.Done()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		logger.Error("graceful shutdown failed", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("http server stopped")
+}

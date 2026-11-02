@@ -1,0 +1,130 @@
+package admin
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+)
+
+func (h handler) listUserSessions(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效用户 ID")
+		return
+	}
+	var rows []authSession
+	err = h.svc.db.WithContext(c.Request.Context()).Where("user_id = ?", id).
+		Order("id DESC").Limit(parseLimit(c, 50, 200)).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, s := range rows {
+		item := gin.H{
+			"id": strconv.FormatInt(s.ID, 10), "userId": strconv.FormatInt(s.UserID, 10),
+			"expiresAt": s.ExpiresAt.UTC().Format(time.RFC3339),
+			"createdAt": s.CreatedAt.UTC().Format(time.RFC3339),
+			"revoked":   s.RevokedAt != nil,
+		}
+		if s.Device != nil {
+			item["device"] = *s.Device
+		}
+		if s.RevokedAt != nil {
+			item["revokedAt"] = s.RevokedAt.UTC().Format(time.RFC3339)
+		}
+		items = append(items, item)
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func (h handler) revokeAllUserSessions(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&authSession{}).
+		Where("user_id = ? AND revoked_at IS NULL", id).
+		Updates(map[string]any{"revoked_at": now, "updated_at": now})
+	if res.Error != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_SESSION_REVOKE_ALL", fmt.Sprintf("user:%d", id), fmt.Sprintf("count=%d", res.RowsAffected), clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "revokedCount": res.RowsAffected})
+}
+
+func (h handler) revokeUserSession(c *gin.Context) {
+	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	sid, _ := strconv.ParseInt(c.Param("sid"), 10, 64)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&authSession{}).
+		Where("id = ? AND user_id = ? AND revoked_at IS NULL", sid, uid).
+		Updates(map[string]any{"revoked_at": now, "updated_at": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "会话不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_SESSION_REVOKE", fmt.Sprintf("user:%d:session:%d", uid, sid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) getUserPassword(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var row ugb.UserPassword
+	err := h.svc.db.WithContext(c.Request.Context()).Where("user_id = ?", id).Take(&row).Error
+	has := err == nil && row.PasswordHash != ""
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"hasPassword": has})
+}
+
+func (h handler) resetUserPassword(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		NewPassword string `json:"newPassword"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(strings.TrimSpace(body.NewPassword)) < 6 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "密码至少 6 位")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(body.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	now := time.Now().UTC()
+	row := ugb.UserPassword{UserID: id, PasswordHash: string(hash), UpdatedAt: now}
+	err = h.svc.db.WithContext(c.Request.Context()).Save(&row).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "重置失败")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_PASSWORD_RESET", fmt.Sprintf("user:%d", id), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) clearUserPassword(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	res := h.svc.db.WithContext(c.Request.Context()).Delete(&ugb.UserPassword{}, id)
+	if res.Error != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_PASSWORD_CLEAR", fmt.Sprintf("user:%d", id), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}

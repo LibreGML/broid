@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>个人信息收集</title>
+  <style>
+    :root {
+      --md-surface: #FFFBFE; --md-surface-container: #F3EDF7; --md-on-surface: #1C1B1F;
+      --md-on-variant: #49454F; --md-outline: #79747E; --md-outline-var: #CAC4D0;
+      --md-primary: #3558C8; --md-secondary-container: #E2E2EC; --md-primary-container: #DCE1FF;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Roboto", "Google Sans", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; background: var(--md-surface); color: var(--md-on-surface); line-height: 1.7; padding: 8px 20px calc(36px + var(--safe-bottom)); -webkit-font-smoothing: antialiased; }
+    .hero { padding: 18px 0 8px; border-bottom: 1px solid var(--md-outline-var); margin-bottom: 8px; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--md-primary); font-weight: 600; margin-bottom: 10px; }
+    h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; padding: 6px 12px; border-radius: 8px; background: var(--md-secondary-container); color: var(--md-on-variant); font-size: 12px; font-weight: 500; }
+    .lead { margin: 18px 0 8px; font-size: 15px; color: var(--md-on-variant); }
+    .card {
+      margin-top: 14px; padding: 16px; border-radius: 16px; background: var(--md-surface-container);
+    }
+    .card h3 { font-size: 15px; font-weight: 650; margin-bottom: 8px; }
+    .row { display: flex; gap: 10px; margin-top: 8px; font-size: 13px; }
+    .label {
+      flex: 0 0 72px; color: var(--md-primary); font-weight: 600;
+    }
+    .value { flex: 1; color: var(--md-on-variant); }
+    .foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--md-outline-var); font-size: 12px; color: var(--md-outline); text-align: center; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">游个伴 · 法律文件</p>
+    <h1>个人信息收集清单</h1>
+    <div class="chips">
+      <span class="chip">更新日期 2026-08-31</span>
+      <span class="chip">版本 draft.1</span>
+    </div>
+  </header>
+  <p class="lead">为便于你了解个人信息处理情况，我们按业务场景梳理如下收集清单。详细规则以《个人信息保护政策》为准。</p>
+
+  <article class="card">
+    <h3>账号注册 / 登录</h3>
+    <div class="row"><span class="label">收集字段</span><span class="value">手机号、短信验证码</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">创建与验证账号、保障登录安全</span></div>
+    <div class="row"><span class="label">使用场景</span><span class="value">注册、登录、找回账号</span></div>
+  </article>
+  <article class="card">
+    <h3>个人资料</h3>
+    <div class="row"><span class="label">收集字段</span><span class="value">昵称、头像、性别、生日、个性签名等你主动填写的内容</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">展示个人主页、社交匹配与互动</span></div>
+    <div class="row"><span class="label">使用场景</span><span class="value">资料编辑、主页展示、交友推荐</span></div>
+  </article>
+  <article class="card">
+    <h3>内容与互动</h3>
+    <div class="row"><span class="label">收集字段</span><span class="value">动态、评论、私信、语聊房发言与互动记录</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">提供社交功能、内容分发与安全审核</span></div>
+    <div class="row"><span class="label">使用场景</span><span class="value">广场、消息、语聊房</span></div>
+  </article>
+  <article class="card">
+    <h3>交易与虚拟资产</h3>
+    <div class="row"><span class="label">收集字段</span><span class="value">充值订单、钻石余额变动、礼物赠送记录</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">完成支付结算、对账与客服处理</span></div>
+    <div class="row"><span class="label">使用场景</span><span class="value">充值、打赏、商城消费</span></div>
+  </article>
+  <article class="card">
+    <h3>设备与日志</h3>
+    <div class="row"><span class="label">收集字段</span><span class="value">设备型号、系统版本、网络类型、崩溃与操作日志</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">保障服务稳定、排查故障、风控安全</span></div>
+    <div class="row"><span class="label">使用场景</span><span class="value">全站基础服务</span></div>
+  </article>
+
+  <footer class="foot">游个伴 · 让每一次相遇，都有回响<br/>你可在设置中管理部分权限与账号信息</footer>
+</body>
+</html>

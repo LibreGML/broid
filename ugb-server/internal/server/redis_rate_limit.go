@@ -1,0 +1,96 @@
+package server
+
+import (
+	"context"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+// RedisIPRateLimit is a multi-instance-safe fixed-window counter.
+// Falls back is not handled here — callers keep process-local limiter when Redis is nil.
+type RedisIPRateLimit struct {
+	client  redis.UniversalClient
+	prefix  string
+	window  time.Duration
+	maximum int
+	metrics *Metrics
+}
+
+func NewRedisIPRateLimit(client redis.UniversalClient, prefix string, maximum int, window time.Duration, metrics *Metrics) *RedisIPRateLimit {
+	if maximum < 1 {
+		maximum = 60
+	}
+	if window < time.Second {
+		window = time.Minute
+	}
+	if !strings.HasSuffix(prefix, ":") {
+		prefix += ":"
+	}
+	return &RedisIPRateLimit{
+		client:  client,
+		prefix:  prefix + "iplimit:",
+		window:  window,
+		maximum: maximum,
+		metrics: metrics,
+	}
+}
+
+func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		path := c.Request.URL.Path
+		if pathPrefix != "" && !strings.HasPrefix(path, pathPrefix) {
+			c.Next()
+			return
+		}
+		ip := c.ClientIP()
+		if ip == "" {
+			ip = "unknown"
+		}
+		allowed, retryAfter, err := l.allow(c.Request.Context(), ip+"|"+pathPrefix)
+		if err != nil {
+			if l.metrics != nil {
+				l.metrics.IncRedisError()
+			}
+			// Fail open on Redis errors so a cache blip does not take auth offline.
+			c.Next()
+			return
+		}
+		if !allowed {
+			c.Header("Retry-After", strconv.Itoa(retryAfter))
+			response.Error(c, http.StatusTooManyRequests, "RATE_LIMITED", "请求过于频繁，请稍后再试")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func (l *RedisIPRateLimit) allow(ctx context.Context, key string) (bool, int, error) {
+	full := l.prefix + key
+	pipe := l.client.TxPipeline()
+	incr := pipe.Incr(ctx, full)
+	pipe.Expire(ctx, full, l.window)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return false, 0, err
+	}
+	n, err := incr.Result()
+	if err != nil {
+		return false, 0, err
+	}
+	if n > int64(l.maximum) {
+		ttl, ttlErr := l.client.TTL(ctx, full).Result()
+		retry := int(math.Max(1, math.Ceil(ttl.Seconds())))
+		if ttlErr != nil || ttl <= 0 {
+			retry = int(math.Max(1, math.Ceil(l.window.Seconds())))
+		}
+		return false, retry, nil
+	}
+	return true, 0, nil
+}

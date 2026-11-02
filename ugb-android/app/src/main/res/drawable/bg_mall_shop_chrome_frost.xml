@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WebView 页勿用 BlurCapture 实时采样（会闪）；用静态雾面近似亚克力 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="#B8FFF5FA"
+        android:startColor="#D6FFFFFF"
+        android:type="linear" />
+</shape>

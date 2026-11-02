@@ -1,0 +1,316 @@
+package fate
+
+import (
+	"context"
+	"sort"
+	"strconv"
+	"strings"
+
+	"gorm.io/gorm"
+)
+
+const (
+	planetDisplayCap = 20
+	planetAgeMin     = 18
+	planetAgeMax     = 65
+)
+
+// PlanetPeer is one avatar on the 缘分星球 preview wheel.
+type PlanetPeer struct {
+	ID        string  `json:"id"`
+	Nickname  string  `json:"nickname"`
+	AvatarURL *string `json:"avatarUrl"`
+	Age       *int    `json:"age"`
+	City      *string `json:"city"`
+	Gender    *string `json:"gender"`
+}
+
+// PlanetPreview is GET /api/ugb/fate/planet-preview.
+type PlanetPreview struct {
+	Items   []PlanetPeer `json:"items"`
+	Total   int          `json:"total"`
+	Limit   int          `json:"limit"`
+	SelfAge *int         `json:"selfAge,omitempty"`
+}
+
+type planetRow struct {
+	ID            int64   `gorm:"column:id"`
+	Nickname      string  `gorm:"column:nickname"`
+	City          *string `gorm:"column:city"`
+	Gender        *string `gorm:"column:gender"`
+	BirthYear     *int    `gorm:"column:birthYear"`
+	PlatformPath  *string `gorm:"column:platformPath"`
+	UploadPath    *string `gorm:"column:uploadPath"`
+}
+
+// PlanetPreview returns up to 20 peers: prefer ages near the viewer, expanding the age band until full.
+// Platform pool ≤20 → return all; pool ≥20 → return exactly 20 closest (after band expand).
+func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string) (PlanetPreview, error) {
+	gs, ok := s.store.(gormStore)
+	if !ok {
+		return PlanetPreview{Items: []PlanetPeer{}, Limit: planetDisplayCap}, nil
+	}
+	year := s.now().Year()
+	selfAge, err := gs.viewerAge(ctx, userID, year)
+	if err != nil {
+		return PlanetPreview{}, err
+	}
+	g := normalizeFateGender(gender)
+	total, err := gs.countPlanetPool(ctx, userID, g)
+	if err != nil {
+		return PlanetPreview{}, err
+	}
+	if total == 0 {
+		return PlanetPreview{Items: []PlanetPeer{}, Total: 0, Limit: planetDisplayCap, SelfAge: selfAge}, nil
+	}
+
+	limit := planetDisplayCap
+	if total <= planetDisplayCap {
+		limit = int(total)
+	}
+
+	var rows []planetRow
+	if selfAge == nil {
+		rows, err = gs.listPlanetPeers(ctx, userID, g, year, nil, 0, 0, true, limit)
+	} else {
+		rows, err = gs.listPlanetPeersExpanding(ctx, userID, g, year, *selfAge, limit)
+	}
+	if err != nil {
+		return PlanetPreview{}, err
+	}
+
+	items := make([]PlanetPeer, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, mapPlanetPeer(row, year))
+	}
+	return PlanetPreview{Items: items, Total: int(total), Limit: planetDisplayCap, SelfAge: selfAge}, nil
+}
+
+func mapPlanetPeer(row planetRow, year int) PlanetPeer {
+	var age *int
+	if row.BirthYear != nil && *row.BirthYear > 1900 && *row.BirthYear <= year {
+		v := year - *row.BirthYear
+		age = &v
+	}
+	resolved := ""
+	if path := strings.TrimSpace(derefStr(row.UploadPath)); path != "" {
+		resolved = resolveAvatar(path)
+	} else {
+		resolved = resolveAvatar(derefStr(row.PlatformPath))
+	}
+	var avatar *string
+	if resolved != "" {
+		avatar = &resolved
+	}
+	return PlanetPeer{
+		ID: strconv.FormatInt(row.ID, 10), Nickname: row.Nickname,
+		AvatarURL: avatar, Age: age, City: row.City, Gender: row.Gender,
+	}
+}
+
+func (s gormStore) viewerAge(ctx context.Context, userID int64, year int) (*int, error) {
+	var row struct {
+		BirthYear *int `gorm:"column:birthYear"`
+	}
+	err := s.db.WithContext(ctx).Table("User").Select("birthYear").Where("id = ?", userID).Take(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	if row.BirthYear == nil || *row.BirthYear <= 1900 || *row.BirthYear > year {
+		return nil, nil
+	}
+	age := year - *row.BirthYear
+	return &age, nil
+}
+
+func (s gormStore) countPlanetPool(ctx context.Context, userID int64, gender string) (int64, error) {
+	q := s.db.WithContext(ctx).Table("User AS u").Where("u.status = ? AND u.id <> ?", "ACTIVE", userID)
+	q = applyFateGender(q, gender)
+	var n int64
+	err := q.Count(&n).Error
+	return n, err
+}
+
+func applyFateGender(db *gorm.DB, gender string) *gorm.DB {
+	if gender == "" {
+		return db
+	}
+	return db.Where("(u.gender = ? OR u.gender = ?)", gender, fateGenderLegacy(gender))
+}
+
+// listPlanetPeersExpanding widens |Δage| until enough peers, then keeps the closest `limit`.
+func (s gormStore) listPlanetPeersExpanding(ctx context.Context, userID int64, gender string, year, selfAge, limit int) ([]planetRow, error) {
+	for gap := 0; gap <= planetAgeMax-planetAgeMin; gap++ {
+		minAge := selfAge - gap
+		maxAge := selfAge + gap
+		if minAge < planetAgeMin {
+			minAge = planetAgeMin
+		}
+		if maxAge > planetAgeMax {
+			maxAge = planetAgeMax
+		}
+		includeNull := minAge <= planetAgeMin && maxAge >= planetAgeMax
+		n, err := s.countPlanetPeersBand(ctx, userID, gender, year, minAge, maxAge, includeNull)
+		if err != nil {
+			return nil, err
+		}
+		if int(n) >= limit || includeNull {
+			return s.listPlanetPeers(ctx, userID, gender, year, &selfAge, minAge, maxAge, includeNull, limit)
+		}
+	}
+	return s.listPlanetPeers(ctx, userID, gender, year, &selfAge, planetAgeMin, planetAgeMax, true, limit)
+}
+
+func (s gormStore) countPlanetPeersBand(ctx context.Context, userID int64, gender string, year, minAge, maxAge int, includeNull bool) (int64, error) {
+	q := s.planetBase(ctx, userID, gender)
+	q = applyAgeBand(q, year, minAge, maxAge, includeNull)
+	var n int64
+	err := q.Count(&n).Error
+	return n, err
+}
+
+func (s gormStore) listPlanetPeers(ctx context.Context, userID int64, gender string, year int, selfAge *int, minAge, maxAge int, includeNull bool, limit int) ([]planetRow, error) {
+	if limit < 1 {
+		limit = planetDisplayCap
+	}
+	q := s.planetBase(ctx, userID, gender).
+		Select(`u.id, COALESCE(u.nickname,'') AS nickname, u.city, u.gender, u.birthYear,
+			avatar.path AS platformPath, media.path AS uploadPath`).
+		Joins("LEFT JOIN PlatformAvatar AS avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL")
+	if minAge > 0 || maxAge > 0 {
+		q = applyAgeBand(q, year, minAge, maxAge, includeNull)
+	}
+	if selfAge != nil {
+		// Null birthYear ranks last; otherwise prefer smaller |age − self|.
+		q = q.Order(gorm.Expr(
+			"CASE WHEN u.birthYear IS NULL OR u.birthYear <= 1900 OR u.birthYear > ? THEN 1 ELSE 0 END ASC, ABS((? - u.birthYear) - ?) ASC, u.lastActiveAt DESC, u.id DESC",
+			year, year, *selfAge,
+		))
+	} else {
+		q = q.Order("u.lastActiveAt DESC, u.id DESC")
+	}
+	var rows []planetRow
+	err := q.Limit(limit).Scan(&rows).Error
+	return rows, err
+}
+
+func (s gormStore) planetBase(ctx context.Context, userID int64, gender string) *gorm.DB {
+	q := s.db.WithContext(ctx).Table("User AS u").Where("u.status = ? AND u.id <> ?", "ACTIVE", userID)
+	return applyFateGender(q, gender)
+}
+
+func applyAgeBand(db *gorm.DB, year, minAge, maxAge int, includeNull bool) *gorm.DB {
+	if minAge < planetAgeMin {
+		minAge = planetAgeMin
+	}
+	if maxAge > planetAgeMax {
+		maxAge = planetAgeMax
+	}
+	if minAge > maxAge {
+		minAge, maxAge = maxAge, minAge
+	}
+	maxBirth := year - minAge
+	minBirth := year - maxAge
+	inBand := "(u.birthYear IS NOT NULL AND u.birthYear > 1900 AND u.birthYear <= ? AND u.birthYear <= ? AND u.birthYear >= ?)"
+	if includeNull {
+		return db.Where(
+			"("+inBand+" OR u.birthYear IS NULL OR u.birthYear <= 1900 OR u.birthYear > ?)",
+			year, maxBirth, minBirth, year,
+		)
+	}
+	return db.Where(inBand, year, maxBirth, minBirth)
+}
+
+func nextAgeBand(selfAge, gap int) (minAge, maxAge int, full bool) {
+	minAge = selfAge - gap
+	maxAge = selfAge + gap
+	if minAge < planetAgeMin {
+		minAge = planetAgeMin
+	}
+	if maxAge > planetAgeMax {
+		maxAge = planetAgeMax
+	}
+	full = minAge <= planetAgeMin && maxAge >= planetAgeMax
+	return minAge, maxAge, full
+}
+
+// agePeer is a lightweight stand-in for unit-testing band expand + cap (no DB / no 虚增生产账号).
+type agePeer struct {
+	ID  int64
+	Age *int
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func peerInBand(age *int, minAge, maxAge int, includeNull bool) bool {
+	if age == nil {
+		return includeNull
+	}
+	return *age >= minAge && *age <= maxAge
+}
+
+func sortPeersByProximity(selfAge *int, peers []agePeer) []agePeer {
+	out := append([]agePeer(nil), peers...)
+	sort.SliceStable(out, func(i, j int) bool {
+		ai, aj := out[i].Age, out[j].Age
+		if selfAge == nil {
+			return out[i].ID < out[j].ID
+		}
+		if ai == nil && aj == nil {
+			return out[i].ID < out[j].ID
+		}
+		if ai == nil {
+			return false
+		}
+		if aj == nil {
+			return true
+		}
+		di, dj := absInt(*ai-*selfAge), absInt(*aj-*selfAge)
+		if di != dj {
+			return di < dj
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+// selectPlanetByAgeExpand mirrors SQL 逐级扩龄 + 凑满 cap：池 ≤cap 全显；否则扩到够人后取年龄最近的 cap 个。
+func selectPlanetByAgeExpand(selfAge *int, peers []agePeer, cap int) []agePeer {
+	if cap < 1 {
+		cap = planetDisplayCap
+	}
+	if len(peers) <= cap {
+		return sortPeersByProximity(selfAge, peers)
+	}
+	if selfAge == nil {
+		return sortPeersByProximity(nil, peers)[:cap]
+	}
+	for gap := 0; gap <= planetAgeMax-planetAgeMin; gap++ {
+		minAge, maxAge, full := nextAgeBand(*selfAge, gap)
+		band := make([]agePeer, 0, len(peers))
+		for _, p := range peers {
+			if peerInBand(p.Age, minAge, maxAge, full) {
+				band = append(band, p)
+			}
+		}
+		if len(band) >= cap || full {
+			sorted := sortPeersByProximity(selfAge, band)
+			if len(sorted) > cap {
+				return sorted[:cap]
+			}
+			return sorted
+		}
+	}
+	sorted := sortPeersByProximity(selfAge, peers)
+	if len(sorted) > cap {
+		return sorted[:cap]
+	}
+	return sorted
+}

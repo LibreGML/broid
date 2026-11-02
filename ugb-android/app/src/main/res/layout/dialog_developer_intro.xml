@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/devIntroRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- 仅轻遮罩，无整页网格/光球背景 -->
+    <View
+        android:id="@+id/devScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#590C1729"
+        android:contentDescription="@string/dev_intro_dismiss" />
+
+    <FrameLayout
+        android:id="@+id/devCenterStage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingStart="28dp"
+        android:paddingTop="40dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="40dp">
+
+        <FrameLayout
+            android:id="@+id/devCardShell"
+            android:layout_width="match_parent"
+            android:layout_height="456dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_dev_intro_card"
+            android:clipToOutline="true"
+            android:elevation="22dp"
+            android:foreground="@drawable/bg_dev_intro_card_stroke">
+
+            <!-- 右上角蓝色圆光晕：淡但可见 -->
+            <View
+                android:id="@+id/devCornerGlow"
+                android:layout_width="210dp"
+                android:layout_height="210dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="-58dp"
+                android:layout_marginEnd="-64dp"
+                android:alpha="1"
+                android:background="@drawable/bg_dev_intro_corner_glow"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="18dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="17dp">
+
+            <!-- 顶栏：DEVELOPER + 时间 | 关闭 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/devPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_dev_intro_pill"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp">
+
+                    <View
+                        android:id="@+id/devPillDot"
+                        android:layout_width="5dp"
+                        android:layout_height="5dp"
+                        android:background="@drawable/bg_dev_intro_live_dot" />
+
+                    <TextView
+                        android:id="@+id/devEyebrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.15"
+                        android:text="@string/dev_intro_eyebrow"
+                        android:textAllCaps="true"
+                        android:textColor="#FF1553C9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/devTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.03"
+                    android:textColor="#FF5D6D86"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    tools:text="13:45:02" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:id="@+id/devClose"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_dev_intro_close"
+                    android:contentDescription="@string/dev_intro_dismiss"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_dev_intro_close"
+                    android:tint="#FF8496B0" />
+            </LinearLayout>
+
+            <!-- 身份行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_marginEnd="12dp">
+
+                    <ge.mo.lin.feature.main.DevAvatarRingView
+                        android:id="@+id/devAvatarRing"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <FrameLayout
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:layout_gravity="center">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_dev_intro_avatar" />
+
+                        <ImageView
+                            android:id="@+id/devAvatar"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/dev_intro_name"
+                            android:scaleType="centerCrop" />
+
+                        <TextView
+                            android:id="@+id/devAvatarGlyph"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:text="@string/dev_intro_avatar_glyph"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/devName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/dev_intro_name"
+                        android:textColor="#FF0C1729"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        tools:text="葛墨林" />
+
+                    <TextView
+                        android:id="@+id/devRole"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.06"
+                        android:maxLines="1"
+                        android:text="@string/dev_intro_role"
+                        android:textColor="#FF1F62E0"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/devOp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_dev_intro_op"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.06"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/dev_intro_op"
+                    android:textColor="#FF255FC9"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- PROFILE -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/devProfileLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.22"
+                    android:text="@string/dev_intro_profile_label"
+                    android:textColor="#FF8B9CB5"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="#292F7BFF" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/devBio"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="9dp"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:lineSpacingMultiplier="1.75"
+                android:textColor="#FF48586F"
+                android:textSize="13sp"
+                tools:text="这款 App 大部分由我开发…" />
+
+            <!-- STACK -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/devStackLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.22"
+                    android:text="@string/dev_intro_stack_label"
+                    android:textColor="#FF8B9CB5"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="#292F7BFF" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/devSkillRow"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_marginTop="9dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_dev_intro_chip"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="@string/dev_intro_skill_linux"
+                    android:textColor="#FF2559B2"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_dev_intro_chip"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="@string/dev_intro_skill_android"
+                    android:textColor="#FF2559B2"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_dev_intro_chip"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="@string/dev_intro_skill_web"
+                    android:textColor="#FF2559B2"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- CTA -->
+            <LinearLayout
+                android:id="@+id/devCta"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_dev_intro_cta"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/devCtaText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.04"
+                    android:text="@string/dev_intro_blog_cta"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/devCtaArrow"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginStart="7dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_dev_intro_cta_arrow" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/devBlogUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="9dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:text="@string/dev_intro_blog_url"
+                android:textColor="#FF8B9CB5"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

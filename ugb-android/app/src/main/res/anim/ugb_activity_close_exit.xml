@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shareInterpolator="false">
+    <translate
+        android:duration="280"
+        android:fromXDelta="0"
+        android:interpolator="@interpolator/ugb_emphasized_accelerate"
+        android:toXDelta="18%p" />
+    <alpha
+        android:duration="220"
+        android:fromAlpha="1"
+        android:interpolator="@interpolator/ugb_standard"
+        android:toAlpha="0" />
+</set>

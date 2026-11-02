@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/visitorRowRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_visitor_item"
+    android:clipChildren="false"
+    android:elevation="0dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="14dp">
+
+    <FrameLayout
+        android:id="@+id/avatarRing"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_visitor_avatar_ring">
+
+        <ImageView
+            android:id="@+id/avatar"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            tools:src="@drawable/bg_visitor_avatar_placeholder" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nameText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FF3D3647"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            tools:text="星河旅人" />
+
+        <TextView
+            android:id="@+id/actionText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FF6B7582"
+            android:textSize="12sp"
+            tools:text="认真浏览了你的主页" />
+
+        <TextView
+            android:id="@+id/visitMeta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_visitor_meta_chip"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:textColor="#FF9AA3AE"
+            android:textSize="11sp"
+            tools:text="今天 · 共 3 次" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/chatButton"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_visitor_chat_btn"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minWidth="74dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/visitors_chat_cta"
+        android:textColor="#FF66518D"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>

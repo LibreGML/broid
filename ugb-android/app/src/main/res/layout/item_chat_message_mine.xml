@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="top" android:orientation="horizontal"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingHorizontal="12dp" android:paddingTop="8dp" android:paddingBottom="4dp">
+    <ImageView android:id="@+id/selectCheck" android:layout_width="22dp" android:layout_height="22dp"
+        android:layout_gravity="center_vertical" android:layout_marginEnd="8dp"
+        android:contentDescription="@null" android:src="@drawable/ic_chat_select_off" android:visibility="gone" />
+    <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:clipChildren="false" android:clipToPadding="false">
+        <ImageView android:id="@+id/avatar" android:layout_width="36dp" android:layout_height="36dp"
+            android:layout_gravity="top|end" android:contentDescription="@null" android:scaleType="centerCrop" />
+        <!-- 内容列 match_parent：多选勾占宽时卡片随列宽收缩 -->
+        <LinearLayout android:id="@+id/messageContentColumn"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="top|end" android:layout_marginStart="8dp" android:layout_marginEnd="44dp"
+            android:gravity="end" android:orientation="vertical"
+            android:clipChildren="false" android:clipToPadding="false">
+                <FrameLayout
+                    android:id="@+id/messageMediaFrame"
+                    android:layout_width="180dp"
+                    android:layout_height="180dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/messageImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="#FF1A1A1A"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop" />
+
+                    <ProgressBar
+                        android:id="@+id/videoThumbLoading"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/chat_video_thumb_loading"
+                        android:indeterminate="true"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/videoPlayBadge"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_chat_video_play"
+                        android:contentDescription="@string/chat_video_play"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_chat_video_play"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <include layout="@layout/item_chat_gomoku_invite" />
+
+                <include layout="@layout/item_chat_flash_invite" />
+
+                <include layout="@layout/item_chat_gift_card" />
+
+                <ge.mo.lin.common.ui.OutgoingMessageLayout
+                    android:id="@+id/outgoingBubble"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:id="@+id/messageColumn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <include layout="@layout/include_chat_quote_in_bubble" />
+
+                    <ge.mo.lin.feature.mine.ChatMessageTextView
+                        android:id="@+id/messageText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@android:color/transparent"
+                        android:lineSpacingExtra="3dp"
+                        android:maxWidth="280dp"
+                        android:paddingStart="0dp"
+                        android:paddingTop="0dp"
+                        android:paddingEnd="0dp"
+                        android:paddingBottom="0dp"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        tools:text="你好呀" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/voiceBubble"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:background="@android:color/transparent"
+                    android:gravity="center_vertical"
+                    android:minWidth="64dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:visibility="gone">
+
+                    <ge.mo.lin.common.ui.VoiceWaveView
+                        android:id="@+id/voiceWave"
+                        android:layout_width="22dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null" />
+
+                    <TextView
+                        android:id="@+id/voiceDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:includeFontPadding="false"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="13sp"
+                        tools:text="3″" />
+                </LinearLayout>
+
+                </ge.mo.lin.common.ui.OutgoingMessageLayout>
+
+                <com.google.android.flexbox.FlexboxLayout
+                    android:id="@+id/reactionStrip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="2dp"
+                    android:visibility="gone"
+                    app:alignItems="center"
+                    app:flexWrap="wrap"
+                    app:justifyContent="flex_end" />
+
+                <TextView
+                    android:id="@+id/readStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="8dp"
+                    android:includeFontPadding="true"
+                    android:minHeight="16dp"
+                    android:gravity="end|center_vertical"
+                    android:paddingVertical="1dp"
+                    android:textColor="#FFB0B8C0"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 夜间仍强制浅色日历面板；别名指向日间五套浅色主题 -->
+    <style name="ThemeOverlay.Ugb.MaterialCalendar" parent="@style/ThemeOverlay.Ugb.CalendarPurple" />
+</resources>

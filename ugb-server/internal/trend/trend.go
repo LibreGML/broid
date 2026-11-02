@@ -1,0 +1,1019 @@
+// Package trend owns the plaza feed (动态流): posts, likes and comments.
+// All data lives in Go-owned ugb_trend* tables; author nicknames/avatars are
+// read-only JOINs on User + PlatformAvatar，上传头像 ugb_user_avatar 覆盖预设。
+package trend
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/yougeban/ugb-server/internal/geo"
+	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/sensitive"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
+)
+
+var (
+	errTrendText      = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "动态内容不能为空且不超过 2000 字"}
+	errTrendSensitive = &serviceError{status: http.StatusBadRequest, errorCode: "SENSITIVE_WORD", message: sensitive.TipBlocked}
+	errTrendAbsent    = &serviceError{status: http.StatusNotFound, errorCode: "TREND_NOT_FOUND", message: "动态不存在或已删除"}
+	errForbidden      = &serviceError{status: http.StatusForbidden, errorCode: "TREND_FORBIDDEN", message: "只能操作自己的动态"}
+	errComment        = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "评论内容不能为空且不超过 200 字"}
+
+	trendPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
+	trendManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
+)
+
+type serviceError struct {
+	status    int
+	errorCode string
+	message   string
+}
+
+func (e *serviceError) Error() string { return e.message }
+
+// Store is the persistence seam; Transact hands out the same interface bound
+// to a transaction.
+type Store interface {
+	Feed(ctx context.Context, beforeID int64, limit int) ([]FeedRow, error)
+	feed(ctx context.Context, beforeID int64, limit int, filter feedFilter) ([]FeedRow, error)
+	Topics(ctx context.Context, limit int) ([]TopicRow, error)
+	TopicInfo(ctx context.Context, topic string) (int64, string, error)
+	TrendByID(ctx context.Context, id int64) (*ugb.Trend, error)
+	Insert(ctx context.Context, trend *ugb.Trend) error
+	// AuthorProfileCity returns Nest User.city for GPS-miss publish fallback (read-only).
+	AuthorProfileCity(ctx context.Context, userID int64) (string, error)
+	// PurgeOwn hard-deletes the owner's trend and cascades likes/comments/notices/media refs.
+	PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSON string) error
+	Liked(ctx context.Context, trendID, userID int64) (bool, error)
+	LikedBatch(ctx context.Context, trendIDs []int64, userID int64) (map[int64]bool, error)
+	Like(ctx context.Context, trendID, userID int64) (bool, error)
+	Unlike(ctx context.Context, trendID, userID int64) (bool, error)
+	CountLikes(ctx context.Context, trendID int64) (int, error)
+	// ReconcileLikesCount recomputes denormalized likes_count from ugb_trend_like (低频对账).
+	ReconcileLikesCount(ctx context.Context, trendID int64) error
+	Likers(ctx context.Context, trendID int64, limit int) ([]LikerRow, error)
+	Comments(ctx context.Context, trendID int64, limit int) ([]CommentRow, error)
+	CommentByID(ctx context.Context, id int64) (*ugb.TrendComment, error)
+	InsertComment(ctx context.Context, comment *ugb.TrendComment) error
+	BumpCounters(ctx context.Context, trendID int64, likes, comments int) error
+	DeleteComment(ctx context.Context, actor, trendID, commentID int64) error
+	Transact(ctx context.Context, fn func(Store) error) error
+}
+
+type gormStore struct{ db *gorm.DB }
+
+// New builds the trend store.
+func New(db *gorm.DB) Store { return gormStore{db: db} }
+
+func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return fn(gormStore{db: tx})
+	})
+}
+
+// FeedRow is one JOIN projection for the feed with the author summary.
+type FeedRow struct {
+	ugb.Trend
+	Nickname         string  `gorm:"column:nickname"`
+	AvatarPath       *string `gorm:"column:avatarPath"`
+	AvatarUploadPath *string `gorm:"column:avatarUploadPath"`
+}
+
+// CommentRow is one JOIN projection for comments with the author nickname.
+type CommentRow struct {
+	ugb.TrendComment
+	Nickname         string  `gorm:"column:nickname"`
+	AvatarPath       *string `gorm:"column:avatarPath"`
+	AvatarUploadPath *string `gorm:"column:avatarUploadPath"`
+	ReplyToNickname  *string `gorm:"column:replyToNickname"`
+}
+
+// LikerRow is one JOIN projection for trend likers.
+type LikerRow struct {
+	UserID           int64   `gorm:"column:user_id"`
+	Nickname         string  `gorm:"column:nickname"`
+	AvatarPath       *string `gorm:"column:avatar_path"`
+	AvatarUploadPath *string `gorm:"column:avatar_upload_path"`
+	Bio              *string `gorm:"column:bio"`
+}
+
+func (s gormStore) Feed(ctx context.Context, beforeID int64, limit int) ([]FeedRow, error) {
+	return s.feed(ctx, beforeID, limit, feedFilter{})
+}
+
+func (s gormStore) feed(ctx context.Context, beforeID int64, limit int, filter feedFilter) ([]FeedRow, error) {
+	var rows []FeedRow
+	query := s.db.WithContext(ctx).
+		Table("ugb_trend t").
+		Select("t.*, u.nickname AS nickname, avatar.path AS avatarPath, media.path AS avatarUploadPath").
+		Joins("JOIN `User` u ON u.id = t.user_id").
+		Joins("LEFT JOIN PlatformAvatar avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL").
+		Where("t.status = ?", "NORMAL")
+	if beforeID > 0 {
+		query = query.Where("t.id < ?", beforeID)
+	}
+	if filter.AuthorID > 0 {
+		query = query.Where("t.user_id = ?", filter.AuthorID)
+	}
+	if filter.Topic != "" {
+		// 话题以 #话题# 双井号形式写入 content。
+		query = query.Where("content LIKE ?", "%#"+filter.Topic+"#%")
+	}
+	if filter.City != "" && filter.AuthorID == 0 {
+		base := geo.NormalizeCity(filter.City)
+		// filter.City is already SanitizeTrendCity'd in Service.Feed.
+		// Keep in sync with geo.FeedCityMatch (normalized base / legacy「市」).
+		query = query.Where(
+			"(t.city = ? OR t.city = ? OR TRIM(TRAILING '市' FROM t.city) = ?)",
+			base, base+"市", base,
+		)
+	}
+	if filter.Hot {
+		query = query.Order("t.likes_count DESC")
+	}
+	err := query.Order("t.id DESC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+// TopicInfo returns (trend count, ops description) for one topic.
+func (s gormStore) TopicInfo(ctx context.Context, topic string) (int64, string, error) {
+	var count int64
+	if err := s.db.WithContext(ctx).
+		Table("ugb_trend").
+		Where("status = ? AND content LIKE ?", "NORMAL", "%#"+topic+"#%").
+		Count(&count).Error; err != nil {
+		return 0, "", err
+	}
+	var row ugb.Topic
+	err := s.db.WithContext(ctx).Where("name = ? AND status = ?", topic, "ACTIVE").Take(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		return count, "", nil
+	}
+	if err != nil {
+		return 0, "", err
+	}
+	return count, deref(row.Description), nil
+}
+
+// TopicRow is a raw trend row used for topic aggregation.
+type TopicRow struct {
+	TrendID   int64     `gorm:"column:trendId"`
+	Content   string    `gorm:"column:content"`
+	CreatedAt time.Time `gorm:"column:createdAt"`
+}
+
+func (s gormStore) Topics(ctx context.Context, limit int) ([]TopicRow, error) {
+	var rows []TopicRow
+	err := s.db.WithContext(ctx).
+		Table("ugb_trend").
+		Select("id AS trendId, content, created_at AS createdAt").
+		Where("status = ?", "NORMAL").
+		Order("id DESC").Limit(500).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	// Go 层用正则从 content 聚合 #话题#（SQL 字符串解析不可移植）。
+	return rows, nil
+}
+
+func (s gormStore) TrendByID(ctx context.Context, id int64) (*ugb.Trend, error) {
+	var trend ugb.Trend
+	err := s.db.WithContext(ctx).Where("id = ? AND status = ?", id, "NORMAL").Take(&trend).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &trend, nil
+}
+
+func (s gormStore) Insert(ctx context.Context, trend *ugb.Trend) error {
+	return s.db.WithContext(ctx).Create(trend).Error
+}
+
+func (s gormStore) AuthorProfileCity(ctx context.Context, userID int64) (string, error) {
+	var row struct {
+		City *string `gorm:"column:city"`
+	}
+	err := s.db.WithContext(ctx).Table("`User`").Select("city").Where("id = ?", userID).Take(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return "", nil
+		}
+		return "", err
+	}
+	if row.City == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(*row.City), nil
+}
+
+func (s gormStore) PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSON string) error {
+	db := s.db.WithContext(ctx)
+	if err := db.Exec(`DELETE FROM ugb_trend_like WHERE trend_id = ?`, trendID).Error; err != nil {
+		return err
+	}
+	if err := db.Exec(`DELETE FROM ugb_trend_comment WHERE trend_id = ?`, trendID).Error; err != nil {
+		return err
+	}
+	refID := strconv.FormatInt(trendID, 10)
+	if err := db.Exec(
+		`DELETE FROM ugb_user_notice WHERE (ref_type = 'trend' AND ref_id = ?)
+			OR (event_type IN (?, ?, ?) AND ref_id = ?)`,
+		refID, ugb.EventTrendLike, ugb.EventTrendComment, ugb.EventTrendReply, refID,
+	).Error; err != nil {
+		return err
+	}
+	disableTrendMedia(db, userID, mediaJSON)
+	res := db.Exec(`DELETE FROM ugb_trend WHERE id = ? AND user_id = ?`, trendID, userID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errTrendAbsent
+	}
+	return nil
+}
+
+// disableTrendMedia marks owned ugb_media rows referenced by media_json as DISABLED (best-effort).
+func disableTrendMedia(db *gorm.DB, ownerID int64, mediaJSON string) {
+	mediaJSON = strings.TrimSpace(mediaJSON)
+	if mediaJSON == "" {
+		return
+	}
+	var refs []string
+	if json.Unmarshal([]byte(mediaJSON), &refs) != nil || len(refs) == 0 {
+		return
+	}
+	paths := make([]string, 0, len(refs))
+	for _, raw := range refs {
+		rel, ok := upload.ReferencePath(raw)
+		if ok {
+			paths = append(paths, rel)
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+	_ = db.Model(&ugb.Media{}).
+		Where("owner_user_id = ? AND status = ? AND kind IN ? AND path IN ?", ownerID, "NORMAL", []string{upload.KindTrend, upload.KindTrendVoice}, paths).
+		Update("status", "DISABLED").Error
+}
+
+func (s gormStore) Liked(ctx context.Context, trendID, userID int64) (bool, error) {
+	if userID <= 0 || trendID <= 0 {
+		return false, nil
+	}
+	var count int64
+	err := s.db.WithContext(ctx).Model(&ugb.TrendLike{}).
+		Where("trend_id = ? AND user_id = ?", trendID, userID).Limit(1).Count(&count).Error
+	return count > 0, err
+}
+
+func (s gormStore) LikedBatch(ctx context.Context, trendIDs []int64, userID int64) (map[int64]bool, error) {
+	out := make(map[int64]bool, len(trendIDs))
+	if userID <= 0 || len(trendIDs) == 0 {
+		return out, nil
+	}
+	var likedIDs []int64
+	err := s.db.WithContext(ctx).Model(&ugb.TrendLike{}).
+		Where("trend_id IN ? AND user_id = ?", trendIDs, userID).
+		Pluck("trend_id", &likedIDs).Error
+	if err != nil {
+		return out, err
+	}
+	for _, id := range likedIDs {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// Like inserts the like row and bumps likes_count by 1;
+// returns false when the like already existed (idempotent).
+func (s gormStore) Like(ctx context.Context, trendID, userID int64) (bool, error) {
+	res := s.db.WithContext(ctx).
+		Exec("INSERT IGNORE INTO ugb_trend_like (trend_id, user_id, created_at) VALUES (?, ?, NOW(3))", trendID, userID)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return false, nil
+	}
+	if err := s.BumpCounters(ctx, trendID, 1, 0); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s gormStore) Unlike(ctx context.Context, trendID, userID int64) (bool, error) {
+	res := s.db.WithContext(ctx).
+		Exec("DELETE FROM ugb_trend_like WHERE trend_id = ? AND user_id = ?", trendID, userID)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return false, nil
+	}
+	if err := s.db.WithContext(ctx).Exec(`
+UPDATE ugb_trend SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = ?`, trendID).Error; err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s gormStore) CountLikes(ctx context.Context, trendID int64) (int, error) {
+	var count int64
+	err := s.db.WithContext(ctx).Model(&ugb.TrendLike{}).
+		Where("trend_id = ?", trendID).Count(&count).Error
+	return int(count), err
+}
+
+func (s gormStore) ReconcileLikesCount(ctx context.Context, trendID int64) error {
+	return s.db.WithContext(ctx).Exec(`
+UPDATE ugb_trend t
+SET t.likes_count = (SELECT COUNT(*) FROM ugb_trend_like l WHERE l.trend_id = t.id)
+WHERE t.id = ?`, trendID).Error
+}
+
+func (s gormStore) Likers(ctx context.Context, trendID int64, limit int) ([]LikerRow, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	var rows []LikerRow
+	err := s.db.WithContext(ctx).
+		Table("ugb_trend_like l").
+		Select("l.user_id AS user_id, u.nickname AS nickname, avatar.path AS avatar_path, media.path AS avatar_upload_path, u.bio AS bio").
+		Joins("JOIN `User` u ON u.id = l.user_id").
+		Joins("LEFT JOIN PlatformAvatar avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL").
+		Where("l.trend_id = ?", trendID).
+		Order("l.created_at DESC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+func (s gormStore) Comments(ctx context.Context, trendID int64, limit int) ([]CommentRow, error) {
+	var rows []CommentRow
+	err := s.db.WithContext(ctx).
+		Table("ugb_trend_comment c").
+		Select("c.*, u.nickname AS nickname, avatar.path AS avatarPath, media.path AS avatarUploadPath, ru.nickname AS replyToNickname").
+		Joins("JOIN `User` u ON u.id = c.user_id").
+		Joins("LEFT JOIN PlatformAvatar avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL").
+		Joins("LEFT JOIN `User` ru ON ru.id = c.reply_to_user_id").
+		Where("c.trend_id = ? AND (c.status = ? OR (c.status = ? AND c.parent_id IS NULL AND EXISTS (SELECT 1 FROM ugb_trend_comment child WHERE child.parent_id=c.id AND child.status='NORMAL')))", trendID, "NORMAL", "DELETED").
+		Order("c.id ASC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+func (s gormStore) CommentByID(ctx context.Context, id int64) (*ugb.TrendComment, error) {
+	var row ugb.TrendComment
+	err := s.db.WithContext(ctx).Where("id = ? AND status = ?", id, "NORMAL").Take(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+func (s gormStore) InsertComment(ctx context.Context, comment *ugb.TrendComment) error {
+	return s.db.WithContext(ctx).Create(comment).Error
+}
+
+func (s gormStore) BumpCounters(ctx context.Context, trendID int64, likes, comments int) error {
+	if likes == 0 && comments == 0 {
+		return nil
+	}
+	return s.db.WithContext(ctx).Model(&ugb.Trend{}).Where("id = ?", trendID).
+		Updates(map[string]any{
+			"likes_count":    gorm.Expr("likes_count + ?", likes),
+			"comments_count": gorm.Expr("comments_count + ?", comments),
+		}).Error
+}
+
+// ---------- wire types ----------
+
+// TrendItem is one feed/profile post. IDs stay decimal strings.
+type TrendItem struct {
+	ID            string    `json:"id"`
+	UserID        string    `json:"userId"`
+	Nickname      string    `json:"nickname"`
+	AvatarURL     string    `json:"avatarUrl"`
+	Content       string    `json:"content"`
+	MediaJSON     string    `json:"mediaJson"`
+	City          string    `json:"city"`
+	LikesCount    int       `json:"likesCount"`
+	CommentsCount int       `json:"commentsCount"`
+	Liked         bool      `json:"liked"`
+	CreatedAt     time.Time `json:"createdAt"`
+}
+
+// CommentItem is one comment on a trend.
+type CommentItem struct {
+	ID              string        `json:"id"`
+	UserID          string        `json:"userId"`
+	AvatarURL       string        `json:"avatarUrl"`
+	Nickname        string        `json:"nickname"`
+	Content         string        `json:"content"`
+	ParentID        string        `json:"parentId,omitempty"`
+	ReplyToUserID   string        `json:"replyToUserId,omitempty"`
+	ReplyToNickname string        `json:"replyToNickname,omitempty"`
+	CreatedAt       time.Time     `json:"createdAt"`
+	Media           *CommentMedia `json:"media,omitempty"`
+	Text            *string       `json:"text,omitempty"`
+	Deleted         bool          `json:"deleted,omitempty"`
+}
+
+// LikerItem is one user who liked a trend.
+type LikerItem struct {
+	UserID    string `json:"userId"`
+	Nickname  string `json:"nickname"`
+	AvatarURL string `json:"avatarUrl"`
+	Bio       string `json:"bio"`
+}
+
+// Service carries the trend business logic.
+type Service struct {
+	store   Store
+	notices *notice.Publisher
+}
+
+// NewService wires the trend service.
+func NewService(store Store) *Service { return &Service{store: store} }
+
+// SetNotices attaches personal inbox fan-out (optional).
+func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
+
+func toItems(rows []FeedRow, viewerID int64, store Store) []TrendItem {
+	likedMap := map[int64]bool{}
+	if viewerID > 0 && len(rows) > 0 {
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		if batch, err := store.LikedBatch(context.Background(), ids, viewerID); err == nil {
+			likedMap = batch
+		}
+	}
+	items := make([]TrendItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, TrendItem{
+			ID:            strconv.FormatInt(row.ID, 10),
+			UserID:        strconv.FormatInt(row.UserID, 10),
+			Nickname:      row.Nickname,
+			AvatarURL:     resolveAuthorAvatarURL(row.AvatarPath, row.AvatarUploadPath),
+			Content:       row.Content,
+			MediaJSON:     deref(row.MediaJSON),
+			City:          deref(row.City),
+			LikesCount:    row.LikesCount,
+			CommentsCount: row.CommentsCount,
+			Liked:         likedMap[row.ID],
+			CreatedAt:     row.CreatedAt,
+		})
+	}
+	return items
+}
+
+// resolveAuthorAvatarURL mirrors /me 与语聊房：上传头像覆盖平台预设。
+func resolveAuthorAvatarURL(platformPath, uploadPath *string) string {
+	if uploadPath != nil {
+		if p := strings.TrimSpace(*uploadPath); p != "" {
+			return upload.PublicURL(p)
+		}
+	}
+	return avatarURL(platformPath)
+}
+
+func avatarURL(path *string) string {
+	if path == nil || *path == "" {
+		return ""
+	}
+	raw := *path
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		if containsWemogu(raw) {
+			return ""
+		}
+		return raw
+	}
+	if trendPresetFilename.MatchString(raw) {
+		value := "/api/users/media/platform-avatars/" + raw
+		base := strings.TrimRight(strings.TrimSpace(os.Getenv("PROFILE_MEDIA_PUBLIC_BASE_URL")), "/")
+		if base != "" {
+			return base + value
+		}
+		return value
+	}
+	if trendManagedFilename.MatchString(raw) {
+		base := strings.TrimRight(strings.TrimSpace(os.Getenv("PROFILE_MEDIA_PUBLIC_BASE_URL")), "/")
+		if base != "" {
+			return base + "/" + raw
+		}
+	}
+	return ""
+}
+
+func containsWemogu(s string) bool {
+	return len(s) >= 7 && (s[:7] == "http://" || s[:8] == "https://") &&
+		(len(s) > 11 && (s[8:11] == "wem" || containsSub(s, "wemogu")))
+}
+
+func containsSub(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// Feed lists the public plaza feed, newest first, cursor = beforeID.
+// authorID>0 时只返回该用户发布的动态（个人主页 / 我的动态 Tab）。
+// city 非空且无 authorID 时按同城过滤（接受「杭州」「杭州市」等变体）。
+func (s *Service) Feed(ctx context.Context, viewerID, beforeID, limit, authorID int64, city string) ([]TrendItem, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	filter := feedFilter{AuthorID: authorID}
+	if authorID == 0 {
+		raw := strings.TrimSpace(city)
+		if raw != "" {
+			base := geo.SanitizeTrendCity(raw)
+			if base == "" {
+				// Junk filter must not widen to the global feed.
+				return []TrendItem{}, nil
+			}
+			filter.City = base
+		}
+	}
+	rows, err := s.store.feed(ctx, beforeID, int(limit), filter)
+	if err != nil {
+		return nil, err
+	}
+	return toItems(rows, viewerID, s.store), nil
+}
+
+// topicPattern matches "#话题#" 双井号话题标签。
+var topicPattern = regexp.MustCompile(`#\s*([^#\s]{1,24})\s*#`)
+
+// TopicAgg is one aggregated topic with its usage count.
+type TopicAgg struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// Topics aggregates topics from recent trends, hottest first.
+func (s *Service) Topics(ctx context.Context, limit int) ([]TopicAgg, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	rows, err := s.store.Topics(ctx, 500)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	order := make([]string, 0, 8)
+	for _, row := range rows {
+		for _, m := range topicPattern.FindAllStringSubmatch(row.Content, -1) {
+			name := m[1]
+			if _, seen := counts[name]; !seen {
+				order = append(order, name)
+			}
+			counts[name]++
+		}
+	}
+	items := make([]TopicAgg, 0, len(order))
+	for _, name := range order {
+		items = append(items, TopicAgg{Name: name, Count: counts[name]})
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].Count > items[j].Count })
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
+}
+
+// feedFilter narrows the feed query: optional author / topic / city / hot ordering.
+type feedFilter struct {
+	AuthorID int64
+	Topic    string
+	City     string
+	Hot      bool
+}
+
+// TopicFeed lists trends under one topic; hot orders by likes, else newest.
+func (s *Service) TopicFeed(ctx context.Context, viewerID int64, topic string, beforeID, limit int64, hot bool) ([]TrendItem, error) {
+	if topic == "" || len([]rune(topic)) > 24 {
+		return nil, errTrendAbsent
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	rows, err := s.store.feed(ctx, beforeID, int(limit), feedFilter{Topic: topic, Hot: hot})
+	if err != nil {
+		return nil, err
+	}
+	return toItems(rows, viewerID, s.store), nil
+}
+
+// TopicInfo is the topic banner payload for the topic detail page.
+type TopicInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	TrendCount  int64  `json:"trendCount"`
+}
+
+// TopicInfo returns the topic's ops description plus its aggregated trend count.
+func (s *Service) TopicInfo(ctx context.Context, topic string) (TopicInfo, error) {
+	if topic == "" || len([]rune(topic)) > 24 {
+		return TopicInfo{}, errTrendAbsent
+	}
+	count, description, err := s.store.TopicInfo(ctx, topic)
+	if err != nil {
+		return TopicInfo{}, err
+	}
+	return TopicInfo{Name: topic, Description: description, TrendCount: count}, nil
+}
+
+// Publish creates one trend post.
+func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON, city string) (TrendItem, error) {
+	if len([]rune(content)) == 0 || len([]rune(content)) > 2000 {
+		return TrendItem{}, errTrendText
+	}
+	if sensitive.ContainsDefault(content) {
+		return TrendItem{}, errTrendSensitive
+	}
+	if mediaJSON != "" {
+		var references []string
+		if json.Unmarshal([]byte(mediaJSON), &references) != nil || len(references) > 9 {
+			return TrendItem{}, errTrendText
+		}
+		if gs, ok := s.store.(gormStore); ok {
+			videos, audios := 0, 0
+			for _, raw := range references {
+				media, err := upload.Reference(ctx, gs.db, userID, raw, []string{upload.KindTrend, upload.KindTrendVoice}, false)
+				if err != nil {
+					return TrendItem{}, errTrendText
+				}
+				switch {
+				case media.Mime == "video/mp4":
+					videos++
+				case strings.HasPrefix(media.Mime, "audio/"):
+					audios++
+				case strings.HasPrefix(media.Mime, "image/"):
+					// ok
+				default:
+					return TrendItem{}, errTrendText
+				}
+			}
+			// 1 video (+ optional JPEG poster), or images + at most 1 trend_voice; never mix video with audio.
+			if videos > 1 || audios > 1 || (videos > 0 && audios > 0) || (videos == 1 && len(references) > 2) {
+				return TrendItem{}, errTrendText
+			}
+		}
+	}
+	trend := &ugb.Trend{
+		UserID:    userID,
+		Content:   content,
+		Status:    "NORMAL",
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	if mediaJSON != "" {
+		trend.MediaJSON = &mediaJSON
+	}
+	normalizedCity := geo.SanitizeTrendCity(city)
+	if normalizedCity == "" {
+		if profileCity, err := s.store.AuthorProfileCity(ctx, userID); err == nil {
+			normalizedCity = geo.SanitizeTrendCity(profileCity)
+		}
+	}
+	if normalizedCity != "" {
+		trend.City = &normalizedCity
+	}
+	if err := s.store.Insert(ctx, trend); err != nil {
+		return TrendItem{}, err
+	}
+	return TrendItem{
+		ID:        strconv.FormatInt(trend.ID, 10),
+		UserID:    strconv.FormatInt(userID, 10),
+		Content:   content,
+		MediaJSON: mediaJSON,
+		City:      normalizedCity,
+		CreatedAt: trend.CreatedAt,
+	}, nil
+}
+
+// Detail returns one trend with comments.
+func (s *Service) Detail(ctx context.Context, viewerID, trendID int64) (TrendItem, []CommentItem, error) {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return TrendItem{}, nil, err
+	}
+	if trend == nil {
+		return TrendItem{}, nil, errTrendAbsent
+	}
+	rows, err := s.store.feed(ctx, trend.ID+1, 1, feedFilter{})
+	if err != nil {
+		return TrendItem{}, nil, err
+	}
+	var item TrendItem
+	if len(rows) == 1 && rows[0].ID == trend.ID {
+		item = toItems(rows, viewerID, s.store)[0]
+	} else {
+		liked, _ := s.store.Liked(ctx, trend.ID, viewerID)
+		item = TrendItem{
+			ID: strconv.FormatInt(trend.ID, 10), UserID: strconv.FormatInt(trend.UserID, 10),
+			Content: trend.Content, MediaJSON: deref(trend.MediaJSON), City: deref(trend.City),
+			LikesCount: trend.LikesCount, CommentsCount: trend.CommentsCount, Liked: liked,
+			CreatedAt: trend.CreatedAt,
+		}
+	}
+	commentRows, err := s.store.Comments(ctx, trendID, 50)
+	if err != nil {
+		return item, nil, err
+	}
+	comments := make([]CommentItem, 0, len(commentRows))
+	for _, row := range commentRows {
+		comments = append(comments, toCommentItem(row))
+	}
+	return item, comments, nil
+}
+
+// Delete thoroughly removes the caller's own trend (likes/comments/notices/media + hard row delete).
+func (s *Service) Delete(ctx context.Context, userID, trendID int64) error {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return err
+	}
+	if trend == nil {
+		return errTrendAbsent
+	}
+	if trend.UserID != userID {
+		return errForbidden
+	}
+	mediaJSON := deref(trend.MediaJSON)
+	return s.store.Transact(ctx, func(tx Store) error {
+		return tx.PurgeOwn(ctx, trendID, userID, mediaJSON)
+	})
+}
+
+// Like toggles off/on semantics are split: Like sets, Unlike clears.
+// Returned count always comes from ugb_trend_like (source of truth).
+func (s *Service) Like(ctx context.Context, userID, trendID int64) (int, error) {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return 0, err
+	}
+	if trend == nil {
+		return 0, errTrendAbsent
+	}
+	created, err := s.store.Like(ctx, trendID, userID)
+	if err != nil {
+		return 0, err
+	}
+	if created && s.notices != nil && trend.UserID != userID {
+		nick := s.notices.Nickname(ctx, userID)
+		s.notices.Notify(ctx, notice.Event{
+			UserID: trend.UserID, Category: ugb.CategorySocial, EventType: ugb.EventTrendLike,
+			Title: "收到点赞", Content: nick + " 赞了你的动态",
+			ActorUserID: userID, RefType: "trend", RefID: notice.TrendIDString(trendID),
+			DedupeSec: 60,
+		})
+	}
+	if refreshed, err := s.store.TrendByID(ctx, trendID); err == nil && refreshed != nil {
+		return refreshed.LikesCount, nil
+	}
+	if created {
+		return trend.LikesCount + 1, nil
+	}
+	return trend.LikesCount, nil
+}
+
+func (s *Service) Unlike(ctx context.Context, userID, trendID int64) (int, error) {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return 0, err
+	}
+	if trend == nil {
+		return 0, errTrendAbsent
+	}
+	removed, err := s.store.Unlike(ctx, trendID, userID)
+	if err != nil {
+		return 0, err
+	}
+	if refreshed, err := s.store.TrendByID(ctx, trendID); err == nil && refreshed != nil {
+		return refreshed.LikesCount, nil
+	}
+	if removed && trend.LikesCount > 0 {
+		return trend.LikesCount - 1, nil
+	}
+	return trend.LikesCount, nil
+}
+
+// Likers returns users who liked the trend, newest first.
+func (s *Service) Likers(ctx context.Context, trendID int64, limit int) ([]LikerItem, error) {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return nil, err
+	}
+	if trend == nil {
+		return nil, errTrendAbsent
+	}
+	rows, err := s.store.Likers(ctx, trendID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]LikerItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, LikerItem{
+			UserID:    strconv.FormatInt(row.UserID, 10),
+			Nickname:  row.Nickname,
+			AvatarURL: resolveAuthorAvatarURL(row.AvatarPath, row.AvatarUploadPath),
+			Bio:       deref(row.Bio),
+		})
+	}
+	return out, nil
+}
+
+// Comments lists a trend's comments.
+func (s *Service) Comments(ctx context.Context, trendID int64) ([]CommentItem, error) {
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return nil, err
+	}
+	if trend == nil {
+		return nil, errTrendAbsent
+	}
+	rows, err := s.store.Comments(ctx, trendID, 50)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]CommentItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toCommentItem(row))
+	}
+	return items, nil
+}
+
+func toCommentItem(row CommentRow) CommentItem {
+	authorAvatar := resolveAuthorAvatarURL(row.AvatarPath, row.AvatarUploadPath)
+	if row.Status == "DELETED" {
+		return CommentItem{ID: strconv.FormatInt(row.ID, 10), UserID: strconv.FormatInt(row.UserID, 10), Nickname: row.Nickname, AvatarURL: authorAvatar, Content: "该评论已删除", Deleted: true, CreatedAt: row.CreatedAt}
+	}
+	content, media := decodeComment(row.Content)
+	item := CommentItem{
+		ID: strconv.FormatInt(row.ID, 10), UserID: strconv.FormatInt(row.UserID, 10),
+		Nickname: row.Nickname, AvatarURL: authorAvatar, Content: commentSummary(content, media), Media: media, CreatedAt: row.CreatedAt,
+	}
+	if media != nil {
+		item.Text = &content
+	}
+	if row.ParentID != nil && *row.ParentID > 0 {
+		item.ParentID = strconv.FormatInt(*row.ParentID, 10)
+	}
+	if row.ReplyToUserID != nil && *row.ReplyToUserID > 0 {
+		item.ReplyToUserID = strconv.FormatInt(*row.ReplyToUserID, 10)
+	}
+	if row.ReplyToNickname != nil {
+		item.ReplyToNickname = *row.ReplyToNickname
+	}
+	return item
+}
+
+// Comment preserves the text-only call contract.
+func (s *Service) Comment(ctx context.Context, userID, trendID int64, content string, parentID int64) (CommentItem, error) {
+	return s.CommentWithMedia(ctx, userID, trendID, content, parentID, nil)
+}
+
+func (s *Service) CommentWithMedia(ctx context.Context, userID, trendID int64, content string, parentID int64, media *CommentMedia) (CommentItem, error) {
+	content = strings.TrimSpace(content)
+	if (content == "" && media == nil) || len([]rune(content)) > 200 || strings.Contains(content, commentMediaPrefix) {
+		return CommentItem{}, errComment
+	}
+	trend, err := s.store.TrendByID(ctx, trendID)
+	if err != nil {
+		return CommentItem{}, err
+	}
+	if trend == nil {
+		return CommentItem{}, errTrendAbsent
+	}
+	stored, err := s.encodeComment(ctx, userID, content, media)
+	if err != nil {
+		return CommentItem{}, err
+	}
+	comment := &ugb.TrendComment{
+		TrendID: trendID, UserID: userID, Content: stored,
+		Status: "NORMAL", CreatedAt: time.Now(),
+	}
+	if parentID > 0 {
+		parent, err := s.store.CommentByID(ctx, parentID)
+		if err != nil {
+			return CommentItem{}, err
+		}
+		if parent == nil || parent.TrendID != trendID {
+			return CommentItem{}, &serviceError{
+				status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "回复的评论不存在",
+			}
+		}
+		// 两级树：挂在根评论下；reply_to 仍指向被点「回复」的那条作者
+		rootID := parent.ID
+		if parent.ParentID != nil && *parent.ParentID > 0 {
+			rootID = *parent.ParentID
+		}
+		rid := parent.UserID
+		comment.ParentID = &rootID
+		comment.ReplyToUserID = &rid
+	}
+	var item CommentItem
+	err = s.store.Transact(ctx, func(store Store) error {
+		if err := store.InsertComment(ctx, comment); err != nil {
+			return err
+		}
+		if err := store.BumpCounters(ctx, trendID, 0, 1); err != nil {
+			return err
+		}
+		item = CommentItem{
+			ID: strconv.FormatInt(comment.ID, 10), UserID: strconv.FormatInt(userID, 10),
+			Content: commentSummary(content, media), Media: media, CreatedAt: comment.CreatedAt,
+		}
+		if media != nil {
+			item.Text = &content
+		}
+		if comment.ParentID != nil {
+			item.ParentID = strconv.FormatInt(*comment.ParentID, 10)
+		}
+		if comment.ReplyToUserID != nil {
+			item.ReplyToUserID = strconv.FormatInt(*comment.ReplyToUserID, 10)
+		}
+		return nil
+	})
+	if err != nil {
+		return CommentItem{}, err
+	}
+	// 昵称由 JOIN 解析；回显场景（发布者本人）单独查一次。
+	rows, err := s.store.Comments(ctx, trendID, 50)
+	if err == nil {
+		for _, row := range rows {
+			if row.ID == comment.ID {
+				item = toCommentItem(row)
+				break
+			}
+		}
+	}
+	if s.notices != nil {
+		nick := s.notices.Nickname(ctx, userID)
+		summary := notice.Truncate(commentSummary(content, media), 40)
+		ref := notice.TrendIDString(trendID)
+		if comment.ReplyToUserID != nil && *comment.ReplyToUserID > 0 {
+			s.notices.Notify(ctx, notice.Event{
+				UserID: *comment.ReplyToUserID, Category: ugb.CategorySocial, EventType: ugb.EventTrendReply,
+				Title: "收到回复", Content: nick + " 回复了你：" + summary,
+				ActorUserID: userID, RefType: "trend", RefID: ref,
+			})
+			replyTo := *comment.ReplyToUserID
+			if trend.UserID != userID && trend.UserID != replyTo {
+				s.notices.Notify(ctx, notice.Event{
+					UserID: trend.UserID, Category: ugb.CategorySocial, EventType: ugb.EventTrendComment,
+					Title: "收到评论", Content: nick + " 回复了你的动态：" + summary,
+					ActorUserID: userID, RefType: "trend", RefID: ref,
+				})
+			}
+		} else if trend.UserID != userID {
+			s.notices.Notify(ctx, notice.Event{
+				UserID: trend.UserID, Category: ugb.CategorySocial, EventType: ugb.EventTrendComment,
+				Title: "收到评论", Content: nick + " 评论了你的动态：" + summary,
+				ActorUserID: userID, RefType: "trend", RefID: ref,
+			})
+		}
+	}
+	return item, nil
+}

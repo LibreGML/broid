@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:allowBackup="false" android:label="UGB normal render check" />
+    <instrumentation
+        android:name=".NormalRenderInstrumentation"
+        android:targetPackage="ge.mo.lin"
+        android:label="Bundled normal animation rendering" />
+</manifest>

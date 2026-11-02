@@ -1,0 +1,14 @@
+---
+description: UGB 核心规则入口；全部事实只在 AGENTS.md
+alwaysApply: true
+---
+
+@AGENTS.md
+
+唯一事实源：`AGENTS.md`（禁止复制）。  
+开工：`docs/00-INDEX.md` → `PROGRESS.md` 交接区 → 质量杠 → 按 `AGENTS` 流程。  
+**零干预**：`docs/workflow/ai-full-automation.md`（自决/自验/自部署；禁止用提问代替动手）。  
+目录宪法：`docs/conventions/vibe-layout.md`。  
+客户端：`docs/workflow/android-autonomous-loop.md`（无截图≠完成）。  
+后端：`docs/workflow/server-autodeploy.md`（无部署≠完成；不问「要不要部署」）。  
+纯文档改动**禁止**写入 `PROGRESS.md`。

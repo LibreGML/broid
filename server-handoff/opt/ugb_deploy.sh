@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Run from a verified release staging directory. Never copies application secrets.
+set -Eeuo pipefail
+umask 077
+RUN=${UGB_DEPLOY_RUN:-/opt/ugb-server}
+PROXY=${UGB_DEPLOY_PROXY:-/opt/1panel/www/sites/minip.jsxzygb.com/proxy/ugb-api.conf}
+OPENRESTY=${UGB_DEPLOY_OPENRESTY:-1Panel-openresty-4mS7}
+ENTRYPOINT=${UGB_DEPLOY_ENTRYPOINT:-/opt/ugb_deploy.sh}
+PUBLIC_READY=${UGB_DEPLOY_PUBLIC_READY:-https://minip.jsxzygb.com/ugb-api/ready}
+RELEASES="$RUN/releases"
+mkdir -p "$RELEASES"
+exec 9>"$RUN/.deploy.lock"
+flock -n 9 || { echo 'Another UGB deployment is running' >&2; exit 1; }
+log(){ printf '[ugb-deploy] %s\n' "$*"; }
+valid_id(){ [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$ && "$1" != *..* ]]; }
+atomic(){ printf '%s\n' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; }
+public_ready(){ curl -fsS --max-time 10 "$PUBLIC_READY" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("data",{}).get("status")=="ready" else 1)'; }
+wait_ready(){
+  local body
+  for _ in $(seq 1 30); do
+    body=$(curl -fsS --max-time 3 http://127.0.0.1:8080/ready 2>/dev/null || true)
+    if python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("data",{}).get("status")=="ready" else 1)' <<<"$body" 2>/dev/null; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+set_image(){
+  python3 - "$RUN/.env" "$1" <<'PY'
+import os,sys
+from pathlib import Path
+p=Path(sys.argv[1]); lines=p.read_text().splitlines()
+lines=[line for line in lines if not line.startswith('UGB_IMAGE=')]
+tmp=p.with_name('.env.deploy-tmp')
+with tmp.open('w') as f:
+    os.chmod(tmp,0o600); f.write('\n'.join(lines+['UGB_IMAGE='+sys.argv[2]])+'\n')
+os.replace(tmp,p)
+PY
+}
+compose_up(){ (cd "$RUN" && UGB_IMAGE="$1" docker compose up -d api); }
+label(){
+  local value
+  value=$(docker image inspect --format "{{ index .Config.Labels \"com.ugb.schema.$2\" }}" "$1") || return 1
+  if [[ "$value" =~ ^[0-9]+$ ]]; then printf '%s' "$value"; else printf '72'; fi
+}
+compatible(){
+  local min max schema
+  min=$(cat "$1/schema-min") && max=$(cat "$1/schema-max") && schema=$(cat "$RUN/.schema-version") || return 1
+  [[ "$min" =~ ^[0-9]+$ && "$max" =~ ^[0-9]+$ && "$schema" =~ ^[0-9]+$ ]] && (( schema >= min && schema <= max ))
+}
+protocol_compatible(){
+  local floor version
+  [[ -f "$RUN/.auth-protocol-floor" ]] || return 0
+  floor=$(cat "$RUN/.auth-protocol-floor") || return 1
+  version=$(docker image inspect --format '{{ index .Config.Labels "com.ugb.auth.protocol" }}' "$1") || return 1
+  [[ "$floor" =~ ^[0-9]+$ && "$version" =~ ^[0-9]+$ ]] && (( version >= floor ))
+}
+restore(){
+  local target="$1" dir image
+  valid_id "$target" || { log 'Invalid rollback release'; return 1; }
+  dir="$RELEASES/$target"
+  [[ -f "$dir/image" && -f "$dir/docker-compose.yml" && ( -f "$dir/proxy.conf" || -f "$dir/proxy-absent" ) ]] || { log 'Rollback release is incomplete'; return 1; }
+  compatible "$dir" || { log 'Rollback schema is incompatible'; return 1; }
+  image=$(cat "$dir/image") || return 1
+  docker image inspect "$image" >/dev/null || return 1
+  protocol_compatible "$image" || { log 'Rollback authentication protocol is incompatible'; return 1; }
+  install -m 0600 "$dir/docker-compose.yml" "$RUN/docker-compose.yml" || return 1
+  set_image "$image" || return 1
+  compose_up "$image" || return 1
+  wait_ready || { log 'Rollback API readiness failed'; return 1; }
+  if [[ -f "$dir/proxy.conf" ]]; then install -m 0644 "$dir/proxy.conf" "$PROXY" || return 1
+  elif [[ -f "$dir/proxy-absent" ]]; then rm -f "$PROXY" || return 1
+  else log 'Rollback proxy snapshot is missing'; return 1; fi
+  docker exec "$OPENRESTY" nginx -t || return 1
+  docker exec "$OPENRESTY" nginx -s reload || return 1
+  public_ready || { log 'Rollback public readiness failed'; return 1; }
+  log "Rollback restored $target"
+}
+if [[ "${1:-}" == --rollback ]]; then
+  current=$(cat "$RUN/.current-release" 2>/dev/null || true)
+  target=${2:-$(cat "$RUN/.previous-release" 2>/dev/null || true)}
+  [[ -n "$target" && "$target" != "$current" ]] || { log 'No different previous release is available'; exit 1; }
+  if ! restore "$target"; then log 'ROLLBACK_FAILED'; exit 1; fi
+  if [[ -n "$current" ]]; then atomic "$RUN/.previous-release" "$current"; fi
+  atomic "$RUN/.current-release" "$target"
+  atomic "$RUN/.last-good-image" "$(cat "$RELEASES/$target/image")"
+  exit 0
+fi
+[[ "${1:-}" == --release && -n "${2:-}" ]] || { echo 'Usage: --release ID | --rollback [ID]' >&2; exit 1; }
+id=$2
+valid_id "$id" || { log 'Invalid release ID'; exit 1; }
+STAGE="$RELEASES/$id/staging"
+[[ "$PWD" == "$STAGE" && -f "$RUN/.env" && -f "$RUN/docker-compose.yml" ]] || { log 'Existing UGB runtime and verified staging are required'; exit 1; }
+sha256sum -c SHA256SUMS
+# Metadata is data, not sourced shell code.
+read_meta(){ sed -n "s/^$1=//p" metadata; }
+[[ "$(read_meta release)" == "$id" ]] || exit 1
+target=$(read_meta schema_target); min=$(read_meta schema_min); max=$(read_meta schema_max)
+source_min=$(read_meta schema_source_min)
+[[ "$target" =~ ^[0-9]+$ && "$min" =~ ^[0-9]+$ && "$max" =~ ^[0-9]+$ && "$source_min" =~ ^[0-9]+$ ]] || exit 1
+(( source_min <= target && min <= target && target <= max )) || exit 1
+release="$RELEASES/$id"
+[[ ! -e "$release/image" ]] || { log 'Release already used'; exit 1; }
+old_image=$(docker inspect --format '{{.Image}}' ugb-server)
+protocol_compatible "$old_image" || { log 'Running image violates authentication rollback floor'; exit 1; }
+old_max=$(label "$old_image" max)
+# An additive migration must leave the rollback image able to start.
+(( target <= old_max )) || { log 'Publish a compatible rollback baseline before advancing schema'; exit 1; }
+if [[ ! -f "$RUN/.schema-version" ]]; then atomic "$RUN/.schema-version" "$(label "$old_image" target)"; fi
+schema=$(cat "$RUN/.schema-version")
+[[ "$schema" =~ ^[0-9]+$ ]] && (( schema <= target && schema >= source_min )) || { log 'Refusing migration downgrade or unsupported source schema'; exit 1; }
+base="base-$id"; backup="$RELEASES/$base"
+mkdir "$backup"
+printf '%s\n' "$old_image" > "$backup/image"
+label "$old_image" min > "$backup/schema-min"
+label "$old_image" max > "$backup/schema-max"
+cp "$RUN/docker-compose.yml" "$backup/docker-compose.yml"
+if [[ -f "$PROXY" ]]; then cp "$PROXY" "$backup/proxy.conf"; else touch "$backup/proxy-absent"; fi
+if [[ ! -f "$RUN/.current-release" ]]; then atomic "$RUN/.current-release" "$base"; fi
+changed=0
+failure(){
+  local code=$? line=$1
+  trap - ERR
+  log "Deployment failed at line $line"
+  if [[ "$changed" == 1 ]]; then
+    if restore "$base"; then
+      if ! atomic "$RUN/.current-release" "$base" || ! atomic "$RUN/.last-good-image" "$old_image" || ! atomic "$release/status" ROLLED_BACK; then
+        log 'ROLLBACK_FAILED: could not persist restored release pointers'
+      fi
+    else atomic "$release/status" ROLLBACK_FAILED; log 'ROLLBACK_FAILED: preserve deployment state for recovery'; fi
+  else atomic "$release/status" FAILED_BEFORE_SWITCH; fi
+  exit "$code"
+}
+trap 'failure $LINENO' ERR
+atomic "$release/status" BUILDING
+mkdir "$release/src"
+python3 - "$release/src" <<'PY'
+import sys,tarfile
+from pathlib import PurePosixPath
+allowed={'go.mod','go.sum','.dockerignore','cmd','internal','migrations','assets'}
+with tarfile.open('ugb-server.tgz','r:gz') as archive:
+    for m in archive.getmembers():
+        p=PurePosixPath(m.name)
+        if p.is_absolute() or '..' in p.parts or not p.parts or p.parts[0] not in allowed or not (m.isfile() or m.isdir()):
+            raise SystemExit('Unsafe archive member: '+m.name)
+        if any(s.startswith('.env') or s=='certs' or s.startswith(('id_rsa','id_ed25519')) for s in p.parts) or p.suffix.lower() in {'.key','.pem','.p12','.pfx','.crt','.cer'}:
+            raise SystemExit('Credential archive member: '+m.name)
+    archive.extractall(sys.argv[1])
+PY
+image="ugb-server:$id"
+docker build --build-arg "SCHEMA_MIN=$min" --build-arg "SCHEMA_MAX=$max" --build-arg "SCHEMA_TARGET=$target" -f Dockerfile.ugb -t "$image" "$release/src"
+docker image inspect --format '{{.Id}}' "$image" > "$release/image"
+protocol_compatible "$image" || { log 'Candidate authentication protocol is incompatible'; exit 1; }
+printf '%s\n' "$min" > "$release/schema-min"; printf '%s\n' "$max" > "$release/schema-max"
+cp docker-compose.yml "$release/docker-compose.yml"; cp ugb-api.conf "$release/proxy.conf"
+(cd "$RUN" && UGB_IMAGE="$image" docker compose -f "$STAGE/docker-compose.yml" --project-directory "$RUN" config --quiet)
+atomic "$release/status" MIGRATING
+(cd "$RUN" && UGB_IMAGE="$image" docker compose -f "$STAGE/docker-compose.yml" --project-directory "$RUN" --profile tools run --rm migrate)
+atomic "$RUN/.schema-version" "$target"
+atomic "$release/status" SWITCHING
+changed=1
+install -m 0600 docker-compose.yml "$RUN/docker-compose.yml"
+set_image "$image"
+compose_up "$image"
+wait_ready
+install -m 0644 ugb-api.conf "$PROXY"
+docker exec "$OPENRESTY" nginx -t
+docker exec "$OPENRESTY" nginx -s reload
+# Public probe validates the route after reloading OpenResty.
+public_ready
+install -m 0755 "$STAGE/ugb_deploy.sh" "$ENTRYPOINT.tmp"
+mv -f "$ENTRYPOINT.tmp" "$ENTRYPOINT"
+atomic "$RUN/.previous-release" "$base"
+atomic "$RUN/.current-release" "$id"
+atomic "$RUN/.last-good-image" "$(cat "$release/image")"
+atomic "$release/status" COMMITTED
+trap - ERR
+log "Deployed $id"

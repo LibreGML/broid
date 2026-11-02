@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>第三方信息共享清单</title>
+  <style>
+    :root {
+      --md-surface: #FFFBFE; --md-surface-container: #F3EDF7; --md-on-surface: #1C1B1F;
+      --md-on-variant: #49454F; --md-outline: #79747E; --md-outline-var: #CAC4D0;
+      --md-primary: #3558C8; --md-secondary-container: #E2E2EC;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Roboto", "Google Sans", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; background: var(--md-surface); color: var(--md-on-surface); line-height: 1.7; padding: 8px 20px calc(36px + var(--safe-bottom)); -webkit-font-smoothing: antialiased; }
+    .hero { padding: 18px 0 8px; border-bottom: 1px solid var(--md-outline-var); margin-bottom: 8px; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--md-primary); font-weight: 600; margin-bottom: 10px; }
+    h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; padding: 6px 12px; border-radius: 8px; background: var(--md-secondary-container); color: var(--md-on-variant); font-size: 12px; font-weight: 500; }
+    .lead { margin: 18px 0 8px; font-size: 15px; color: var(--md-on-variant); }
+    .card { margin-top: 14px; padding: 16px; border-radius: 16px; background: var(--md-surface-container); }
+    .card h3 { font-size: 15px; font-weight: 650; margin-bottom: 8px; }
+    .row { display: flex; gap: 10px; margin-top: 8px; font-size: 13px; }
+    .label { flex: 0 0 72px; color: var(--md-primary); font-weight: 600; }
+    .value { flex: 1; color: var(--md-on-variant); }
+    .note { margin-top: 18px; font-size: 13px; color: var(--md-outline); }
+    .foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--md-outline-var); font-size: 12px; color: var(--md-outline); text-align: center; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">游个伴 · 法律文件</p>
+    <h1>第三方信息共享清单</h1>
+    <div class="chips">
+      <span class="chip">更新日期 2026-08-31</span>
+      <span class="chip">版本 draft.1</span>
+    </div>
+  </header>
+  <p class="lead">为实现必要产品能力，我们可能与下列类型的合规服务商共享最小必要信息。共享均基于实现功能或履行法定义务，不会出售你的个人信息。</p>
+
+  <article class="card">
+    <h3>即时通讯 / 音视频服务</h3>
+    <div class="row"><span class="label">共享信息</span><span class="value">用户标识、设备信息、通话与房间必要信令数据</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">提供私信、语音通话、语聊房音视频能力</span></div>
+    <div class="row"><span class="label">处理方式</span><span class="value">委托处理，按合同约束保密与安全</span></div>
+  </article>
+  <article class="card">
+    <h3>推送通知服务</h3>
+    <div class="row"><span class="label">共享信息</span><span class="value">推送标识、设备型号、通知内容摘要</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">消息提醒、活动与系统通知送达</span></div>
+    <div class="row"><span class="label">处理方式</span><span class="value">委托处理，可在系统设置中关闭通知</span></div>
+  </article>
+  <article class="card">
+    <h3>支付与结算服务</h3>
+    <div class="row"><span class="label">共享信息</span><span class="value">订单号、金额、支付结果等交易必要信息</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">完成充值、对账与退款处理</span></div>
+    <div class="row"><span class="label">处理方式</span><span class="value">委托持牌支付机构处理</span></div>
+  </article>
+  <article class="card">
+    <h3>统计分析与稳定性</h3>
+    <div class="row"><span class="label">共享信息</span><span class="value">匿名化/去标识化的设备与崩溃日志</span></div>
+    <div class="row"><span class="label">使用目的</span><span class="value">改进性能、定位故障</span></div>
+    <div class="row"><span class="label">处理方式</span><span class="value">委托处理，尽量采用聚合数据</span></div>
+  </article>
+
+  <p class="note">具体服务商名称与联系方式可能随业务调整而更新，我们将在本清单或隐私政策中同步公示。</p>
+  <footer class="foot">游个伴 · 让每一次相遇，都有回响<br/>如有疑问请通过 App 内「联系客服」沟通</footer>
+</body>
+</html>

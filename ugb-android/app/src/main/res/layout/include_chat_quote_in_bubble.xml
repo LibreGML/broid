@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/quoteBlock"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/bg_chat_quote_peer"
+    android:gravity="center_vertical"
+    android:minWidth="120dp"
+    android:minHeight="40dp"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <!-- Short capsule accent: inset from card edge, vertically centered. -->
+    <View
+        android:id="@+id/quoteAccent"
+        android:layout_width="3dp"
+        android:layout_height="14dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_chat_quote_accent" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/quoteAuthor"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FF66518D"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            tools:text="小明" />
+
+        <TextView
+            android:id="@+id/quoteBody"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="3"
+            android:maxWidth="220dp"
+            android:textColor="#FF7A7190"
+            android:textSize="13sp"
+            tools:text="这是被引用的消息内容" />
+    </LinearLayout>
+</LinearLayout>

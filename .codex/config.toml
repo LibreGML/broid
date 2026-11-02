@@ -1,0 +1,13 @@
+# Codex 项目配置
+# 重要：本目录规则仅在仓库被标记为 trusted 后生效。
+# 信任步骤（本机一次）：在 Codex 中打开本仓库 → 按提示 Trust this project
+# 或使用 Codex CLI 的 trust 流程（以当前 Codex 版本文档为准；未读到则 TODO：待补充确切命令）。
+#
+# 事实源仍是仓库根 AGENTS.md；此处只放模型/审批/沙箱偏好。
+
+# model = "TODO：待补充"   # 由本机用户选择；不在仓库写死付费模型名
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[projects]
+# 路径以本机克隆为准；trusted 标记依赖 Codex 本机状态，勿把密钥写入本文件

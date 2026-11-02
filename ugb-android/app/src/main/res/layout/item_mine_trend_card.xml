@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="14dp"
+    android:background="@drawable/bg_mine_trend_card"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="12dp">
+
+    <!-- 单图：杂志式左右栏（竖图）或顶图（横图），由代码切换 -->
+    <LinearLayout
+        android:id="@+id/trendHeroRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <FrameLayout
+            android:id="@+id/trendHeroWell"
+            android:layout_width="158dp"
+            android:layout_height="210dp"
+            android:background="@drawable/bg_mine_trend_media_well">
+
+            <ImageView
+                android:id="@+id/trendHero"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                tools:src="@drawable/bg_mine_avatar" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/trendHeroTextCol"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:minHeight="210dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/trendHeroContent"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.01"
+                android:lineSpacingExtra="4dp"
+                android:maxLines="6"
+                android:textColor="#FF1C1C1E"
+                android:textSize="15sp"
+                tools:text="今天天气真好，出来走走，拍下这一刻。" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ge.mo.lin.common.ui.CenteredChipTextView
+                    android:id="@+id/trendHeroCity"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_trend_city_chip"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/trend_city_chip_text"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="成都"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/trendHeroTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:textColor="#FF9CA3AF"
+                    android:textSize="12sp"
+                    tools:text="3天前" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 单图横图：顶通栏，限高完整显示 -->
+    <FrameLayout
+        android:id="@+id/trendHeroWideFrame"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/trendHeroWideWell"
+            android:layout_width="match_parent"
+            android:layout_height="176dp"
+            android:background="@drawable/bg_mine_trend_media_well">
+
+            <ImageView
+                android:id="@+id/trendHeroWide"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="4dp"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- 多图井格 -->
+    <LinearLayout
+        android:id="@+id/trendMediaRow"
+        android:layout_width="match_parent"
+        android:layout_height="128dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/trendCell1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mine_trend_media_well"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/trendThumb1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="4dp"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/trendCell2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mine_trend_media_well"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/trendThumb2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="4dp"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/trendCell3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mine_trend_media_well"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/trendThumb3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="4dp"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/trendMoreBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|bottom"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_mine_trend_more_badge"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="+2" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 无图 / 横图 / 多图 时的正文与元信息 -->
+    <TextView
+        android:id="@+id/trendContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.01"
+        android:lineSpacingExtra="4dp"
+        android:maxLines="4"
+        android:textColor="#FF1C1C1E"
+        android:textSize="15sp"
+        tools:text="今天天气真好，出来走走，拍下这一刻。" />
+
+    <LinearLayout
+        android:id="@+id/trendMetaRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ge.mo.lin.common.ui.CenteredChipTextView
+            android:id="@+id/trendCityChip"
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_trend_city_chip"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="@color/trend_city_chip_text"
+            android:textSize="11sp"
+            android:visibility="gone"
+            tools:text="成都"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/trendTimeChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:textColor="#FF9CA3AF"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="3天前"
+            tools:visibility="visible" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/trendDelete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_mine_trend_meta_chip"
+            android:includeFontPadding="false"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="3dp"
+            android:text="@string/trend_delete"
+            android:textColor="#FFFF3B5C"
+            android:textSize="11sp"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/trendLikeChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_mine_trend_meta_chip"
+            android:includeFontPadding="false"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="3dp"
+            android:textColor="#FF6B7280"
+            android:textSize="11sp"
+            tools:text="赞 3" />
+
+        <TextView
+            android:id="@+id/trendCommentChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_mine_trend_meta_chip"
+            android:includeFontPadding="false"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="3dp"
+            android:textColor="#FF6B7280"
+            android:textSize="11sp"
+            tools:text="评 1" />
+    </LinearLayout>
+</LinearLayout>

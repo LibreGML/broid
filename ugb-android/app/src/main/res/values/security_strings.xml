@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_password_invalid_length">新密码须为8–64个字符、不超过72字节，且不能全为空白</string>
+    <string name="account_login_devices">登录设备</string>
+    <string name="account_devices_hero_title">设备与登录安全</string>
+    <string name="account_devices_section">已登录设备</string>
+    <string name="account_devices_empty">暂无有效登录设备</string>
+    <string name="account_devices_hint">可移除不认识的登录。本机登录会保留。</string>
+    <string name="account_devices_footer_hint">退出后，其它设备需重新登录才能访问账号</string>
+    <string name="account_devices_count_fmt">%1$d 台设备在线</string>
+    <string name="account_devices_login_at">登录于 %1$s</string>
+    <string name="account_devices_no_others">当前没有其它登录设备</string>
+    <string name="account_device_unknown">未命名设备</string>
+    <string name="account_device_current">本机</string>
+    <string name="account_device_current_hint">这是当前登录，请在设置中退出登录</string>
+    <string name="account_device_revoke">移除此登录</string>
+    <string name="account_device_revoke_short">退出</string>
+    <string name="account_devices_revoke_others">退出其它设备</string>
+    <string name="account_devices_revoke_others_count">退出其它 %1$d 台设备</string>
+    <string name="account_devices_confirm">其它设备的登录将立即失效，本机继续保持登录。确定继续吗？</string>
+    <string name="account_devices_confirm_one">该设备将立即退出登录，本机不受影响。确定继续吗？</string>
+    <string name="account_devices_confirm_action">确定退出</string>
+    <string name="account_devices_cancel">取消</string>
+    <string name="account_devices_close">关闭</string>
+    <string name="account_devices_revoked">已退出所选登录</string>
+</resources>
+

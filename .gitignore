@@ -1,0 +1,131 @@
+# ============================================================
+# Gemorin IM · .gitignore
+# 原则：真实密钥永不进仓；可再生噪声忽略；模板与源码保留。
+# ============================================================
+
+# ---- 已移除历史目录（防止误加回）----
+cucu_res/
+cucu_src/
+yougeban/
+TUIKit_Android/
+info/
+wepay/
+CUCU_*.apk
+apktool/
+jadx/
+
+# ---- 密钥 / 凭证（仅本机 + 服务器；仓库只留 *.example）----
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# TLS / 支付 / 签名材料
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.crt
+*.jks
+*.keystore
+**/keystore.properties
+**/google-services.json
+**/local.properties
+ugb-android/app/ugb-release.jks
+ugb-server/certs/**
+!ugb-server/certs/**/
+!ugb-server/certs/**/README.md
+!ugb-server/certs/**/.gitkeep
+server-handoff/**/certs/**
+!server-handoff/**/certs/**/
+!server-handoff/**/certs/**/README.md
+!server-handoff/**/certs/**/.gitkeep
+server-handoff/site-minip/ssl/**
+!server-handoff/site-minip/ssl/**/
+!server-handoff/site-minip/ssl/README.md
+!server-handoff/site-minip/ssl/.gitkeep
+server-handoff/opt/*.pfx
+server-handoff/opt/*.cer
+server-handoff/opt/*.pem
+server-handoff/opt/*.key
+
+# 本机离线密钥备份目录名（若误放在仓内）
+ugb-local-secrets-backup*/
+_local_secrets/
+
+# ---- 构建产物 / 中间产物（可再生）----
+**/build/
+**/.gradle/
+**/.kotlin/
+**/captures/
+**/.externalNativeBuild/
+**/.cxx/
+**/bin/
+**/dist/
+*.apk
+*.aab
+*.exe
+*.exe~
+*.test
+*.out
+*.prof
+*.hprof
+*.smali
+ugb-server/ugb-server
+ugb-android/tmp_apk/
+
+# ---- 依赖缓存（锁文件 go.sum / wrapper 必须保留）----
+**/vendor/
+**/node_modules/
+
+# ---- 日志 / 临时 / 转储 ----
+*.log
+*.tmp
+.tmp/
+.tmp_*/
+.tmp_*
+.shots/
+evidence/**
+!evidence/README.md
+!evidence/concurrency/
+!evidence/concurrency/README.md
+40/
+
+# Stress dump blobs（台账/README 可跟踪）
+server-handoff/stress/**/*.sql
+server-handoff/stress/**/*.sql.gz
+server-handoff/stress/**/*.rdb
+server-handoff/stress/**/dump*
+server-handoff/stress/**/_*.py
+.rollback/
+.codegraph/
+.zcode/
+.tooling/
+.gradle-work/
+.tools/
+output/
+__pycache__/
+*.pyc
+ui_feed.xml
+parse_*.py
+scripts/**/*.log
+
+# ---- 编辑器 / OS 私有状态 ----
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+output.json
+
+# ---- AI 工具本机会话缓存 ----
+.claude/settings.local.json
+.claude/agent-memory/**
+!.claude/agent-memory/README.md
+.codex/auth.json
+.codex/**/secrets*

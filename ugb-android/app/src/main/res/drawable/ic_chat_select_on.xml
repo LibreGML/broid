@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:fillColor="@color/chat_composer_accent"
+        android:pathData="M11,1C5.48,1 1,5.48 1,11s4.48,10 10,10 10,-4.48 10,-10S16.52,1 11,1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.4,14.6L5.9,11.1l1.2,-1.2 2.3,2.3 5.5,-5.5 1.2,1.2z" />
+</vector>

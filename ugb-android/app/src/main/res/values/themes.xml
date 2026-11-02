@@ -1,0 +1,353 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.Ugbandroid" parent="Theme.Ugb.Platform">
+        <item name="android:windowBackground">#FFF4F8FB</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.Activity</item>
+        <item name="bottomSheetDialogTheme">@style/Theme.Ugb.BottomSheet</item>
+        <item name="colorPrimary">#FF2AC8B2</item>
+        <item name="colorPrimaryContainer">#FFE6FAF7</item>
+        <item name="colorSecondary">#FF2AC8B2</item>
+    </style>
+
+    <style name="Theme.Ugbandroid" parent="Base.Theme.Ugbandroid" />
+
+    <style name="Theme.Ugbandroid.Main" parent="Theme.Ugbandroid">
+        <item name="android:windowBackground">@drawable/bg_launch_portal</item>
+        <item name="android:colorBackground">#FFF4F8FB</item>
+        <!-- 主壳进出用淡入淡出，避免 Tab 根页横向滑动突兀 -->
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.Fade</item>
+    </style>
+
+    <style name="Theme.Ugbandroid.Splash" parent="Theme.Ugbandroid">
+        <item name="android:windowBackground">@drawable/bg_launch_portal</item>
+        <item name="android:colorBackground">#FFF4F8FB</item>
+        <item name="android:windowDisablePreview">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.Fade</item>
+    </style>
+
+    <style name="Animation.Ugb.Activity" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ugb_activity_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/ugb_activity_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ugb_activity_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/ugb_activity_close_exit</item>
+    </style>
+
+    <style name="Animation.Ugb.Fade" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ugb_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/ugb_fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ugb_fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/ugb_fade_out</item>
+    </style>
+
+    <style name="Animation.Ugb.Dialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/ugb_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/ugb_dialog_exit</item>
+    </style>
+
+    <style name="Animation.Ugb.BottomSheet" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/ugb_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/ugb_sheet_exit</item>
+    </style>
+
+    <style name="Theme.Ugb.FocusContextMenu" parent="Theme.Ugbandroid">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
+    </style>
+
+    <style name="Theme.Ugb.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Ugb.BottomSheet</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.BottomSheet</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="enableEdgeToEdge">true</item>
+    </style>
+
+    <!-- 礼物/一起玩：窗口不位移（防中央跳变），容器透明，亚克力自绘 -->
+    <style name="Animation.Ugb.GiftSheet" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/ugb_gift_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/ugb_gift_sheet_exit</item>
+    </style>
+
+    <style name="Theme.Ugb.GiftSheet" parent="Theme.Ugb.BottomSheet">
+        <item name="bottomSheetStyle">@style/Widget.Ugb.GiftSheet</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Ugb.GiftSheet</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.28</item>
+    </style>
+
+    <!-- 随缘匹配：雾面玻璃；遮罩加深，细节靠系统 blur 虚化 -->
+    <style name="Theme.Ugb.FateSheet" parent="Theme.Ugb.BottomSheet">
+        <item name="bottomSheetStyle">@style/Widget.Ugb.FateSheet</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.48</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Ugb.FateDialog" parent="ThemeOverlay.Material3.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.52</item>
+    </style>
+
+    <style name="Widget.Ugb.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearanceOverlay.Ugb.MsgSheet</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+        <item name="paddingTopSystemWindowInsets">false</item>
+        <item name="gestureInsetBottomIgnored">true</item>
+    </style>
+
+    <style name="Widget.Ugb.GiftSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearanceOverlay.Ugb.MsgSheet</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+
+    <style name="Widget.Ugb.FateSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearanceOverlay.Ugb.MsgSheet</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+        <item name="paddingTopSystemWindowInsets">false</item>
+        <item name="gestureInsetBottomIgnored">true</item>
+    </style>
+
+    <style name="UgbMainTabCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">112dp</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:layout_marginBottom">14dp</item>
+        <item name="android:background">@drawable/bg_main_tab_card</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
+        <item name="android:textColor">#181818</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 资料编辑页圆角图（头像 12dp / 形象照片 12dp） -->
+    <style name="UgbRounded12" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="UgbNoticeCoverTop" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">12dp</item>
+        <item name="cornerSizeTopRight">12dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="UgbNoticeCoverInner" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Ugb.MsgSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">32dp</item>
+        <item name="cornerSizeTopRight">32dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- 资料生日：五套浅色日历。变体名故意不用 MaterialCalendar.*，避免 ResourceCycle 暗示父子环 -->
+    <style name="ThemeOverlay.Ugb.MaterialCalendar" parent="@style/ThemeOverlay.Ugb.CalendarPurple" />
+
+    <style name="ThemeOverlay.Ugb.CalendarPurple" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="colorPrimary">#FFB39DDB</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorPrimaryContainer">#FFF3EEFA</item>
+        <item name="colorOnPrimaryContainer">#FF6B5B8C</item>
+        <item name="colorSecondary">#FFC4B0E8</item>
+        <item name="colorOnSecondary">#FFFFFFFF</item>
+        <item name="colorSurface">#FFFFFFFF</item>
+        <item name="colorOnSurface">#FF1A1A1A</item>
+        <item name="colorOnSurfaceVariant">#FF6E6E6E</item>
+        <item name="colorOutline">#FFE8E2F2</item>
+        <item name="colorSurfaceContainer">#FFFFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFF8F6FC</item>
+        <item name="colorSurfaceContainerHighest">#FFF3EEFA</item>
+        <item name="colorSurfaceContainerLow">#FFFAF9FD</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
+        <item name="colorSurfaceBright">#FFFFFFFF</item>
+        <item name="colorSurfaceDim">#FFF0ECF6</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF1A1A1A</item>
+        <item name="android:textColorSecondary">#FF6E6E6E</item>
+    </style>
+
+    <style name="ThemeOverlay.Ugb.CalendarSky" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="colorPrimary">#FF6BC4F5</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorPrimaryContainer">#FFECF7FD</item>
+        <item name="colorOnPrimaryContainer">#FF2A6F96</item>
+        <item name="colorSecondary">#FF8FD4F8</item>
+        <item name="colorOnSecondary">#FFFFFFFF</item>
+        <item name="colorSurface">#FFFFFFFF</item>
+        <item name="colorOnSurface">#FF1A1A1A</item>
+        <item name="colorOnSurfaceVariant">#FF6E6E6E</item>
+        <item name="colorOutline">#FFD7EBF7</item>
+        <item name="colorSurfaceContainer">#FFFFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFF5FAFD</item>
+        <item name="colorSurfaceContainerHighest">#FFECF7FD</item>
+        <item name="colorSurfaceContainerLow">#FFF8FBFE</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
+        <item name="colorSurfaceBright">#FFFFFFFF</item>
+        <item name="colorSurfaceDim">#FFE8F3FA</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF1A1A1A</item>
+        <item name="android:textColorSecondary">#FF6E6E6E</item>
+    </style>
+
+    <style name="ThemeOverlay.Ugb.CalendarSlate" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="colorPrimary">#FF8A96A8</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorPrimaryContainer">#FFF2F4F7</item>
+        <item name="colorOnPrimaryContainer">#FF3D4654</item>
+        <item name="colorSecondary">#FFA4AEBC</item>
+        <item name="colorOnSecondary">#FFFFFFFF</item>
+        <item name="colorSurface">#FFFFFFFF</item>
+        <item name="colorOnSurface">#FF1A1A1A</item>
+        <item name="colorOnSurfaceVariant">#FF6E6E6E</item>
+        <item name="colorOutline">#FFE0E4EA</item>
+        <item name="colorSurfaceContainer">#FFFFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFF6F7F9</item>
+        <item name="colorSurfaceContainerHighest">#FFF2F4F7</item>
+        <item name="colorSurfaceContainerLow">#FFFAFBFC</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
+        <item name="colorSurfaceBright">#FFFFFFFF</item>
+        <item name="colorSurfaceDim">#FFECEEF2</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF1A1A1A</item>
+        <item name="android:textColorSecondary">#FF6E6E6E</item>
+    </style>
+
+    <style name="ThemeOverlay.Ugb.CalendarDream" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="colorPrimary">#FFF0A8C9</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorPrimaryContainer">#FFFFF0F6</item>
+        <item name="colorOnPrimaryContainer">#FF8C4A6A</item>
+        <item name="colorSecondary">#FFF5C0D8</item>
+        <item name="colorOnSecondary">#FFFFFFFF</item>
+        <item name="colorSurface">#FFFFFFFF</item>
+        <item name="colorOnSurface">#FF1A1A1A</item>
+        <item name="colorOnSurfaceVariant">#FF6E6E6E</item>
+        <item name="colorOutline">#FFF5DCE8</item>
+        <item name="colorSurfaceContainer">#FFFFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFFFF7FB</item>
+        <item name="colorSurfaceContainerHighest">#FFFFF0F6</item>
+        <item name="colorSurfaceContainerLow">#FFFFFAFC</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
+        <item name="colorSurfaceBright">#FFFFFFFF</item>
+        <item name="colorSurfaceDim">#FFF8E8F0</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF1A1A1A</item>
+        <item name="android:textColorSecondary">#FF6E6E6E</item>
+    </style>
+
+    <style name="ThemeOverlay.Ugb.CalendarTeal" parent="ThemeOverlay.Material3.MaterialCalendar">
+        <item name="colorPrimary">#FF5DCFBC</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorPrimaryContainer">#FFECF9F6</item>
+        <item name="colorOnPrimaryContainer">#FF1F6F62</item>
+        <item name="colorSecondary">#FF84DCCE</item>
+        <item name="colorOnSecondary">#FFFFFFFF</item>
+        <item name="colorSurface">#FFFFFFFF</item>
+        <item name="colorOnSurface">#FF1A1A1A</item>
+        <item name="colorOnSurfaceVariant">#FF6E6E6E</item>
+        <item name="colorOutline">#FFD5EEE9</item>
+        <item name="colorSurfaceContainer">#FFFFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFF4FBFA</item>
+        <item name="colorSurfaceContainerHighest">#FFECF9F6</item>
+        <item name="colorSurfaceContainerLow">#FFF8FCFA</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFFFF</item>
+        <item name="colorSurfaceBright">#FFFFFFFF</item>
+        <item name="colorSurfaceDim">#FFE4F4F0</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
+        <item name="android:textColorPrimary">#FF1A1A1A</item>
+        <item name="android:textColorSecondary">#FF6E6E6E</item>
+    </style>
+
+    <style name="Theme.Ugb.DeveloperIntro" parent="Theme.Material3.Light.Dialog">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- 交友年龄滑块：拖动气泡浅底 + 深紫字（覆盖 MD3 Tooltip 的 inverse 黑底） -->
+    <style name="ThemeOverlay.Ugb.FriendSliderTooltip" parent="">
+        <item name="colorSurfaceInverse">@color/friend_tooltip_bg</item>
+        <item name="colorOnSurfaceInverse">@color/friend_tooltip_text</item>
+        <item name="colorPrimary">@color/friend_accent</item>
+        <item name="colorOnPrimary">@color/friend_tooltip_text</item>
+    </style>
+
+    <style name="TextAppearance.Ugb.FriendSliderLabel" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">@color/friend_tooltip_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Ugb.FriendSliderLabel" parent="Widget.Material3.Tooltip">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Ugb.FriendSliderTooltip</item>
+        <item name="backgroundTint">@color/friend_tooltip_bg</item>
+        <item name="android:textAppearance">@style/TextAppearance.Ugb.FriendSliderLabel</item>
+        <item name="android:textColor">@color/friend_tooltip_text</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Ugb.FriendSliderLabel</item>
+    </style>
+
+    <style name="ShapeAppearance.Ugb.FriendSliderLabel" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="Widget.Ugb.FriendRangeSlider" parent="Widget.Material3.Slider">
+        <item name="labelStyle">@style/Widget.Ugb.FriendSliderLabel</item>
+        <item name="thumbColor">@color/friend_accent</item>
+        <item name="haloColor">#269B6BC7</item>
+        <item name="trackColorActive">@color/friend_slider_active</item>
+        <item name="trackColorInactive">@color/friend_slider_inactive</item>
+    </style>
+</resources>
+
+
+
+
+

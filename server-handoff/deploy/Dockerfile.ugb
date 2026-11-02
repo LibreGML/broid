@@ -1,0 +1,30 @@
+FROM docker.ning.moe/golang:1.24-alpine AS build
+ARG SCHEMA_MIN
+ARG SCHEMA_MAX
+ARG SCHEMA_TARGET
+WORKDIR /src
+ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=https://goproxy.cn,direct
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY migrations ./migrations
+COPY assets ./assets
+RUN go build -trimpath -ldflags="-s -w" -o /out/ugb-server ./cmd/server \
+ && go build -trimpath -ldflags="-s -w" -o /out/ugb-migrate ./cmd/migrate
+
+FROM docker.ning.moe/alpine:3.20
+ARG SCHEMA_MIN
+ARG SCHEMA_MAX
+ARG SCHEMA_TARGET
+LABEL com.ugb.schema.min=$SCHEMA_MIN com.ugb.schema.max=$SCHEMA_MAX com.ugb.schema.target=$SCHEMA_TARGET
+LABEL com.ugb.auth.protocol="2"
+RUN apk add --no-cache ca-certificates tzdata \
+ && addgroup -S ugb && adduser -S -G ugb ugb
+COPY --from=build /out/ugb-server /usr/local/bin/ugb-server
+COPY --from=build /out/ugb-migrate /usr/local/bin/ugb-migrate
+COPY --from=build /src/assets/platform-avatars /assets/platform-avatars
+COPY --from=build /src/assets/room-covers /assets/room-covers
+USER ugb
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/ugb-server"]

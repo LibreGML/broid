@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 右上角蓝晕：能看见、但不抢戏 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="100dp"
+        android:centerX="0.52"
+        android:centerY="0.42"
+        android:startColor="#785AD8FF"
+        android:centerColor="#3A2F7BFF"
+        android:endColor="#002F7BFF" />
+</shape>

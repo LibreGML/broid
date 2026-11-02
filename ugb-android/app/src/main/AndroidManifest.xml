@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Voice-room foreground services (vendored TUIKit) post media notifications; required on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Direct album save on Android 7–9 only; scoped MediaStore needs no permission on 10+. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <application
+        android:name=".UgbApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Ugbandroid"
+        android:usesCleartextTraffic="false"
+        tools:replace="android:allowBackup,android:usesCleartextTraffic">
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="ge.mo.lin.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <activity android:name=".feature.web.WebViewActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.MallHubActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.UgbMallActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.MallApplyActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mall.ShopShellActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.voiceroom.VoiceRoomSetActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.voiceroom.RoomSearchActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mine.RechargeActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.WalletActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.DiamondRecordActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.CardCodeActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".wxapi.WXPayEntryActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name=".feature.mine.EditUserInfoActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mine.SettingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.mine.CustomerServiceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Ugbandroid.CsChat"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mine.VisitorsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.FansAttentionActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.AboutActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.AccountSecurityActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.LoginDevicesActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.AccountManagerActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.BlacklistActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.NameVerifyActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mine.PrivacySettingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.ChatPrefsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.CancelAccountActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.UserProfileActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.mine.ChatActivity"
+            android:theme="@style/Theme.Ugbandroid.Chat"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.mine.ChatSettingActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.mine.FlashImageActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Ugbandroid" />
+        <activity android:name=".feature.trend.SelectVideoAndPhotoActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.trend.TrendPostActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.trend.TrendDetailActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.trend.TrendVideoPlayerActivity" android:exported="false" />
+        <activity android:name=".feature.trend.TopicActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.trend.TopicDetailActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.trend.ImageViewerActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.trend.WriteTextActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.trend.SelectTextTemplateActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.ChatHistorySearchActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".feature.voiceroom.VoiceRoomSettingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.message.NoticeActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.message.NoticeDetailActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.ChangePasswordActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.message.FateMatchActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.message.MatchRecordActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.FaceVerifyActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.voiceroom.VoiceRoomSessionActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.GomokuActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.littlego.LittleGoActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.littlego.LittleGoTutorialActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.mines.MinesActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.cards.CardsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.fight.FightActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name=".feature.game.drawguess.DrawGuessActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.login.LoginResourceProbeActivity"
+            android:exported="false" />
+        <activity
+            android:name=".feature.login.LoginByPhoneActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.mine.ProfileOnboardingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.login.LoginMainActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Ugbandroid.Main"
+            android:windowSoftInputMode="adjustResize">
+        </activity>
+        <activity
+            android:name=".SplashActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Ugbandroid.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

@@ -1,0 +1,6 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/launch_brand_vector">
+    <target android:name="brand" android:animation="@animator/launch_float" />
+    <target android:name="brandPath" android:animation="@animator/launch_alpha" />
+    <target android:name="caption" android:animation="@animator/launch_caption_float" />
+    <target android:name="captionPath" android:animation="@animator/launch_caption_alpha" />
+</animated-vector>

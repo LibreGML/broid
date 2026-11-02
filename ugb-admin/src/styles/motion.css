@@ -1,0 +1,221 @@
+/* ==========================================================================
+   全站动效层 —— 只动 transform / opacity / 颜色；布局类动画限壳体
+   目标：交互必有反馈，时长肉眼可见，合成层友好
+   ========================================================================== */
+
+/* ---- 可交互表面默认过渡 ---- */
+.surface,
+.stat,
+.chip,
+.dt,
+.search-trigger,
+.icon-btn,
+.avatar-btn,
+.cmdk__item,
+.account-menu__item,
+.theme-card,
+.ant-btn,
+.ant-pagination-item,
+.ant-tag {
+  transition-timing-function: var(--md-ease-emphasized);
+}
+
+/* 卡片 / 表面：悬停轻抬升 + 边框呼吸 */
+.surface {
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-spring),
+    border-color var(--md-dur-short2) var(--md-ease-standard),
+    box-shadow var(--md-dur-medium) var(--md-ease-standard),
+    background-color var(--md-dur-medium) var(--md-ease-standard);
+}
+
+.surface:hover {
+  border-color: color-mix(in srgb, var(--md-sys-color-outline) 70%, transparent);
+}
+
+.stat {
+  will-change: transform;
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-spring),
+    border-color var(--md-dur-short2) var(--md-ease-standard),
+    background-color var(--md-dur-medium) var(--md-ease-standard),
+    box-shadow var(--md-dur-medium) var(--md-ease-standard);
+}
+
+.stat:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: var(--md-elev-2);
+}
+
+.stat:active {
+  transform: translateY(-1px) scale(0.995);
+}
+
+.stat__icon {
+  transition: transform var(--md-dur-medium) var(--md-ease-spring);
+}
+
+.stat:hover .stat__icon {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+/* 芯片 / 链接按钮微弹 */
+.chip {
+  transition:
+    transform var(--md-dur-short2) var(--md-ease-spring),
+    background-color var(--md-dur-short2) var(--md-ease-standard),
+    color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+}
+
+/* 表格行：背景淡入，不位移以免错位 */
+.ant-table-tbody > tr > td {
+  transition: background-color var(--md-dur-short2) var(--md-ease-standard) !important;
+}
+
+.dt__row-action,
+.dt__tool-btn {
+  transition:
+    transform var(--md-dur-short2) var(--md-ease-spring),
+    background-color var(--md-dur-short2) var(--md-ease-standard),
+    color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.dt__row-action:hover,
+.dt__tool-btn:hover {
+  transform: scale(1.06);
+}
+
+/* 分页项弹性 */
+.ant-pagination-item,
+.ant-pagination-prev,
+.ant-pagination-next {
+  transition:
+    transform var(--md-dur-short2) var(--md-ease-spring),
+    background-color var(--md-dur-short2) var(--md-ease-standard) !important;
+}
+
+.ant-pagination-item:hover,
+.ant-pagination-prev:hover,
+.ant-pagination-next:hover {
+  transform: scale(1.08);
+}
+
+/* Modal / Drawer 蒙层淡入 */
+.ant-modal-mask,
+.ant-drawer-mask {
+  animation: md-scrim-in var(--md-dur-medium) var(--md-ease-standard) both;
+}
+
+/* 顶栏标题切换微淡入 */
+.topbar__title {
+  animation: md-title-in var(--md-dur-medium) var(--md-ease-emphasized-decelerate) both;
+}
+
+@keyframes md-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 命令面板条目悬停 */
+.cmdk__item {
+  transition:
+    background-color var(--md-dur-short) var(--md-ease-standard),
+    transform var(--md-dur-short2) var(--md-ease-emphasized);
+}
+
+.cmdk__item:hover,
+.cmdk__item--active {
+  transform: translateX(2px);
+}
+
+/* 主题卡选中弹一下 */
+.theme-card--active {
+  animation: theme-pick var(--md-dur-medium) var(--md-ease-spring) both;
+}
+
+@keyframes theme-pick {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.theme-card__dot {
+  transition: transform var(--md-dur-medium) var(--md-ease-spring);
+}
+
+.theme-card:hover .theme-card__dot,
+.theme-card--active .theme-card__dot {
+  transform: scale(1.12);
+}
+
+/* 浮层面板：更顺的缩放原点 */
+.flyout__panel {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+/* Segmented 拇指滑动已由 antd-md3 处理；再给选项一点色过渡 */
+.ant-segmented-item {
+  transition:
+    color var(--md-dur-short2) var(--md-ease-standard),
+    background-color var(--md-dur-short2) var(--md-ease-standard) !important;
+}
+
+/* Switch 手柄 */
+.ant-switch {
+  transition: background-color var(--md-dur-medium) var(--md-ease-emphasized) !important;
+}
+
+/* 登录页卡片已有入场；按钮按压 */
+.login__card .ant-btn {
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-spring),
+    background-color var(--md-dur-short2) var(--md-ease-standard),
+    box-shadow var(--md-dur-medium) var(--md-ease-standard) !important;
+}
+
+.login__card .ant-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+/* 路由内容：强调减速入场 */
+.route-view {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+/* 侧栏收展：合成提示，动画结束后浏览器可丢弃 */
+.nav {
+  contain: layout style;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat:hover,
+  .stat:active,
+  .chip:hover,
+  .cmdk__item:hover,
+  .cmdk__item--active,
+  .login__card .ant-btn:not(:disabled):hover {
+    transform: none;
+  }
+
+  .theme-card--active {
+    animation: none;
+  }
+}

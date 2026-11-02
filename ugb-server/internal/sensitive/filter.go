@@ -1,0 +1,309 @@
+// Package sensitive provides Aho–Corasick filtering aligned with the Android client.
+package sensitive
+
+import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
+	"io"
+	"strings"
+	"sync"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Obfuscated gzip(words.txt): XOR key below. Keeps the binary off AV plaintext heuristics.
+//
+//go:embed words.bin
+var wordsBlob []byte
+
+var wordsKey = []byte("ugb-sw-2026")
+
+const TipBlocked = "含有敏感词"
+
+type node struct {
+	next      map[rune]*node
+	fail      *node
+	out       *node
+	wordLen   int
+	asciiShort bool
+}
+
+// Engine is a compiled dictionary matcher.
+type Engine struct {
+	root *node
+}
+
+var (
+	defaultOnce sync.Once
+	defaultEng  *Engine
+)
+
+// Default returns the process-wide engine built from the embedded dictionary.
+func Default() *Engine {
+	defaultOnce.Do(func() {
+		defaultEng = Build(strings.Split(decodeWords(), "\n"))
+	})
+	return defaultEng
+}
+
+func decodeWords() string {
+	if len(wordsBlob) == 0 {
+		return ""
+	}
+	raw := make([]byte, len(wordsBlob))
+	for i, b := range wordsBlob {
+		raw[i] = b ^ wordsKey[i%len(wordsKey)]
+	}
+	gr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return ""
+	}
+	defer gr.Close()
+	plain, err := io.ReadAll(gr)
+	if err != nil {
+		return ""
+	}
+	return string(plain)
+}
+
+// Build compiles a word list (entries with <2 significant runes are skipped).
+func Build(words []string) *Engine {
+	root := &node{next: map[rune]*node{}}
+	for _, raw := range words {
+		chars, asciiShort, ok := normalizeWord(raw)
+		if !ok {
+			continue
+		}
+		n := root
+		for _, ch := range chars {
+			child := n.next[ch]
+			if child == nil {
+				child = &node{next: map[rune]*node{}}
+				n.next[ch] = child
+			}
+			n = child
+		}
+		if len(chars) > n.wordLen {
+			n.wordLen = len(chars)
+			n.asciiShort = asciiShort
+		} else if len(chars) == n.wordLen {
+			n.asciiShort = n.asciiShort || asciiShort
+		}
+	}
+	buildFail(root)
+	return &Engine{root: root}
+}
+
+// Contains reports whether text hits any dictionary word.
+func (e *Engine) Contains(text string) bool {
+	return len(e.Find(text)) > 0
+}
+
+// Mask replaces every hit span (including noise between significant chars) with '*'.
+func (e *Engine) Mask(text string) string {
+	hits := e.Find(text)
+	if len(hits) == 0 {
+		return text
+	}
+	runes := []rune(text)
+	for _, h := range hits {
+		for i := h[0]; i <= h[1] && i < len(runes); i++ {
+			runes[i] = '*'
+		}
+	}
+	return string(runes)
+}
+
+// Find returns merged [start,end] inclusive rune index ranges.
+func (e *Engine) Find(text string) [][2]int {
+	if e == nil || e.root == nil || text == "" {
+		return nil
+	}
+	chars, origin := compress(text)
+	if len(chars) == 0 {
+		return nil
+	}
+	runes := []rune(text)
+	var raw [][2]int
+	n := e.root
+	for i, ch := range chars {
+		for n != e.root && n.next[ch] == nil {
+			n = n.fail
+			if n == nil {
+				n = e.root
+				break
+			}
+		}
+		if next := n.next[ch]; next != nil {
+			n = next
+		} else {
+			n = e.root
+		}
+		for emit := n; emit != nil; emit = emit.out {
+			if emit.wordLen == 0 {
+				continue
+			}
+			startSig := i - emit.wordLen + 1
+			if startSig < 0 {
+				continue
+			}
+			if emit.asciiShort && !asciiBoundaryOK(runes, origin, startSig, i) {
+				continue
+			}
+			raw = append(raw, [2]int{origin[startSig], origin[i]})
+		}
+	}
+	return mergeRanges(raw)
+}
+
+func buildFail(root *node) {
+	q := make([]*node, 0, 64)
+	for _, child := range root.next {
+		child.fail = root
+		q = append(q, child)
+	}
+	for len(q) > 0 {
+		current := q[0]
+		q = q[1:]
+		for ch, next := range current.next {
+			q = append(q, next)
+			f := current.fail
+			for f != nil && f != root && f.next[ch] == nil {
+				f = f.fail
+			}
+			if f == nil {
+				next.fail = root
+			} else if child := f.next[ch]; child != nil && child != next {
+				next.fail = child
+			} else {
+				next.fail = root
+			}
+			fail := next.fail
+			switch {
+			case fail == nil || fail == root:
+				next.out = nil
+			case fail.wordLen > 0:
+				next.out = fail
+			default:
+				next.out = fail.out
+			}
+		}
+	}
+}
+
+func normalizeWord(raw string) ([]rune, bool, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, false, false
+	}
+	var out []rune
+	for _, r := range foldRunes(raw) {
+		if isNoise(r) {
+			continue
+		}
+		out = append(out, r)
+	}
+	if len(out) < 2 {
+		return nil, false, false
+	}
+	asciiShort := len(out) <= 3
+	if asciiShort {
+		for _, r := range out {
+			if r > 127 || !isASCIIAlnum(r) {
+				asciiShort = false
+				break
+			}
+		}
+	}
+	return out, asciiShort, true
+}
+
+func compress(text string) (chars []rune, origin []int) {
+	runes := []rune(text)
+	for i, r := range runes {
+		r = foldRune(r)
+		if isNoise(r) {
+			continue
+		}
+		chars = append(chars, r)
+		origin = append(origin, i)
+	}
+	return chars, origin
+}
+
+func foldRunes(s string) []rune {
+	out := make([]rune, 0, utf8.RuneCountInString(s))
+	for _, r := range s {
+		out = append(out, foldRune(r))
+	}
+	return out
+}
+
+func foldRune(r rune) rune {
+	if r >= 0xFF01 && r <= 0xFF5E {
+		r = r - 0xFEE0
+	}
+	if r >= 'A' && r <= 'Z' {
+		r = r + ('a' - 'A')
+	}
+	return r
+}
+
+func isNoise(r rune) bool {
+	switch r {
+	case 0, '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD':
+		return true
+	}
+	if unicode.IsSpace(r) || unicode.IsControl(r) {
+		return true
+	}
+	if unicode.IsPunct(r) || unicode.IsSymbol(r) {
+		return true
+	}
+	return false
+}
+
+func isASCIIAlnum(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+}
+
+func asciiBoundaryOK(runes []rune, origin []int, startSig, endSig int) bool {
+	leftOK := origin[startSig] == 0 || !isASCIIAlnum(runes[origin[startSig]-1])
+	rightIdx := origin[endSig] + 1
+	rightOK := rightIdx >= len(runes) || !isASCIIAlnum(runes[rightIdx])
+	return leftOK && rightOK
+}
+
+func mergeRanges(in [][2]int) [][2]int {
+	if len(in) == 0 {
+		return nil
+	}
+	// insertion sort by start then end desc
+	for i := 1; i < len(in); i++ {
+		j := i
+		for j > 0 && (in[j][0] < in[j-1][0] || (in[j][0] == in[j-1][0] && in[j][1] > in[j-1][1])) {
+			in[j], in[j-1] = in[j-1], in[j]
+			j--
+		}
+	}
+	out := make([][2]int, 0, len(in))
+	cur := in[0]
+	for i := 1; i < len(in); i++ {
+		n := in[i]
+		if n[0] <= cur[1]+1 {
+			if n[1] > cur[1] {
+				cur[1] = n[1]
+			}
+		} else {
+			out = append(out, cur)
+			cur = n
+		}
+	}
+	out = append(out, cur)
+	return out
+}
+
+// ContainsDefault / MaskDefault are convenience wrappers.
+func ContainsDefault(text string) bool { return Default().Contains(text) }
+func MaskDefault(text string) string   { return Default().Mask(text) }

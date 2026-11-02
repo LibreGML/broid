@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-WrXjJheREcMHDt5rVk/G2PU5TpUXjO9ZItaWO9OsZl0=' 'sha256-y5mMfrlTv85Sc0d1Zu6c8V/MTkpVrMZ0N95oxOesgDU='">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>周边商家</title>
+  <style>
+    :root {
+      --safe-top: 0px;
+      --safe-bottom: 0px;
+      --ink: #1C1630;
+      --muted: #8A8199;
+      --card: rgba(255,255,255,.86);
+      --accent: #C77BFF;
+      --accent2: #FF7AB8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(120% 80% at 10% -10%, #FFD6F0 0%, transparent 55%),
+        radial-gradient(100% 70% at 100% 0%, #D9C2FF 0%, transparent 50%),
+        linear-gradient(180deg, #F8F1FF 0%, #F4F6FA 42%, #F7F8FB 100%);
+      padding-bottom: calc(28px + var(--safe-bottom));
+    }
+    .hero {
+      position: relative;
+      padding: calc(10px + var(--safe-top)) 18px 22px;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute; inset: -40% -20% auto -20%;
+      height: 280px;
+      background:
+        radial-gradient(circle at 20% 40%, rgba(255,122,184,.35), transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(199,123,255,.4), transparent 42%);
+      pointer-events: none;
+    }
+    .nav {
+      position: relative; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 44px;
+    }
+    .back {
+      width: 40px; height: 40px; border: 0; border-radius: 20px;
+      background: rgba(255,255,255,.55);
+      backdrop-filter: blur(12px);
+      color: var(--ink); font-size: 22px; line-height: 40px;
+      box-shadow: 0 6px 18px rgba(120,80,160,.12);
+    }
+    .nav-actions { display: flex; gap: 8px; }
+    .chip {
+      height: 34px; padding: 0 12px; border: 0; border-radius: 17px;
+      background: rgba(255,255,255,.58);
+      color: #4A3F63; font-size: 12px; font-weight: 600;
+      box-shadow: 0 4px 14px rgba(120,80,160,.1);
+    }
+    .brand { position: relative; z-index: 2; margin-top: 18px; }
+    .brand-kicker {
+      display: inline-flex; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255,255,255,.5); color: #7A4BA8;
+      font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    }
+    .brand h1 {
+      margin-top: 10px; font-size: 34px; font-weight: 800; letter-spacing: -.02em;
+      background: linear-gradient(120deg, #2A1B45 0%, #8B4DCF 55%, #E56BA8 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .brand p { margin-top: 8px; max-width: 18em; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .wallet {
+      position: relative; z-index: 2;
+      margin: 18px 16px 0; padding: 16px 10px; border-radius: 22px;
+      background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(255,255,255,.72));
+      border: 1px solid rgba(255,255,255,.8);
+      box-shadow: 0 14px 36px rgba(120,80,160,.12);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .wallet > div { text-align: center; }
+    .wallet .label { font-size: 11px; color: var(--muted); }
+    .wallet .val { margin-top: 4px; font-size: 18px; font-weight: 800; }
+    .wallet .link {
+      margin-top: 6px; font-size: 11px; color: var(--accent); font-weight: 700;
+    }
+    .section {
+      margin: 22px 16px 0;
+      display: flex; align-items: baseline; justify-content: space-between;
+    }
+    .section h2 { font-size: 18px; font-weight: 800; }
+    .section span { font-size: 12px; color: var(--muted); }
+    .grid {
+      margin: 12px 16px 0;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .card {
+      border: 0; border-radius: 20px; overflow: hidden; text-align: left;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: 0 10px 28px rgba(80,60,120,.08);
+      color: inherit; font: inherit; padding: 0;
+    }
+    .card .img {
+      height: 148px;
+      background: #F0EAF8 center / cover no-repeat;
+    }
+    .card .body { padding: 12px 12px 14px; }
+    .card .title {
+      font-size: 13px; font-weight: 700; line-height: 1.4; min-height: 2.8em;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .card .price {
+      margin-top: 8px; display: flex; align-items: baseline; gap: 4px;
+      color: #9B4DFF; font-size: 15px; font-weight: 800;
+    }
+    .card .price small { font-size: 11px; font-weight: 600; color: #B08AD9; }
+    .card .alt { margin-top: 2px; color: #E0993A; font-size: 11px; font-weight: 600; }
+    .card .sold { margin-top: 8px; color: #A9A1B5; font-size: 11px; }
+    .fab-hint {
+      margin: 20px 16px 0; padding: 14px 16px; border-radius: 16px;
+      background: linear-gradient(90deg, rgba(199,123,255,.12), rgba(255,122,184,.12));
+      color: #6B4F8C; font-size: 12px; line-height: 1.5; text-align: center;
+    }
+    .mask {
+      display: none; position: fixed; inset: 0; z-index: 40;
+      background: rgba(20,12,36,.45);
+      align-items: flex-end; justify-content: center;
+    }
+    .mask.show { display: flex; }
+    .sheet {
+      width: 100%; max-width: 520px;
+      background: #fff; border-radius: 22px 22px 0 0;
+      padding: 18px 16px calc(18px + var(--safe-bottom));
+      box-shadow: 0 -12px 36px rgba(40,20,70,.18);
+    }
+    .sheet h3 { font-size: 17px; font-weight: 800; text-align: center; }
+    .sheet .sub { margin-top: 6px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .pay-opts { display: grid; gap: 10px; margin-top: 16px; }
+    .pay-opt {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 14px; border-radius: 16px; border: 1.5px solid #EEE7F7;
+      background: #FAF7FF; font-size: 14px; font-weight: 700; color: var(--ink);
+    }
+    .pay-opt.active { border-color: var(--accent); background: #F4EBFF; }
+    .pay-opt small { color: var(--muted); font-weight: 600; }
+    .sheet .actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; }
+    .sheet button {
+      height: 48px; border: 0; border-radius: 24px; font-size: 15px; font-weight: 700;
+    }
+    .sheet .cancel { background: #F3F0F8; color: #666; }
+    .sheet .ok {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+    .sheet .ok:disabled { opacity: .55; }
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .field input {
+      width: 100%; height: 44px; border-radius: 12px; border: 1px solid #E8E1F2;
+      padding: 0 12px; font-size: 14px; outline: none; background: #FAF8FF;
+    }
+    .order-list { margin-top: 14px; max-height: 48vh; overflow: auto; }
+    .order-item {
+      display: flex; gap: 12px; padding: 12px 0;
+      border-bottom: 1px solid #F0ECF6;
+    }
+    .order-item .thumb {
+      width: 56px; height: 56px; border-radius: 12px;
+      background: #F0EAF8 center / cover no-repeat; flex-shrink: 0;
+    }
+    .order-item .meta { flex: 1; min-width: 0; }
+    .order-item .t { font-size: 13px; font-weight: 700; }
+    .order-item .s { margin-top: 4px; font-size: 11px; color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 28px 0; }
+    .toast {
+      display: none; position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%);
+      background: rgba(28,22,48,.88); color: #fff; padding: 10px 16px; border-radius: 20px;
+      font-size: 13px; z-index: 50; max-width: 80%;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="nav">
+      <button class="back" type="button" aria-label="返回" data-ugb-event="ugb-event-1">‹</button>
+      <div class="nav-actions">
+        <button class="chip" type="button" id="btnAddress">收货地址</button>
+        <button class="chip" type="button" id="btnOrders">我的订单</button>
+      </div>
+    </div>
+    <div class="brand">
+      <div class="brand-kicker">UGB MERCH</div>
+      <h1>周边商家</h1>
+      <p>精选实物周边，U币或U币充值，陪你把心动带回家。</p>
+    </div>
+  </header>
+
+  <section class="wallet" id="wallet">
+    <div>
+      <div class="label">U币余额</div>
+      <div class="val" id="balDiamond">--</div>
+      <div class="link" id="btnRecharge">去充值 ›</div>
+    </div>
+    <div>
+      <div class="label">U币余额</div>
+      <div class="val" id="balSilver">--</div>
+      <div class="link" id="btnEarnings">去赚U币 ›</div>
+    </div>
+  </section>
+
+  <div class="section">
+    <h2>精选好物</h2>
+    <span>实物发货 · 真实扣款</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="fab-hint">充值成功后请完善收货地址，客服将在 3 个工作日内安排发货</div>
+
+  <div class="mask" id="buyMask">
+    <div class="sheet">
+      <h3 id="buyTitle">确认充值</h3>
+      <div class="sub" id="buySub"></div>
+      <div class="pay-opts">
+        <button class="pay-opt active" type="button" data-pay="diamond" id="optDiamond">
+          <span>U币支付</span><small id="priceDiamond">0 U币</small>
+        </button>
+        <button class="pay-opt" type="button" data-pay="silver" id="optSilver">
+          <span>U币支付</span><small id="priceU">0 U币</small>
+        </button>
+      </div>
+      <div class="actions">
+        <button class="cancel" type="button" id="buyCancel">取消</button>
+        <button class="ok" type="button" id="buyConfirm">确认支付</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mask" id="addrMask">
+    <div class="sheet">
+      <h3>收货地址</h3>
+      <div class="sub">用于实物发货，保存后下次充值自动带入</div>
+      <div class="field"><label>收件人</label><input id="addrName" maxlength="20" placeholder="姓名" /></div>
+      <div class="field"><label>手机号</label><input id="addrPhone" maxlength="20" placeholder="11 位手机号" inputmode="tel" /></div>
+      <div class="field"><label>省市区</label><input id="addrRegion" maxlength="40" placeholder="如 上海市·浦东新区" /></div>
+      <div class="field"><label>详细地址</label><input id="addrDetail" maxlength="80" placeholder="街道门牌" /></div>
+      <div class="actions">
+        <button class="cancel" type="button" id="addrCancel">取消</button>
+        <button class="ok" type="button" id="addrSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mask" id="orderMask">
+    <div class="sheet">
+      <h3>我的订单</h3>
+      <div class="order-list" id="orderList"></div>
+      <div class="actions" style="grid-template-columns:1fr">
+        <button class="cancel" type="button" id="orderClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var products = [];
+    var selected = null;
+    var payWith = "diamond";
+    var buying = false;
+    var bal = { diamond: 0, silver: 0 };
+
+    function toast(msg) {
+      var el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(function () { el.classList.remove("show"); }, 2000);
+    }
+
+    function goBack() {
+      try {
+        if (window.UGB && typeof UGB.close === "function") { UGB.close(); return; }
+      } catch (e) {}
+      location.href = "ugb://back";
+    }
+
+    function fillBalance() {
+      try {
+        if (window.UGB && UGB.walletMeJson) {
+          var d = JSON.parse(UGB.walletMeJson() || "{}");
+          if (!d.error) {
+            bal.diamond = Number(d.balanceDiamond || 0);
+            bal.silver = Number(d.balanceU || 0);
+            document.getElementById("balDiamond").textContent = String(bal.diamond);
+            document.getElementById("balSilver").textContent = String(bal.silver);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function renderCatalog(items) {
+      products = items || [];
+      var grid = document.getElementById("grid");
+      if (!products.length) {
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1">暂无商品</div>';
+        return;
+      }
+      grid.innerHTML = products.map(function (it) {
+        var img = it.iconUrl || "img/mall_cup.webp";
+        return '<button class="card" type="button" data-id="' + escapeHtml(it.id) + '">' +
+          '<div class="img"></div>' +
+          '<div class="body">' +
+          '<div class="title">' + escapeHtml(it.title) + '</div>' +
+          '<div class="price">' + escapeHtml(it.priceDiamond) + '<small>U币</small></div>' +
+          '<div class="alt">或 ' + escapeHtml(it.priceU) + ' U币</div>' +
+          '<div class="sold">已售' + escapeHtml(it.sold || 0) + (it.stock <= 0 ? ' · 售罄' : '') + '</div>' +
+          '</div></button>';
+      }).join("");
+      grid.querySelectorAll(".card").forEach(function (btn, index) {
+        btn.querySelector(".img").style.backgroundImage = imageStyle(products[index].iconUrl || "img/mall_cup.webp");
+        btn.onclick = function () { openBuy(btn.getAttribute("data-id")); };
+      });
+    }
+
+    function imageStyle(value) {
+      try {
+        var u = new URL(String(value || ""), location.href);
+        var local = u.protocol === "file:" && u.pathname.indexOf("/android_asset/h5/") === 0;
+        var remote = u.protocol === "https:" && !u.username && !u.password && (!u.port || u.port === "443");
+        if (local || remote) return "url(" + JSON.stringify(u.href) + ")";
+      } catch (e) {}
+      return "none";
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function loadCatalog() {
+      try {
+        if (window.UGB && UGB.mallCatalogJson) {
+          var d = JSON.parse(UGB.mallCatalogJson() || "{}");
+          if (d.error) { toast(String(d.error)); return; }
+          renderCatalog(d.items || []);
+          return;
+        }
+      } catch (e) { toast("加载商品失败"); }
+      renderCatalog([]);
+    }
+
+    function openBuy(id) {
+      selected = products.find(function (p) { return String(p.id) === String(id); });
+      if (!selected) return;
+      if (Number(selected.stock) <= 0) { toast("该商品已售罄"); return; }
+      payWith = "diamond";
+      document.getElementById("buyTitle").textContent = "确认充值";
+      document.getElementById("buySub").textContent = selected.title;
+      document.getElementById("priceDiamond").textContent = selected.priceDiamond + " U币 · 余额 " + bal.diamond;
+      document.getElementById("priceU").textContent = selected.priceU + " U币 · 余额 " + bal.silver;
+      document.getElementById("optDiamond").classList.add("active");
+      document.getElementById("optSilver").classList.remove("active");
+      document.getElementById("buyMask").classList.add("show");
+    }
+
+    function closeBuy() { document.getElementById("buyMask").classList.remove("show"); }
+
+    function doBuy() {
+      if (buying || !selected) return;
+      buying = true;
+      document.getElementById("buyConfirm").disabled = true;
+      try {
+        if (!window.UGB || !UGB.buyMallJson) { toast("支付桥接不可用"); return; }
+        var raw = UGB.buyMallJson(String(selected.id), payWith);
+        var d = JSON.parse(raw || "{}");
+        if (d.error) {
+          toast(String(d.error));
+          if (d.code === "BALANCE_SHORT" && payWith === "diamond") {
+            setTimeout(function () {
+              try { UGB.openRecharge(); } catch (e) {}
+            }, 400);
+          }
+          return;
+        }
+        bal.diamond = Number(d.balanceDiamond != null ? d.balanceDiamond : bal.diamond);
+        bal.silver = Number(d.balanceU != null ? d.balanceU : bal.silver);
+        document.getElementById("balDiamond").textContent = String(bal.diamond);
+        document.getElementById("balSilver").textContent = String(bal.silver);
+        closeBuy();
+        toast("充值成功 · 订单 " + (d.orderNo || ""));
+        loadCatalog();
+      } catch (e) {
+        toast("支付失败");
+      } finally {
+        buying = false;
+        document.getElementById("buyConfirm").disabled = false;
+      }
+    }
+
+    function openAddress() {
+      try {
+        if (window.UGB && UGB.mallAddressJson) {
+          var d = JSON.parse(UGB.mallAddressJson() || "{}");
+          if (!d.error) {
+            document.getElementById("addrName").value = d.name || "";
+            document.getElementById("addrPhone").value = d.phone || "";
+            document.getElementById("addrRegion").value = d.region || "";
+            document.getElementById("addrDetail").value = d.detail || "";
+          }
+        }
+      } catch (e) {}
+      document.getElementById("addrMask").classList.add("show");
+    }
+
+    function saveAddress() {
+      var name = document.getElementById("addrName").value.trim();
+      var phone = document.getElementById("addrPhone").value.trim();
+      var region = document.getElementById("addrRegion").value.trim();
+      var detail = document.getElementById("addrDetail").value.trim();
+      try {
+        if (!window.UGB || !UGB.saveMallAddressJson) { toast("保存失败"); return; }
+        var d = JSON.parse(UGB.saveMallAddressJson(name, phone, region, detail) || "{}");
+        if (d.error) { toast(String(d.error)); return; }
+        document.getElementById("addrMask").classList.remove("show");
+        toast("地址已保存");
+      } catch (e) { toast("保存失败"); }
+    }
+
+    function openOrders() {
+      var box = document.getElementById("orderList");
+      box.innerHTML = '<div class="empty">加载中…</div>';
+      document.getElementById("orderMask").classList.add("show");
+      try {
+        if (!window.UGB || !UGB.mallOrdersJson) { box.innerHTML = '<div class="empty">暂无订单</div>'; return; }
+        var d = JSON.parse(UGB.mallOrdersJson() || "{}");
+        if (d.error) { box.innerHTML = '<div class="empty">' + escapeHtml(d.error) + '</div>'; return; }
+        var items = d.items || [];
+        if (!items.length) { box.innerHTML = '<div class="empty">暂无订单</div>'; return; }
+        box.innerHTML = items.map(function (o) {
+          var unit = o.payCurrency === "SILVER" ? "U币" : "U币";
+          var addr = [o.receiverName, o.receiverPhone, o.receiverRegion, o.receiverDetail].filter(Boolean).join(" ");
+          return '<div class="order-item">' +
+            '<div class="thumb"></div>' +
+            '<div class="meta">' +
+            '<div class="t">' + escapeHtml(o.title) + '</div>' +
+            '<div class="s">' + escapeHtml(o.amount) + " " + unit + " · " + (o.status === "PAID" ? "已支付" : escapeHtml(o.status)) + '</div>' +
+            '<div class="s">' + escapeHtml(o.orderNo) + (addr ? "<br/>" + escapeHtml(addr) : "<br/>待完善地址") + '</div>' +
+            '</div></div>';
+        }).join("");
+        box.querySelectorAll(".thumb").forEach(function (img, index) {
+          img.style.backgroundImage = imageStyle(items[index].iconUrl || "img/mall_cup.webp");
+        });
+      } catch (e) {
+        box.innerHTML = '<div class="empty">加载失败</div>';
+      }
+    }
+
+    document.getElementById("optDiamond").onclick = function () {
+      payWith = "diamond";
+      this.classList.add("active");
+      document.getElementById("optSilver").classList.remove("active");
+    };
+    document.getElementById("optSilver").onclick = function () {
+      payWith = "silver";
+      this.classList.add("active");
+      document.getElementById("optDiamond").classList.remove("active");
+    };
+    document.getElementById("buyCancel").onclick = closeBuy;
+    document.getElementById("buyConfirm").onclick = doBuy;
+    document.getElementById("buyMask").onclick = function (e) {
+      if (e.target === this) closeBuy();
+    };
+    document.getElementById("btnAddress").onclick = openAddress;
+    document.getElementById("addrCancel").onclick = function () {
+      document.getElementById("addrMask").classList.remove("show");
+    };
+    document.getElementById("addrSave").onclick = saveAddress;
+    document.getElementById("btnOrders").onclick = openOrders;
+    document.getElementById("orderClose").onclick = function () {
+      document.getElementById("orderMask").classList.remove("show");
+    };
+    document.getElementById("btnRecharge").onclick = function () {
+      try { if (window.UGB && UGB.openRecharge) UGB.openRecharge(); } catch (e) {}
+    };
+    document.getElementById("btnEarnings").onclick = function () {
+      location.href = "ugb://back";
+    };
+
+    window.__ugbApplySafe = function (topPx, bottomPx) {
+      document.documentElement.style.setProperty("--safe-top", (topPx || 0) + "px");
+      document.documentElement.style.setProperty("--safe-bottom", (bottomPx || 0) + "px");
+    };
+    if (window.__UGB_SAFE) {
+      window.__ugbApplySafe(window.__UGB_SAFE.top || 0, window.__UGB_SAFE.bottom || 0);
+    }
+
+    fillBalance();
+    loadCatalog();
+    if ((location.hash || "").indexOf("orders") >= 0) {
+      setTimeout(openOrders, 280);
+    }
+  </script>
+<script>
+// Static listeners are covered by this document's CSP script hash.
+(function() {
+  document.querySelector("[data-ugb-event=\"ugb-event-1\"]").addEventListener("click", function(event) {
+    const result = (function(event) { goBack(); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

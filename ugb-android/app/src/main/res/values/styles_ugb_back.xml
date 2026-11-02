@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  标准返回按钮（与「关于游个伴」一致）：
+  ic_about_back + 透明底 + 40dp + padding 8dp。禁止圆形/胶囊按钮底。
+  规范全文：docs/conventions/ai-quality-bar.md §5.5
+-->
+<resources>
+    <!-- 浅色页默认 tint；深色页请在布局覆写 app:tint 为 @color/ugb_back_tint_on_dark -->
+    <color name="ugb_back_tint_on_light">#FF2A3A48</color>
+    <color name="ugb_back_tint_on_dark">#FFF0F4FF</color>
+
+    <style name="Widget.Ugb.BackButton" parent="Widget.AppCompat.ImageButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:src">@drawable/ic_about_back</item>
+        <item name="android:contentDescription">@string/back</item>
+        <item name="tint">@color/ugb_back_tint_on_light</item>
+    </style>
+</resources>

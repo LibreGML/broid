@@ -1,0 +1,769 @@
+package ge.mo.lin.feature.main
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import coil.load
+import ge.mo.lin.R
+import ge.mo.lin.common.base.BaseFragment
+import ge.mo.lin.common.config.ApiConfig
+import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.network.ApiErrorMapper
+import ge.mo.lin.common.network.EditProfileRequest
+import ge.mo.lin.common.network.GiftWallAtlasItem
+import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.network.UserPhotoItem
+import ge.mo.lin.databinding.FragmentMineBinding
+import ge.mo.lin.feature.gift.GiftIcons
+import ge.mo.lin.feature.mine.SettingsActivity
+import ge.mo.lin.feature.mine.EditUserInfoActivity
+import ge.mo.lin.feature.mine.FansAttentionActivity
+import ge.mo.lin.feature.mine.RechargeActivity
+import ge.mo.lin.feature.mine.VisitorsActivity
+import ge.mo.lin.feature.trend.TrendDetailActivity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import ge.mo.lin.common.network.RecentGiftItem
+import ge.mo.lin.common.widget.AcrylicBlurView
+import ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity
+import ge.mo.lin.common.ui.UgbTip
+import coil.transform.CircleCropTransformation
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+
+class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
+    private val viewModel: MineViewModel by lazy {
+        ViewModelProvider(this)[MineViewModel::class.java]
+    }
+    private val photoAlbumAdapter = MinePhotoAlbumAdapter()
+    private val giftWallAdapter = MineGiftWallAdapter()
+    private val mineTrendAdapter = ge.mo.lin.feature.trend.UgbTrendCardAdapter(
+        onOpen = { item ->
+            openTrendDetail.launch(
+                Intent(requireContext(), TrendDetailActivity::class.java)
+                    .putExtra(TrendDetailActivity.EXTRA_TREND_ID, item.id),
+            )
+        },
+        onDelete = { item -> confirmDeleteMineTrend(item) },
+    )
+    private var giftTickerJob: Job? = null
+    private var giftWallSide: String = "received"
+    private val api = NetworkModule.api
+    private val deletingTrendIds = mutableSetOf<String>()
+
+    private val openTrendDetail = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            loadMineTrends()
+        }
+    }
+
+    private val pickBackground = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let { uploadBackground(it) } }
+
+    override fun inflateBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentMineBinding =
+        FragmentMineBinding.inflate(inflater, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        binding.avatar.clipToOutline = true
+        binding.avatar.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        // 钱包胶囊：图标圆形裁剪。
+        binding.walletEntryIcon.clipToOutline = true
+        binding.walletEntryIcon.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        val pillRadius = 30f * resources.displayMetrics.density
+        binding.walletEntry.clipToOutline = true
+        binding.walletEntry.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, pillRadius)
+            }
+        }
+        binding.walletEntryBlur.setupWith(
+            target = binding.headerBlurCapture,
+            overlay = AcrylicBlurView.BLACK_OVERLAY,
+            radiusDp = 36f,
+            downsample = 4f,
+        )
+        binding.header.clipChildren = false
+        binding.header.clipToPadding = false
+        binding.scrollView.clipChildren = false
+        // 白色面板顶圆角：与 bg_mine_sheet_top 一致，仅裁切上沿，避免直角白底叠层。
+        val sheetTopRadius = 24f * resources.displayMetrics.density
+        binding.mineSheet.clipToOutline = true
+        binding.mineSheet.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height + sheetTopRadius.toInt(), sheetTopRadius)
+            }
+        }
+        // 红角标完整圆形：关闭裁剪。
+        binding.statsRow.clipChildren = false
+        binding.statsRow.clipToPadding = false
+        binding.followEntry.clipChildren = false
+        binding.followEntry.clipToPadding = false
+        binding.visitorEntry.clipChildren = false
+        binding.visitorEntry.clipToPadding = false
+        // 头图滚透到状态栏后面：状态栏内边距转到头部内部占位 View。
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams
+                .also { it.height = bars.top }
+            binding.statusBarSpace.requestLayout()
+            ge.mo.lin.common.ui.MainTabChrome.applyBottomOverlayPadding(binding.scrollView, insets)
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
+        binding.photoAlbumList.layoutManager =
+            LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.photoAlbumList.adapter = photoAlbumAdapter
+        binding.headerBg.setOnClickListener {
+            pickBackground.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        binding.profileError.setOnClickListener { viewModel.retry() }
+        binding.copyUid.setOnClickListener {
+            val uid = binding.uidTv.text?.toString().orEmpty()
+            if (uid.isNotEmpty()) {
+                val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("ugb_uid", uid))
+            }
+        }
+        // 真实入口跳转（目标页均已实现）。
+        binding.walletEntry.setOnClickListener {
+            ge.mo.lin.feature.mine.WalletActivity.start(requireContext())
+        }
+        binding.rechargeCard.setOnClickListener { go(RechargeActivity::class.java) }
+        binding.goRecharge.setOnClickListener { go(RechargeActivity::class.java) }
+        binding.merchantsCard.setOnClickListener {
+            ge.mo.lin.feature.mall.UgbMallActivity.start(requireContext())
+        }
+        binding.editEntry.setOnClickListener { go(EditUserInfoActivity::class.java) }
+        binding.editProfile.setOnClickListener { go(EditUserInfoActivity::class.java) }
+        binding.profileCompletenessCard.setOnClickListener { go(EditUserInfoActivity::class.java) }
+        binding.followEntry.setOnClickListener {
+            viewModel.markFansRead()
+            FansAttentionActivity.open(requireContext(), showFollowing = true)
+        }
+        binding.fansEntry.setOnClickListener {
+            viewModel.markFansRead()
+            FansAttentionActivity.open(requireContext(), showFollowing = false)
+        }
+        binding.visitorEntry.setOnClickListener {
+            viewModel.markVisitorsRead()
+            go(VisitorsActivity::class.java)
+        }
+        binding.settingsEntry.setOnClickListener {
+            ge.mo.lin.feature.mine.AboutPlanetAssets.prefetch()
+            startActivity(Intent(requireContext(), SettingsActivity::class.java))
+        }
+        binding.lvVipCard.setOnClickListener {
+            ge.mo.lin.feature.web.WebViewActivity.start(
+                requireContext(),
+                "file:///android_asset/h5/vip.html",
+                getString(R.string.vip_member_title),
+            )
+        }
+        binding.mineTrendList.layoutManager = LinearLayoutManager(requireContext())
+        binding.mineTrendList.adapter = mineTrendAdapter
+        binding.mineTrendList.isNestedScrollingEnabled = false
+        binding.giftWallList.layoutManager = GridLayoutManager(requireContext(), 4)
+        binding.giftWallList.adapter = giftWallAdapter
+        binding.giftWallList.isNestedScrollingEnabled = false
+        binding.giftSideReceived.setOnClickListener { selectGiftWallSide("received") }
+        binding.giftSideSent.setOnClickListener { selectGiftWallSide("sent") }
+        // 关于我 / 动态 / 礼物：默认「关于我」。波浪/爱心跟首页粉，去掉青绿。
+        val wavePink = ContextCompat.getColor(requireContext(), R.color.ugb_home_accent_pink)
+        binding.giftUnderline.setColorFilter(wavePink)
+        binding.aboutTabMeHeart.setColorFilter(wavePink)
+        val tabs = linkedMapOf(
+            binding.aboutTabMe to binding.aboutMePage,
+            binding.aboutTabTrend to binding.trendPage,
+            binding.aboutTabGift to binding.giftPage,
+        )
+        tabs.forEach { (tab, _) ->
+            tab.setOnClickListener {
+                selectAboutTab(tabs, tab)
+                when {
+                    tab === binding.aboutTabGift -> {
+                        loadGiftWall(giftWallSide)
+                        scrollAboutSectionIntoView()
+                    }
+                    tab === binding.aboutTabTrend -> {
+                        loadMineTrends()
+                        scrollAboutSectionIntoView()
+                    }
+                }
+            }
+        }
+        selectAboutTab(tabs, binding.aboutTabMe)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { render(it) }
+            }
+        }
+        viewModel.load()
+    }
+
+    private var profilePhotoCount: Int = 0
+
+    private fun startMineGiftTicker() {
+        giftTickerJob?.cancel()
+        binding.mineGiftBanner.animate().cancel()
+        binding.mineGiftBanner.visibility = View.GONE
+        giftTickerJob = viewLifecycleOwner.lifecycleScope.launch {
+            while (isActive) {
+                val items = runCatching {
+                    NetworkModule.api.recentGifts(limit = 8).data.items
+                }.getOrDefault(emptyList())
+                ensureActive()
+                if (items.isEmpty()) {
+                    binding.mineGiftBanner.visibility = View.GONE
+                    delay(12_000)
+                    continue
+                }
+                for (item in items) {
+                    if (!isActive) return@launch
+                    playGiftBannerOnce(item)
+                    delay(600)
+                }
+                delay(4_000)
+            }
+        }
+    }
+
+    private suspend fun playGiftBannerOnce(item: RecentGiftItem) {
+        val banner = binding.mineGiftBanner
+        val text = listOf(
+            item.senderNickname.takeIf { it.isNotBlank() },
+            getString(R.string.home_gift_sent_to),
+            buildString {
+                append(item.giftName.ifBlank { "礼物" })
+                append('x')
+                append(item.giftCount.coerceAtLeast(1))
+            },
+        ).filterNotNull().joinToString(" ")
+        if (text.isBlank()) return
+
+        binding.mineGiftBannerText.text = text
+        ge.mo.lin.common.ui.CircularAvatar.load(
+            binding.mineGiftBannerAvatar,
+            url = null,
+            placeholder = R.drawable.bg_mine_avatar,
+        )
+        val openRoom = View.OnClickListener {
+            if (item.roomId.isBlank()) return@OnClickListener
+            startActivity(
+                Intent(requireContext(), VoiceRoomSessionActivity::class.java)
+                    .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_ID, item.roomId)
+                    .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_TITLE, item.roomTitle),
+            )
+        }
+        binding.mineGiftBannerWatch.setOnClickListener(openRoom)
+        banner.setOnClickListener(openRoom)
+
+        val travel = resources.displayMetrics.widthPixels.toFloat()
+        banner.animate().cancel()
+        // 浮层平移，不改布局高度，避免挤压下方资料
+        banner.bringToFront()
+        banner.visibility = View.VISIBLE
+        banner.alpha = 1f
+        banner.translationX = travel
+        val durationMs = 4_200L
+        banner.animate()
+            .translationX(-travel)
+            .setDuration(durationMs)
+            .setInterpolator(android.view.animation.LinearInterpolator())
+            .start()
+        delay(durationMs)
+        if (!currentCoroutineContext().isActive) return
+        banner.visibility = View.GONE
+        banner.translationX = 0f
+    }
+
+    private fun scrollAboutSectionIntoView() {
+        binding.scrollView.post {
+            var y = 0
+            var v: View? = binding.aboutTabs
+            val root = binding.scrollView.getChildAt(0)
+            while (v != null && v !== root) {
+                y += v.top
+                v = v.parent as? View
+            }
+            binding.scrollView.smoothScrollTo(0, (y - dp(12)).coerceAtLeast(0))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
+        startMineGiftTicker()
+        if (binding.giftPage.visibility == View.VISIBLE) {
+            loadGiftWall(giftWallSide)
+        }
+    }
+
+    private fun selectGiftWallSide(side: String) {
+        giftWallSide = if (side == "sent") "sent" else "received"
+        val received = giftWallSide == "received"
+        binding.giftSideReceived.setBackgroundResource(
+            if (received) R.drawable.bg_friend_chip_selected else 0,
+        )
+        binding.giftSideSent.setBackgroundResource(
+            if (received) 0 else R.drawable.bg_friend_chip_selected,
+        )
+        binding.giftSideReceived.setTextColor(
+            if (received) 0xFFFFFFFF.toInt() else 0xFF8A4A6A.toInt(),
+        )
+        binding.giftSideSent.setTextColor(
+            if (received) 0xFF8A4A6A.toInt() else 0xFFFFFFFF.toInt(),
+        )
+        binding.giftSideReceived.setTypeface(null, if (received) Typeface.BOLD else Typeface.NORMAL)
+        binding.giftSideSent.setTypeface(null, if (received) Typeface.NORMAL else Typeface.BOLD)
+        loadGiftWall(giftWallSide)
+    }
+
+    private fun loadGiftWall(side: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { api.mineGiftWall(side).data }
+                .onSuccess { atlas ->
+                    ensureActive()
+                    giftWallAdapter.submit(atlas.items)
+                    val totalCells = atlas.items.size
+                    val lit = atlas.stats.uniqueGifts
+                    binding.giftWallStats.text = if (atlas.side == "sent") {
+                        getString(
+                            R.string.mine_gift_stats_sent,
+                            lit,
+                            totalCells,
+                            atlas.stats.totalCount,
+                            atlas.stats.totalU,
+                        )
+                    } else {
+                        getString(
+                            R.string.mine_gift_stats_received,
+                            lit,
+                            totalCells,
+                            atlas.stats.totalCount,
+                            atlas.stats.totalU,
+                        )
+                    }
+                    val empty = atlas.items.isEmpty()
+                    binding.giftWallEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+                    binding.giftWallList.visibility = if (empty) View.GONE else View.VISIBLE
+                }
+                .onFailure {
+                    ensureActive()
+                    giftWallAdapter.submit(emptyList())
+                    binding.giftWallEmpty.visibility = View.VISIBLE
+                    binding.giftWallList.visibility = View.GONE
+                    binding.giftWallStats.text = getString(R.string.mine_gift_catalog_empty)
+                }
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+    }
+
+    override fun onPause() {
+        giftTickerJob?.cancel()
+        giftTickerJob = null
+        binding.mineGiftBanner.animate().cancel()
+        binding.mineGiftBanner.visibility = View.GONE
+        binding.mineGiftBanner.translationX = 0f
+        super.onPause()
+    }
+
+    override fun scrollToTop() {
+        binding.scrollView.smoothScrollTo(0, 0)
+    }
+
+    private fun go(target: Class<*>) {
+        startActivity(android.content.Intent(requireContext(), target))
+    }
+
+    private fun selectAboutTab(
+        tabs: Map<TextView, LinearLayout>,
+        selected: TextView,
+    ) {
+        tabs.forEach { (tab, page) ->
+            val active = tab === selected
+            // aboutMePage 高度为 0，仅作切换锚点；资料卡片始终在下方展示于「关于我」态。
+            if (page.id != R.id.aboutMePage) {
+                page.visibility = if (active) View.VISIBLE else View.GONE
+            }
+            if (tab === binding.aboutTabMe) {
+                val accent = ContextCompat.getColor(requireContext(), R.color.ugb_home_accent_pink)
+                tab.setTextColor(if (active) accent else 0xFF999999.toInt())
+                tab.textSize = if (active) 19f else 15f
+                tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                binding.giftUnderline.visibility = if (active) View.VISIBLE else View.INVISIBLE
+                binding.aboutTabMeHeart.visibility = if (active) View.VISIBLE else View.INVISIBLE
+            } else {
+                tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                tab.setTextColor(if (active) 0xFF181818.toInt() else 0xFF999999.toInt())
+                tab.textSize = 15f
+            }
+        }
+        val showAboutBlocks = selected === binding.aboutTabMe
+        binding.photoAlbumBlock.visibility =
+            if (showAboutBlocks && photoAlbumAdapter.itemCount > 0) View.VISIBLE else View.GONE
+        binding.profileCardBlock.visibility = if (showAboutBlocks) View.VISIBLE else View.GONE
+    }
+
+    private fun loadMineTrends() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val meId = NetworkModule.sessions.userId
+            val rows = runCatching {
+                if (meId.isBlank()) emptyList()
+                else api.trends(limit = 50, userId = meId).data.items
+            }.getOrDefault(emptyList())
+            mineTrendAdapter.submitList(rows)
+            binding.mineTrendEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+            binding.mineTrendList.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun confirmDeleteMineTrend(item: ge.mo.lin.common.network.TrendItem) {
+        if (item.id.isBlank() || item.id in deletingTrendIds || !isAdded) return
+        ge.mo.lin.ui.common.UgbDialog.Builder(requireContext())
+            .setTitle(getString(R.string.trend_delete_confirm_title))
+            .setMessage(getString(R.string.trend_delete_confirm_message))
+            .setPositiveButtonStyle(R.drawable.bg_trend_send)
+            .setNegativeButtonStyle(
+                R.drawable.bg_trend_comment_cancel,
+                ContextCompat.getColor(requireContext(), R.color.trend_comment_blue),
+            )
+            .setNegativeButton(getString(R.string.common_cancel))
+            .setPositiveButton(getString(R.string.trend_delete)) {
+                if (!deletingTrendIds.add(item.id)) return@setPositiveButton
+                viewLifecycleOwner.lifecycleScope.launch {
+                    runCatching { api.deleteTrend(item.id) }
+                        .onSuccess {
+                            if (!isAdded) return@onSuccess
+                            UgbTip.success(requireContext(), getString(R.string.trend_delete_done))
+                            val next = mineTrendAdapter.currentList.filterNot { it.id == item.id }
+                            mineTrendAdapter.submitList(next)
+                            binding.mineTrendEmpty.visibility = if (next.isEmpty()) View.VISIBLE else View.GONE
+                            binding.mineTrendList.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
+                            loadMineTrends()
+                        }
+                        .onFailure {
+                            if (isAdded) UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                        }
+                    deletingTrendIds.remove(item.id)
+                }
+            }
+            .show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun bindMineBadge(badge: TextView, count: Int) {
+        if (count <= 0) {
+            badge.visibility = View.GONE
+            badge.text = ""
+            return
+        }
+        badge.visibility = View.VISIBLE
+        badge.text = if (count > 99) "99+" else count.toString()
+    }
+
+    private fun bindVisitorBadge(badge: TextView, unread: Int) {
+        if (unread <= 0) {
+            badge.visibility = View.GONE
+            badge.text = ""
+            return
+        }
+        badge.visibility = View.VISIBLE
+        badge.text = if (unread > 99) "99+" else unread.toString()
+        badge.setBackgroundResource(R.drawable.bg_msg_unread_badge)
+        badge.textSize = 11f
+        badge.minWidth = dp(22)
+        badge.minHeight = dp(22)
+        badge.setPadding(dp(5), dp(1), dp(5), dp(1))
+    }
+
+    private fun renderProfileCompleteness(state: MineUiState) {
+        var score = 0
+        if (!state.avatarUrl.isNullOrBlank()) score += 25
+        if (state.nickname.isNotBlank()) score += 25
+        if (!state.bio.isNullOrBlank()) score += 25
+        if (profilePhotoCount > 0) score += 25
+        binding.profileCompletenessBar.progress = score
+        binding.profileCompletenessPercent.text =
+            getString(R.string.mine_profile_completeness_percent_fmt, score)
+        binding.profileCompletenessCard.visibility =
+            if (score >= 100) View.GONE else View.VISIBLE
+    }
+
+        /** 对齐 CUCU 默认签名；修正历史脏数据缺字。 */
+    private fun normalizeMineBio(raw: String?): String {
+        val t = raw?.trim().orEmpty()
+        if (t.isEmpty()) return "愿遇到有趣合拍的你"
+        if (t.contains("有合拍") && !t.contains("有趣")) return "愿遇到有趣合拍的你"
+        return t
+    }
+
+    private fun render(state: MineUiState) = with(binding) {
+        profileError.visibility = if (state.error == null) View.GONE else View.VISIBLE
+        profileError.text = state.error?.let { getString(R.string.mine_profile_retry, it) }.orEmpty()
+        nickname.text = state.nickname.ifBlank { getString(R.string.mine_tab_title) }
+        val idText = when {
+            !state.publicId.isNullOrBlank() -> state.publicId
+            state.userId.isNotBlank() -> state.userId
+            else -> null
+        }
+        uidTv.text = idText?.let { getString(R.string.mine_id_fmt, it) }
+            ?: getString(R.string.mine_user_id_loading)
+        val ip = state.ipLabel
+        ipTv.visibility = if (ip.isNullOrBlank()) View.GONE else View.VISIBLE
+        ipTv.text = ip?.let { getString(R.string.mine_ip_fmt, it) }.orEmpty()
+        // IP 闅愯棌鏃?ID 寰界珷璐村乏锛屼繚鐣欎笌 CUCU 鍚屾帓鑳跺泭鏍峰紡銆?        (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart =
+            if (ip.isNullOrBlank()) 0 else dp(6)
+        val age = state.ageLabel
+        genderPill.visibility = if (age == null) View.GONE else View.VISIBLE
+        if (age != null) {
+            genderAgeTv.text = age.toString()
+            genderIcon.setImageResource(
+                if (state.gender == "FEMALE") R.drawable.ic_gender_girl_red else R.drawable.ic_gender_boy_blue,
+            )
+        }
+        badgeNew.visibility = if (state.isNewbie) View.VISIBLE else View.GONE
+        ge.mo.lin.common.ui.VipBadge.bind(vipBadge, state.vipActive, state.vipTier)
+        countFollow.text = state.followingCount.toString()
+        countFans.text = state.followersCount.toString()
+        countVisitor.text = state.visitorCount.toString()
+        // 红角标 = 未读新增；进入对应列表后清零。
+        bindMineBadge(followBadge, state.newFans)
+        bindVisitorBadge(visitorBadge, state.newVisitors)
+        renderProfileCompleteness(state)
+        lvVipDesc.text = state.vipDesc.ifBlank { getString(R.string.mine_lv_vip_desc) }
+        diamondBalance.text = getString(R.string.mine_diamond_balance, state.balanceDiamond.toString())
+        val bioText = normalizeMineBio(state.bio)
+        signature.text = bioText
+        signature.visibility = View.VISIBLE
+        binding.signatureQuote.visibility = View.VISIBLE
+        val zodiacText = state.zodiacLabel
+        if (zodiacText.isNullOrBlank()) {
+            zodiacBirthday.visibility = View.GONE
+        } else {
+            zodiacBirthday.visibility = View.VISIBLE
+            zodiacBirthday.text = zodiacText
+        }
+        renderInterestTags(state.interests)
+        // 真实头像：与聊天列表同源（MediaUrl.resolve + CircularAvatar）。
+        ge.mo.lin.common.ui.CircularAvatar.load(avatar, state.avatarUrl)
+        // 主页大背景：独立 backgroundUrl；未上传用默认图，绝不回落头像。
+        val remoteBg = MediaUrl.resolve(state.backgroundUrl)
+        if (!remoteBg.isNullOrBlank()) {
+            headerBg.load(remoteBg) {
+                placeholder(R.drawable.bg_mine_top)
+                error(R.drawable.bg_mine_top)
+                fallback(R.drawable.bg_mine_top)
+                crossfade(true)
+            }
+        } else {
+            headerBg.setImageResource(R.drawable.bg_mine_top)
+        }
+        loadPhotoAlbum()
+        nickname.setTextColor(0xFFFFFFFF.toInt())
+        uidTv.setTextColor(0xB3FFFFFF.toInt())
+        ipTv.setTextColor(0xB3FFFFFF.toInt())
+        copyUid.setColorFilter(0x99FFFFFF.toInt())
+        countFollow.setTextColor(0xFFFFFFFF.toInt())
+        countFans.setTextColor(0xFFFFFFFF.toInt())
+        countVisitor.setTextColor(0xFFFFFFFF.toInt())
+        labelFollow.setTextColor(0xB3FFFFFF.toInt())
+        labelFans.setTextColor(0xB3FFFFFF.toInt())
+        labelVisitor.setTextColor(0xB3FFFFFF.toInt())
+        // IP 属地：无服务端数据时回落展示。
+        if (ip.isNullOrBlank()) {
+            ipTv.visibility = View.VISIBLE
+            ipTv.text = getString(R.string.mine_ip_fmt, "江苏")
+            (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart = dp(6)
+        }
+    }
+
+    private fun loadPhotoAlbum() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching { api.myPhotos() }
+                .onSuccess { result ->
+                    ensureActive()
+                    photoAlbumAdapter.submit(result.items)
+                    profilePhotoCount = result.items.size
+                    renderProfileCompleteness(viewModel.state.value)
+                    val accent = ContextCompat.getColor(requireContext(), R.color.ugb_home_accent_pink)
+                    val onAbout = binding.aboutTabMe.currentTextColor == accent ||
+                        binding.profileCardBlock.visibility == View.VISIBLE
+                    binding.photoAlbumBlock.visibility =
+                        if (onAbout && result.items.isNotEmpty()) View.VISIBLE else View.GONE
+                }
+                .onFailure {
+                    ensureActive()
+                    photoAlbumAdapter.submit(emptyList())
+                    binding.photoAlbumBlock.visibility = View.GONE
+                }
+        }
+    }
+
+    private fun uploadBackground(uri: Uri) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching {
+                val bytes = requireContext().contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error(getString(R.string.edit_avatar_unreadable))
+                val cache = File(requireContext().cacheDir, "mine_bg_${System.currentTimeMillis()}.jpg")
+                cache.writeBytes(bytes)
+                val part = MultipartBody.Part.createFormData(
+                    "file",
+                    cache.name,
+                    cache.asRequestBody("image/jpeg".toMediaType()),
+                )
+                val kindBody = "background".toRequestBody("text/plain".toMediaType())
+                val uploaded = api.uploadMedia(part, kindBody)
+                api.updateMe(EditProfileRequest(backgroundMediaId = uploaded.data.id))
+            }.onSuccess {
+                ensureActive()
+                UgbTip.show(binding.root, getString(R.string.edit_background_saved))
+                viewModel.refresh()
+            }.onFailure {
+                ensureActive()
+                UgbTip.show(binding.root, ApiErrorMapper.message(it))
+            }
+        }
+    }
+
+    /** 兴趣标签。 */
+    private fun renderInterestTags(tags: List<String>) = with(binding) {
+        interestTags.removeAllViews()
+        interestTags.visibility = if (tags.isEmpty()) View.GONE else View.VISIBLE
+        val density = resources.displayMetrics.density
+        tags.take(4).forEach { tag ->
+            val pill = TextView(requireContext()).apply {
+                text = tag
+                textSize = 12f
+                setTextColor(0xBF181818.toInt())
+                includeFontPadding = false
+                background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_mine_tag_pill)
+                setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = (6 * density).toInt() }
+            }
+            interestTags.addView(pill)
+        }
+    }
+}
+
+private class MinePhotoAlbumAdapter : RecyclerView.Adapter<MinePhotoAlbumAdapter.Holder>() {
+    private var items: List<UserPhotoItem> = emptyList()
+
+    fun submit(list: List<UserPhotoItem>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_mine_photo, parent, false)
+        return Holder(view)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val url = MediaUrl.resolve(items[position].url)
+        holder.photo.load(url) {
+            placeholder(R.drawable.bg_mine_avatar)
+            error(R.drawable.bg_mine_avatar)
+            crossfade(true)
+        }
+    }
+
+    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val photo: ImageView = view.findViewById(R.id.photo)
+    }
+}
+
+private class MineGiftWallAdapter : RecyclerView.Adapter<MineGiftWallAdapter.Holder>() {
+    private var items: List<GiftWallAtlasItem> = emptyList()
+    private val grayFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+
+    fun submit(list: List<GiftWallAtlasItem>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_mine_gift_wall_cell, parent, false)
+        return Holder(view)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val key = item.giftCode.ifBlank { item.name }
+        holder.icon.setImageResource(GiftIcons.localRes(key))
+        holder.name.text = item.name.ifBlank { "礼物" }
+        if (item.lit && item.count > 0) {
+            holder.icon.colorFilter = null
+            holder.icon.alpha = 1f
+            holder.name.alpha = 1f
+            holder.badge.visibility = View.VISIBLE
+            holder.badge.text = if (item.count > 99) "99+" else item.count.toString()
+        } else {
+            holder.icon.colorFilter = grayFilter
+            holder.icon.alpha = 0.45f
+            holder.name.alpha = 0.55f
+            holder.badge.visibility = View.GONE
+        }
+    }
+
+    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.giftWallIcon)
+        val name: TextView = view.findViewById(R.id.giftWallName)
+        val badge: TextView = view.findViewById(R.id.giftWallBadge)
+    }
+}

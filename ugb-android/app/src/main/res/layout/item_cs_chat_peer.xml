@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 客服侧：文本 / 图片 / 语音（对齐私聊 peer） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="top"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="4dp">
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/avatar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="top|start"
+            android:contentDescription="@string/cs_agent_avatar_desc"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ugb_cs_agent_avatar" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="44dp"
+            android:layout_marginEnd="60dp"
+            android:gravity="start"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/messageImage"
+                android:layout_width="180dp"
+                android:layout_height="180dp"
+                android:background="@drawable/bg_chat_image_placeholder"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ge.mo.lin.common.ui.OutgoingMessageLayout
+                android:id="@+id/outgoingBubble"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/messageText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@android:color/transparent"
+                    android:lineSpacingExtra="3dp"
+                    android:maxWidth="280dp"
+                    android:textAlignment="viewStart"
+                    android:textColor="#FF181818"
+                    android:textDirection="ltr"
+                    android:textSize="16sp"
+                    tools:text="您好" />
+
+                <LinearLayout
+                    android:id="@+id/voiceBubble"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:gravity="center_vertical"
+                    android:minWidth="64dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ge.mo.lin.common.ui.VoiceWaveView
+                        android:id="@+id/voiceWave"
+                        android:layout_width="22dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null" />
+
+                    <TextView
+                        android:id="@+id/voiceDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:includeFontPadding="false"
+                        android:textColor="#FF181818"
+                        android:textSize="13sp"
+                        tools:text="3″" />
+                </LinearLayout>
+            </ge.mo.lin.common.ui.OutgoingMessageLayout>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

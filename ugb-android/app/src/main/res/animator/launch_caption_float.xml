@@ -1,0 +1,1 @@
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:startOffset="180" android:propertyName="translateY" android:duration="1400" android:valueFrom="14" android:valueTo="0" android:valueType="floatType" android:interpolator="@interpolator/launch_smooth" />

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 参考图：对角亮蓝渐变大圆角卡 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="28dp" />
+    <gradient
+        android:angle="135"
+        android:centerColor="#FF4AA8F0"
+        android:endColor="#FF8FD0FF"
+        android:startColor="#FF2B7FE8"
+        android:type="linear" />
+</shape>

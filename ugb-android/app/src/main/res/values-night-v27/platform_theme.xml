@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Ugb.Platform" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

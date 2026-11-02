@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与平台安全官一致：底部柔粉光晕环，五入口共用 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="0dp"
+        android:left="3dp"
+        android:right="3dp"
+        android:top="8dp">
+        <shape android:shape="oval">
+            <gradient
+                android:centerColor="#44FF9EC0"
+                android:endColor="#00FF9EC0"
+                android:gradientRadius="26dp"
+                android:startColor="#66FF7AAD"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item
+        android:bottom="3dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="oval">
+            <solid android:color="#28FFB6D2" />
+        </shape>
+    </item>
+</layer-list>

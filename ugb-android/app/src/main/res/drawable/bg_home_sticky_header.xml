@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  吸顶无缝：上半段保持可见紫（约 0.85），下 30% 迅速淡到全透明，
+  露出已是页底色的底层，看不见分界线。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#B3C9B0FF"
+        android:centerY="0.72"
+        android:endColor="#00F7F7F7"
+        android:startColor="#D9B89AFF"
+        android:type="linear" />
+</shape>

@@ -1,0 +1,417 @@
+/* ==========================================================================
+   表面组件：Card / Stat / Chip / Empty / Login
+   原则：静态面板一律「容器色 + 1px 描边」，不叠阴影；阴影只给浮层。
+   ========================================================================== */
+
+.surface {
+  position: relative;
+  border-radius: var(--md-shape-lg);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.surface--flat {
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.surface--pad {
+  padding: var(--sp-5);
+}
+
+.surface__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.surface__head h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.surface__head-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.surface__body {
+  padding: var(--sp-5);
+}
+
+/* ---------- 栅格 ---------- */
+
+.grid {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.grid--kpi {
+  grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
+}
+
+.grid--half {
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+}
+
+/* ---------- 指标卡 ---------- */
+
+.stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  border-radius: var(--md-shape-lg);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  overflow: hidden;
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-spring),
+    border-color var(--md-dur-medium) var(--md-ease-standard),
+    background-color var(--md-dur-medium) var(--md-ease-standard);
+}
+
+.stat:hover {
+  transform: translateY(-3px);
+  border-color: var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container);
+}
+
+.stat__top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.stat__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: var(--md-shape-sm);
+  font-size: 19px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.stat__icon--tertiary {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.stat__icon--warning {
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+.stat__icon--error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.stat__icon--success {
+  background: var(--md-sys-color-success-container);
+  color: var(--md-sys-color-on-success-container);
+}
+
+.stat__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.stat__value {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat__value small {
+  margin-left: 3px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.stat__foot {
+  font-size: 12.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---------- 语义芯片 ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--md-shape-xs);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--md-shape-full);
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.chip--neutral::before {
+  opacity: 0.55;
+}
+.chip--success {
+  background: var(--md-sys-color-success-container);
+  color: var(--md-sys-color-on-success-container);
+}
+.chip--warning {
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+.chip--error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.chip--info {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.chip--accent {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+/* ---------- 空态 / 占位 ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-10) var(--sp-5);
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.empty__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  font-size: 26px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.empty__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* 未实现页面的 TODO 占位 */
+.todo-note {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--md-shape-md);
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+  font-size: 13px;
+}
+
+/* ---------- 详情描述列表 ---------- */
+
+.kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-1) var(--sp-5);
+}
+
+.kv__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  min-width: 0;
+}
+
+.kv__k {
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.kv__v {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  word-break: break-all;
+}
+
+/* ---------- 登录页 ---------- */
+
+.login {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--sp-6);
+  background: var(--md-sys-color-background);
+  overflow: hidden;
+}
+
+/* 背景光斑：两枚大半径径向渐变，低透明度，不产生边缘脏光 */
+.login::before,
+.login::after {
+  content: '';
+  position: absolute;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+.login::before {
+  top: -320px;
+  left: -220px;
+  background: radial-gradient(
+    circle,
+    var(--md-sys-color-primary-container) 0%,
+    transparent 68%
+  );
+  opacity: 0.55;
+  animation: login-drift 18s var(--md-ease-standard) infinite alternate;
+}
+
+.login::after {
+  right: -280px;
+  bottom: -340px;
+  background: radial-gradient(
+    circle,
+    var(--md-sys-color-tertiary-container) 0%,
+    transparent 68%
+  );
+  opacity: 0.45;
+  animation: login-drift 22s var(--md-ease-standard) infinite alternate-reverse;
+}
+
+/* 深色下光斑压到很低，否则大色块会盖过卡片成为视觉主体 */
+:root[data-mode='dark'] .login::before {
+  opacity: 0.3;
+}
+
+:root[data-mode='dark'] .login::after {
+  opacity: 0.22;
+}
+
+@keyframes login-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(50px, 40px, 0) scale(1.1);
+  }
+}
+
+.login__card {
+  position: relative;
+  z-index: 1;
+  width: min(428px, 100%);
+  padding: var(--sp-8);
+  border-radius: var(--md-shape-xl);
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: var(--md-elev-3);
+  animation: login-in var(--md-dur-xlong) var(--md-ease-emphasized-decelerate) both;
+}
+
+/* MD3 深色模式靠「越高越亮」表达层级，最低容器色比背景还暗，卡片会糊进底色 */
+:root[data-mode='dark'] .login__card {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+@keyframes login-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.login__logo {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--sp-5);
+  border-radius: var(--md-shape-md);
+  background: linear-gradient(
+    140deg,
+    var(--md-sys-color-primary),
+    var(--md-sys-color-tertiary)
+  );
+  color: var(--md-sys-color-on-primary);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.login__title {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.login__sub {
+  margin-top: 6px;
+  margin-bottom: var(--sp-6);
+  font-size: 13.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.login__foot {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 12px;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.login__mode {
+  position: absolute;
+  top: var(--sp-5);
+  right: var(--sp-5);
+  z-index: 2;
+}
+
+/* ---------- 路由切换骨架 ---------- */
+
+.route-fallback {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  flex: 1 1 auto;
+}

@@ -1,0 +1,17 @@
+INSERT INTO `ugb_item` (`name`, `type`, `icon_url`, `rarity`, `price_diamond`, `status`) VALUES
+('灵魂战车', 'CAR', NULL, 'EPIC', 1888, 'ACTIVE'),
+('宇宙飞船', 'CAR', NULL, 'EPIC', 1888, 'ACTIVE'),
+('魔法扫把', 'CAR', NULL, 'RARE', 2000, 'ACTIVE'),
+('恶灵摩托', 'CAR', NULL, 'EPIC', 3000, 'ACTIVE'),
+('奔驰大G', 'CAR', NULL, 'RARE', 1000, 'ACTIVE'),
+('兰博基尼', 'CAR', NULL, 'EPIC', 2000, 'ACTIVE'),
+('太空车', 'CAR', NULL, 'RARE', 666, 'ACTIVE'),
+('小飞猪', 'CAR', NULL, 'NORMAL', 480, 'ACTIVE'),
+('冰激凌车', 'CAR', NULL, 'NORMAL', 200, 'ACTIVE'),
+('南瓜车', 'CAR', NULL, 'NORMAL', 320, 'ACTIVE'),
+('云朵座驾', 'CAR', NULL, 'NORMAL', 180, 'ACTIVE'),
+('火箭', 'CAR', NULL, 'RARE', 1500, 'ACTIVE'),
+('星河进场', 'ENTRY_BANNER', NULL, 'RARE', 1288, 'ACTIVE'),
+('紫金华盖', 'ENTRY_BANNER', NULL, 'EPIC', 1888, 'ACTIVE'),
+('流光羽翼', 'ENTRY_BANNER', NULL, 'RARE', 980, 'ACTIVE'),
+('幻彩极光', 'ENTRY_BANNER', NULL, 'EPIC', 1680, 'ACTIVE');

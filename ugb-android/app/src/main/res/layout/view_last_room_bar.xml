@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aligns to cucu layout_voice_room_mini_entry.xml: 135x45 dark pill + close. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/roomMiniRoot"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="end|bottom"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/roomMiniContainer"
+        android:layout_width="@dimen/dimen_135_dp"
+        android:layout_height="@dimen/dimen_45_dp"
+        android:background="@drawable/shape_bg_room_mini_80_r22"
+        android:padding="@dimen/dimen_4_dp">
+
+        <ImageView
+            android:id="@+id/lastRoomCover"
+            android:layout_width="@dimen/dimen_36_dp"
+            android:layout_height="@dimen/dimen_36_dp"
+            android:background="@drawable/bg_mine_avatar"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/lastRoomTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/white"
+            android:textSize="12dp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toTopOf="@id/lastRoomHint"
+            app:layout_constraintEnd_toStartOf="@id/lastRoomClose"
+            app:layout_constraintStart_toEndOf="@id/lastRoomCover"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:text="花甜..." />
+
+        <TextView
+            android:id="@+id/lastRoomHint"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="6dp"
+            android:includeFontPadding="false"
+            android:text="@string/home_back_to_room"
+            android:textColor="@color/white"
+            android:textSize="10dp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/lastRoomClose"
+            app:layout_constraintStart_toEndOf="@id/lastRoomCover"
+            app:layout_constraintTop_toBottomOf="@id/lastRoomTitle" />
+
+        <ImageView
+            android:id="@+id/lastRoomClose"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="@null"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/home_icon_close"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintDimensionRatio="1"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

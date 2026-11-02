@@ -1,0 +1,21 @@
+# 决定索引
+
+> **ROLE**: 架构/产品决定的一句话索引；全文在 `docs/adr/`  
+> **FACT_CHECK**: 2026-10-23
+
+| ID | 决定 | 理由（摘要） | 全文 |
+|---|---|---|---|
+| 0001 | 共享库 + 仅增 `ugb_*` | 不破坏 Nest/小程序 | `docs/adr/0001-shared-db-ugb-prefix.md` |
+| 0002 | 底栏五 Tab 固定 | 产品主导航稳定 | `docs/adr/0002-bottom-tabs-fixed.md` |
+| 0003 | API 同构优先否则 `/api/ugb` | 兼容旧客户端生态并允许扩展 | `docs/adr/0003-api-isomorph-or-ugb-prefix.md` |
+| 0004 | 真机 adb，不用模拟器 | 验收贴近生产设备 | `docs/adr/0004-real-device-only.md` |
+| 0005 | 商城只认 docs/12 | 避免多稿冲突 | `docs/adr/0005-mall-docs12-authority.md` |
+| 0006 | TUIKit 以 vendored 为表面 | 禁仓外平行树 | `docs/adr/0006-tuikit-surface.md` |
+| — | SSH 私钥不进仓 | 操作员身份与业务密钥分治 | `docs/ops/credentials-ledger.md` §4 |
+| — | yinsheng 证保留、代码未引用 | 灾备存量勿删 | 同台账 §1 |
+| — | specs 不维护字段百科 | 权威在 ApiService/handlers | `docs/conventions/vibe-layout.md` §8 |
+| — | 密钥灾备在 server-handoff | 换机可恢复 | `server-handoff/MANIFEST.txt` |
+| — | Vibe 目录宪法最终版 | 单一事实源 + 按意图分层 | `docs/conventions/vibe-layout.md` |
+| — | AI 质量杠强制 | 健壮/高性能/高内聚松耦合；UI 现代圆润 | `docs/conventions/ai-quality-bar.md` |
+| — | 所有图片四角圆角 | 截图直角 = FAIL | 质量杠 §5 · `AGENTS` §11 |
+| — | 标准返回 = 关于页图标 | `ic_about_back` 无圆底；新页强制 `Widget.Ugb.BackButton` | 质量杠 §5.5 |

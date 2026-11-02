@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<title>云岫酒庄</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0A0608;--panel:#140C10;--gold:#D4B483;--rose:#C45A78;
+  --text:#F6EFE8;--muted:rgba(246,239,232,.58);--line:rgba(212,180,131,.16);
+}
+html,body{min-height:100%;background:var(--bg);color:var(--text);
+  font-family:"PingFang SC","Noto Sans SC",sans-serif}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.hero{position:relative;padding:calc(16px + var(--native-top, env(safe-area-inset-top, 0px))) 22px 26px;overflow:hidden;
+  background:
+    radial-gradient(90% 70% at 0% 0%,rgba(139,30,63,.55),transparent 55%),
+    radial-gradient(70% 60% at 100% 10%,rgba(58,16,32,.8),transparent 50%),
+    linear-gradient(180deg,#1A0C12 0%,var(--bg) 100%)}
+.hero::after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.35}
+.tag{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;
+  border:1px solid var(--line);font-size:10px;letter-spacing:.18em;color:var(--gold);font-weight:700}
+.tag i{width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+h1{margin-top:20px;font-size:40px;font-weight:300;letter-spacing:.16em;line-height:1.15}
+h1 b{display:block;margin-top:2px;font-weight:800;letter-spacing:.2em;
+  background:linear-gradient(120deg,#F6EFE8,#D4B483);-webkit-background-clip:text;background-clip:text;color:transparent}
+.desc{margin-top:14px;max-width:17em;font-size:13px;line-height:1.75;color:var(--muted)}
+.rail{display:flex;gap:12px;overflow-x:auto;padding:8px 16px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rail::-webkit-scrollbar{display:none}
+.tile{flex:0 0 196px;height:248px;border-radius:24px;padding:18px;display:flex;flex-direction:column;
+  justify-content:flex-end;position:relative;overflow:hidden;border:1px solid var(--line);
+  box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.tile::before{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.08) 0%,transparent 40%,rgba(0,0,0,.55) 100%)}
+.tile > *{position:relative;z-index:1}
+.t1{background:linear-gradient(155deg,#5A1830,#16080E)}
+.t2{background:linear-gradient(155deg,#8B1E3F,#1C0A12)}
+.t3{background:linear-gradient(155deg,#3D1A28,#0C0608)}
+.tile .badge{align-self:flex-start;margin-bottom:auto;padding:4px 8px;border-radius:999px;
+  background:rgba(212,180,131,.14);color:var(--gold);font-size:10px;font-weight:800;letter-spacing:.08em}
+.tile .n{font-size:17px;font-weight:800;letter-spacing:.04em}
+.tile .s{margin-top:6px;font-size:12px;color:var(--muted)}
+.tile .p{margin-top:16px;font-size:14px;color:var(--gold);font-weight:800}
+.block{padding:22px 18px 12px}
+.block h2{font-size:12px;font-weight:800;letter-spacing:.16em;color:var(--gold)}
+.row{margin-top:12px;padding:16px 16px;border-radius:18px;background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.06)}
+.row strong{display:block;font-size:14px;font-weight:800}
+.row span{display:block;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="tag"><i></i>YUNXIU · CELLAR</div>
+  <h1>云岫<br/><b>酒庄</b></h1>
+  <p class="desc">白酒与礼盒甄选。深色酒廊与鎏金点缀，适合高客单品牌旗舰展示。</p>
+</div>
+<div class="rail">
+  <div class="tile t1"><div class="badge">RESERVE</div><div class="n">云岫 · 典藏</div><div class="s">礼盒示意</div><div class="p">¥688 起</div></div>
+  <div class="tile t2"><div class="badge">BANQUET</div><div class="n">云岫 · 宴席</div><div class="s">整箱示意</div><div class="p">¥1280 起</div></div>
+  <div class="tile t3"><div class="badge">SIP</div><div class="n">云岫 · 小酌</div><div class="s">单瓶示意</div><div class="p">¥268 起</div></div>
+</div>
+</body>
+</html>

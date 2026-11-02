@@ -1,0 +1,158 @@
+// Package im signs credentials used by clients to log in to Tencent IM.
+package im
+
+import (
+	"bytes"
+	"compress/zlib"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const defaultTTL = 600 * time.Second
+
+var (
+	generationPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,7}$`)
+	userIDPattern     = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
+)
+
+// Config is intentionally independent from internal/config so this package can
+// be wired without creating a configuration or authentication import cycle.
+type Config struct {
+	Environment    string
+	SDKAppID       int64
+	SecretKey      string
+	UserSigTTL     time.Duration
+	DataGeneration string
+	AdminUser      string
+	EnvelopeSecret string
+	CallbackToken  string
+	// StrictCallback adds exact SDKAppID/query checks after the mandatory signature gate.
+	StrictCallback bool
+}
+
+type Service struct {
+	cfg Config
+	now func() time.Time
+}
+
+type Credential struct {
+	Configured bool   `json:"configured"`
+	Provider   string `json:"provider"`
+	SDKAppID   string `json:"sdkAppId"`
+	UserID     string `json:"userId"`
+	UserSig    string `json:"userSig"`
+	ExpiresAt  string `json:"expiresAt"`
+}
+
+type userSigDocument struct {
+	Version    string `json:"TLS.ver"`
+	Identifier string `json:"TLS.identifier"`
+	SDKAppID   int64  `json:"TLS.sdkappid"`
+	Expire     int64  `json:"TLS.expire"`
+	Time       int64  `json:"TLS.time"`
+	Signature  string `json:"TLS.sig"`
+}
+
+func New(cfg Config) (*Service, error) {
+	cfg.Environment = strings.ToLower(strings.TrimSpace(cfg.Environment))
+	if cfg.Environment == "prod" {
+		cfg.Environment = "production"
+	}
+	if cfg.Environment == "" {
+		cfg.Environment = "local"
+	}
+	if cfg.UserSigTTL == 0 {
+		cfg.UserSigTTL = defaultTTL
+	}
+	if cfg.DataGeneration == "" {
+		cfg.DataGeneration = "legacy"
+	}
+	if cfg.AdminUser == "" {
+		cfg.AdminUser = "administrator"
+	}
+	if !generationPattern.MatchString(cfg.DataGeneration) {
+		return nil, errors.New("invalid Tencent IM data generation")
+	}
+	if cfg.UserSigTTL%time.Second != 0 || cfg.UserSigTTL < 60*time.Second || cfg.UserSigTTL > 24*time.Hour {
+		return nil, errors.New("Tencent IM UserSig lifetime must be between 60 and 86400 seconds")
+	}
+	if cfg.SDKAppID < 0 {
+		return nil, errors.New("Tencent IM SDKAppID must be positive")
+	}
+	configured := cfg.SDKAppID > 0 || cfg.SecretKey != ""
+	if configured && (cfg.SDKAppID == 0 || len(cfg.SecretKey) < 32) {
+		return nil, errors.New("Tencent IM SDKAppID and a secret key of at least 32 bytes must be configured together")
+	}
+	if !validTencentUserID(cfg.AdminUser) {
+		return nil, errors.New("invalid Tencent IM administrator user ID")
+	}
+	return &Service{cfg: cfg, now: time.Now}, nil
+}
+
+// GenUserSig signs the wire identity used by Tencent IM. Business user IDs are
+// generation-scoped exactly like the Nest implementation: <generation>_u_<id>.
+func (s *Service) GenUserSig(businessUserID int64) (Credential, error) {
+	if businessUserID <= 0 {
+		return Credential{}, errors.New("invalid business user ID")
+	}
+	if s.cfg.SDKAppID == 0 || s.cfg.SecretKey == "" {
+		return Credential{}, errors.New("Tencent IM is not configured")
+	}
+	userID := s.cfg.DataGeneration + "_u_" + strconv.FormatInt(businessUserID, 10)
+	if userID == s.cfg.AdminUser || strconv.FormatInt(businessUserID, 10) == s.cfg.AdminUser {
+		return Credential{}, errors.New("administrator UserSig cannot be issued through the user endpoint")
+	}
+	if !validTencentUserID(userID) {
+		return Credential{}, errors.New("invalid Tencent IM user ID")
+	}
+	now := s.now().UTC().Unix()
+	ttl := int64(s.cfg.UserSigTTL / time.Second)
+	sig, err := createTencentUserSig(s.cfg.SDKAppID, s.cfg.SecretKey, userID, ttl, now)
+	if err != nil {
+		return Credential{}, err
+	}
+	return Credential{
+		Configured: true,
+		Provider:   "tencent",
+		SDKAppID:   strconv.FormatInt(s.cfg.SDKAppID, 10),
+		UserID:     userID,
+		UserSig:    sig,
+		ExpiresAt:  time.Unix(now+ttl, 0).UTC().Format("2006-01-02T15:04:05.000Z"),
+	}, nil
+}
+
+func createTencentUserSig(sdkAppID int64, secretKey, identifier string, expires, now int64) (string, error) {
+	content := fmt.Sprintf("TLS.identifier:%s\nTLS.sdkappid:%d\nTLS.time:%d\nTLS.expire:%d\n", identifier, sdkAppID, now, expires)
+	mac := hmac.New(sha256.New, []byte(secretKey))
+	_, _ = mac.Write([]byte(content))
+	doc := userSigDocument{
+		Version: "2.0", Identifier: identifier, SDKAppID: sdkAppID,
+		Expire: expires, Time: now, Signature: base64.StdEncoding.EncodeToString(mac.Sum(nil)),
+	}
+	payload, err := json.Marshal(doc)
+	if err != nil {
+		return "", err
+	}
+	var compressed bytes.Buffer
+	writer := zlib.NewWriter(&compressed)
+	if _, err = writer.Write(payload); err != nil {
+		return "", err
+	}
+	if err = writer.Close(); err != nil {
+		return "", err
+	}
+	encoded := base64.StdEncoding.EncodeToString(compressed.Bytes())
+	return strings.NewReplacer("+", "*", "/", "-", "=", "_").Replace(encoded), nil
+}
+
+func validTencentUserID(value string) bool {
+	return len(value) > 0 && len([]byte(value)) <= 32 && userIDPattern.MatchString(value)
+}

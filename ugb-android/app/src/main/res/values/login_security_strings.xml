@@ -1,0 +1,7 @@
+<resources>
+    <string name="login_registration_title">验证手机号并设置密码</string>
+    <string name="login_registration_verify_tip">该手机号尚未设置密码，请先通过短信验证。验证成功后使用刚才输入的密码登录。</string>
+    <string name="login_registration_send_code">发送验证码</string>
+    <string name="login_registration_confirm">验证并设置密码</string>
+    <string name="login_password_security_tip">密码需为6至64个字符，且不超过72个UTF-8字节</string>
+</resources>

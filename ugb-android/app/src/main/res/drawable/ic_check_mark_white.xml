@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 纯白色对勾：叠在主题色圆/方底上，禁止再整图 tint -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.35,15.05 L5.55,11.25 6.95,9.85 9.35,12.25 15.45,6.15 16.85,7.55z" />
+</vector>

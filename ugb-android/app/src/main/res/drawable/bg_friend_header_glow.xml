@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶部浅紫氛围渐变 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#55DCCFF0"
+        android:centerY="0.45"
+        android:endColor="#00F8F6FB"
+        android:startColor="#99D4C0F0"
+        android:type="linear" />
+</shape>

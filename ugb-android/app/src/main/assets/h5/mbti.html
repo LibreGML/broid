@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-13GiYStYEV74WOPBjng7Dlw86jQY5THr5esbMZ9cLn4=' 'sha256-tgD+H/pi6X//s7Cftx4M51LYxAeY66m8YN7xhWtu2DI='">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>专业性格类型测评</title>
+  <style>
+    :root {
+      --safe-top: 0px; --safe-bottom: 0px;
+      --bg0: #120c2b; --bg1: #1b1340; --bg2: #2a1f5c;
+      --accent: #7c6cff; --accent2: #46d6c2; --warm: #ffb86b;
+      --card: rgba(255,255,255,.96); --ink: #17142a; --muted: #6b6685;
+      --line: rgba(255,255,255,.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "SF Pro Display", -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+      color: #fff;
+      background:
+        radial-gradient(120% 80% at 10% -10%, #5b4bff 0%, transparent 55%),
+        radial-gradient(90% 60% at 100% 0%, #22c3a6 0%, transparent 45%),
+        radial-gradient(70% 50% at 80% 100%, #ff6bcb33 0%, transparent 50%),
+        linear-gradient(165deg, var(--bg0), var(--bg1) 45%, #151033 100%);
+      background-attachment: fixed;
+      padding: calc(var(--safe-top) + 8px) 16px calc(var(--safe-bottom) + 20px);
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; min-height: 44px;
+    }
+    .back {
+      width: 44px; height: 44px; margin-left: -10px; padding: 0; border: 0;
+      background: transparent; color: #fff;
+      display: grid; place-items: center;
+      -webkit-appearance: none; appearance: none;
+    }
+    .back svg {
+      display: block; width: 28px; height: 28px;
+    }
+    .back:active { opacity: .72; }
+    .brand {
+      font-size: 13px; font-weight: 700; letter-spacing: .08em;
+      color: rgba(255,255,255,.78); text-transform: uppercase;
+    }
+    .chip {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(70,214,194,.18); color: #9ff3e5; border: 1px solid rgba(70,214,194,.35);
+    }
+    .hero h1 {
+      font-size: 30px; font-weight: 900; line-height: 1.25; letter-spacing: .02em;
+      margin: 8px 0 10px;
+    }
+    .hero h1 em { font-style: normal; color: #b8b0ff; }
+    .hero .lead { color: rgba(255,255,255,.78); font-size: 14px; line-height: 1.65; max-width: 34em; }
+    .trust-tags {
+      display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px;
+    }
+    .trust {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 30px; padding: 0 12px 0 8px; border-radius: 999px;
+      font-size: 12px; font-weight: 750; letter-spacing: .02em;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .trust i {
+      width: 18px; height: 18px; border-radius: 50%;
+      display: grid; place-items: center; font-style: normal;
+      font-size: 10px; font-weight: 900; line-height: 1;
+    }
+    .trust.free {
+      color: #d8fff6;
+      background: linear-gradient(135deg, rgba(70,214,194,.22), rgba(70,214,194,.08));
+      border-color: rgba(70,214,194,.38);
+      box-shadow: 0 4px 14px rgba(70,214,194,.12);
+    }
+    .trust.free i { background: rgba(70,214,194,.28); color: #7ff5e0; }
+    .trust.unlock {
+      color: #ffe8c8;
+      background: linear-gradient(135deg, rgba(255,184,107,.22), rgba(255,184,107,.08));
+      border-color: rgba(255,184,107,.38);
+      box-shadow: 0 4px 14px rgba(255,184,107,.12);
+    }
+    .trust.unlock i { background: rgba(255,184,107,.28); color: #ffd29a; }
+    .trust.science {
+      color: #e4dfff;
+      background: linear-gradient(135deg, rgba(124,108,255,.28), rgba(124,108,255,.1));
+      border-color: rgba(180,170,255,.42);
+      box-shadow: 0 4px 14px rgba(124,108,255,.14);
+    }
+    .trust.science i { background: rgba(124,108,255,.32); color: #cfc7ff; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 14px;
+    }
+    .metric {
+      background: rgba(255,255,255,.08); border: 1px solid var(--line);
+      border-radius: 16px; padding: 12px 10px; text-align: center; backdrop-filter: blur(8px);
+    }
+    .metric b { display: block; font-size: 20px; font-weight: 900; color: #fff; }
+    .metric span { display: block; margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.65); }
+    .card {
+      background: var(--card); color: var(--ink); border-radius: 22px;
+      padding: 18px 16px; box-shadow: 0 16px 40px rgba(8,4,30,.28);
+    }
+    .card h2 { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    .card p, .card li { color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .card ul { padding-left: 1.1em; margin: 8px 0 0; }
+    .cta {
+      display: block; width: 100%; height: 54px; margin-top: 14px; border: 0; border-radius: 18px;
+      background: linear-gradient(135deg, #6d5cff, #46d6c2);
+      color: #fff; font-size: 17px; font-weight: 900;
+      box-shadow: 0 10px 24px rgba(70,100,255,.35);
+    }
+    .ghost {
+      display: block; width: 100%; height: 46px; margin-top: 10px; border: 0; border-radius: 16px;
+      background: rgba(255,255,255,.1); color: #fff; font-size: 14px; font-weight: 700;
+    }
+    .note {
+      margin-top: 12px; font-size: 11px; line-height: 1.55; color: rgba(255,255,255,.55);
+    }
+    #quizPanel, #resultPanel { display: none; }
+    .progress-wrap { margin: 6px 0 14px; }
+    .progress-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: rgba(255,255,255,.75); margin-bottom: 8px; font-weight: 700;
+    }
+    .progress {
+      height: 8px; border-radius: 999px; background: rgba(255,255,255,.16); overflow: hidden;
+    }
+    .progress > i {
+      display: block; height: 100%; width: 0; border-radius: 999px;
+      background: linear-gradient(90deg, #46d6c2, #7c6cff, #ffb86b);
+      transition: width .28s ease;
+    }
+    .dim-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .dim {
+      font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px;
+      background: rgba(255,255,255,.1); color: rgba(255,255,255,.7);
+    }
+    .dim.on { background: rgba(124,108,255,.35); color: #fff; border: 1px solid rgba(180,170,255,.5); }
+    .qNo { font-size: 12px; font-weight: 800; color: #7c6cff; margin-bottom: 8px; }
+    .qTitle { font-size: 18px; font-weight: 850; line-height: 1.45; color: var(--ink); margin-bottom: 16px; }
+    .opt {
+      display: flex; gap: 12px; align-items: flex-start; width: 100%;
+      margin-bottom: 10px; border: 1.5px solid #ebe7ff; border-radius: 16px;
+      padding: 14px 14px; text-align: left; background: #f7f5ff; color: var(--ink);
+      font-size: 15px; font-weight: 650; line-height: 1.45;
+    }
+    .opt .tag {
+      flex: 0 0 28px; width: 28px; height: 28px; border-radius: 10px;
+      display: grid; place-items: center; font-size: 13px; font-weight: 900;
+      background: #fff; color: #7c6cff; border: 1px solid #ddd6ff;
+    }
+    .opt:active { transform: scale(.985); background: #efeaff; border-color: #b8aeff; }
+    .resultType {
+      text-align: center; font-size: 44px; font-weight: 900; letter-spacing: .12em;
+      background: linear-gradient(135deg, #6d5cff, #46d6c2); -webkit-background-clip: text;
+      color: transparent; margin: 4px 0 2px;
+    }
+    .resultName { text-align: center; font-size: 18px; font-weight: 800; color: var(--ink); }
+    .resultDesc { text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.7; margin: 10px 0 16px; }
+    .stack {
+      text-align: center; font-size: 12px; font-weight: 700; color: #7c6cff;
+      background: #f1eeff; border-radius: 999px; padding: 7px 12px; margin: 0 auto 14px; width: fit-content;
+    }
+    .bar-row { margin-bottom: 12px; }
+    .bar-lab {
+      display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #3d3858; margin-bottom: 5px;
+    }
+    .bar {
+      height: 10px; border-radius: 999px; background: #ece8ff; overflow: hidden; position: relative;
+    }
+    .bar > i {
+      display: block; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #46d6c2, #7c6cff);
+    }
+    .facet-grid { display: grid; gap: 8px; margin-top: 8px; }
+    .facet {
+      background: #f7f5ff; border-radius: 14px; padding: 10px 12px;
+      font-size: 12px; color: #4a4568; line-height: 1.45;
+    }
+    .facet b { color: var(--ink); }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 28px); transform: translateX(-50%);
+      background: rgba(18,12,40,.94); color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 86vw; text-align: center;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="back" type="button" aria-label="返回" data-ugb-event="ugb-event-1">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M15.2 5.2a1.6 1.6 0 0 1 0 2.26L10.66 12l4.54 4.54a1.6 1.6 0 1 1-2.26 2.26l-5.67-5.67a1.6 1.6 0 0 1 0-2.26l5.67-5.67a1.6 1.6 0 0 1 2.26 0z" fill="currentColor"/>
+      </svg>
+    </button>
+    <div class="brand">Type Lab · 四维偏好</div>
+    <span class="chip">约 6 分钟</span>
+  </div>
+
+  <div id="homePanel">
+    <div class="hero">
+      <h1>测准你的<br /><em>心理类型偏好</em></h1>
+      <p class="lead">基于荣格心理类型理论与 Myers–Briggs 四维偏好框架，覆盖 Step&nbsp;II 风格 20 个面向，共 50 道精选迫选题目（四维均衡抽样），生成四字母类型、偏好清晰度与认知功能线索。</p>
+      <div class="trust-tags" aria-label="测评亮点">
+        <span class="trust free"><i>✓</i>完全免费</span>
+        <span class="trust unlock"><i>○</i>无需解锁</span>
+        <span class="trust science"><i>◈</i>精准科学</span>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric"><b>50</b><span>迫选题目</span></div>
+      <div class="metric"><b>20</b><span>细分面向</span></div>
+      <div class="metric"><b>16</b><span>完整类型</span></div>
+    </div>
+    <div class="card">
+      <h2>测评如何保证科学性</h2>
+      <ul>
+        <li>四维二分：E/I 能量取向 · S/N 信息获取 · T/F 决策依据 · J/P 生活方式</li>
+        <li>面向均衡：四维共 50 题，交叉覆盖主要面向并更新结果清晰度</li>
+        <li>迫选计分：统计连续偏好强度与清晰度（Clarity）</li>
+        <li>结果解释：类型无高低之分，强调发展与匹配，而非贴标签定罪</li>
+      </ul>
+      <button class="cta" type="button" data-ugb-event="ugb-event-2">开始专业测评 · 约 5–8 分钟</button>
+    </div>
+    <p class="note">声明：本测评为游个伴自研教育向工具，依据公开的荣格/Myers 类型框架设计原创题干；并非 MBTI® 官方 Form&nbsp;M/Form&nbsp;Q 授权量表，结果仅供自我探索与交友匹配参考，不用于招聘、诊断或临床决策。</p>
+  </div>
+
+  <div id="quizPanel">
+    <div class="progress-wrap">
+      <div class="progress-meta"><span id="progLabel">进度</span><span id="dimLabel">维度</span></div>
+      <div class="progress"><i id="bar"></i></div>
+    </div>
+    <div class="dim-row" id="dimRow"></div>
+    <div class="card">
+      <div class="qNo" id="qNo">题目</div>
+      <div class="qTitle" id="qText">问题</div>
+      <button class="opt" type="button" id="optA" data-ugb-event="ugb-event-3"><span class="tag">A</span><span id="optAText"></span></button>
+      <button class="opt" type="button" id="optB" data-ugb-event="ugb-event-4"><span class="tag">B</span><span id="optBText"></span></button>
+    </div>
+  </div>
+
+  <div id="resultPanel">
+    <div class="card">
+      <div class="resultType" id="typeText">ENFP</div>
+      <div class="resultName" id="typeName">竞选者</div>
+      <div class="stack" id="stackText">Ne-Fi-Te-Si</div>
+      <div class="resultDesc" id="typeDesc"></div>
+      <div id="bars"></div>
+      <h2 style="margin-top:8px">面向亮点</h2>
+      <div class="facet-grid" id="facetBox"></div>
+      <button class="cta" type="button" data-ugb-event="ugb-event-5">再测一次</button>
+      <button class="ghost" type="button" style="color:#3d3858;background:#ece8ff" data-ugb-event="ugb-event-6">返回交友</button>
+      <p class="note" style="color:#8a84a8;margin-top:12px">偏好清晰度越高，表示该维度上你的选择越一致。接近中点不代表「没有性格」，而可能是情境灵活或双极均有发展。</p>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const Q = [{"d":"EI","f":"initiating","a":"到新场合我会先主动打招呼、介绍大家认识","ap":"E","b":"到新场合我更愿意等别人先开口","bp":"I"},{"d":"EI","f":"initiating","a":"聚会里我常是破冰、串联话题的人","ap":"E","b":"聚会里我更常安静观察再加入","bp":"I"},{"d":"EI","f":"initiating","a":"陌生群聊里我愿意先发言带节奏","ap":"E","b":"陌生群聊里我更愿意先潜水看氛围","bp":"I"},{"d":"EI","f":"expressive","a":"聊天时我表达丰富、情绪也更外露","ap":"E","b":"聊天时我表达克制、更偏内敛","bp":"I"},{"d":"EI","f":"expressive","a":"讨论时我习惯边想边说","ap":"E","b":"讨论时我习惯想清楚再说","bp":"I"},{"d":"EI","f":"gregarious","a":"社交圈广、认识很多人让我更有活力","ap":"E","b":"社交圈精、关系深一点让我更安心","bp":"I"},{"d":"EI","f":"gregarious","a":"语音房里我喜欢多人连麦一起嗨","ap":"E","b":"语音房里我更喜欢一对一或小群深聊","bp":"I"},{"d":"EI","f":"active","a":"精力来自与外界互动和做事","ap":"E","b":"精力来自独处沉淀与内在感受","bp":"I"},{"d":"EI","f":"active","a":"学习新技能我喜欢边做边学、现场反馈","ap":"E","b":"学习新技能我喜欢先消化理论再动手","bp":"I"},{"d":"EI","f":"enthusiastic","a":"我对新鲜活动常常热情满满、马上响应","ap":"E","b":"我对新鲜活动常常先观望、再小声参与","bp":"I"},{"d":"EI","f":"enthusiastic","a":"团队里我常是鼓劲打气的那个人","ap":"E","b":"团队里我常是默默把事做好的那个人","bp":"I"},{"d":"EI","f":"expressive","a":"情绪上来时我会很快表现在语气上","ap":"E","b":"情绪上来时我外表仍可能看不出来","bp":"I"},{"d":"EI","f":"active","a":"灵感一来我就想立刻找人讨论","ap":"E","b":"灵感一来我更想独自推演一会儿","bp":"I"},{"d":"SN","f":"concrete","a":"说明事情时我优先讲具体事实与细节","ap":"S","b":"说明事情时我优先讲含义、模式与可能性","bp":"N"},{"d":"SN","f":"concrete","a":"看报告时我先抓数字与事实点","ap":"S","b":"看报告时我先抓趋势与言外之意","bp":"N"},{"d":"SN","f":"realistic","a":"做决定时我更看重现实可行性","ap":"S","b":"做决定时我更看重灵感与想象空间","bp":"N"},{"d":"SN","f":"realistic","a":"别人夸我务实接地气我会很认同","ap":"S","b":"别人夸我有想象力我会很认同","bp":"N"},{"d":"SN","f":"practical","a":"学习目的是马上能用、解决实际问题","ap":"S","b":"学习目的是理解概念、搭建知识体系","bp":"N"},{"d":"SN","f":"practical","a":"选工具时我先问好不好用","ap":"S","b":"选工具时我先问原理与扩展性","bp":"N"},{"d":"SN","f":"experiential","a":"我更信亲身经历过的经验","ap":"S","b":"我更信推演与理论模型","bp":"N"},{"d":"SN","f":"experiential","a":"说明书我更喜欢按步骤实操","ap":"S","b":"说明书我更喜欢先理解整体逻辑","bp":"N"},{"d":"SN","f":"traditional","a":"我尊重已验证的传统与惯例","ap":"S","b":"我更想打破惯例尝试原创路径","bp":"N"},{"d":"SN","f":"traditional","a":"穿搭/布置我偏经典耐看","ap":"S","b":"穿搭/布置我偏独特有个性","bp":"N"},{"d":"SN","f":"concrete","a":"讲故事我更爱还原当时发生了什么","ap":"S","b":"讲故事我更爱提炼它象征什么","bp":"N"},{"d":"SN","f":"practical","a":"培训我偏好案例演练","ap":"S","b":"培训我偏好模型推演","bp":"N"},{"d":"TF","f":"logical","a":"做判断时我优先看逻辑是否自洽","ap":"T","b":"做判断时我优先看对人的影响与感受","bp":"F"},{"d":"TF","f":"logical","a":"争论时我更在意对错与证据","ap":"T","b":"争论时我更在意关系是否受伤","bp":"F"},{"d":"TF","f":"logical","a":"我习惯用客观标准衡量事物","ap":"T","b":"我习惯用价值与意义衡量事物","bp":"F"},{"d":"TF","f":"reasonable","a":"公平对我意味着规则对所有人一致","ap":"T","b":"公平对我意味着考虑每个人处境","bp":"F"},{"d":"TF","f":"reasonable","a":"决策卡住时我列利弊表","ap":"T","b":"决策卡住时我会问『这样对吗/好吗』","bp":"F"},{"d":"TF","f":"questioning","a":"我不怕挑战权威观点","ap":"T","b":"我更在意挑战是否伤及氛围","bp":"F"},{"d":"TF","f":"questioning","a":"会议里我更像质询者","ap":"T","b":"会议里我更像调和者","bp":"F"},{"d":"TF","f":"critical","a":"我对含糊表达会本能挑剔","ap":"T","b":"我对含糊表达会先尝试理解善意","bp":"F"},{"d":"TF","f":"critical","a":"别人夸『你很理性』我觉得准确","ap":"T","b":"别人夸『你很体贴』我觉得准确","bp":"F"},{"d":"TF","f":"tough","a":"原则冲突时我坚持标准","ap":"T","b":"原则冲突时我优先护关系","bp":"F"},{"d":"TF","f":"tough","a":"朋友犯错我会直接点破","ap":"T","b":"朋友犯错我会委婉提醒并给台阶","bp":"F"},{"d":"TF","f":"reasonable","a":"分工我按能力与效率分配","ap":"T","b":"分工我按负担与感受平衡","bp":"F"},{"d":"TF","f":"critical","a":"看作品我先找可改进处","ap":"T","b":"看作品我先找打动我的点","bp":"F"},{"d":"JP","f":"systematic","a":"我喜欢把事情安排得井井有条","ap":"J","b":"我喜欢保持弹性、随情况调整","bp":"P"},{"d":"JP","f":"systematic","a":"项目开始前我要有清晰结构","ap":"J","b":"项目开始前有方向就行、边做边定","bp":"P"},{"d":"JP","f":"planful","a":"出行前我倾向订好主要行程","ap":"J","b":"出行前我倾向留白、走到哪算哪","bp":"P"},{"d":"JP","f":"planful","a":"约会我会提前约好时间地点","ap":"J","b":"约会我更愿意临时说走就走","bp":"P"},{"d":"JP","f":"early","a":"截止日期前我倾向尽早完成","ap":"J","b":"截止日期前我常在压力下爆发产出","bp":"P"},{"d":"JP","f":"early","a":"提前准备让我放松","ap":"J","b":"临场发挥让我兴奋","bp":"P"},{"d":"JP","f":"scheduled","a":"我喜欢把一天排成时间块","ap":"J","b":"我喜欢一天保持开放可插队","bp":"P"},{"d":"JP","f":"scheduled","a":"固定作息让我状态更好","ap":"J","b":"弹性作息让我状态更好","bp":"P"},{"d":"JP","f":"methodical","a":"做事我一步一步按流程","ap":"J","b":"做事我想到哪做到哪、涌现式推进","bp":"P"},{"d":"JP","f":"methodical","a":"整理资料时我建立文件夹体系","ap":"J","b":"整理资料时我先堆着、需要时再找","bp":"P"},{"d":"JP","f":"systematic","a":"文件命名与归档我会统一规则","ap":"J","b":"文件先丢进一个堆、之后再说","bp":"P"},{"d":"JP","f":"early","a":"提交前我留缓冲时间检查","ap":"J","b":"提交前我常在截止前夕冲刺","bp":"P"}];
+    const TYPES = {"ISTJ": ["物流师", "务实可靠，用事实与流程守护秩序；重承诺、讲标准，是团队里最稳的压舱石。", "Si-Te-Fi-Ne"], "ISFJ": ["守护者", "细腻尽责，记得他人需要的细节；用温和行动支持身边人，安全感来自被需要与被信任。", "Si-Fe-Ti-Ne"], "INFJ": ["提倡者", "洞察动机与长远意义，内心有清晰价值地图；温柔却坚定，追求深度连接与真实成长。", "Ni-Fe-Ti-Se"], "INTJ": ["建筑师", "战略视野强，善于把复杂系统拆成可执行路径；独立、高标准，先想透再出手。", "Ni-Te-Fi-Se"], "ISTP": ["鉴赏家", "冷静观察、动手验证；危机里反应快，用逻辑与技能解决眼前真实问题。", "Ti-Se-Ni-Fe"], "ISFP": ["探险家", "审美敏锐、活在当下；用行动表达价值，讨厌被框死，追求自由与真诚体验。", "Fi-Se-Ni-Te"], "INFP": ["调停者", "理想主义与共情并存；忠于内在价值观，擅长看见他人未说出口的情绪与意义。", "Fi-Ne-Si-Te"], "INTP": ["逻辑学家", "好奇驱动，热爱拆解概念与系统；追求精确一致，思维跳跃但标准严苛。", "Ti-Ne-Si-Fe"], "ESTP": ["企业家", "行动导向、临场感强；抓住当下机会，用务实手段把事情推到结果。", "Se-Ti-Fe-Ni"], "ESFP": ["表演者", "热情外放，带动现场气氛；享受互动与体验，用活力让关系与场合亮起来。", "Se-Fi-Te-Ni"], "ENFP": ["竞选者", "联想丰富、感染力强；看见人与可能性的连接，热情推动想法落地也推动关系升温。", "Ne-Fi-Te-Si"], "ENTP": ["辩论家", "点子密集、乐于挑战假设；用机智探索多种路径，讨厌无聊的教条。", "Ne-Ti-Fe-Si"], "ESTJ": ["总经理", "组织力强、执行清晰；用规则与效率让群体朝目标前进，重视责任与结果。", "Te-Si-Ne-Fi"], "ESFJ": ["执政官", "社交协调高手，在意群体和谐；用具体关怀与组织安排让每个人都被照顾到。", "Fe-Si-Ne-Ti"], "ENFJ": ["主人公", "鼓舞他人成长，善于读懂氛围；把愿景与人际温度结合，推动团队朝共同意义前进。", "Fe-Ni-Se-Ti"], "ENTJ": ["指挥官", "目标感极强，擅长布局与动员资源；果断决策，推动复杂计划成为现实。", "Te-Ni-Se-Fi"]};
+    const FACET_LABEL = {"initiating": ["主动结识", "等待回应"], "expressive": ["外放表达", "内敛含蓄"], "gregarious": ["广结人缘", "深度知己"], "active": ["向外行动", "向内反思"], "enthusiastic": ["热情外显", "安静蓄力"], "concrete": ["具体事实", "抽象模式"], "realistic": ["现实可行", "想象可能"], "practical": ["即用落地", "概念体系"], "experiential": ["经验验证", "理论推演"], "traditional": ["经典惯例", "原创突破"], "logical": ["客观逻辑", "人际共情"], "reasonable": ["一致规则", "情境体谅"], "questioning": ["质疑求真", "寻求共识"], "critical": ["指出不足", "先予肯定"], "tough": ["坚持标准", "守护关系"], "systematic": ["井井有条", "弹性随性"], "planful": ["计划敲定", "选项开放"], "early": ["尽早完成", "压力迸发"], "scheduled": ["日程安排", "即兴机动"], "methodical": ["流程方法", "涌现推进"]};
+    const DIM_NAME = { EI: "能量 · E/I", SN: "信息 · S/N", TF: "决策 · T/F", JP: "节奏 · J/P" };
+    let order = [], idx = 0;
+    const score = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+    const facetScore = {};
+
+    function __ugbApplySafe(top, bottom) {
+      document.documentElement.style.setProperty("--safe-top", (top || 0) + "px");
+      document.documentElement.style.setProperty("--safe-bottom", (bottom || 0) + "px");
+    }
+    window.__ugbApplySafe = __ugbApplySafe;
+    if (window.__UGB_SAFE) __ugbApplySafe(window.__UGB_SAFE.top, window.__UGB_SAFE.bottom);
+
+    function goBack() {
+      try { if (window.UGB && UGB.close) { UGB.close(); return; } } catch (e) {}
+      location.href = "ugb://back";
+    }
+    function toast(msg) {
+      var el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      setTimeout(function () { el.classList.remove("show"); }, 1800);
+    }
+    function shuffle(arr) {
+      for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+      return arr;
+    }
+    function startQuiz() {
+      Object.keys(score).forEach(function (k) { score[k] = 0; });
+      Object.keys(FACET_LABEL).forEach(function (k) { facetScore[k] = { L: 0, R: 0 }; });
+      order = shuffle(Q.map(function (_, i) { return i; }));
+      idx = 0;
+      document.getElementById("homePanel").style.display = "none";
+      document.getElementById("resultPanel").style.display = "none";
+      document.getElementById("quizPanel").style.display = "block";
+      renderDims();
+      renderQ();
+      window.scrollTo(0, 0);
+    }
+    function renderDims() {
+      var row = document.getElementById("dimRow");
+      row.innerHTML = ["EI","SN","TF","JP"].map(function (d) {
+        return '<span class="dim" data-d="' + d + '">' + DIM_NAME[d] + "</span>";
+      }).join("");
+    }
+    function highlightDim(d) {
+      Array.prototype.forEach.call(document.querySelectorAll(".dim"), function (el) {
+        el.classList.toggle("on", el.getAttribute("data-d") === d);
+      });
+      document.getElementById("dimLabel").textContent = DIM_NAME[d] || "";
+    }
+    function renderQ() {
+      var item = Q[order[idx]];
+      var n = idx + 1;
+      document.getElementById("qNo").textContent = "第 " + n + " / " + Q.length + " 题 · 面向 " + (FACET_LABEL[item.f] ? FACET_LABEL[item.f][0] + " / " + FACET_LABEL[item.f][1] : item.f);
+      document.getElementById("qText").textContent = "更符合你一贯倾向的是？";
+      document.getElementById("optAText").textContent = item.a;
+      document.getElementById("optBText").textContent = item.b;
+      document.getElementById("progLabel").textContent = "已完成 " + (n - 1) + " / " + Q.length;
+      document.getElementById("bar").style.width = ((idx / Q.length) * 100) + "%";
+      highlightDim(item.d);
+    }
+    function pick(side) {
+      var item = Q[order[idx]];
+      var pref = side === "A" ? item.ap : item.bp;
+      score[pref] += 1;
+      var labels = FACET_LABEL[item.f];
+      if (labels) {
+        // left pole maps to first letter of dichotomy side for E/S/T/J vs I/N/F/P
+        var leftPrefs = { EI: "E", SN: "S", TF: "T", JP: "J" };
+        if (pref === leftPrefs[item.d]) facetScore[item.f].L += 1; else facetScore[item.f].R += 1;
+      }
+      idx += 1;
+      if (idx >= Q.length) {
+        document.getElementById("bar").style.width = "100%";
+        finish();
+        return;
+      }
+      renderQ();
+    }
+    function clarity(a, b) {
+      var t = a + b; if (!t) return 0;
+      return Math.round(Math.abs(a - b) / t * 100);
+    }
+    function pct(a, b) {
+      var t = a + b; if (!t) return 50;
+      return Math.round(a / t * 100);
+    }
+    function finish() {
+      var type = (score.E >= score.I ? "E" : "I")
+        + (score.S >= score.N ? "S" : "N")
+        + (score.T >= score.F ? "T" : "F")
+        + (score.J >= score.P ? "J" : "P");
+      var meta = TYPES[type] || ["探索者", "你的四维偏好已生成。", ""];
+      document.getElementById("quizPanel").style.display = "none";
+      document.getElementById("resultPanel").style.display = "block";
+      document.getElementById("typeText").textContent = type;
+      document.getElementById("typeName").textContent = meta[0];
+      document.getElementById("stackText").textContent = "认知功能线索 · " + meta[2];
+      document.getElementById("typeDesc").textContent = meta[1];
+      var pairs = [
+        ["外向 E", "内向 I", score.E, score.I],
+        ["感觉 S", "直觉 N", score.S, score.N],
+        ["思考 T", "情感 F", score.T, score.F],
+        ["判断 J", "感知 P", score.J, score.P],
+      ];
+      document.getElementById("bars").innerHTML = pairs.map(function (p) {
+        var leftPct = pct(p[2], p[3]);
+        var c = clarity(p[2], p[3]);
+        return '<div class="bar-row"><div class="bar-lab"><span>' + p[0] + " " + p[2] + '</span><span>清晰度 ' + c + '%</span><span>' + p[1] + " " + p[3] + '</span></div><div class="bar"><i style="width:' + leftPct + '%"></i></div></div>';
+      }).join("");
+      var facets = Object.keys(facetScore).map(function (k) {
+        var fs = facetScore[k]; var lab = FACET_LABEL[k];
+        var dom = fs.L === fs.R ? "均衡" : (fs.L > fs.R ? lab[0] : lab[1]);
+        var c = clarity(fs.L, fs.R);
+        return { k: k, dom: dom, c: c, lab: lab };
+      }).sort(function (a, b) { return b.c - a.c; }).slice(0, 6);
+      document.getElementById("facetBox").innerHTML = facets.map(function (f) {
+        return '<div class="facet"><b>' + f.dom + '</b> · 面向「' + f.lab[0] + "/" + f.lab[1] + "」清晰度 " + f.c + "%</div>";
+      }).join("");
+      window.scrollTo(0, 0);
+    }
+  </script>
+<script>
+// Static listeners are covered by this document's CSP script hash.
+(function() {
+  document.querySelector("[data-ugb-event=\"ugb-event-1\"]").addEventListener("click", function(event) {
+    const result = (function(event) { goBack(); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+  document.querySelector("[data-ugb-event=\"ugb-event-2\"]").addEventListener("click", function(event) {
+    const result = (function(event) { startQuiz(); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+  document.querySelector("[data-ugb-event=\"ugb-event-3\"]").addEventListener("click", function(event) {
+    const result = (function(event) { pick('A'); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+  document.querySelector("[data-ugb-event=\"ugb-event-4\"]").addEventListener("click", function(event) {
+    const result = (function(event) { pick('B'); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+  document.querySelector("[data-ugb-event=\"ugb-event-5\"]").addEventListener("click", function(event) {
+    const result = (function(event) { startQuiz(); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+  document.querySelector("[data-ugb-event=\"ugb-event-6\"]").addEventListener("click", function(event) {
+    const result = (function(event) { goBack(); }).call(this, event);
+    if (result === false) event.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

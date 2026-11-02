@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-Z/j71chPxJFIpVojhov43BAws7+wggSWRkOVoPjsnco='">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>品牌馆</title>
+  <style>
+    :root { --ink:#1C1630; --muted:#8A8199; --accent:#FF7AB8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(120% 80% at 10% -10%, #FFD6F0 0%, transparent 55%),
+        linear-gradient(180deg, #FFF7FB 0%, #F7F8FB 100%);
+      min-height: 100%;
+      padding: 20px 16px 40px;
+    }
+    h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    p { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .grid { margin-top: 22px; display: grid; gap: 12px; }
+    .card {
+      background: rgba(255,255,255,.9); border-radius: 18px; padding: 14px;
+      border: 1px solid rgba(199,123,255,.12);
+    }
+    .card strong { display: block; font-size: 15px; }
+    .card span { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .card em { display: block; margin-top: 10px; color: var(--accent); font-style: normal; font-weight: 700; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1 id="title">品牌馆</h1>
+  <p id="desc"></p>
+  <div class="grid" id="grid"></div>
+  <script>
+    var code = (location.hash || '').replace(/^#/, '') || 'demo_toy';
+    var catalogs = {
+      demo_toy: {
+        title: '星野潮玩',
+        desc: '潮玩 / 手办货架',
+        items: [
+          { name: '软萌联名公仔', sub: '限量色', price: '¥128 起' },
+          { name: '亚克力立牌套装', sub: '收藏向', price: '¥49 起' },
+          { name: '盲盒三件组', sub: '人气款', price: '¥89 起' }
+        ]
+      },
+      demo_guohuo: {
+        title: '南山礼遇',
+        desc: '国货礼盒货架',
+        items: [
+          { name: '节庆礼盒 A', sub: '商务伴手礼', price: '¥268 起' },
+          { name: '草本礼遇套装', sub: '品牌故事', price: '¥398 起' },
+          { name: '文创茶器组', sub: '礼盒装', price: '¥168 起' }
+        ]
+      }
+    };
+    var cat = catalogs[code] || catalogs.demo_toy;
+    document.getElementById('title').textContent = cat.title;
+    document.getElementById('desc').textContent = cat.desc;
+    var grid = document.getElementById('grid');
+    cat.items.forEach(function (it) {
+      var el = document.createElement('div');
+      el.className = 'card';
+      el.innerHTML = '<strong>' + it.name + '</strong><span>' + it.sub + '</span><em>' + it.price + '</em>';
+      grid.appendChild(el);
+    });
+  </script>
+</body>
+</html>

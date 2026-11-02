@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS `ugb_notice` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(200) NOT NULL,
+  `content` TEXT NOT NULL,
+  `notice_type` VARCHAR(32) NOT NULL DEFAULT 'SYSTEM',
+  `status` TINYINT NOT NULL DEFAULT 1,
+  `publish_at` DATETIME(3) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `ugb_notice_status_idx` (`status`, `publish_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

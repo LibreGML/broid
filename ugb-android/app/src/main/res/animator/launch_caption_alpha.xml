@@ -1,0 +1,1 @@
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:startOffset="180" android:propertyName="fillAlpha" android:duration="1400" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@interpolator/launch_smooth" />

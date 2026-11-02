@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd ugb-android*)",
+      "Bash(cd ugb-server*)",
+      "Bash(go build*)",
+      "Bash(adb *)",
+      "Bash(powershell *)"
+    ],
+    "deny": [
+      "Bash(adb pm clear*)",
+      "Bash(git push --force*)",
+      "Bash(git reset --hard*)"
+    ]
+  },
+  "env": {},
+  "hooks": {}
+}

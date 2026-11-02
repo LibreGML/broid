@@ -1,0 +1,167 @@
+import {
+  apiDelete,
+  apiGet,
+  apiList,
+  apiPatch,
+  apiPost,
+  apiPut,
+  download,
+  qs,
+  type Row,
+} from './http'
+import type {
+  CsMessage,
+  CsThread,
+  DashboardStats,
+  LoginResult,
+  SystemHealth,
+  UserDetail,
+  UserRow,
+  WelfarePool,
+} from './types'
+
+export type ListParams = {
+  limit?: number
+  q?: string
+  userId?: string
+  status?: string
+}
+
+/**
+ * 通用列表读取。
+ * 服务端只接受 `limit`（无 offset），因此窗口大小由调用方决定，
+ * 翻页在客户端对已取窗口进行——DataTable 的分页语义即「窗口内分页」。
+ */
+export function list(path: string, params: ListParams = {}): Promise<Row[]> {
+  const { limit = 200, ...rest } = params
+  return apiList(`${path}${qs({ limit, ...rest })}`)
+}
+
+export const api = {
+  // ---------- 鉴权 ----------
+  login: (username: string, password: string, mfaCode?: string) =>
+    apiPost<LoginResult>('/auth/login', { username, password, mfaCode: mfaCode || undefined }),
+  me: () => apiGet<Row>('/auth/me'),
+  mfaSetup: () => apiPost<{ otpauthUrl: string; warning?: string }>('/auth/mfa/setup'),
+  mfaEnable: (code: string) => apiPost('/auth/mfa/enable', { code }),
+
+  // ---------- 工作台 ----------
+  dashboard: () => apiGet<DashboardStats>('/dashboard'),
+  systemHealth: () => apiGet<SystemHealth>('/system/health'),
+
+  // ---------- 用户 ----------
+  users: (params: ListParams = {}) => list('/users', { limit: 100, ...params }) as Promise<UserRow[]>,
+  user: (id: string) => apiGet<UserDetail>(`/users/${id}`),
+  patchUser: (id: string, body: { nickname?: string; city?: string; phone?: string }) =>
+    apiPatch(`/users/${id}`, body),
+  banUser: (id: string, reason: string) => apiPost(`/users/${id}/ban`, { reason }),
+  unbanUser: (id: string) => apiPost(`/users/${id}/unban`),
+  muteUser: (id: string, hours: number) => apiPost(`/users/${id}/mute`, { hours }),
+  unmuteUser: (id: string) => apiPost(`/users/${id}/unmute`),
+  adjustWallet: (id: string, pool: 'welfare' | 'paid', delta: number, idempotencyKey: string) =>
+    apiPost<{
+      ok: boolean
+      replayed?: boolean
+      balanceWelfare?: number
+      balancePaid?: number
+      balanceDiamond?: number
+    }>(`/users/${id}/wallet-adjust`, { pool, delta, confirm: true, idempotencyKey }),
+  userSessions: (id: string) => apiList(`/users/${id}/sessions`),
+  revokeSession: (id: string, sid: string) => apiPost(`/users/${id}/sessions/${sid}/revoke`),
+  revokeAllSessions: (id: string) => apiPost(`/users/${id}/sessions/revoke-all`),
+  userPassword: (id: string) => apiGet<{ hasPassword: boolean }>(`/users/${id}/password`),
+  resetPassword: (id: string, newPassword: string) =>
+    apiPost(`/users/${id}/password/reset`, { newPassword }),
+  clearPassword: (id: string) => apiPost(`/users/${id}/password/clear`),
+  unlockDomain: (userId: string, domain: string) =>
+    apiDelete(`/users/domain-locks${qs({ userId, domain })}`),
+
+  // ---------- 资金 ----------
+  welfarePool: () => apiGet<WelfarePool>('/finance/welfare-pool'),
+  patchWelfarePool: (frozen: number) => apiPatch('/finance/welfare-pool', { frozen }),
+  closeOrder: (orderNo: string) =>
+    apiPost(`/finance/orders/${encodeURIComponent(orderNo)}/close`),
+  exportLedgers: (userId?: string) =>
+    download(`/finance/ledgers/export${qs({ userId, limit: 5000 })}`, 'ugb-asset-ledgers.csv'),
+
+  // ---------- 会员 ----------
+  grantVip: (body: { userId: number; tier: string; days?: number; source?: string }) =>
+    apiPost('/vip/members/grant', body),
+  revokeVip: (userId: number) => apiPost('/vip/members/revoke', { userId }),
+  setVipPrivacy: (userId: number, hideOnline: boolean) =>
+    apiPut('/vip/privacy', { userId, hideOnline }),
+
+  // ---------- 内容安全 ----------
+  decideAudit: (id: string, status: 'PASS' | 'BLOCK') =>
+    apiPost(`/content/audits/${id}/decide`, { status }),
+  enqueueAudit: (body: { userId: number; biz: string; url: string }) =>
+    apiPost('/content/audits/enqueue', body),
+  deleteTrend: (id: string) => apiPost(`/content/trends/${id}/delete`),
+  deleteComment: (id: string) => apiPost(`/content/comments/${id}/delete`),
+  rejectAvatar: (id: string) => apiPost(`/content/avatars/${id}/reject`),
+  rejectPhoto: (id: string) => apiPost(`/content/photos/${id}/reject`),
+  quarantineMedia: (id: string) => apiPost(`/content/media/${id}/quarantine`),
+  createTopic: (body: { name: string; status?: number }) => apiPost('/content/topics', body),
+  patchTopic: (id: string, body: Row) => apiPatch(`/content/topics/${id}`, body),
+  closeReport: (id: string) => apiPost(`/moderation/reports/${id}/close`),
+
+  // ---------- 运营 ----------
+  createNotice: (body: { title: string; content: string; noticeType: string; status: number }) =>
+    apiPost('/ops/notices', body),
+  patchNotice: (id: string, body: Row) => apiPatch(`/ops/notices/${id}`, body),
+  createBanner: (body: Row) => apiPost('/ops/banners', body),
+  patchBanner: (id: string, body: Row) => apiPatch(`/ops/banners/${id}`, body),
+
+  // ---------- 语聊房 ----------
+  closeRoom: (id: string) => apiPost(`/party/rooms/${id}/close`),
+  banRoom: (id: string, reason: string) => apiPost(`/party/rooms/${id}/ban`, { reason }),
+  patchPartyCategory: (id: string, body: Row) => apiPatch(`/party/categories/${id}`, body),
+  roomMembers: (roomId: string) => apiList(`/party/rooms/${roomId}/members`),
+  kickRoomMember: (roomId: string, userId: string) =>
+    apiPost(`/party/rooms/${roomId}/members/${userId}/kick`),
+  roomSeats: (roomId: string) => apiList(`/party/rooms/${roomId}/seats`),
+  forceOffSeat: (roomId: string, seatNo: number) =>
+    apiPost(`/party/rooms/${roomId}/seats/${seatNo}/force-off`),
+
+  // ---------- 客服 ----------
+  csThreads: () => apiList<CsThread>('/cs/threads?limit=100'),
+  csMessages: (key: string) => apiList<CsMessage>(`/cs/threads/${encodeURIComponent(key)}/messages`),
+  csReply: (key: string, content: string) =>
+    apiPost(`/cs/threads/${encodeURIComponent(key)}/reply`, { content }),
+  csClose: (key: string) => apiPost(`/cs/threads/${encodeURIComponent(key)}/close`),
+  csConfig: () => apiGet<Row>('/cs/config'),
+  putCsConfig: (body: { hoursJson: unknown; aiEnabled?: boolean }) => apiPut('/cs/config', body),
+
+  // ---------- 虚拟经济 ----------
+  createGift: (body: Row) => apiPost('/gift/catalog', body),
+  patchGift: (id: string, body: Row) => apiPatch(`/gift/catalog/${id}`, body),
+  patchItem: (id: string, body: Row) => apiPatch(`/items/${id}`, body),
+  userItems: (userId: string) => apiList(`/user-items${qs({ userId })}`),
+  grantUserItem: (body: { userId: number; itemId: number; qty?: number }) =>
+    apiPost('/user-items/grant', body),
+
+  // ---------- IM ----------
+  imMessages: (conversationId: string) =>
+    apiList(`/im/conversations/${encodeURIComponent(conversationId)}/messages`),
+  deleteSticker: (id: string) => apiDelete(`/im/stickers/${id}`),
+
+  // ---------- 玩法 ----------
+  forceEndGame: (kind: string, id: string) =>
+    apiPost(`/games/${encodeURIComponent(kind)}/${id}/force-end`),
+
+  // ---------- 系统 ----------
+  admins: () => apiList('/system/admins'),
+  createAdmin: (body: { username: string; password: string; displayName: string; roles: string[] }) =>
+    apiPost<{ id: number }>('/system/admins', body),
+  patchAdmin: (id: string, body: Row) => apiPatch(`/system/admins/${id}`, body),
+  resetAdminPassword: (id: string, password: string) =>
+    apiPost(`/system/admins/${id}/reset-password`, { password }),
+  roles: () =>
+    apiGet<{ roles: Array<{ id: string; label: string; permissions: string[] }> }>('/system/roles'),
+  dict: () => apiList('/system/dict'),
+  putDict: (key: string, body: { dictValue: string; remark?: string }) =>
+    apiPut(`/system/dict/${encodeURIComponent(key)}`, body),
+  createSensitiveWord: (body: { word: string; level?: number; status?: number }) =>
+    apiPost('/system/sensitive-words', body),
+  deleteSensitiveWord: (id: string) => apiDelete(`/system/sensitive-words/${id}`),
+}

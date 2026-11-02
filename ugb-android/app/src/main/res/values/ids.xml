@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="ugb_press_scale_bound" type="id" />
+    <item name="ugb_content_enter_played" type="id" />
+    <item name="videoCoverLoading" type="id" />
+    <item name="videoCoverPlay" type="id" />
+    <item name="videoPlayerView" type="id" />
+    <item name="videoPlayerLoading" type="id" />
+    <item name="videoPlayerStatus" type="id" />
+    <item name="videoPlayerError" type="id" />
+    <item name="videoPlayerQuality" type="id" />
+</resources>

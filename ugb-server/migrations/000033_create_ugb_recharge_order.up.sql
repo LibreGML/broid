@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS `ugb_recharge_order` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_no` VARCHAR(32) NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `package_id` BIGINT UNSIGNED NOT NULL,
+  `package_code` VARCHAR(64) NOT NULL DEFAULT '',
+  `product_name` VARCHAR(128) NOT NULL DEFAULT '',
+  `amount_fen` INT NOT NULL,
+  `diamond` BIGINT NOT NULL,
+  `bonus_diamond` BIGINT NOT NULL DEFAULT 0,
+  `channel` VARCHAR(16) NOT NULL DEFAULT 'WECHAT',
+  `status` VARCHAR(16) NOT NULL DEFAULT 'CREATED',
+  `wx_prepay_id` VARCHAR(64) NULL,
+  `wx_transaction_id` VARCHAR(64) NULL,
+  `client_ip` VARCHAR(45) NOT NULL DEFAULT '',
+  `paid_at` DATETIME(3) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ugb_recharge_order_no` (`order_no`),
+  KEY `idx_ugb_recharge_user_created` (`user_id`, `created_at`),
+  KEY `idx_ugb_recharge_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SVGAPlayer</string>
+    <declare-styleable name="SVGAImageView">
+        <attr format="string" name="source"/>
+        <attr format="boolean" name="autoPlay"/>
+        <attr format="boolean" name="antiAlias"/>
+        <attr format="integer" name="loopCount"/>
+        <attr format="boolean" name="clearsAfterStop"/>
+        <attr format="boolean" name="clearsAfterDetached"/>
+        <attr format="enum" name="fillMode">
+            <enum name="Backward" value="0"/>
+            <enum name="Forward" value="1"/>
+            <enum name="Clear" value="2"/>
+        </attr>
+    </declare-styleable>
+</resources>

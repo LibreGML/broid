@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 双人扫雷 · 年轻化浅紫靛（禁绿） -->
+    <color name="mines_ink">#FF1E1B4B</color>
+    <color name="mines_ink_secondary">#FF4C1D95</color>
+    <color name="mines_ink_muted">#FF6B728E</color>
+    <color name="mines_primary">#FF6366F1</color>
+    <color name="mines_primary_end">#FF8B5CF6</color>
+    <color name="mines_on_primary">#FFFFFFFF</color>
+    <color name="mines_surface">#FFFFFFFF</color>
+    <color name="mines_surface_soft">#FFF5F3FF</color>
+    <color name="mines_surface_chip">#FFF8F7FF</color>
+    <color name="mines_stroke">#FFDDD6FE</color>
+    <color name="mines_tile_top">#FFA5B4FC</color>
+    <color name="mines_tile_bottom">#FF818CF8</color>
+    <color name="mines_tile_pressed">#FFC7D2FE</color>
+    <color name="mines_open">#FFFFFBFE</color>
+    <color name="mines_open_pressed">#FFF3E8FF</color>
+    <color name="mines_tray_top">#FFE0E7FF</color>
+    <color name="mines_tray_bottom">#FFC7D2FE</color>
+    <color name="mines_flag">#FFF43F5E</color>
+    <color name="mines_mine">#FFE11D48</color>
+    <color name="mines_mine_glow">#FFFF7A9A</color>
+    <color name="mines_bad">#FFE11D48</color>
+    <color name="mines_num_1">#FF2563EB</color>
+    <color name="mines_num_2">#FF7C3AED</color>
+    <color name="mines_num_3">#FFE11D48</color>
+    <color name="mines_num_4">#FF9333EA</color>
+    <color name="mines_num_5">#FFEA580C</color>
+    <color name="mines_num_6">#FF0891B2</color>
+    <color name="mines_num_7">#FFBE185D</color>
+    <color name="mines_num_8">#FF475569</color>
+</resources>

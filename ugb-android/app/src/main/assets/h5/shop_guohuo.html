@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'">
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<title>南山礼遇</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --ink:#0E1412;--paper:#F4F7F5;--jade:#1F6B57;--gold:#B8975A;
+  --line:rgba(14,20,18,.08);--muted:#5A6B64;
+}
+html,body{min-height:100%;background:var(--paper);color:var(--ink);
+  font-family:"Songti SC","Noto Serif SC","PingFang SC",serif}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.top{padding:calc(14px + var(--native-top, env(safe-area-inset-top, 0px))) 22px 0;position:relative}
+.top::after{content:"";position:absolute;right:-40px;top:60px;width:180px;height:180px;
+  border-radius:50%;background:radial-gradient(circle,rgba(31,107,87,.12),transparent 70%);pointer-events:none}
+.mark{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.22em;
+  color:var(--jade);font-weight:700}
+.mark::before{content:"";width:18px;height:1px;background:var(--gold)}
+h1{margin-top:14px;font-size:34px;font-weight:800;letter-spacing:.08em;line-height:1.15}
+.lead{margin-top:12px;max-width:19em;font-size:13px;line-height:1.75;color:var(--muted);
+  font-family:"PingFang SC","Noto Sans SC",sans-serif}
+.hero{margin:24px 16px 0;position:relative;border-radius:26px;overflow:hidden;
+  min-height:188px;background:linear-gradient(135deg,#12352C 0%,#1F6B57 48%,#0E1412 100%);
+  box-shadow:0 24px 48px rgba(18,53,44,.22);color:#F7FBF8}
+.hero::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 85% 20%,rgba(184,151,90,.28),transparent 40%),
+             linear-gradient(180deg,transparent 40%,rgba(0,0,0,.35))}
+.hero-inner{position:relative;z-index:1;padding:22px 20px;display:flex;flex-direction:column;justify-content:flex-end;min-height:188px}
+.hero .eyebrow{font-size:10px;letter-spacing:.2em;color:rgba(247,251,248,.7);font-family:"PingFang SC",sans-serif}
+.hero b{margin-top:8px;font-size:22px;font-weight:800;letter-spacing:.1em}
+.hero span{margin-top:8px;font-size:12px;opacity:.78;font-family:"PingFang SC",sans-serif;line-height:1.5}
+.list{padding:22px 16px 12px;display:grid;gap:12px;font-family:"PingFang SC","Noto Sans SC",sans-serif}
+.item{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:14px;border-radius:22px;
+  background:#fff;box-shadow:0 10px 28px rgba(14,20,18,.05);border:1px solid var(--line)}
+.thumb{border-radius:16px;position:relative;overflow:hidden}
+.thumb::after{content:"";position:absolute;inset:auto 10px 10px;height:2px;border-radius:2px;background:rgba(184,151,90,.7)}
+.t1{background:linear-gradient(160deg,#D8E8E1,#1F6B57)}
+.t2{background:linear-gradient(160deg,#E8DFD0,#8A6A3A)}
+.t3{background:linear-gradient(160deg,#E6F0EC,#0E1412)}
+.meta h3{font-size:15px;font-weight:800;letter-spacing:.02em}
+.meta p{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.5}
+.meta .price{margin-top:12px;display:flex;align-items:center;justify-content:space-between}
+.meta .price b{color:var(--jade);font-size:14px}
+.meta .price em{font-style:normal;font-size:11px;color:var(--gold);font-weight:700;letter-spacing:.06em}
+.foot{margin:8px 16px 32px;padding:16px 18px;border-radius:18px;background:rgba(31,107,87,.06);
+  border:1px solid rgba(31,107,87,.1);color:var(--muted);font-size:12px;line-height:1.65;
+  font-family:"PingFang SC",sans-serif}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="mark">NANSHAN · GIFT</div>
+  <h1>南山礼遇</h1>
+  <p class="lead">国货礼盒与节庆伴手礼。墨绿与鎏金的东方礼遇，呈现品牌馆的雅致质感。</p>
+</div>
+<div class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">SEASONAL EDIT</div>
+    <b>春礼雅集</b>
+    <span>春日礼遇精选 · 节庆伴手礼</span>
+  </div>
+</div>
+<div class="list">
+  <div class="item">
+    <div class="thumb t1"></div>
+    <div class="meta">
+      <h3>节庆礼盒 · 甲</h3>
+      <p>商务伴手礼示意，可替换为真实 SKU 与库存。</p>
+      <div class="price"><b>¥268 起</b><em>礼遇</em></div>
+    </div>
+  </div>
+  <div class="item">
+    <div class="thumb t2"></div>
+    <div class="meta">
+      <h3>草本礼遇套装</h3>
+      <p>品牌故事页示意，支持商家自收银或平台代收。</p>
+      <div class="price"><b>¥398 起</b><em>甄选</em></div>
+    </div>
+  </div>
+  <div class="item">
+    <div class="thumb t3"></div>
+    <div class="meta">
+      <h3>文创茶器组</h3>
+      <p>轻礼场景示意，适合节庆与会务。</p>
+      <div class="price"><b>¥168 起</b><em>雅器</em></div>
+    </div>
+  </div>
+</div>
+<div class="foot">本店为入驻实例。正式商家可通过「商家入驻」申请开通专属店面与收款方式。</div>
+</body>
+</html>

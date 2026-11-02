@@ -1,0 +1,81 @@
+[versions]
+agp = "9.3.2"
+coreKtx = "1.19.0"
+junit = "4.13.2"
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
+appcompat = "1.7.1"
+material = "1.14.0"
+activityKtx = "1.13.0"
+constraintlayout = "2.2.2"
+recyclerview = "1.4.0"
+swiperefreshlayout = "1.1.0"
+viewpager2 = "1.1.0"
+retrofit = "2.11.0"
+okhttp = "4.12.0"
+serializationJson = "1.8.0"
+serializationConverter = "1.0.0"
+coroutines = "1.10.1"
+lifecycle = "2.9.0"
+coil = "2.7.0"
+mmkv = "2.2.2"
+libpag = "4.5.94"
+svga = "2.6.1"
+kotlinSerializationPlugin = "2.4.20"
+tuikitAtomic = "4.3.0.25"
+tuikitIm = "8.9.7545"
+tuicore = "8.8.7357"
+tuikitCommon = "3.5.0.1332"
+gson = "2.8.9"
+glide = "4.12.0"
+flexbox = "3.0.0"
+glideTransformations = "4.3.0"
+wechatSdk = "6.8.34"
+lottie = "6.6.6"
+zxing = "3.5.3"
+biometric = "1.1.0"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
+androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
+androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-kotlinx-serialization = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version.ref = "serializationConverter" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
+coil = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
+mmkv = { group = "com.tencent", name = "mmkv", version.ref = "mmkv" }
+libpag = { group = "com.tencent.tav", name = "libpag", version.ref = "libpag" }
+svga = { group = "com.github.yyued", name = "SVGAPlayer-Android", version.ref = "svga" }
+tuikit-atomicx-core = { group = "io.trtc.uikit", name = "atomicx-core", version.ref = "tuikitAtomic" }
+tuikit-room-engine = { group = "io.trtc.uikit", name = "rtc_room_engine", version.ref = "tuikitAtomic" }
+tuikit-im = { group = "com.tencent.imsdk", name = "imsdk-plus", version.ref = "tuikitIm" }
+tuicore = { group = "com.tencent.liteav.tuikit", name = "tuicore", version.ref = "tuicore" }
+tuikit-common = { group = "io.trtc.uikit", name = "common", version.ref = "tuikitCommon" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
+flexbox = { group = "com.google.android.flexbox", name = "flexbox", version.ref = "flexbox" }
+glide-transformations = { group = "jp.wasabeef", name = "glide-transformations", version.ref = "glideTransformations" }
+wechat-sdk = { group = "com.tencent.mm.opensdk", name = "wechat-sdk-android", version.ref = "wechatSdk" }
+lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlinSerializationPlugin" }

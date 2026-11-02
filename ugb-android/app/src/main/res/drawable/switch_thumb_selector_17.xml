@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/switch_thumb_14c95e_17" />
+    <item android:state_checked="false" android:drawable="@drawable/switch_thumb_c8c8c8_17" />
+</selector>

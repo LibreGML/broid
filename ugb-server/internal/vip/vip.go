@@ -1,0 +1,912 @@
+// Package vip owns membership plans, dual-pool U币 purchase, and privilege gates.
+package vip
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/yougeban/ugb-server/internal/securejson"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/securityops"
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
+	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
+)
+
+var (
+	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
+	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
+)
+
+const (
+	tierNone   = "NONE"
+	tierBlue   = "BLUE"
+	tierRed    = "RED"
+	tierGold   = "GOLD"
+	tierPurple = "PURPLE"
+
+	sourcePaid  = "PAID"
+	sourceTrial = "TRIAL"
+	sourceOps   = "OPS"
+
+	refundWindow = 7 * 24 * time.Hour
+)
+
+// Plan is one shelf SKU (prices fixed per product spec). Cash checkout uses PriceFen.
+type Plan struct {
+	ID           string `json:"id"`
+	Tier         string `json:"tier"`
+	Name         string `json:"name"`
+	Subtitle     string `json:"subtitle,omitempty"`
+	Days         int    `json:"days"` // 0 = permanent (purple)
+	PriceFen     int    `json:"priceFen"`
+	PriceYuan    int    `json:"priceYuan"`
+	PriceDiamond int64  `json:"priceDiamond"` // legacy: giftU mirror for old H5
+	PriceU       int64  `json:"priceU"`       // legacy alias of giftU (not checkout currency)
+	GiftU        int64  `json:"giftU"`
+	Tag          string `json:"tag,omitempty"`
+	Recommend    bool   `json:"recommend"`
+	WillGift     bool   `json:"willGift"`
+	GiftHint     string `json:"giftHint,omitempty"`
+}
+
+type Privilege struct {
+	Code     string `json:"code"`
+	Label    string `json:"label"`
+	Icon     string `json:"icon"`
+	MinTier  string `json:"minTier"`
+	Unlocked bool   `json:"unlocked"`
+}
+
+type Status struct {
+	Active           bool        `json:"active"`
+	Tier             string      `json:"tier"`
+	TierLabel        string      `json:"tierLabel"`
+	ExpireAt         *string     `json:"expireAt,omitempty"`
+	DaysLeft         int         `json:"daysLeft"`
+	Permanent        bool        `json:"permanent"`
+	Source           string      `json:"source,omitempty"`
+	GiftClaimedTiers []string    `json:"giftClaimedTiers"`
+	Privileges       []Privilege `json:"privileges"`
+}
+
+type PlansResult struct {
+	Plans []Plan `json:"plans"`
+	// Legacy fields kept so old H5 does not NPE before update.
+	Vip  []Plan `json:"vip"`
+	Svip []Plan `json:"svip"`
+}
+
+type PurchaseRequest struct {
+	RequestID string `json:"requestId,omitempty"`
+	PlanID    string `json:"planId"`
+}
+
+type PurchaseResult struct {
+	Status           Status `json:"status"`
+	BalanceDiamond   int64  `json:"balanceDiamond"`
+	BalanceU         int64  `json:"balanceU"`
+	BalanceWelfare   int64  `json:"balanceWelfare"`
+	BalancePaid      int64  `json:"balancePaid"`
+	WelfareDebit     int64  `json:"welfareDebit"`
+	PaidDebit        int64  `json:"paidDebit"`
+	PlanID           string `json:"planId"`
+	DaysAdded        int    `json:"daysAdded"`
+	GiftGranted      bool   `json:"giftGranted"`
+	GiftAmount       int64  `json:"giftAmount"`
+	Action           string `json:"action"` // open|renew|upgrade|switch
+}
+
+type RefundRequest struct {
+	RequestID string `json:"requestId"`
+	OrderRequestID string `json:"orderRequestId"`
+}
+
+type VisitorItem struct {
+	UserID        string  `json:"userId"`
+	Nickname      string  `json:"nickname"`
+	AvatarURL     *string `json:"avatarUrl"`
+	VisitCount    int     `json:"visitCount"`
+	LastVisitedAt string  `json:"lastVisitedAt"`
+}
+
+type VisitorList struct {
+	Items      []VisitorItem `json:"items"`
+	HiddenMore int           `json:"hiddenMore"`
+	FullAccess bool          `json:"fullAccess"`
+}
+
+type Error struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *Error) Error() string { return e.Message }
+
+func isDupKey(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "Duplicate") || strings.Contains(msg, "1062")
+}
+
+func allPlans() []Plan {
+	return []Plan{
+		{ID: "blue_7", Tier: tierBlue, Name: "蓝钻", Subtitle: "7天会员", Days: 7, PriceFen: 5800, PriceYuan: 58, PriceDiamond: 580, PriceU: 580, GiftU: 580, Tag: "尝鲜", Recommend: true},
+		{ID: "red_30", Tier: tierRed, Name: "红钻", Subtitle: "30天会员", Days: 30, PriceFen: 9800, PriceYuan: 98, PriceDiamond: 980, PriceU: 980, GiftU: 980},
+		{ID: "gold_365", Tier: tierGold, Name: "金钻", Subtitle: "365天会员", Days: 365, PriceFen: 29800, PriceYuan: 298, PriceDiamond: 2980, PriceU: 2980, GiftU: 2980},
+		{ID: "purple_life", Tier: tierPurple, Name: "紫钻", Subtitle: "终身会员", Days: 0, PriceFen: 69800, PriceYuan: 698, PriceDiamond: 6980, PriceU: 6980, GiftU: 6980, Tag: "永久"},
+	}
+}
+
+// FindPlan returns a shelf SKU by id (used by cash checkout).
+func FindPlan(id string) (Plan, bool) { return findPlan(id) }
+
+func findPlan(id string) (Plan, bool) {
+	for _, p := range allPlans() {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return Plan{}, false
+}
+
+func tierRank(t string) int {
+	switch strings.ToUpper(t) {
+	case tierPurple, "SVIP":
+		return 4
+	case tierGold:
+		return 3
+	case tierRed, "VIP":
+		return 2
+	case tierBlue:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func tierLabel(t string) string {
+	switch strings.ToUpper(t) {
+	case tierBlue:
+		return "蓝钻"
+	case tierRed, "VIP":
+		return "红钻"
+	case tierGold, "SVIP":
+		return "金钻"
+	case tierPurple:
+		return "紫钻"
+	default:
+		return "未开通"
+	}
+}
+
+func normalizeTier(t string) string {
+	switch strings.ToUpper(strings.TrimSpace(t)) {
+	case "VIP":
+		return tierRed
+	case "SVIP":
+		return tierGold
+	case tierBlue, tierRed, tierGold, tierPurple:
+		return strings.ToUpper(t)
+	default:
+		return tierNone
+	}
+}
+
+func privilegeCatalog(active bool, tier string) []Privilege {
+	all := []Privilege{
+		{Code: "badge", Label: "尊贵标识", Icon: "♛", MinTier: tierBlue},
+		{Code: "view_visitors", Label: "谁看过我", Icon: "👤", MinTier: tierBlue},
+		{Code: "anonymous_visit", Label: "匿名访问", Icon: "🕵", MinTier: tierBlue},
+		{Code: "online_hide", Label: "在线隐身", Icon: "👻", MinTier: tierBlue},
+		{Code: "whisper_peek", Label: "悄悄看消息", Icon: "👁", MinTier: tierBlue},
+		{Code: "flash_photo", Label: "发送闪照", Icon: "📷", MinTier: tierBlue},
+		{Code: "video_call", Label: "视频通话", Icon: "📹", MinTier: tierBlue},
+		{Code: "chat_bg", Label: "设置当前聊天背景", Icon: "🖼", MinTier: tierBlue},
+	}
+	cur := 0
+	if active {
+		cur = tierRank(tier)
+	}
+	for i := range all {
+		all[i].Unlocked = cur >= tierRank(all[i].MinTier)
+	}
+	return all
+}
+
+type Store interface {
+	Find(ctx context.Context, userID int64) (*ugb.VipMembership, error)
+	Upsert(ctx context.Context, row *ugb.VipMembership) error
+	EnsureWallet(ctx context.Context, userID int64) error
+	ListVisitors(ctx context.Context, hostID int64, limit int) ([]VisitorItem, error)
+	Transact(ctx context.Context, fn func(Store) error) error
+}
+
+type gormStore struct{ db *gorm.DB }
+
+func New(db *gorm.DB) Store { return gormStore{db: db} }
+
+func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return fn(gormStore{db: tx})
+	})
+}
+
+func (s gormStore) Find(ctx context.Context, userID int64) (*ugb.VipMembership, error) {
+	var row ugb.VipMembership
+	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+func (s gormStore) Upsert(ctx context.Context, row *ugb.VipMembership) error {
+	now := time.Now().UTC()
+	row.UpdatedAt = now
+	if row.CreatedAt.IsZero() {
+		row.CreatedAt = now
+	}
+	if row.Source == "" {
+		row.Source = sourcePaid
+	}
+	return s.db.WithContext(ctx).Save(row).Error
+}
+
+func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
+	return ugb.EnsureWallet(ctx, s.db, userID)
+}
+
+func (s gormStore) ListVisitors(ctx context.Context, hostID int64, limit int) ([]VisitorItem, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	type row struct {
+		UserID        int64     `gorm:"column:visitor_id"`
+		Nickname      string    `gorm:"column:nickname"`
+		AvatarPath    *string   `gorm:"column:avatarPath"`
+		UploadPath    *string   `gorm:"column:uploadPath"`
+		VisitCount    int       `gorm:"column:visit_count"`
+		LastVisitedAt time.Time `gorm:"column:last_visited_at"`
+	}
+	var rows []row
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT v.visitor_id, COALESCE(u.nickname, '') AS nickname,
+		       avatar.path AS avatarPath, media.path AS uploadPath,
+		       v.visit_count, v.last_visited_at
+		FROM ugb_profile_visit v
+		JOIN User u ON u.id = v.visitor_id
+		LEFT JOIN PlatformAvatar avatar ON avatar.id = u.avatarId AND avatar.enabled = 1 AND avatar.deletedAt IS NULL
+		LEFT JOIN ugb_user_avatar ua ON ua.user_id = u.id
+		LEFT JOIN ugb_media media ON media.id = ua.media_id AND media.status = 'NORMAL'
+		WHERE v.host_id = ?
+		ORDER BY v.last_visited_at DESC
+		LIMIT ?`, hostID, limit).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make([]VisitorItem, 0, len(rows))
+	for _, r := range rows {
+		var av *string
+		resolved := ""
+		if path := strings.TrimSpace(derefStr(r.UploadPath)); path != "" {
+			resolved = upload.PublicURL(path)
+		} else if r.AvatarPath != nil {
+			resolved = resolveAvatarURL(*r.AvatarPath)
+		}
+		if resolved != "" {
+			av = &resolved
+		}
+		out = append(out, VisitorItem{
+			UserID:        strconv.FormatInt(r.UserID, 10),
+			Nickname:      r.Nickname,
+			AvatarURL:     av,
+			VisitCount:    r.VisitCount,
+			LastVisitedAt: r.LastVisitedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	return out, nil
+}
+
+func derefStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func resolveAvatarURL(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "/api/") {
+		return path
+	}
+	if presetFilename.MatchString(path) {
+		value := "/api/users/media/platform-avatars/" + path
+		base := strings.TrimRight(strings.TrimSpace(os.Getenv("PROFILE_MEDIA_PUBLIC_BASE_URL")), "/")
+		if base != "" {
+			value = base + value
+		}
+		return value
+	}
+	if managedFilename.MatchString(path) || strings.Contains(path, "/") {
+		return upload.PublicURL(path)
+	}
+	return path
+}
+
+type Service struct {
+	store   Store
+	db      *gorm.DB
+	now     func() time.Time
+	notices *notice.Publisher
+}
+
+func NewService(store Store) *Service {
+	s := &Service{store: store, now: func() time.Time { return time.Now().UTC() }}
+	if gs, ok := store.(gormStore); ok {
+		s.db = gs.db
+	}
+	return s
+}
+
+func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
+
+func (s *Service) claimedTiers(ctx context.Context, userID int64) ([]string, map[string]bool, error) {
+	out := []string{}
+	set := map[string]bool{}
+	if s.db == nil {
+		return out, set, nil
+	}
+	var rows []ugb.VipTierGiftClaim
+	if err := s.db.WithContext(ctx).Where("user_id = ?", userID).Find(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	for _, r := range rows {
+		t := normalizeTier(r.Tier)
+		out = append(out, t)
+		set[t] = true
+	}
+	return out, set, nil
+}
+
+func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) {
+	_, claimed, err := s.claimedTiers(ctx, userID)
+	if err != nil {
+		return PlansResult{}, err
+	}
+	row, err := s.store.Find(ctx, userID)
+	if err != nil {
+		return PlansResult{}, err
+	}
+	st := s.toStatus(row, nil)
+	plans := allPlans()
+	for i := range plans {
+		p := &plans[i]
+		if claimed[p.Tier] {
+			p.WillGift = false
+			p.GiftHint = "本档赠币已领过 · 本次不再赠送"
+		} else {
+			p.WillGift = true
+			if st.Active && tierRank(p.Tier) > tierRank(st.Tier) {
+				p.GiftHint = fmt.Sprintf("升级再送 %d 充值 U币", p.GiftU)
+			} else if !st.Active && st.Tier != tierNone && st.Tier != "" && normalizeTier(st.Tier) != p.Tier {
+				p.GiftHint = fmt.Sprintf("换挡再送 %d 充值 U币", p.GiftU)
+			} else {
+				p.GiftHint = fmt.Sprintf("开通送 %d 充值 U币", p.GiftU)
+			}
+		}
+		if st.Active && st.Permanent {
+			p.GiftHint = "终身权益已生效"
+			p.WillGift = false
+		} else if st.Active && tierRank(p.Tier) < tierRank(st.Tier) {
+			p.GiftHint = "更高钻级生效中，权益已覆盖"
+			p.WillGift = false
+		}
+	}
+	return PlansResult{Plans: plans, Vip: plans, Svip: nil}, nil
+}
+
+func (s *Service) Status(ctx context.Context, userID int64) (Status, error) {
+	row, err := s.store.Find(ctx, userID)
+	if err != nil {
+		return Status{}, err
+	}
+	claimed, _, err := s.claimedTiers(ctx, userID)
+	if err != nil {
+		return Status{}, err
+	}
+	st := s.toStatus(row, claimed)
+	slog.Info("vip status lookup", "userId", userID, "tier", st.Tier, "active", st.Active, "daysLeft", st.DaysLeft)
+	return st, nil
+}
+
+func (s *Service) toStatus(row *ugb.VipMembership, claimed []string) Status {
+	now := s.now().UTC()
+	st := Status{
+		Active: false, Tier: tierNone, TierLabel: "未开通",
+		GiftClaimedTiers: claimed, Privileges: privilegeCatalog(false, tierNone),
+	}
+	if claimed == nil {
+		st.GiftClaimedTiers = []string{}
+	}
+	if row == nil {
+		return st
+	}
+	tier := normalizeTier(row.Tier)
+	if tier == tierNone {
+		return st
+	}
+	st.Source = row.Source
+	if tier == tierPurple && row.ExpireAt == nil {
+		st.Active = true
+		st.Tier = tierPurple
+		st.TierLabel = tierLabel(tierPurple)
+		st.Permanent = true
+		st.DaysLeft = 0
+		st.Privileges = privilegeCatalog(true, tierPurple)
+		return st
+	}
+	if row.ExpireAt == nil {
+		return st
+	}
+	expAt := row.ExpireAt.UTC()
+	st.Tier = tier
+	st.TierLabel = tierLabel(tier)
+	exp := expAt.Format(time.RFC3339)
+	st.ExpireAt = &exp
+	if !expAt.After(now) {
+		return st
+	}
+	days := int(expAt.Sub(now).Hours()/24) + 1
+	if days < 0 {
+		days = 0
+	}
+	st.Active = true
+	st.DaysLeft = days
+	st.Privileges = privilegeCatalog(true, tier)
+	return st
+}
+
+// IsActive reports whether the user currently holds any paid/trial drill.
+func (s *Service) IsActive(ctx context.Context, userID int64) (bool, string, error) {
+	st, err := s.Status(ctx, userID)
+	if err != nil {
+		return false, tierNone, err
+	}
+	return st.Active, st.Tier, nil
+}
+
+// HasPrivilege is true when the user is an active member (all 8 privileges unlock together).
+func (s *Service) HasPrivilege(ctx context.Context, userID int64, _ string) (bool, error) {
+	active, _, err := s.IsActive(ctx, userID)
+	return active, err
+}
+
+func (s *Service) Purchase(ctx context.Context, userID int64, planID string, requestIDs ...string) (PurchaseResult, error) {
+	return PurchaseResult{}, &Error{
+		Status:  http.StatusGone,
+		Code:    "VIP_CASH_ONLY",
+		Message: "会员需使用微信支付购买，请在付款页完成支付",
+	}
+}
+
+// ValidateCashCheckout checks plan eligibility before creating a WeChat prepay.
+func (s *Service) ValidateCashCheckout(ctx context.Context, tx *gorm.DB, userID int64, plan Plan) error {
+	if tx == nil {
+		return &Error{Status: 500, Code: "INTERNAL_ERROR", Message: "服务暂时不可用"}
+	}
+	var mem ugb.VipMembership
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).Take(&mem).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	missing := errors.Is(err, gorm.ErrRecordNotFound)
+	now := s.now().UTC()
+	curTier := tierNone
+	active := false
+	if !missing {
+		curTier = normalizeTier(mem.Tier)
+		if curTier == tierPurple && mem.ExpireAt == nil {
+			active = true
+		} else if mem.ExpireAt != nil && mem.ExpireAt.After(now) {
+			active = true
+		}
+	}
+	if active && curTier == tierPurple {
+		return &Error{Status: 400, Code: "ALREADY_PURPLE", Message: "终身权益已生效"}
+	}
+	if active && tierRank(plan.Tier) < tierRank(curTier) {
+		return &Error{Status: 400, Code: "DOWNGRADE_FORBIDDEN", Message: "更高钻级生效中，权益已覆盖"}
+	}
+	return nil
+}
+
+// FulfillCashPaid activates membership after successful cash payment (no U币 debit).
+func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64, planID, orderNo string) error {
+	plan, ok := findPlan(strings.TrimSpace(planID))
+	if !ok {
+		return &Error{Status: http.StatusBadRequest, Code: "PLAN_NOT_FOUND", Message: "套餐不存在"}
+	}
+	if err := ugb.EnsureWallet(ctx, tx, userID); err != nil {
+		return err
+	}
+	var mem ugb.VipMembership
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).Take(&mem).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	missing := errors.Is(err, gorm.ErrRecordNotFound)
+	now := s.now().UTC()
+	curTier := tierNone
+	var curExp *time.Time
+	active := false
+	if !missing {
+		curTier = normalizeTier(mem.Tier)
+		curExp = mem.ExpireAt
+		if curTier == tierPurple && mem.ExpireAt == nil {
+			active = true
+		} else if mem.ExpireAt != nil && mem.ExpireAt.After(now) {
+			active = true
+		}
+	}
+	if active && curTier == tierPurple {
+		return nil
+	}
+	if active && tierRank(plan.Tier) < tierRank(curTier) {
+		return &Error{Status: 400, Code: "DOWNGRADE_FORBIDDEN", Message: "更高钻级生效中，权益已覆盖"}
+	}
+	tierBefore := curTier
+	var expBefore *time.Time
+	if curExp != nil {
+		t := curExp.UTC()
+		expBefore = &t
+	}
+	var newExp *time.Time
+	remain := time.Duration(0)
+	if active && curExp != nil && curExp.After(now) {
+		remain = curExp.Sub(now)
+	}
+	if plan.Tier == tierPurple {
+		newExp = nil
+	} else {
+		dur := time.Duration(plan.Days) * 24 * time.Hour
+		exp := now.Add(dur).Add(remain)
+		newExp = &exp
+	}
+	row := &ugb.VipMembership{
+		UserID: userID, Tier: plan.Tier, ExpireAt: newExp,
+		Source: sourcePaid, CreatedAt: now, UpdatedAt: now,
+	}
+	if !missing {
+		row.CreatedAt = mem.CreatedAt
+	}
+	if err := tx.Save(row).Error; err != nil {
+		return err
+	}
+	giftGranted := false
+	giftAmount := int64(0)
+	claim := ugb.VipTierGiftClaim{
+		UserID: userID, Tier: plan.Tier, Amount: plan.GiftU,
+		OrderRequestID: orderNo, ClaimedAt: now,
+	}
+	cerr := tx.Create(&claim).Error
+	if cerr != nil {
+		if !isDupKey(cerr) {
+			return cerr
+		}
+	} else if plan.GiftU > 0 {
+		if _, err := walletpkg.CreditPaid(ctx, tx, userID, plan.GiftU, "VIP_GIFT", orderNo, nil); err != nil {
+			return err
+		}
+		giftGranted = true
+		giftAmount = plan.GiftU
+	} else {
+		giftGranted = true
+	}
+	order := ugb.VipOrder{
+		UserID: userID, RequestID: orderNo, PlanID: plan.ID, Tier: plan.Tier,
+		PriceU: 0, GiftAmount: giftAmount, GiftGranted: giftGranted,
+		GiftRemaining: giftAmount, WelfareDebit: 0, PaidDebit: 0,
+		TierBefore: tierBefore, TierAfter: plan.Tier,
+		ExpireBefore: expBefore, ExpireAfter: newExp, Status: "PAID",
+		CreatedAt: now, UpdatedAt: now,
+	}
+	return tx.Create(&order).Error
+}
+
+func (s *Service) claimedTiersTx(ctx context.Context, tx *gorm.DB, userID int64) ([]string, map[string]bool, error) {
+	var rows []ugb.VipTierGiftClaim
+	if err := tx.WithContext(ctx).Where("user_id = ?", userID).Find(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	out := []string{}
+	set := map[string]bool{}
+	for _, r := range rows {
+		t := normalizeTier(r.Tier)
+		out = append(out, t)
+		set[t] = true
+	}
+	return out, set, nil
+}
+
+// RefundOrder refunds a VIP purchase within 7 days when gifted coins are unspent.
+func (s *Service) RefundOrder(ctx context.Context, userID int64, orderRequestID, requestID string) error {
+	rid, err := securityops.RequireRequestID(requestID)
+	if err != nil {
+		return &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "请求标识不能为空"}
+	}
+	oid := strings.TrimSpace(orderRequestID)
+	if oid == "" {
+		return &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "缺少原订单标识"}
+	}
+	if s.db == nil {
+		return &Error{Status: 500, Code: "INTERNAL_ERROR", Message: "服务暂时不可用"}
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		_, opErr := securityops.Execute(tx, userID, "VIP_REFUND", rid, map[string]string{"orderRequestId": oid}, func(operationID int64) (bool, error) {
+			var order ugb.VipOrder
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("user_id = ? AND request_id = ?", userID, oid).Take(&order).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return false, &Error{Status: 404, Code: "ORDER_NOT_FOUND", Message: "订单不存在"}
+				}
+				return false, err
+			}
+			if order.Status == "REFUNDED" {
+				return true, nil
+			}
+			if order.Status != "PAID" {
+				return false, &Error{Status: 400, Code: "ORDER_NOT_PAID", Message: "订单未支付，无法退款"}
+			}
+			// Only the latest PAID order may be refunded (avoids wiping later renew/upgrade).
+			var latest ugb.VipOrder
+			if err := tx.Where("user_id = ? AND status = ?", userID, "PAID").
+				Order("id DESC").Take(&latest).Error; err != nil {
+				return false, err
+			}
+			if latest.ID != order.ID {
+				return false, &Error{Status: 400, Code: "REFUND_NOT_LATEST", Message: "仅可退最新一笔会员订单"}
+			}
+			if s.now().UTC().Sub(order.CreatedAt) > refundWindow {
+				return false, &Error{Status: 400, Code: "REFUND_WINDOW", Message: "已超过退款时限"}
+			}
+			if order.GiftGranted && order.GiftRemaining < order.GiftAmount {
+				return false, &Error{Status: 400, Code: "GIFT_SPENT", Message: "开通赠币已使用，无法按原价全额退款"}
+			}
+			if order.GiftGranted && order.GiftRemaining > 0 {
+				if _, err := walletpkg.DebitPaidOnly(ctx, tx, userID, order.GiftRemaining, "VIP_GIFT_CLAWBACK", rid, &operationID); errors.Is(err, walletpkg.ErrInsufficient) {
+					return false, &Error{Status: 400, Code: "GIFT_SPENT", Message: "开通赠币已使用，无法按原价全额退款"}
+				} else if err != nil {
+					return false, err
+				}
+			}
+			if order.GiftGranted {
+				// Restore per-tier gift eligibility after a full refund of this order's grant.
+				_ = tx.Exec(`DELETE FROM ugb_vip_tier_gift_claim WHERE user_id = ? AND tier = ? AND order_request_id = ?`,
+					userID, order.Tier, order.RequestID).Error
+			}
+			// Refund purchase price into paid pool.
+			if _, err := walletpkg.CreditPaid(ctx, tx, userID, order.PriceU, "VIP_REFUND", rid, &operationID); err != nil {
+				return false, err
+			}
+			mem := ugb.VipMembership{
+				UserID: userID, Tier: order.TierBefore, ExpireAt: order.ExpireBefore,
+				Source: sourcePaid, UpdatedAt: s.now().UTC(),
+			}
+			if mem.Tier == "" || mem.Tier == tierNone {
+				mem.Tier = tierNone
+				mem.ExpireAt = nil
+			}
+			if err := tx.Save(&mem).Error; err != nil {
+				return false, err
+			}
+			order.Status = "REFUNDED"
+			order.UpdatedAt = s.now().UTC()
+			order.GiftRemaining = 0
+			if err := tx.Save(&order).Error; err != nil {
+				return false, err
+			}
+			return true, nil
+		})
+		if errors.Is(opErr, securityops.ErrConflict) {
+			return &Error{Status: 409, Code: "IDEMPOTENCY_CONFLICT", Message: "请求标识已用于其它操作"}
+		}
+		return opErr
+	})
+}
+
+func (s *Service) Visitors(ctx context.Context, userID int64) (VisitorList, error) {
+	active, _, err := s.IsActive(ctx, userID)
+	if err != nil {
+		return VisitorList{}, err
+	}
+	items, err := s.store.ListVisitors(ctx, userID, 50)
+	if err != nil {
+		return VisitorList{}, err
+	}
+	if active {
+		return VisitorList{Items: items, FullAccess: true}, nil
+	}
+	const freeN = 3
+	hidden := 0
+	if len(items) > freeN {
+		hidden = len(items) - freeN
+		items = items[:freeN]
+	}
+	return VisitorList{Items: items, HiddenMore: hidden, FullAccess: false}, nil
+}
+
+type handler struct {
+	service     *Service
+	currentUser func(*gin.Context) (int64, bool)
+}
+
+func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
+	h := &handler{service: service, currentUser: currentUser}
+	group := router.Group("/api/ugb/vip")
+	group.Use(authMiddleware)
+	group.GET("/status", h.status)
+	group.GET("/plans", h.plans)
+	group.POST("/purchase", h.purchase)
+	group.POST("/refund", h.refund)
+	group.GET("/visitors", h.visitors)
+	group.GET("/video-allowed", h.videoAllowed)
+	group.GET("/privacy", h.privacyGet)
+	group.PUT("/privacy", h.privacyPut)
+}
+
+func (h handler) uid(c *gin.Context) (int64, bool) {
+	id, ok := h.currentUser(c)
+	if !ok || id <= 0 {
+		response.Error(c, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h handler) write(c *gin.Context, data any, err error) {
+	if err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			response.Error(c, e.Status, e.Code, e.Message)
+			return
+		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
+		return
+	}
+	response.Data(c, http.StatusOK, data)
+}
+
+func (h handler) status(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	st, err := h.service.Status(c.Request.Context(), me)
+	h.write(c, st, err)
+}
+
+func (h handler) plans(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	res, err := h.service.Plans(c.Request.Context(), me)
+	h.write(c, res, err)
+}
+
+func (h handler) purchase(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	var req PurchaseRequest
+	if err := securejson.Bind(c, &req); err != nil || strings.TrimSpace(req.PlanID) == "" {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请选择会员套餐")
+		return
+	}
+	result, err := h.service.Purchase(c.Request.Context(), me, req.PlanID, req.RequestID)
+	h.write(c, result, err)
+}
+
+func (h handler) refund(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	var req RefundRequest
+	if err := securejson.Bind(c, &req); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "参数不正确")
+		return
+	}
+	err := h.service.RefundOrder(c.Request.Context(), me, req.OrderRequestID, req.RequestID)
+	h.write(c, map[string]any{"ok": err == nil}, err)
+}
+
+func (h handler) visitors(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	list, err := h.service.Visitors(c.Request.Context(), me)
+	h.write(c, list, err)
+}
+
+func (h handler) videoAllowed(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	peerRaw := strings.TrimSpace(c.Query("peerUserId"))
+	peerID, _ := strconv.ParseInt(peerRaw, 10, 64)
+	if h.service.db == nil {
+		h.write(c, map[string]any{"allowed": false}, nil)
+		return
+	}
+	allowed, err := EitherMemberActive(c.Request.Context(), h.service.db, me, peerID)
+	if err != nil {
+		h.write(c, nil, err)
+		return
+	}
+	h.write(c, map[string]any{
+		"allowed": allowed,
+		"hint":    "开通会员后可视频通话（一方开通即可）",
+	}, nil)
+}
+
+func (h handler) privacyGet(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	if h.service.db == nil {
+		h.write(c, PrivacyPrefs{}, nil)
+		return
+	}
+	prefs, err := LoadPrivacy(c.Request.Context(), h.service.db, me)
+	h.write(c, prefs, err)
+}
+
+type privacyPutBody struct {
+	HideOnline *bool `json:"hideOnline"`
+}
+
+func (h handler) privacyPut(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	var body privacyPutBody
+	if err := securejson.Bind(c, &body); err != nil || body.HideOnline == nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "参数不正确")
+		return
+	}
+	if h.service.db == nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
+		return
+	}
+	prefs, err := SetHideOnline(c.Request.Context(), h.service.db, me, *body.HideOnline)
+	h.write(c, prefs, err)
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与页面同色渐变延伸入手势区，系统导航透明可见页面底色 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="90"
+        android:endColor="#00F4F8FB"
+        android:centerColor="#E6F4F8FB"
+        android:startColor="#FFF4F8FB"
+        android:type="linear" />
+</shape>

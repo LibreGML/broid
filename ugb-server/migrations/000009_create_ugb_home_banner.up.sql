@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS `ugb_home_banner` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slot` VARCHAR(32) NOT NULL,
+  `title` VARCHAR(64) NOT NULL,
+  `subtitle` VARCHAR(128) NOT NULL DEFAULT '',
+  `image_key` VARCHAR(64) NOT NULL,
+  `action` VARCHAR(32) NOT NULL DEFAULT '',
+  `action_value` VARCHAR(128) NOT NULL DEFAULT '',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `status` TINYINT NOT NULL DEFAULT 1,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `ugb_home_banner_slot_idx` (`slot`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

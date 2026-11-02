@@ -1,0 +1,73 @@
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+// Read-only graph export. Do not use configuration cache for this init task.
+// Default is the exact publishing candidate; optional -PwavedAllClasspaths=true
+// exports debug/test/other-module graphs too, retaining every scope separately.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register('wavedExportDependencies') {
+        group = 'verification'
+        description = 'Export selected Gradle dependency graphs without compiling or changing dependencies'
+        doLast {
+            def rows = []
+            def errors = []
+            def all = root.findProperty('wavedAllClasspaths') == 'true'
+            def target = root.findProperty('wavedConfiguration') ?: 'releaseValidationRuntimeClasspath'
+            def writeTo = root.findProperty('wavedOutput')
+            if (!writeTo) throw new GradleException('Pass -PwavedOutput=<absolute JSON path>')
+            root.allprojects.sort { it.path }.each { p ->
+                p.configurations.findAll { c ->
+                    c.canBeResolved && ((p.path == ':app' && c.name == target) ||
+                        (all && (c.name.endsWith('CompileClasspath') || c.name.endsWith('RuntimeClasspath'))))
+                }.sort { it.name }.each { c ->
+                    def modules = []
+                    def edges = []
+                    def unresolved = []
+                    try {
+                        def result = c.incoming.resolutionResult
+                        result.allComponents.each { component ->
+                            def id = component.id
+                            if (id instanceof ModuleComponentIdentifier) {
+                                modules << [group: id.group, name: id.module, version: id.version,
+                                    selectionReasons: component.selectionReason.descriptions.collect { it.cause.toString() }.unique().sort()]
+                            }
+                        }
+                        result.allDependencies.each { dep ->
+                            if (dep instanceof ResolvedDependencyResult) {
+                                edges << [from: dep.from.id.displayName, requested: dep.requested.displayName,
+                                    selected: dep.selected.id.displayName, constraint: dep.constraint]
+                            } else if (dep instanceof UnresolvedDependencyResult) {
+                                // No exception text: repository credentials must never be exported.
+                                unresolved << [from: dep.from.id.displayName, requested: dep.requested.displayName,
+                                    errorType: dep.failure.class.simpleName]
+                            }
+                        }
+                        rows << [project: p.path, configuration: c.name,
+                            modules: modules.sort { "${it.group}:${it.name}:${it.version}" },
+                            edges: edges.sort { "${it.from}->${it.selected}" }, unresolved: unresolved]
+                    } catch (Exception e) {
+                        errors << [project: p.path, configuration: c.name, errorType: e.class.simpleName]
+                    }
+                }
+            }
+            if (!rows.any { it.project == ':app' && it.configuration == target }) {
+                errors << [project: ':app', configuration: target, errorType: 'MissingTargetConfiguration']
+            }
+            def output = new File(writeTo.toString())
+            output.parentFile.mkdirs()
+            output.setText(JsonOutput.prettyPrint(JsonOutput.toJson([
+                schemaVersion: 1, generatedAtUtc: java.time.Instant.now().toString(),
+                gradleVersion: gradle.gradleVersion, primaryProject: ':app', primaryConfiguration: target,
+                configurations: rows, errors: errors,
+                limitations: ['Local files, vendored source, embedded/shaded native libraries, Gradle plugins and settings plugins are outside Maven graph coverage.']
+            ])), 'UTF-8')
+            println "Wave D graph exported: ${rows.size()} configurations; ${errors.size()} configuration errors"
+            if (errors || rows.any { !it.unresolved.isEmpty() }) {
+                throw new GradleException('Dependency graph incomplete; inspect errors/unresolved in output JSON')
+            }
+        }
+    }
+}

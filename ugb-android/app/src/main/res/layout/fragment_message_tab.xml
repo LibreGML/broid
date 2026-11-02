@@ -1,0 +1,705 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ge.mo.lin.common.ui.SpringRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/feedRefresh" android:layout_width="match_parent" android:layout_height="match_parent">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFFFF"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- 头图：按比例裁切，禁止拉伸变形 -->
+    <ImageView
+        android:id="@+id/headerBg"
+        android:layout_width="match_parent"
+        android:layout_height="248dp"
+        android:layout_gravity="top"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ugb_msg_header_bg" />
+
+    <View
+        android:id="@+id/headerFade"
+        android:layout_width="match_parent"
+        android:layout_height="80dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="168dp"
+        android:background="@drawable/bg_msg_header_fade" />
+
+    <!-- 整页可滚：聊天/关注顶栏随内容滚出，不吸顶固定 -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <!-- 顶栏透明叠在头图上：宽敞标题区（在滚动内容内） -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/headerPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="12dp">
+
+        <View
+            android:id="@+id/statusBarSpace"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/titleBar"
+            android:layout_width="0dp"
+            android:layout_height="54dp"
+            android:clipChildren="false"
+            android:paddingTop="2dp"
+            android:paddingBottom="8dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/statusBarSpace">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:clipChildren="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <FrameLayout
+                    android:id="@+id/chatTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false">
+
+                    <ImageView
+                        android:id="@+id/chatTabIndicator"
+                        android:layout_width="38dp"
+                        android:layout_height="13dp"
+                        android:layout_gravity="bottom"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_bottom_line" />
+
+                    <TextView
+                        android:id="@+id/chatTabText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:paddingBottom="6dp"
+                        android:text="@string/message_tab_chat"
+                        android:textColor="#FF1A1A1A"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chatTabHeart"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_gravity="end|top"
+                        android:translationY="-4dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_heart" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/friendTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="22dp"
+                    android:clipChildren="false">
+
+                    <ImageView
+                        android:id="@+id/friendTabIndicator"
+                        android:layout_width="38dp"
+                        android:layout_height="13dp"
+                        android:layout_gravity="bottom"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_bottom_line"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/friendTabText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:paddingBottom="5dp"
+                        android:text="@string/message_tab_friend"
+                        android:textColor="#FF808080"
+                        android:textSize="16sp" />
+
+                    <ImageView
+                        android:id="@+id/friendTabHeart"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_gravity="end|top"
+                        android:translationY="-4dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_heart"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/followingTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="22dp"
+                    android:clipChildren="false">
+
+                    <ImageView
+                        android:id="@+id/followingTabIndicator"
+                        android:layout_width="38dp"
+                        android:layout_height="13dp"
+                        android:layout_gravity="bottom"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="2dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_bottom_line"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/followingTabText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:paddingBottom="5dp"
+                        android:text="@string/message_tab_following"
+                        android:textColor="#FF808080"
+                        android:textSize="16sp" />
+
+                    <ImageView
+                        android:id="@+id/followingTabHeart"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_gravity="end|top"
+                        android:translationY="-4dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_indicator_heart"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/clearUnread"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/bg_msg_clear_unread"
+                android:drawablePadding="5dp"
+                android:elevation="3dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="@string/message_clear_unread"
+                android:textColor="#FF2A2A2A"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:drawableStartCompat="@drawable/ic_clear_unread"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- CUCU 世界消息贵族升级飘条：叠在入口图标上方 -->
+        <FrameLayout
+            android:id="@+id/worldNoticeBanner"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="10dp"
+            android:elevation="6dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/titleBar"
+            tools:visibility="visible">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/public_world_notice_bg" />
+
+            <TextView
+                android:id="@+id/worldNoticeText"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:ellipsize="marquee"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:paddingStart="40dp"
+                android:paddingEnd="40dp"
+                android:singleLine="true"
+                android:textColor="#FFFFFFFF"
+                android:textSize="12sp"
+                tools:text="恭喜 温差在掌心 升级为 侯爵 尊享贵族特权" />
+        </FrameLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 整体白底面板：上圆角背景，禁止 clip 以免切掉角标 -->
+    <FrameLayout
+        android:id="@+id/contentPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_msg_content_sheet"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:minHeight="200dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingTop="14dp">
+
+        <!-- 四个入口：官方公告 / 系统消息 / 平台安全官（均分无空位） -->
+        <LinearLayout
+            android:id="@+id/entriesRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="10dp">
+
+            <LinearLayout
+                android:id="@+id/entryNotice"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <FrameLayout
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_msg_entry_glow"
+                        android:padding="3dp">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/message_entry_notice"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/msg_icon_official" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/entryNoticeBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:layout_gravity="end|top"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/bg_msg_unread_badge"
+                        android:elevation="6dp"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minWidth="18dp"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="11sp"
+                        android:visibility="gone"
+                        tools:text="11"
+                        tools:visibility="visible" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/message_entry_notice"
+                    android:textColor="#FF777777"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/entrySystem"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <FrameLayout
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_msg_entry_glow"
+                        android:padding="3dp">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/message_entry_system"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/msg_icon_system_notice" />
+                    </FrameLayout>
+
+                    <View
+                        android:id="@+id/entrySystemDot"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:layout_gravity="end|top"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_msg_badge_dot"
+                        android:elevation="6dp"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/message_entry_system"
+                    android:textColor="#FF777777"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/entryOfficer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <FrameLayout
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_msg_entry_glow"
+                        android:padding="3dp">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/message_entry_officer"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/msg_icon_safe_officer" />
+                    </FrameLayout>
+
+                    <View
+                        android:id="@+id/entryOfficerDot"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:layout_gravity="end|top"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_msg_badge_dot"
+                        android:elevation="6dp"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/message_entry_officer"
+                    android:textColor="#FF777777"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:layout_marginTop="6dp"
+            android:background="#0F000000" />
+
+
+            <LinearLayout
+                android:id="@+id/matchRow"
+                android:layout_width="match_parent"
+                android:layout_height="76dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <FrameLayout
+                    android:layout_width="52dp"
+                    android:layout_height="52dp">
+
+                    <ImageView
+                        android:id="@+id/matchAvatar"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:contentDescription="@string/message_match_title"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/msg_match_avatar" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="13dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="@string/message_match_title"
+                        android:textColor="#FFED6BB4"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/matchSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="7dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/message_match_subtitle"
+                        android:textColor="#99181818"
+                        android:textSize="13sp"
+                        tools:text="2.84w人等你来匹配" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/matchTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/message_match_time_now"
+                    android:textColor="#99181818"
+                    android:textSize="12sp"
+                    tools:text="刚刚" />
+            </LinearLayout>
+
+            <!-- 好友 Tab：紧凑分区头，替代随缘匹配行，消掉大空隙 -->
+            <LinearLayout
+                android:id="@+id/friendsHeader"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:id="@+id/friendsHeaderTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:text="@string/message_friends_section"
+                    android:textColor="#FF181818"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/friendsHeaderCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:textColor="#99181818"
+                    android:textSize="13sp"
+                    tools:text="5位好友" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/conversationList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:nestedScrollingEnabled="false"
+                android:overScrollMode="never"
+                android:paddingTop="0dp"
+                android:paddingBottom="24dp" />
+
+            <!-- 好友空态：柔和插画 + 消息页紫粉 CTA -->
+            <LinearLayout
+                android:id="@+id/friendsEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="28dp"
+                android:paddingBottom="80dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@null"
+                    android:src="@drawable/img_empty_friends" />
+
+                <TextView
+                    android:id="@+id/friendsEmptyMessage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="28dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="28dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/message_friends_empty"
+                    android:textColor="#FF8B8496"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/friendsEmptyAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_msg_friends_empty_cta"
+                    android:elevation="2dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="136dp"
+                    android:paddingStart="28dp"
+                    android:paddingEnd="28dp"
+                    android:text="@string/message_friends_go_friend"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/listError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="16dp"
+                android:textColor="#FFE5484D"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:text="会话加载失败，点击重试" />
+        </LinearLayout>
+
+    </FrameLayout>
+    </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- 通知引导条：透明玻璃感胶囊 -->
+    <LinearLayout
+        android:id="@+id/notifyBanner"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_msg_notify_banner"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:contentDescription="@null"
+            android:src="@drawable/icon_notification_guidance" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/message_notify_banner"
+            android:textColor="#FF5A3048"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/notifyBannerAction"
+            android:layout_width="52dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_msg_notify_action"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="@string/message_notify_action"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/notifyBannerClose"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/message_notify_close"
+            android:padding="10dp"
+            android:src="@drawable/icon_close_gary_pop" />
+    </LinearLayout>
+</FrameLayout>
+
+</ge.mo.lin.common.ui.SpringRefreshLayout>

@@ -1,0 +1,38 @@
+name: ugb
+services:
+  api:
+    image: ${UGB_IMAGE}
+    container_name: ugb-server
+    env_file: [.env]
+    restart: unless-stopped
+    init: true
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [onepanel]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    volumes:
+      - ugb-media:/data/ugb-media
+      - ./certs/wechat:/certs/wechat:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  migrate:
+    image: ${UGB_IMAGE}
+    env_file: [.env]
+    entrypoint: ["/usr/local/bin/ugb-migrate"]
+    profiles: ["tools"]
+    networks: [onepanel]
+    restart: "no"
+networks:
+  onepanel:
+    external: true
+    name: 1panel-network
+volumes:
+  ugb-media:

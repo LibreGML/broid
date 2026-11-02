@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 女神/男神/最近：选中粉色波浪笔触（同顶栏精选）；分隔线与交友页一致 -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/homeRoomSubTabs"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingStart="12dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="2dp">
+
+    <View
+        android:id="@+id/subTabArrow"
+        android:layout_width="48dp"
+        android:layout_height="2dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_friend_section_fade"
+        app:layout_constraintBottom_toTopOf="@id/subTabRow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/subTabRow"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/subTabArrow">
+
+        <FrameLayout
+            android:id="@+id/subTabGoddess"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:paddingStart="4dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:id="@+id/subTabGoddessUnderline"
+                android:layout_width="38dp"
+                android:layout_height="13dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="5dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/icon_indicator_bottom_line"
+                android:visibility="visible" />
+
+            <TextView
+                android:id="@+id/subTabGoddessText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:includeFontPadding="false"
+                android:text="女神"
+                android:textColor="#FF181818"
+                android:textSize="17dp"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText,SpUsage" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/subTabGod"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
+
+            <ImageView
+                android:id="@+id/subTabGodUnderline"
+                android:layout_width="38dp"
+                android:layout_height="13dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="5dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/icon_indicator_bottom_line"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/subTabGodText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:includeFontPadding="false"
+                android:text="男神"
+                android:textColor="#99181818"
+                android:textSize="16dp"
+                tools:ignore="HardcodedText,SpUsage" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/subTabRecent"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
+
+            <ImageView
+                android:id="@+id/subTabRecentUnderline"
+                android:layout_width="38dp"
+                android:layout_height="13dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="5dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY"
+                android:src="@drawable/icon_indicator_bottom_line"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/subTabRecentText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:includeFontPadding="false"
+                android:text="最近"
+                android:textColor="#99181818"
+                android:textSize="16dp"
+                tools:ignore="HardcodedText,SpUsage" />
+        </FrameLayout>
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/subTabCreateRoom"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            android:background="@drawable/bg_home_create_room_pill"
+            android:elevation="2dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="+ 创建房间"
+            android:textColor="#FFFFFFFF"
+            android:textSize="16dp"
+            android:textStyle="bold"
+            tools:ignore="HardcodedText,SpUsage" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

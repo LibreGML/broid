@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 饱满圆润返回：不透明填充，便于 ImageView tint。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.8,5.6c-0.35,-0.35 -0.9,-0.35 -1.25,0L7.7,11.45c-0.4,0.4 -0.4,1.05 0,1.45l5.85,5.85c0.35,0.35 0.9,0.35 1.25,0c0.35,-0.35 0.35,-0.9 0,-1.25L9.55,12.2l5.25,-5.35c0.35,-0.35 0.35,-0.9 0,-1.25z" />
+</vector>

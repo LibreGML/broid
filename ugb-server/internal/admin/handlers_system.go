@@ -1,0 +1,158 @@
+package admin
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/yougeban/ugb-server/internal/server/response"
+	ugb "github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+)
+
+func (h handler) patchSystemAdmin(c *gin.Context) {
+	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Status      *string  `json:"status"`
+		Roles       []string `json:"roles"`
+		DisplayName *string  `json:"displayName"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	values := map[string]any{"updated_at": time.Now().UTC()}
+	if body.Status != nil {
+		values["status"] = strings.ToUpper(*body.Status)
+	}
+	if body.DisplayName != nil {
+		values["display_name"] = *body.DisplayName
+	}
+	if body.Roles != nil {
+		b, _ := json.Marshal(body.Roles)
+		values["roles"] = b
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&AdminUser{}).Where("id = ?", aid).Updates(values)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "管理员不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "ADMIN_PATCH", fmt.Sprintf("admin:%d", aid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) resetSystemAdminPassword(c *gin.Context) {
+	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(strings.TrimSpace(body.Password)) < 6 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "密码至少 6 位")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&AdminUser{}).Where("id = ?", aid).
+		Updates(map[string]any{"password_hash": string(hash), "updated_at": time.Now().UTC()})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "管理员不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listSystemRoles(c *gin.Context) {
+	tree := gin.H{
+		"roles": []gin.H{
+			{"id": roleSuperAdmin, "label": "超级管理员", "permissions": []string{"*"}},
+			{"id": roleOpsAdmin, "label": "运营管理员", "permissions": []string{"read", "write", "cs"}},
+			{"id": roleFinanceAdmin, "label": "财务管理员", "permissions": []string{"read", "finance", "write"}},
+			{"id": roleCSAgent, "label": "客服", "permissions": []string{"read", "cs"}},
+			{"id": roleAuditor, "label": "审计只读", "permissions": []string{"read"}},
+		},
+	}
+	response.Data(c, http.StatusOK, tree)
+}
+
+func (h handler) listSystemDict(c *gin.Context) {
+	var rows []SysDict
+	_ = h.svc.db.WithContext(c.Request.Context()).Order("dict_key ASC").Find(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) getSystemDict(c *gin.Context) {
+	key := c.Param("key")
+	var row SysDict
+	if err := h.svc.db.WithContext(c.Request.Context()).Where("dict_key = ?", key).Take(&row).Error; err != nil {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "键不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, row)
+}
+
+func (h handler) putSystemDict(c *gin.Context) {
+	key := c.Param("key")
+	var body struct {
+		DictValue string `json:"dictValue"`
+		Remark    string `json:"remark"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	now := time.Now().UTC()
+	row := SysDict{DictKey: key, DictValue: body.DictValue, Remark: body.Remark, UpdatedAt: now}
+	if err := h.svc.db.WithContext(c.Request.Context()).Save(&row).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
+		return
+	}
+	response.Data(c, http.StatusOK, row)
+}
+
+func (h handler) listSystemRisk(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	type riskRow struct {
+		ID        int64     `json:"id"`
+		Kind      string    `json:"kind"`
+		UserID    int64     `json:"userId"`
+		Detail    string    `json:"detail"`
+		CreatedAt time.Time `json:"createdAt"`
+	}
+	var items []riskRow
+	ctx := c.Request.Context()
+	db := h.svc.db.WithContext(ctx)
+
+	var locks []ugb.UserDomainLock
+	_ = db.Order("created_at DESC").Limit(limit).Find(&locks).Error
+	for _, l := range locks {
+		items = append(items, riskRow{
+			ID: l.UserID, Kind: "DOMAIN_LOCK", UserID: l.UserID,
+			Detail: "domain=" + l.Domain, CreatedAt: l.CreatedAt,
+		})
+	}
+	var ops []ugb.SecurityOperation
+	_ = db.Order("id DESC").Limit(limit).Find(&ops).Error
+	for _, o := range ops {
+		detail := o.Operation + " / " + o.Status
+		if o.ResultJSON != nil && *o.ResultJSON != "" {
+			detail += " · " + *o.ResultJSON
+		}
+		items = append(items, riskRow{
+			ID: o.ID, Kind: "SECURITY_OP", UserID: o.ActorUserID,
+			Detail: detail, CreatedAt: o.CreatedAt,
+		})
+	}
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items, "limit": limit})
+}

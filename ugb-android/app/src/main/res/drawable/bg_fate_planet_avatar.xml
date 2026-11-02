@@ -1,0 +1,1 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android"><item android:state_selected="true"><shape android:shape="oval"><solid android:color="#284C5A"/><stroke android:width="3dp" android:color="#98FFE0"/></shape></item><item><shape android:shape="oval"><solid android:color="#244055"/><stroke android:width="1dp" android:color="#8AB9CE"/></shape></item></selector>

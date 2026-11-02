@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 对齐原版 v3_view_recommend_game_tab.xml：玩法入口 + 更多玩法 + 找房间 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/gameTabRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/gamePlayRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="15dp"
+            android:paddingEnd="15dp"
+            android:paddingBottom="12dp" />
+    </HorizontalScrollView>
+
+    <LinearLayout
+        android:id="@+id/gameMorePlayLl"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginStart="15dp"
+        android:layout_marginEnd="15dp"
+        android:background="@drawable/shape_5897fc_10_r12"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/gameMorePlayTxt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/home_game_more_play"
+            android:textColor="@color/color_5897fc"
+            android:textSize="14dp" />
+
+        <ImageView
+            android:id="@+id/gameMoreArrowIv"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:src="@drawable/selector_tab_game_arrow" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="15dp"
+        android:paddingTop="10dp">
+
+        <ImageView
+            android:layout_width="80dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center_vertical"
+            android:contentDescription="@string/home_game_find_room"
+            android:scaleType="centerCrop"
+            android:src="@drawable/v3_recommend_game_find_room" />
+
+        <TextView
+            android:id="@+id/searchGameRoomTxt"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_gravity="end|center_vertical"
+            android:background="@drawable/selector_recommend_game_bg"
+            android:drawablePadding="4dp"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="@string/home_game_filter_all"
+            android:textColor="@color/color_181818_75"
+            android:textSize="12dp"
+            app:drawableEndCompat="@drawable/v3_recommend_game_arrow_down" />
+    </FrameLayout>
+</LinearLayout>

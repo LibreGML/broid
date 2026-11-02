@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/shape_white_r30" android:orientation="vertical"
+    android:paddingTop="12dp" android:paddingBottom="12dp">
+    <View android:layout_width="36dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:background="@drawable/bg_viewer_sheet_handle" />
+    <TextView android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center"
+        android:text="图片操作" android:textColor="#293C4A" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
+    <TextView android:id="@+id/viewerSaveImage" android:layout_width="match_parent" android:layout_height="56dp"
+        android:layout_marginHorizontal="16dp" android:background="@drawable/bg_viewer_image_action"
+        android:gravity="center_vertical" android:paddingHorizontal="20dp" android:drawablePadding="14dp"
+        android:drawableStart="@drawable/ic_viewer_save" android:text="保存到相册" android:textColor="#237FA5" android:textSize="16sp" />
+    <TextView android:id="@+id/viewerShareImage" android:layout_width="match_parent" android:layout_height="56dp"
+        android:layout_marginHorizontal="16dp" android:layout_marginTop="8dp" android:background="@drawable/bg_viewer_image_action"
+        android:gravity="center_vertical" android:paddingHorizontal="20dp" android:drawablePadding="14dp"
+        android:drawableStart="@drawable/ic_viewer_share" android:text="转发" android:textColor="#237FA5" android:textSize="16sp" />
+    <TextView android:id="@+id/viewerCancelActions" android:layout_width="match_parent" android:layout_height="52dp"
+        android:layout_marginTop="10dp" android:gravity="center" android:text="取消" android:textColor="#81909C" android:textSize="15sp" />
+</LinearLayout>

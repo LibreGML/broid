@@ -1,0 +1,291 @@
+package ge.mo.lin.feature.friend
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ge.mo.lin.common.location.RegionSession
+import ge.mo.lin.common.network.ApiErrorMapper
+import ge.mo.lin.common.network.CityCatalog
+import ge.mo.lin.common.network.DiscoverUserItem
+import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.network.UpdateLocationRequest
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class FriendTabViewModel : ViewModel() {
+    private val api = NetworkModule.api
+    private val mutableState = MutableStateFlow(FriendTabUiState())
+    val state = mutableState.asStateFlow()
+    private var loadJob: Job? = null
+    private var requestGeneration = 0
+
+    fun load(force: Boolean = false) {
+        if (!force && (mutableState.value.initialized || mutableState.value.loading)) return
+        refresh()
+    }
+
+    fun refresh() {
+        loadPage(page = 1, appending = false)
+    }
+
+    /** 换一批：在已有分页上切到下一页（无更多时回到第 1 页）。 */
+    fun shuffleDiscover() {
+        val current = mutableState.value
+        val nextPage = when {
+            current.hasMore && current.page > 0 -> current.page + 1
+            current.page > 1 -> 1
+            else -> 2
+        }
+        loadPage(page = nextPage, appending = false)
+    }
+
+    fun loadMore() {
+        val current = mutableState.value
+        if (!current.initialized || current.loading || current.loadingMore || !current.hasMore) return
+        loadPage(page = current.page + 1, appending = true)
+    }
+
+    fun setKeyword(keyword: String) {
+        mutableState.update { it.copy(keyword = keyword.trim()) }
+    }
+
+    fun setGender(gender: String?) {
+        if (mutableState.value.gender == gender) return
+        mutableState.update { it.copy(gender = gender) }
+        refresh()
+    }
+
+    fun setAgeRange(minAge: Int?, maxAge: Int?) {
+        val first = minAge?.coerceIn(ge.mo.lin.common.util.AgeBounds.MIN, ge.mo.lin.common.util.AgeBounds.MAX)
+        val last = maxAge?.coerceIn(ge.mo.lin.common.util.AgeBounds.MIN, ge.mo.lin.common.util.AgeBounds.MAX)
+        val minimum = if (first != null && last != null) minOf(first, last) else first
+        val maximum = if (first != null && last != null) maxOf(first, last) else last
+        val current = mutableState.value
+        if (current.minAge == minimum && current.maxAge == maximum) return
+        mutableState.update { it.copy(minAge = minimum, maxAge = maximum) }
+        refresh()
+    }
+
+    fun setZodiac(zodiac: String?) {
+        val normalized = zodiac?.trim()?.takeIf { it.isNotEmpty() }
+        if (mutableState.value.zodiac == normalized) return
+        mutableState.update { it.copy(zodiac = normalized) }
+        refresh()
+    }
+
+    fun setVoiceType(voiceType: String?) {
+        val normalized = voiceType?.trim()?.takeIf { it.isNotEmpty() }
+        if (mutableState.value.voiceType == normalized) return
+        mutableState.update { it.copy(voiceType = normalized) }
+        refresh()
+    }
+
+    fun setCity(city: String, refreshNow: Boolean = true) {
+        val normalized = city.trim()
+        if (mutableState.value.city == normalized) {
+            if (refreshNow) refresh()
+            return
+        }
+        mutableState.update { it.copy(city = normalized) }
+        if (refreshNow) refresh()
+    }
+
+    fun applySearch() {
+        refresh()
+    }
+
+    fun resetFilters() {
+        mutableState.update {
+            it.copy(
+                keyword = "",
+                gender = null,
+                city = "",
+                minAge = null,
+                maxAge = null,
+                zodiac = null,
+                voiceType = null,
+            )
+        }
+        refresh()
+    }
+
+    fun ensureCityCatalog(
+        localFallback: () -> CityCatalog?,
+        onReady: (CityCatalog) -> Unit,
+        onError: ((String) -> Unit)? = null,
+    ) {
+        val cached = mutableState.value.cityCatalog
+        if (cached != null) {
+            onReady(cached)
+            return
+        }
+        viewModelScope.launch {
+            val remote = runCatching { api.cityCatalog().data }.getOrNull()
+            val catalog = when {
+                remote != null && remote.provinces.isNotEmpty() -> remote
+                else -> runCatching { localFallback() }.getOrNull()
+            }
+            if (catalog == null || catalog.provinces.isEmpty()) {
+                val message = "城市列表加载失败"
+                mutableState.update { it.copy(error = message) }
+                onError?.invoke(message)
+                return@launch
+            }
+            mutableState.update { it.copy(cityCatalog = catalog, error = null) }
+            onReady(catalog)
+        }
+    }
+
+    fun locateByGps(
+        context: Context,
+        latitude: Double,
+        longitude: Double,
+        localCityFallback: String? = null,
+    ) {
+        val appCtx = context.applicationContext
+        viewModelScope.launch {
+            mutableState.update { it.copy(locating = true, error = null) }
+            val remote = runCatching {
+                api.updateLocation(
+                    UpdateLocationRequest(
+                        latitude = latitude,
+                        longitude = longitude,
+                        cityHint = localCityFallback,
+                    ),
+                ).data
+            }.getOrNull()
+            val city = remote?.city?.trim().orEmpty()
+                .ifBlank { localCityFallback?.trim().orEmpty() }
+            if (city.isBlank()) {
+                mutableState.update {
+                    it.copy(locating = false, error = "定位失败，请手动选择城市")
+                }
+                return@launch
+            }
+            // Seed publish-time cache so later posts skip Tencent when still nearby.
+            RegionSession.remember(
+                context = appCtx,
+                city = city,
+                latitude = latitude,
+                longitude = longitude,
+                province = remote?.province.orEmpty(),
+                userId = NetworkModule.sessions.userId,
+            )
+            mutableState.update {
+                it.copy(
+                    locating = false,
+                    city = city,
+                    locateMessage = city,
+                    error = null,
+                )
+            }
+            refresh()
+        }
+    }
+
+    fun clearLocateMessage() {
+        mutableState.update { it.copy(locateMessage = null) }
+    }
+
+    fun toggleFollow(user: DiscoverUserItem) {
+        viewModelScope.launch {
+            runCatching {
+                if (user.isFollowing) api.unfollowUser(user.id) else api.followUser(user.id)
+            }.onSuccess {
+                mutableState.update { state ->
+                    state.copy(
+                        users = state.users.map {
+                            if (it.id == user.id) it.copy(isFollowing = !user.isFollowing) else it
+                        },
+                    )
+                }
+            }.onFailure { throwable ->
+                mutableState.update { it.copy(error = ApiErrorMapper.message(throwable)) }
+            }
+        }
+    }
+
+    private fun loadPage(page: Int, appending: Boolean) {
+        val generation = ++requestGeneration
+        loadJob?.cancel()
+        mutableState.update {
+            it.copy(
+                loading = !appending,
+                loadingMore = appending,
+                error = null,
+            )
+        }
+        val snapshot = mutableState.value
+        loadJob = viewModelScope.launch {
+            runCatching {
+                api.discoverUsers(
+                    keyword = snapshot.keyword.ifBlank { null },
+                    gender = snapshot.gender,
+                    city = snapshot.city.ifBlank { null },
+                    minAge = snapshot.minAge,
+                    maxAge = snapshot.maxAge,
+                    zodiac = snapshot.zodiac,
+                    voiceType = snapshot.voiceType,
+                    page = page,
+                    pageSize = PAGE_SIZE,
+                ).data
+            }.onSuccess { result ->
+                if (generation != requestGeneration) return@onSuccess
+                mutableState.update { current ->
+                    current.copy(
+                        initialized = true,
+                        loading = false,
+                        loadingMore = false,
+                        users = if (appending) {
+                            (current.users + result.items).distinctBy(DiscoverUserItem::id)
+                        } else {
+                            result.items
+                        },
+                        page = result.page,
+                        hasMore = result.hasMore,
+                        total = result.total,
+                        error = null,
+                    )
+                }
+            }.onFailure { throwable ->
+                if (generation != requestGeneration) return@onFailure
+                mutableState.update {
+                    it.copy(
+                        initialized = it.initialized || appending,
+                        loading = false,
+                        loadingMore = false,
+                        error = ApiErrorMapper.message(throwable),
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 20
+    }
+}
+
+data class FriendTabUiState(
+    val initialized: Boolean = false,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val locating: Boolean = false,
+    val users: List<DiscoverUserItem> = emptyList(),
+    val page: Int = 0,
+    val hasMore: Boolean = false,
+    val total: Long = 0,
+    val keyword: String = "",
+    val gender: String? = null,
+    val city: String = "",
+    val minAge: Int? = null,
+    val maxAge: Int? = null,
+    val zodiac: String? = null,
+    val voiceType: String? = null,
+    val cityCatalog: CityCatalog? = null,
+    val locateMessage: String? = null,
+    val error: String? = null,
+)

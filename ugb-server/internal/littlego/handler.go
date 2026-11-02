@@ -1,0 +1,170 @@
+package littlego
+
+import (
+	"errors"
+	"github.com/yougeban/ugb-server/internal/securejson"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/minigame"
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+type handler struct {
+	service     *Service
+	currentUser func(*gin.Context) (int64, bool)
+}
+
+func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
+	h := &handler{service: service, currentUser: currentUser}
+	group := router.Group("/api/ugb/littlego")
+	group.Use(authMiddleware, minigame.RevisionMiddleware())
+	group.POST("/invite", h.invite)
+	group.GET("/:id", h.get)
+	group.POST("/:id/accept", h.accept)
+	group.POST("/:id/move", h.move)
+	group.POST("/:id/resign", h.resign)
+	group.POST("/:id/rematch", h.rematch)
+}
+
+func (h handler) invite(c *gin.Context) {
+	me, ok := h.currentUser(c)
+	if !ok || me <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return
+	}
+	var body struct {
+		PeerUserID     string `json:"peerUserId"`
+		ConversationID string `json:"conversationId"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	peer, err := strconv.ParseInt(body.PeerUserID, 10, 64)
+	if err != nil || peer <= 0 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "对局对象不合法")
+		return
+	}
+	var conv int64
+	if body.ConversationID != "" {
+		parsed, parseErr := strconv.ParseInt(body.ConversationID, 10, 64)
+		if parseErr != nil || parsed < 0 {
+			response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "会话 ID 不合法")
+			return
+		}
+		conv = parsed
+	}
+	game, err := h.service.Invite(c.Request.Context(), me, peer, conv)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{
+		"game":       game,
+		"inviteText": InviteText(mustID(game.ID)),
+	})
+}
+
+func (h handler) get(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	game, err := h.service.Get(c.Request.Context(), me, gameID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) accept(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	game, err := h.service.Accept(c.Request.Context(), me, gameID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) move(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		Row int `json:"row"`
+		Col int `json:"col"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	game, err := h.service.Move(c.Request.Context(), me, gameID, body.Row, body.Col)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) resign(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	game, err := h.service.Resign(c.Request.Context(), me, gameID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) rematch(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	game, err := h.service.Rematch(c.Request.Context(), me, gameID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
+	me, ok := h.currentUser(c)
+	if !ok || me <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return 0, 0, false
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "对局 ID 不合法")
+		return 0, 0, false
+	}
+	return me, id, true
+}
+
+func (h handler) writeErr(c *gin.Context, err error) {
+	var domain *minigame.Error
+	if errors.As(err, &domain) {
+		response.Error(c, domain.Status, domain.Code, domain.Message)
+		return
+	}
+	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+}
+
+func mustID(s string) int64 {
+	id, _ := strconv.ParseInt(s, 10, 64)
+	return id
+}

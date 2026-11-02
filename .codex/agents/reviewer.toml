@@ -1,0 +1,5 @@
+# Codex 子代理：只读审查构建红线与 NEVER 合规
+name = "ugb-reviewer"
+description = "Review UGB diffs for AGENTS.md NEVER rules, missing verify, and PROGRESS updates."
+# 具体模型/工具字段以本机 Codex 版本文档为准
+# TODO：待补充 — Codex agents.toml 完整 schema（当前仅占位 name/description）

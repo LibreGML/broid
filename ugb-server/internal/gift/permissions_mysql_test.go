@@ -1,0 +1,275 @@
+package gift
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	driver "github.com/go-sql-driver/mysql"
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	gormmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
+	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
+	if raw == "" {
+		t.Skip("isolated MySQL DSN not configured")
+	}
+	cfg, err := driver.ParseDSN(raw)
+	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
+		t.Fatal("refusing non-isolated test database")
+	}
+	cfg.ParseTime = true
+	db, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal("isolated MySQL unavailable")
+	}
+	admin := db
+	adminSQL, _ := admin.DB()
+	defer adminSQL.Close()
+	if err := admin.Exec("CREATE DATABASE ugb_auth_test_permissions_a2_gift").Error; err != nil {
+		t.Fatal("cannot create isolated permission fixture", err)
+	}
+	defer func() {
+		if err := admin.Exec("DROP DATABASE ugb_auth_test_permissions_a2_gift").Error; err != nil {
+			t.Error("cannot remove owned test fixture", err)
+		}
+	}()
+	cfg.DBName = "ugb_auth_test_permissions_a2_gift"
+	db, err = gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal("isolated permission fixture unavailable")
+	}
+	sql, _ := db.DB()
+	defer sql.Close()
+	if err := db.AutoMigrate(&legacy.User{}, &legacy.PartyMember{}, &ugb.Gift{}, &ugb.Wallet{}, &ugb.GiftRecord{}); err != nil {
+		t.Fatal(err)
+	}
+	base := time.Now().UnixNano() / 1000
+	securityFoundation(t, db)
+	err = db.Transaction(func(tx *gorm.DB) error {
+		for _, id := range []int64{base, base + 1, base + 2} {
+			if err := tx.Exec("INSERT INTO User (id, phone, publicId, nickname, status, role, interestsJson, purposesJson) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, id, id, "test", "ACTIVE", "USER", "[]", "[]").Error; err != nil {
+				return err
+			}
+		}
+		member := legacy.PartyMember{ID: base, RoomID: base, UserID: base + 1, Status: "ACTIVE", JoinedAt: time.Now().UTC()}
+		if err := tx.Create(&member).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&ugb.Gift{ID: base, GiftCode: "security_test", Name: "test", PriceDiamond: 1, Status: 1}).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&ugb.Wallet{UserID: base, BalanceDiamond: 10}).Error; err != nil {
+			return err
+		}
+		svc := NewService(gormStore{db: tx}, &fakeMembership{active: true, roomOpen: true, receiverOK: true})
+		ctx := context.Background()
+		req := SendRequest{RoomID: base, GiftID: base, Count: 1, ReceiverMemberID: base, ReceiverUserID: base + 2, RequestID: "a2_mysql"}
+		if _, err := svc.Send(ctx, base, req); err != ErrInvalidRequest {
+			t.Fatalf("mismatched room receiver: %v", err)
+		}
+		if err := tx.Model(&member).Update("status", "LEFT").Error; err != nil {
+			return err
+		}
+		req.ReceiverUserID = base + 1
+		if _, err := svc.Send(ctx, base, req); err != ErrReceiverNotMember {
+			t.Fatalf("inactive member: %v", err)
+		}
+		if err := tx.Model(&member).Update("status", "ACTIVE").Error; err != nil {
+			return err
+		}
+		if _, err := svc.Send(ctx, base, req); err != nil {
+			t.Fatalf("valid receiver: %v", err)
+		}
+		if _, err := svc.Send(ctx, base, req); err != nil {
+			t.Fatalf("same retry: %v", err)
+		}
+		if _, err := svc.Send(ctx, base+2, req); err != ErrRequestConflict {
+			t.Fatalf("foreign actor replay: %v", err)
+		}
+		req.Count = 2
+		if _, err := svc.Send(ctx, base, req); err != ErrRequestConflict {
+			t.Fatalf("changed amount replay: %v", err)
+		}
+		var sender, receiver ugb.Wallet
+		if err := tx.First(&sender, "user_id=?", base).Error; err != nil {
+			return err
+		}
+		if err := tx.First(&receiver, "user_id=?", base+1).Error; err != nil {
+			return err
+		}
+		if sender.BalanceDiamond != 9 || receiver.BalanceDiamond != 1 {
+			t.Fatalf("unexpected settlement sender=%d recv=%d", sender.BalanceDiamond, receiver.BalanceDiamond)
+		}
+		if err := tx.Model(&legacy.User{}).Where("id=?", base+2).Update("status", "DISABLED").Error; err != nil {
+			return err
+		}
+		if _, _, err := (gormStore{db: tx}).ResolveReceiver(ctx, 0, 0, base+2); err == nil {
+			t.Fatal("disabled private receiver accepted")
+		}
+		return gorm.ErrInvalidTransaction
+	})
+	if err != gorm.ErrInvalidTransaction {
+		t.Fatal(err)
+	}
+	// Committed fixtures plus separate pooled connections exercise real InnoDB
+	// duplicate-key rollback, rather than a fake Store's transaction behavior.
+	if err := db.Exec("CREATE UNIQUE INDEX uq_test_gift_request ON ugb_gift_record (record_no(64))").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{base, base + 1, base + 2} {
+		if err := db.Exec("INSERT INTO User (id, phone, publicId, nickname, status, role, interestsJson, purposesJson) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, id, id, "test", "ACTIVE", "USER", "[]", "[]").Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Create(&ugb.Gift{ID: base, GiftCode: "race", Name: "race", PriceDiamond: 1, Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{base, base + 2} {
+		if err := db.Create(&ugb.Wallet{UserID: id, BalanceDiamond: 10}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := NewService(gormStore{db: db}, &fakeMembership{})
+	run := func(actors []int64, requestID string) []error {
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		out := make([]error, len(actors))
+		for i, actor := range actors {
+			wg.Add(1)
+			go func(i int, actor int64) {
+				defer wg.Done()
+				<-start
+				_, out[i] = svc.Send(context.Background(), actor, SendRequest{RoomID: 0, GiftID: base, Count: 1, ReceiverUserID: base + 1, RequestID: requestID})
+			}(i, actor)
+		}
+		close(start)
+		wg.Wait()
+		return out
+	}
+	for _, err := range run([]int64{base, base, base, base}, "parallel_same_actor") {
+		if err != nil {
+			t.Fatal("same actor retry failed", err)
+		}
+	}
+	results := run([]int64{base, base + 2}, "parallel_foreign_actor")
+	success, conflict := 0, 0
+	for _, err := range results {
+		if err == nil {
+			success++
+		} else if err == ErrRequestConflict {
+			conflict++
+		} else {
+			t.Fatal("unexpected concurrent result", err)
+		}
+	}
+	if success != 1 || conflict != 1 {
+		t.Fatalf("cross actor outcomes %d/%d", success, conflict)
+	}
+	var total int64
+	if err := db.Model(&ugb.Wallet{}).Where("user_id IN ?", []int64{base, base + 2}).Select("SUM(balance_diamond)").Scan(&total).Error; err != nil {
+		t.Fatal(err)
+	}
+	var receiver ugb.Wallet
+	if err := db.First(&receiver, "user_id=?", base+1).Error; err != nil {
+		t.Fatal(err)
+	}
+	var records int64
+	if err := db.Model(&ugb.GiftRecord{}).Count(&records).Error; err != nil {
+		t.Fatal(err)
+	}
+	if total != 18 || receiver.BalanceDiamond != 2 || records != 2 {
+		t.Fatalf("duplicate committed assets: total=%d recvU=%d records=%d", total, receiver.BalanceDiamond, records)
+	}
+	request := SendRequest{RoomID: 0, GiftID: base, Count: 1, ReceiverUserID: base + 1, RequestID: "parallel_same_actor"}
+	first, err := svc.Send(context.Background(), base, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&ugb.Gift{}).Where("id=?", base).Update("status", 0).Error; err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := svc.Send(context.Background(), base, request)
+	if err != nil || repeated != first {
+		t.Fatal("committed gift retry depended on current catalog or balance", err)
+	}
+	request.Count = 2
+	if _, err := svc.Send(context.Background(), base, request); err != ErrRequestConflict {
+		t.Fatal("changed gift intent did not conflict", err)
+	}
+	testGiftLastCoinRaceMySQL(t, db)
+}
+
+func testGiftLastCoinRaceMySQL(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	base := time.Now().UnixNano()%1_000_000_000 + 700_000
+	cleanup := func() {
+		_ = db.Exec("DELETE FROM ugb_gift_record").Error
+		_ = db.Exec("DELETE FROM ugb_security_operation").Error
+		_ = db.Exec("DELETE FROM ugb_asset_ledger").Error
+		_ = db.Exec("DELETE FROM ugb_wallet WHERE user_id IN ?", []int64{base, base + 1}).Error
+		_ = db.Exec("DELETE FROM ugb_gift WHERE id = ?", base).Error
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	if err := db.Create(&ugb.Gift{ID: base, GiftCode: "lastcoin", Name: "last", PriceDiamond: 1, Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&ugb.Wallet{UserID: base, BalanceDiamond: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(gormStore{db: db}, &fakeMembership{})
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	errs := make([]error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			_, errs[i] = svc.Send(context.Background(), base, SendRequest{
+				RoomID: 0, GiftID: base, Count: 1, ReceiverUserID: base + 1,
+				RequestID: fmt.Sprintf("last-coin-%d-%d", base, i),
+			})
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	ok, insufficient := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, ErrInsufficientBalance):
+			insufficient++
+		default:
+			t.Fatalf("unexpected %v", err)
+		}
+	}
+	if ok != 1 || insufficient != 7 {
+		t.Fatalf("race outcomes ok=%d insuff=%d", ok, insufficient)
+	}
+	var sender, receiver ugb.Wallet
+	if err := db.First(&sender, "user_id=?", base).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&receiver, "user_id=?", base+1).Error; err != nil {
+		t.Fatal(err)
+	}
+	var records int64
+	if err := db.Model(&ugb.GiftRecord{}).Count(&records).Error; err != nil {
+		t.Fatal(err)
+	}
+	if sender.BalanceDiamond != 0 || receiver.BalanceDiamond != 1 || records != 1 {
+		t.Fatalf("conservation sender=%d recv=%d records=%d", sender.BalanceDiamond, receiver.BalanceDiamond, records)
+	}
+}

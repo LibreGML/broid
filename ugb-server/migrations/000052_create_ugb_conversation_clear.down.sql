@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS `ugb_conversation_clear`;

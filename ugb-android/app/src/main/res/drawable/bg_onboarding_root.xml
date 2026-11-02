@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 现代浅灰白底，去掉粉紫渐变 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="165"
+        android:endColor="#FFF7F8FA"
+        android:centerColor="#FFF4F6F8"
+        android:startColor="#FFEEF2F6"
+        android:type="linear" />
+</shape>

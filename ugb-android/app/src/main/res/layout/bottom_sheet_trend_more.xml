@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/shape_white_r30"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="2dp"
+        android:background="#FFD8D8D8" />
+
+    <TextView
+        android:id="@+id/trendMoreShare"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="@string/trend_share"
+        android:textColor="#FF222222"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/trendMoreReport"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="@string/trend_report"
+        android:textColor="#FF222222"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/trendMoreProfile"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="@string/trend_view_profile"
+        android:textColor="#FF222222"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/trendMoreDelete"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="@string/trend_delete"
+        android:textColor="#FFFF3B5C"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/trendMoreCancel"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="@string/common_cancel"
+        android:textColor="#FF666666"
+        android:textSize="16sp" />
+</LinearLayout>

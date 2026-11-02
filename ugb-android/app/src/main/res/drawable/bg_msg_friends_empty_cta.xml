@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 消息页空态 CTA：柔和紫粉，贴合消息顶栏氛围 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:endColor="#FFFF9AD0"
+        android:startColor="#FFB39DDB"
+        android:type="linear" />
+    <corners android:radius="22dp" />
+</shape>

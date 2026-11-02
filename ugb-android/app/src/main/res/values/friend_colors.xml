@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 交友页：紫粉主题（主行动/选中）；标签分色保持女玫/男青/龄琥珀/城灰。 -->
+<resources>
+    <color name="friend_page_bg">#FFF8F6FB</color>
+    <color name="friend_page_bg_top">#FFE8DDF8</color>
+
+    <color name="friend_ink">#FF1F1A28</color>
+    <color name="friend_ink_strong">#FF1A1522</color>
+    <color name="friend_ink_muted">#FF6B6575</color>
+    <color name="friend_ink_hint">#FF9A95A3</color>
+
+    <color name="friend_chip_idle">#FFFFFFFF</color>
+    <color name="friend_chip_stroke">#FFE2DFE8</color>
+    <color name="friend_surface">#FFFFFFFF</color>
+    <color name="friend_surface_alt">#FFF7F6F8</color>
+    <color name="friend_panel_fill">#FFFFFFFF</color>
+    <color name="friend_panel_stroke">#FFE8E6EB</color>
+
+    <!-- 主行动：紫粉 -->
+    <color name="friend_accent">#FF9B6BC7</color>
+    <color name="friend_accent_deep">#FF7A5EB8</color>
+    <color name="friend_accent_soft">#FF7A5EB8</color>
+    <color name="friend_accent_end">#FFFF9AD0</color>
+    <color name="friend_slider_active">#FFC77BFF</color>
+    <color name="friend_slider_inactive">#FFE8E0F2</color>
+
+    <!-- 分色标签：女玫/男青/城灰；年龄气泡改粉紫 -->
+    <color name="friend_tag_female_bg">#FFFFE8EE</color>
+    <color name="friend_tag_female_text">#FFC23D5C</color>
+    <color name="friend_tag_male_bg">#FFE0F4FA</color>
+    <color name="friend_tag_male_text">#FF1A7A8C</color>
+    <color name="friend_tag_age_bg">#FFF3ECFF</color>
+    <color name="friend_tag_age_text">#FF7A5EB8</color>
+    <color name="friend_tag_city_bg">#FFEEF3F5</color>
+    <color name="friend_tag_city_text">#FF4A5F68</color>
+    <color name="friend_tag_bg">@color/friend_tag_male_bg</color>
+    <color name="friend_tag_text">@color/friend_tag_male_text</color>
+
+    <color name="friend_menu_bg">#FFFFFFFF</color>
+    <color name="friend_menu_item_selected">#FFF3ECFF</color>
+    <color name="friend_tooltip_bg">#FFFFFFFF</color>
+    <color name="friend_tooltip_text">#FF7A5EB8</color>
+
+    <color name="friend_btn_fill">@color/friend_surface_alt</color>
+    <color name="friend_btn_fill_selected">#FFD0BCFF</color>
+    <color name="friend_btn_stroke">@color/friend_chip_stroke</color>
+
+    <!-- 发现卡片 MD3 色板（色调分层材质，禁重渐变/重阴影） -->
+    <color name="friend_md3_surface">#FFFEF7FF</color>
+    <color name="friend_md3_surface_bright">#FFFFFFFF</color>
+    <color name="friend_md3_surface_container_lowest">#FFFFFFFF</color>
+    <color name="friend_md3_surface_container">#FFF3EDF7</color>
+    <color name="friend_md3_surface_container_high">#FFECE6F0</color>
+    <color name="friend_md3_on_surface">#FF1C1B1F</color>
+    <color name="friend_md3_on_surface_variant">#FF49454F</color>
+    <color name="friend_md3_outline">#FF79747E</color>
+    <color name="friend_md3_outline_variant">#FFCAC4D0</color>
+    <color name="friend_md3_outline_soft">#66CAC4D0</color>
+    <color name="friend_md3_primary">#FF6750A4</color>
+    <color name="friend_md3_primary_soft">#146750A4</color>
+    <color name="friend_md3_on_primary">#FFFFFFFF</color>
+    <color name="friend_md3_primary_container">#FFEADDFF</color>
+    <color name="friend_md3_on_primary_container">#FF21005D</color>
+    <color name="friend_md3_scrim_top">#149B6BC7</color>
+    <color name="friend_md3_sheen">#33FFFFFF</color>
+</resources>

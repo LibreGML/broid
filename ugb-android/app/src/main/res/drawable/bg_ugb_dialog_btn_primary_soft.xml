@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 确定软按钮 XML 兜底：中性浅色，运行时由 ChatThemeUi 覆盖 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FFE8F0F8" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</ripple>

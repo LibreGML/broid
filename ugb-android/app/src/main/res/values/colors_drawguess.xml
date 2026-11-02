@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 你画我猜 · 统一色板（浅紫靛，与页面渐变一致） -->
+    <color name="drawguess_ink">#FF1E1B4B</color>
+    <color name="drawguess_ink_secondary">#FF4C1D95</color>
+    <color name="drawguess_ink_muted">#FF6B728E</color>
+    <color name="drawguess_hint">#996B728E</color>
+    <color name="drawguess_primary">#FF6366F1</color>
+    <color name="drawguess_primary_end">#FF7C3AED</color>
+    <color name="drawguess_on_primary">#FFFFFFFF</color>
+    <color name="drawguess_surface">#FFFFFFFF</color>
+    <color name="drawguess_surface_soft">#FFF5F3FF</color>
+    <color name="drawguess_surface_chip">#FFF8F7FF</color>
+    <color name="drawguess_stroke">#FFDDD6FE</color>
+    <color name="drawguess_stroke_soft">#33A78BFA</color>
+    <color name="drawguess_canvas_paper">#FFFFFBF7</color>
+    <color name="drawguess_ok">#FF0D9488</color>
+    <color name="drawguess_ok_soft">#FFE6FFFA</color>
+    <color name="drawguess_bad">#FFE11D48</color>
+    <color name="drawguess_bad_soft">#FFFFF1F2</color>
+    <color name="drawguess_danger_text">#FFBE123C</color>
+    <color name="drawguess_deadline">#FF7C3AED</color>
+    <color name="drawguess_deadline_urgent">#FFE11D48</color>
+    <color name="drawguess_scrim">#660F172A</color>
+</resources>

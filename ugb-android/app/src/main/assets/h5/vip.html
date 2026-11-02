@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-ioX6k1tWG6O5iZIl2Lw0/f/XFjPN6Z3iyPC/Mhc20Fc='">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>会员中心</title>
+  <style>
+    :root {
+      --safe-top: 0px;
+      --safe-bottom: 0px;
+      --bg: #0B0B0F;
+      --card: #16161C;
+      --line: rgba(232, 213, 168, 0.22);
+      --gold: #E8D5A8;
+      --gold2: #F0C878;
+      --ink: #F5F2EA;
+      --muted: #8E8A80;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(90% 60% at 12% -8%, rgba(240, 200, 120, 0.22), transparent 55%),
+        radial-gradient(70% 50% at 100% 0%, rgba(180, 140, 255, 0.16), transparent 50%),
+        linear-gradient(180deg, #121218 0%, var(--bg) 42%, #09090C 100%);
+      padding-bottom: calc(176px + var(--safe-bottom));
+    }
+    .hero {
+      padding: calc(8px + var(--safe-top)) 16px 8px;
+    }
+    .nav {
+      position: relative;
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 44px;
+    }
+    .back {
+      width: 44px; height: 44px; margin-left: -10px; padding: 0; border: 0;
+      background: transparent; color: #fff;
+      display: grid; place-items: center;
+      -webkit-appearance: none; appearance: none;
+      z-index: 1;
+    }
+    .back svg {
+      display: block; width: 28px; height: 28px;
+    }
+    .back:active { opacity: .72; }
+    .nav-title {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      font-size: 17px; font-weight: 700; letter-spacing: .02em;
+      white-space: nowrap; pointer-events: none;
+    }
+    .wallet-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 32px; padding: 0 12px; border-radius: 16px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(232,213,168,.18);
+      color: var(--gold); font-size: 12px; font-weight: 700;
+    }
+    .user {
+      margin-top: 16px; padding: 16px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(40,36,28,.95), rgba(18,18,22,.98));
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 36px rgba(0,0,0,.35);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .av {
+      width: 52px; height: 52px; border-radius: 26px;
+      background: linear-gradient(145deg, #6B7A99, #3A4258);
+      border: 2px solid rgba(232,213,168,.45);
+      flex-shrink: 0;
+      position: relative; overflow: hidden;
+    }
+    .av-placeholder { display: block; width: 100%; height: 100%; }
+    .av-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+    .user .meta { flex: 1; min-width: 0; }
+    .user .name {
+      font-size: 16px; font-weight: 700;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .user .name .crown {
+      width: 18px; height: 18px; flex-shrink: 0;
+      display: inline-flex; color: #5C584F;
+      transition: color .22s, filter .22s, opacity .22s;
+    }
+    .user .name .crown svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .user .name .crown.dim { color: #5C584F; opacity: .55; filter: none; }
+    .user .name .crown.lit.tier-blue {
+      color: #7EB8FF;
+      filter: drop-shadow(0 0 3px rgba(126,184,255,.95)) drop-shadow(0 0 8px rgba(91,155,213,.7));
+    }
+    .user .name .crown.lit.tier-red {
+      color: #FF8A8A;
+      filter: drop-shadow(0 0 3px rgba(255,138,138,.95)) drop-shadow(0 0 8px rgba(224,59,59,.7));
+    }
+    .user .name .crown.lit.tier-gold {
+      color: #FFE08A;
+      filter: drop-shadow(0 0 3px rgba(255,224,138,.98)) drop-shadow(0 0 8px rgba(224,162,26,.72));
+    }
+    .user .name .crown.lit.tier-purple {
+      color: #D0A8FF;
+      filter: drop-shadow(0 0 3px rgba(208,168,255,.98)) drop-shadow(0 0 8px rgba(122,63,224,.72));
+    }
+    .tag {
+      display: inline-flex; margin-top: 8px; padding: 3px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(255,255,255,.08); color: var(--muted);
+    }
+    .tag.on {
+      background: linear-gradient(90deg, rgba(240,216,160,.28), rgba(232,200,120,.18));
+      color: var(--gold);
+      border: 1px solid rgba(232,213,168,.35);
+    }
+    /* 透明底矢量皇冠：无贴图、无底框、无色块 */
+    .badge-art {
+      --crown-glow: transparent;
+      width: 52px; height: 52px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    .badge-art .crown-svg {
+      width: 46px; height: 46px;
+      display: block;
+      overflow: visible;
+      background: transparent;
+      transition: filter .25s;
+    }
+    .badge-art .crown-svg .band,
+    .badge-art .crown-svg .spike { fill: url(#crownGrad); }
+    .badge-art .crown-svg .jewel { fill: currentColor; }
+    .badge-art.dim { color: #C9C3B8; }
+    .badge-art.dim .crown-svg {
+      opacity: .42;
+      filter: none;
+    }
+    .badge-art.lit .crown-svg {
+      opacity: 1;
+      filter:
+        drop-shadow(0 0 1.5px rgba(255,255,255,.9))
+        drop-shadow(0 0 6px var(--crown-glow))
+        drop-shadow(0 0 14px var(--crown-glow))
+        drop-shadow(0 2px 10px rgba(0,0,0,.35));
+    }
+    .badge-art.lit.tier-blue { --crown-glow: #7EB8FF; color: #F2F8FF; }
+    .badge-art.lit.tier-red { --crown-glow: #FF8A8A; color: #FFF0F0; }
+    .badge-art.lit.tier-gold { --crown-glow: #FFE08A; color: #FFF8E8; }
+    .badge-art.lit.tier-purple { --crown-glow: #D0A8FF; color: #F7F0FF; }
+    @media (prefers-reduced-motion: reduce) {
+      .user .name .crown, .badge-art .crown-svg { transition: none; }
+    }
+    .seg {
+      margin: 20px auto 0; width: 220px; height: 38px;
+      background: rgba(255,255,255,.06); border-radius: 19px;
+      display: flex; padding: 3px;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .seg span {
+      flex: 1; text-align: center; line-height: 30px; font-size: 13px;
+      color: #C8C4BA; border-radius: 16px; font-weight: 600;
+    }
+    .seg span.on {
+      background: linear-gradient(90deg, #F0D9A0, #E8C878);
+      color: #1A1408; font-weight: 800;
+      box-shadow: 0 6px 16px rgba(232,200,120,.28);
+    }
+    .plans {
+      display: flex; gap: 10px; overflow-x: auto;
+      padding: 22px 16px 6px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .plans::-webkit-scrollbar { display: none; }
+    .plan {
+      min-width: 112px; background: var(--card);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px; padding: 20px 12px 16px; text-align: center;
+      position: relative; flex-shrink: 0;
+      transition: border-color .15s, transform .15s;
+    }
+    .plan.on {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(232,213,168,.55), 0 10px 28px rgba(232,200,120,.16);
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, #221E18, #16161C);
+    }
+    .plan .tag {
+      position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+      white-space: nowrap; margin-top: 0;
+      background: linear-gradient(90deg, #F0D9A0, #E8C878);
+      color: #1A1408; border: 0; font-size: 10px; padding: 2px 8px;
+    }
+    .plan .name { font-size: 13px; margin: 2px 0 10px; color: #EDEDED; font-weight: 600; }
+    .plan .price {
+      font-size: 22px; font-weight: 800; color: var(--gold);
+      letter-spacing: -.02em;
+    }
+    .plan .price small { font-size: 12px; font-weight: 700; margin-left: 2px; }
+    .plan .alt { font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .priv-title {
+      text-align: center; margin: 22px 16px 14px;
+      font-size: 14px; font-weight: 700;
+      color: var(--gold);
+      letter-spacing: .08em;
+    }
+    .priv-title::before, .priv-title::after {
+      content: "✦"; margin: 0 8px; opacity: .55; font-size: 10px;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px;
+      padding: 0 14px 10px;
+    }
+    .cell { text-align: center; }
+    .cell .ico {
+      width: 50px; height: 50px; margin: 0 auto 8px; border-radius: 16px;
+      background: radial-gradient(circle at 50% 28%, #2A2A32, #16161C);
+      border: 1px solid rgba(255,255,255,.06);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; position: relative; color: #EEE;
+    }
+    .cell.unlocked .ico {
+      border-color: rgba(232,213,168,.35);
+      box-shadow: inset 0 0 18px rgba(232,200,120,.08);
+    }
+    .cell .ico .lk {
+      position: absolute; right: -2px; bottom: -2px;
+      width: 15px; height: 15px; border-radius: 8px;
+      background: #2A2A30; font-size: 9px; line-height: 15px; color: #AAA;
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    .cell.unlocked .ico .lk { display: none; }
+    .cell .lab { font-size: 11px; color: #B0B0B0; line-height: 1.35; }
+    .cell.unlocked .lab { color: #E8DFC8; }
+    .hint {
+      margin: 8px 20px 0; text-align: center;
+      font-size: 11px; color: var(--muted); line-height: 1.5;
+    }
+    .foot {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      padding: 12px 20px calc(24px + var(--safe-bottom));
+      background: linear-gradient(180deg, transparent, rgba(11,11,15,.92) 28%, #0B0B0F 55%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .sum {
+      text-align: center; font-size: 12px; color: #D8D0C0;
+      margin-bottom: 10px; font-weight: 600;
+    }
+    .btn {
+      width: 100%; height: 50px; border: 0; border-radius: 25px;
+      background: linear-gradient(90deg, #F0D9A0, #E8C878);
+      color: #2A1E0A; font-size: 16px; font-weight: 800;
+      box-shadow: 0 10px 28px rgba(232,200,120,.28);
+    }
+    .btn:disabled { opacity: .55; }
+    .btn.renew {
+      background: linear-gradient(90deg, #E8C878, #D4A84A);
+    }
+    .agree {
+      margin-top: 12px; margin-bottom: 2px; font-size: 11px; color: #7A7A7A; line-height: 1.55;
+      display: flex; align-items: flex-start; gap: 8px;
+    }
+    .agree .box {
+      width: 16px; height: 16px; border: 1px solid #7A7A7A; border-radius: 8px;
+      margin-top: 1px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: transparent;
+    }
+    .agree .box.on {
+      background: var(--gold); border-color: var(--gold); color: #1A1408;
+    }
+    .agree a { color: #7EB8FF; text-decoration: none; }
+    .toast {
+      position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
+      background: rgba(20,20,24,.92); color: #fff;
+      padding: 12px 18px; border-radius: 12px; font-size: 13px;
+      z-index: 99; display: none; max-width: 80%;
+      border: 1px solid rgba(255,255,255,.08);
+      text-align: center; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="nav">
+      <button class="back" id="backBtn" type="button" aria-label="返回">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M15.2 5.2a1.6 1.6 0 0 1 0 2.26L10.66 12l4.54 4.54a1.6 1.6 0 1 1-2.26 2.26l-5.67-5.67a1.6 1.6 0 0 1 0-2.26l5.67-5.67a1.6 1.6 0 0 1 2.26 0z" fill="currentColor"/>
+        </svg>
+      </button>
+      <div class="nav-title">会员中心</div>
+      <button class="wallet-chip" id="walletChip" type="button">💎 <span id="balText">--</span></button>
+    </div>
+    <div class="user">
+      <div class="av" id="av">
+        <svg class="av-placeholder" viewBox="0 0 52 52" role="img" aria-label="默认头像">
+          <circle cx="26" cy="19" r="9" fill="#E8D5A8" />
+          <path d="M8 51v-6a18 18 0 0 1 36 0v6Z" fill="#E8D5A8" />
+        </svg>
+        <img class="av-image" id="avatarImage" alt="用户头像" referrerpolicy="no-referrer" />
+      </div>
+      <div class="meta">
+        <div class="name">
+          <span id="nick">游个伴用户</span>
+          <span class="crown dim" id="nameCrown" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M3.2 17.2 5.1 8.4l4.1 3.6L12 5.2l2.8 6.8 4.1-3.6 1.9 8.8H3.2Z" fill="currentColor"/><path d="M4.2 18.6h15.6v1.7H4.2z" fill="currentColor" opacity=".85"/></svg>
+          </span>
+        </div>
+        <span class="tag" id="statusTag">未开通</span>
+      </div>
+      <div class="badge-art dim" id="badgeArt" aria-hidden="true">
+        <svg class="crown-svg" viewBox="0 0 64 64" role="img" aria-label="会员皇冠">
+          <defs>
+            <linearGradient id="crownGrad" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+              <stop id="crownStop1" offset="0%" stop-color="#6A675F" />
+              <stop id="crownStop2" offset="100%" stop-color="#3E3C38" />
+            </linearGradient>
+            <linearGradient id="crownSheen" x1="20" y1="8" x2="44" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff" stop-opacity=".55" />
+              <stop offset="55%" stop-color="#fff" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path class="spike" d="M10 42.5 14.2 20.8c.35-1.8 2.7-2.2 3.7-.65L24.8 32l5.2-14.6c.55-1.55 2.75-1.55 3.3 0L38.5 32l6.9-11.85c1-1.55 3.35-1.15 3.7.65L53.3 42.5H10Z" />
+          <path d="M12.2 42.2h39.6" stroke="url(#crownSheen)" stroke-width="2.2" stroke-linecap="round" opacity=".7" />
+          <rect class="band" x="9" y="42" width="46" height="9.5" rx="3.2" />
+          <circle class="jewel" cx="18.2" cy="46.7" r="2.1" />
+          <circle class="jewel" cx="32" cy="46.7" r="2.35" />
+          <circle class="jewel" cx="45.8" cy="46.7" r="2.1" />
+          <circle class="jewel" cx="32" cy="17.2" r="2.6" />
+          <circle class="jewel" cx="16.6" cy="21.4" r="1.9" />
+          <circle class="jewel" cx="47.4" cy="21.4" r="1.9" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint" id="giftRule" style="margin-top:16px">开通赠币：每个钻级只送一次。续费同档不再送；升到更高档会再送。</p>
+  <div class="plans" id="plans"></div>
+  <div class="priv-title">会员特权</div>
+  <div class="grid" id="grid"></div>
+  <p class="hint" id="privHint">尊贵标识 · 谁看过我 · 匿名访问 · 在线隐身 · 悄悄看消息 · 闪照 · 视频通话 · 聊天背景</p>
+
+  <div class="foot">
+    <div class="sum" id="sum">选择套餐后开通</div>
+    <button class="btn" id="buyBtn" type="button">立即开通</button>
+    <div class="agree" id="agreeRow">
+      <span class="box" id="agreeBox">✓</span>
+      <span>我已阅读并同意<a href="#" id="agreeLink">《会员服务协议》</a>，确认已满18岁</span>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var planList = [];
+    var selectedId = "";
+    var vipStatus = { active: false, tier: "NONE", tierLabel: "未开通", daysLeft: 0, privileges: [] };
+    var balance = 0;
+    var agreed = false;
+    var buying = false;
+
+    var fallbackPlans = [
+      { id: "blue_7", name: "蓝钻", subtitle: "7天会员", days: 7, priceYuan: 58, priceFen: 5800, giftU: 580, willGift: true, giftHint: "开通送 580 充值 U币", tag: "尝鲜", recommend: true },
+      { id: "red_30", name: "红钻", subtitle: "30天会员", days: 30, priceYuan: 98, priceFen: 9800, giftU: 980, willGift: true, giftHint: "开通送 980 充值 U币" },
+      { id: "gold_365", name: "金钻", subtitle: "365天会员", days: 365, priceYuan: 298, priceFen: 29800, giftU: 2980, willGift: true, giftHint: "开通送 2980 充值 U币" },
+      { id: "purple_life", name: "紫钻", subtitle: "终身会员", days: 0, priceYuan: 698, priceFen: 69800, giftU: 6980, willGift: true, giftHint: "开通送 6980 充值 U币", tag: "永久" }
+    ];
+    var fallbackPriv = [
+      { icon: "♛", label: "尊贵标识", unlocked: false, minTier: "BLUE" },
+      { icon: "👤", label: "谁看过我", unlocked: false, minTier: "BLUE" },
+      { icon: "🕵", label: "匿名访问", unlocked: false, minTier: "BLUE" },
+      { icon: "👻", label: "在线隐身", unlocked: false, minTier: "BLUE" },
+      { icon: "👁", label: "悄悄看消息", unlocked: false, minTier: "BLUE" },
+      { icon: "📷", label: "发送闪照", unlocked: false, minTier: "BLUE" },
+      { icon: "📹", label: "视频通话", unlocked: false, minTier: "BLUE" },
+      { icon: "🖼", label: "聊天背景", unlocked: false, minTier: "BLUE" }
+    ];
+
+    function toast(msg) {
+      var el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function () { el.style.display = "none"; }, 2200);
+    }
+
+    function yuan(d) {
+      return Math.max(1, Math.round(Number(d) / 10));
+    }
+
+    function currentList() {
+      return planList.length ? planList : fallbackPlans;
+    }
+
+    function findPlan(id) {
+      var all = currentList();
+      for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+      return null;
+    }
+
+    function isActive() {
+      // Only trust server active/permanent — expired rows may still carry a tier name.
+      return !!(vipStatus && (vipStatus.active === true || vipStatus.active === 1 || vipStatus.active === "true" ||
+        vipStatus.permanent === true || vipStatus.permanent === 1 || vipStatus.permanent === "true"));
+    }
+
+    function normalizeTier() {
+      var t = String((vipStatus && vipStatus.tier) || "").toUpperCase();
+      if (t === "SVIP") return "GOLD";
+      if (t === "VIP") return "RED";
+      if (t === "PURPLE" || t === "GOLD" || t === "RED" || t === "BLUE") return t;
+      return "BLUE";
+    }
+
+    var TIER_CROWN = {
+      blue: { c1: "#B7DBFF", c2: "#2F6FB5" },
+      red: { c1: "#FFC0C0", c2: "#E03B3B" },
+      gold: { c1: "#FFF0C2", c2: "#E0A21A" },
+      purple: { c1: "#E4C8FF", c2: "#7A3FE0" },
+      dim: { c1: "#6A675F", c2: "#3E3C38" }
+    };
+
+    function paintCrown(tierKey) {
+      var pal = TIER_CROWN[tierKey] || TIER_CROWN.dim;
+      var s1 = document.getElementById("crownStop1");
+      var s2 = document.getElementById("crownStop2");
+      if (s1) s1.setAttribute("stop-color", pal.c1);
+      if (s2) s2.setAttribute("stop-color", pal.c2);
+    }
+
+    function renderStatus() {
+      var tag = document.getElementById("statusTag");
+      var art = document.getElementById("badgeArt");
+      var crown = document.getElementById("nameCrown");
+      var on = isActive();
+      if (on) {
+        var tier = normalizeTier().toLowerCase();
+        tag.className = "tag on";
+        var exp = vipStatus.permanent ? "永久" : (vipStatus.daysLeft > 0 ? ("剩余" + vipStatus.daysLeft + "天") : "已开通");
+        tag.textContent = (vipStatus.tierLabel || "会员") + " · " + exp;
+        art.className = "badge-art lit tier-" + tier;
+        crown.className = "crown lit tier-" + tier;
+        paintCrown(tier);
+      } else {
+        tag.className = "tag";
+        tag.textContent = "未开通";
+        art.className = "badge-art dim";
+        crown.className = "crown dim";
+        paintCrown("dim");
+      }
+      var btn = document.getElementById("buyBtn");
+      btn.textContent = on ? "续费 / 升级" : "立即开通";
+      btn.className = on ? "btn renew" : "btn";
+      document.getElementById("balText").textContent = String(balance);
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function renderPlans() {
+      var list = currentList();
+      if (!selectedId || !list.some(function (p) { return p.id === selectedId; })) {
+        var rec = list.find(function (p) { return p.recommend; }) || list[0];
+        selectedId = rec ? rec.id : "";
+      }
+      document.getElementById("plans").innerHTML = list.map(function (p) {
+        var daysLabel = p.days > 0 ? (p.days + "天") : "永久";
+        var hint = p.giftHint || (p.willGift ? ("开通送 " + (p.giftU || 0) + " 充值 U币") : "本档赠币已领过 · 本次不再赠送");
+        var priceYuan = p.priceYuan > 0 ? p.priceYuan : (p.priceFen > 0 ? Math.round(p.priceFen / 100) : yuan(p.priceDiamond || p.priceU));
+        return '<div class="plan' + (p.id === selectedId ? " on" : "") + '" data-id="' + escapeHtml(p.id) + '">' +
+          (p.tag ? '<div class="tag">' + escapeHtml(p.tag) + "</div>" : "") +
+          '<div class="name">' + escapeHtml(p.name) + "</div>" +
+          '<div class="price">¥' + escapeHtml(priceYuan) + "</div>" +
+          '<div class="alt">' + escapeHtml(daysLabel) + "</div>" +
+          '<div class="alt">' + escapeHtml(hint) + "</div></div>";
+      }).join("");
+      document.querySelectorAll(".plan").forEach(function (el) {
+        el.onclick = function () {
+          selectedId = el.getAttribute("data-id");
+          renderPlans();
+        };
+      });
+      var p = findPlan(selectedId);
+      if (p) {
+        var priceYuan = p.priceYuan > 0 ? p.priceYuan : (p.priceFen > 0 ? Math.round(p.priceFen / 100) : yuan(p.priceDiamond || p.priceU));
+        var giftLine = p.willGift ? ("开通赠 " + (p.giftU || 0) + " 充值 U币") : "本次不赠送 U币（本档赠币已领过）";
+        document.getElementById("sum").textContent =
+          p.name + "：¥" + priceYuan + " · " + giftLine;
+      }
+    }
+
+    function renderPriv() {
+      var list = (vipStatus.privileges && vipStatus.privileges.length) ? vipStatus.privileges : fallbackPriv;
+      document.getElementById("grid").innerHTML = list.map(function (p) {
+        var unlocked = !!p.unlocked;
+        return '<div class="cell' + (unlocked ? " unlocked" : "") + '">' +
+          '<div class="ico">' + escapeHtml(p.icon || "★") + '<span class="lk">🔒</span></div>' +
+          '<div class="lab">' + escapeHtml(p.label) + "</div></div>";
+      }).join("");
+      document.getElementById("privHint").textContent = isActive()
+        ? "会员权益已生效；视频通话一方开通即可"
+        : "开通任一钻级即可解锁全部 8 项权益";
+    }
+
+    function goBack() {
+      try {
+        if (window.UGB && typeof UGB.close === "function") { UGB.close(); return; }
+      } catch (e) {}
+      history.length > 1 ? history.back() : null;
+    }
+
+    function setProfileAvatar(raw) {
+      var image = document.getElementById("avatarImage");
+      function showFallback() {
+        image.style.display = "none";
+        image.removeAttribute("src");
+      }
+      try {
+        if (!raw) { showFallback(); return; }
+        var u = new URL(String(raw), location.href);
+        if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) {
+          showFallback();
+          return;
+        }
+        if (image.getAttribute("src") === u.href) return;
+        showFallback();
+        image.onload = function () {
+          if (image.naturalWidth > 0) image.style.display = "block";
+          else showFallback();
+        };
+        image.onerror = showFallback;
+        image.src = u.href;
+      } catch (e) { showFallback(); }
+    }
+
+    function fillUserProfile() {
+      try {
+        if (!window.UGB || !UGB.meProfileJson) { setProfileAvatar(""); return; }
+        var j = JSON.parse(UGB.meProfileJson());
+        if (j.nickname) document.getElementById("nick").textContent = j.nickname;
+        setProfileAvatar(j.avatarUrl || "");
+      } catch (e) { setProfileAvatar(""); }
+    }
+
+    function loadBalance() {
+      try {
+        if (!window.UGB || !UGB.walletMeJson) return;
+        var d = JSON.parse(UGB.walletMeJson() || "{}");
+        if (!d.error) balance = Number(d.balanceDiamond || 0);
+        document.getElementById("balText").textContent = String(balance);
+      } catch (e) {}
+    }
+
+    function applyVipState(st, pl, bal) {
+      if (st && !st.error) {
+        vipStatus = Object.assign({}, vipStatus, st);
+        if (vipStatus.tierLabel === "NONE") vipStatus.tierLabel = "未开通";
+        if (!st.privileges || !st.privileges.length) {
+          var on = isActive();
+          vipStatus.privileges = fallbackPriv.map(function (p) {
+            return Object.assign({}, p, { unlocked: on });
+          });
+        }
+      }
+      if (pl && !pl.error) {
+        if (pl.plans && pl.plans.length) planList = pl.plans;
+        else if (pl.vip && pl.vip.length) planList = pl.vip;
+      }
+      if (typeof bal === "number") balance = bal;
+      fillUserProfile();
+      renderStatus();
+      renderPlans();
+      renderPriv();
+    }
+
+    function loadVip() {
+      fillUserProfile();
+      loadBalance();
+      if (window.__UGB_VIP_STATE) {
+        applyVipState(window.__UGB_VIP_STATE.status, window.__UGB_VIP_STATE.plans, window.__UGB_VIP_STATE.balance);
+        return;
+      }
+      try {
+        if (window.UGB && UGB.vipPlansJson) {
+          var pj = JSON.parse(UGB.vipPlansJson() || "{}");
+          if (!pj.error) {
+            if (pj.plans && pj.plans.length) planList = pj.plans;
+            else if (pj.vip && pj.vip.length) planList = pj.vip;
+          }
+        }
+      } catch (e) {}
+      try {
+        if (window.UGB && UGB.vipStatusJson) {
+          var sj = JSON.parse(UGB.vipStatusJson() || "{}");
+          if (!sj.error) applyVipState(sj, null, balance);
+          else {
+            renderStatus();
+            renderPlans();
+            renderPriv();
+          }
+          return;
+        }
+      } catch (e) {}
+      renderStatus();
+      renderPlans();
+      renderPriv();
+    }
+
+    var celebrationFrame = 0;
+    var celebrationCanvas = null;
+    function stopCelebration() {
+      cancelAnimationFrame(celebrationFrame);
+      if (celebrationCanvas) celebrationCanvas.remove();
+      celebrationCanvas = null;
+    }
+    function celebratePurchase(button) {
+      stopCelebration();
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (button.animate) button.animate([{transform:'scale(1)'},{transform:'scale(.94)',offset:.23},{transform:'scale(1.035)',offset:.72},{transform:'scale(1)'}], {duration:360});
+      var box = button.getBoundingClientRect();
+      var canvas = document.createElement('canvas');
+      celebrationCanvas = canvas;
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+      document.body.appendChild(canvas);
+      var ratio = Math.min(window.devicePixelRatio || 1, 2);
+      var w = innerWidth, h = innerHeight;
+      canvas.width = Math.ceil(w * ratio); canvas.height = Math.ceil(h * ratio);
+      var ctx = canvas.getContext('2d');
+      if (!ctx) { stopCelebration(); return; }
+      ctx.scale(ratio, ratio);
+      var palette = ['#E8D5A8','#F0C878','#B48CFF','#F5F2EA','#E6A1BA'];
+      var pieces = Array.from({length:100}, function(_,i) {
+        var color = palette[i%5], hex = parseInt(color.substring(1),16);
+        var dark = 'rgb('+Math.round(((hex>>16)&255)*.59)+','+Math.round(((hex>>8)&255)*.59)+','+Math.round((hex&255)*.59)+')';
+        return {angle:(Math.random()*70-35)*Math.PI/180, speed:390+Math.random()*340,
+          size:3.5+Math.random()*4.5, shape:i%3, color:color, dark:dark, phase:Math.random()*Math.PI*2,
+          spin:5+Math.random()*8, fade:2.1+Math.random()*.65};
+      });
+      var began = performance.now();
+      function draw(now) {
+        if (document.hidden || celebrationCanvas !== canvas) { stopCelebration(); return; }
+        var t = (now-began)/1000;
+        ctx.clearRect(0,0,w,h);
+        if (t>3.25) { stopCelebration(); return; }
+        pieces.forEach(function(p) {
+          var alpha = Math.max(0,Math.min(1,1-(t-p.fade)/.48));
+          if (!alpha) return;
+          var decay = Math.exp(-1.8*t), flip = Math.cos(t*p.spin+p.phase);
+          var x = box.left+box.width/2+Math.sin(p.angle)*p.speed*(1-decay)/1.8+Math.sin(t*4+p.phase)*15*t;
+          var y = box.top+box.height/2-Math.cos(p.angle)*p.speed*(1-decay)/1.8+850/1.8*(t-(1-decay)/1.8);
+          ctx.save(); ctx.translate(x,y); ctx.rotate(t*p.spin*.3+p.phase);
+          ctx.scale(Math.abs(flip)<.08 ? .08 : flip, 1);
+          ctx.globalAlpha = alpha; ctx.fillStyle = flip < 0 ? p.dark : p.color;
+          if (p.shape===1) { ctx.beginPath(); ctx.arc(0,0,p.size*.55,0,Math.PI*2); ctx.fill(); }
+          else ctx.fillRect(-p.size*(p.shape === 0 ? .35 : .6),-p.size*(p.shape===0?1:.6),p.size*(p.shape === 0 ? .7 : 1.2),p.size*(p.shape===0?2:1.2));
+          ctx.restore();
+        });
+        celebrationFrame=requestAnimationFrame(draw);
+      }
+      celebrationFrame=requestAnimationFrame(draw);
+    }
+    document.addEventListener('visibilitychange', function(){ if(document.hidden) stopCelebration(); });
+    window.addEventListener('pagehide', stopCelebration);
+
+    function refreshAfterCashPay() {
+      try {
+        if (window.UGB && UGB.vipStatusJson) {
+          var sj = JSON.parse(UGB.vipStatusJson() || "{}");
+          if (!sj.error) vipStatus = sj;
+        }
+        if (window.UGB && UGB.vipPlansJson) {
+          var pj2 = JSON.parse(UGB.vipPlansJson() || "{}");
+          if (!pj2.error) {
+            if (pj2.plans && pj2.plans.length) planList = pj2.plans;
+            else if (pj2.vip && pj2.vip.length) planList = pj2.vip;
+          }
+        }
+      } catch (e) {}
+      renderStatus();
+      renderPlans();
+      renderPriv();
+      loadBalance();
+      if (isActive()) {
+        toast("开通成功，权益已生效");
+        celebratePurchase(document.getElementById("buyBtn"));
+      }
+    }
+
+    function doPurchase() {
+      if (buying) return;
+      if (!agreed) { toast("请先勾选会员服务协议"); return; }
+      var p = findPlan(selectedId);
+      if (!p) { toast("请选择套餐"); return; }
+      if (!window.UGB || !UGB.showVipPaySheet) {
+        toast("请在 App 内开通会员");
+        return;
+      }
+      buying = true;
+      document.getElementById("buyBtn").disabled = true;
+      try {
+        var priceYuan = p.priceYuan > 0 ? p.priceYuan : (p.priceFen > 0 ? Math.round(p.priceFen / 100) : yuan(p.priceDiamond || p.priceU));
+        var raw = UGB.showVipPaySheet(JSON.stringify({
+          planId: p.id,
+          name: p.name || "",
+          subtitle: p.subtitle || "",
+          priceYuan: priceYuan,
+          priceFen: p.priceFen > 0 ? p.priceFen : priceYuan * 100
+        }));
+        var r = JSON.parse(raw || "{}");
+        if (r.error) toast(r.error);
+      } catch (e) {
+        toast("打开付款页失败，请稍后重试");
+      }
+      buying = false;
+      document.getElementById("buyBtn").disabled = false;
+    }
+    window.refreshAfterCashPay = refreshAfterCashPay;
+
+    document.getElementById("backBtn").onclick = goBack;
+    document.getElementById("walletChip").onclick = function () {
+      try { if (window.UGB && UGB.openRecharge) UGB.openRecharge(); } catch (e) {}
+    };
+    document.getElementById("agreeRow").onclick = function () {
+      agreed = !agreed;
+      document.getElementById("agreeBox").className = agreed ? "box on" : "box";
+    };
+    document.getElementById("agreeLink").onclick = function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toast("会员服务协议：真钱支付开通后即时生效，可叠加续期");
+    };
+    document.getElementById("buyBtn").onclick = doPurchase;
+
+    window.__ugbApplySafe = function (topPx, bottomPx) {
+      document.documentElement.style.setProperty("--safe-top", (topPx || 0) + "px");
+      document.documentElement.style.setProperty("--safe-bottom", (bottomPx || 0) + "px");
+    };
+    if (window.__UGB_SAFE) {
+      window.__ugbApplySafe(window.__UGB_SAFE.top || 0, window.__UGB_SAFE.bottom || 0);
+    }
+
+    loadVip();
+  </script>
+</body>
+</html>

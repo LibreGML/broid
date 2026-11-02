@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 创建房间：粉紫渐变胶囊，轻描边 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="0dp"
+        android:left="0.5dp"
+        android:right="0.5dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="15dp" />
+            <solid android:color="#22C77BFF" />
+        </shape>
+    </item>
+    <item android:bottom="1.5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="15dp" />
+            <gradient
+                android:angle="0"
+                android:endColor="#FFFF8AC8"
+                android:startColor="#FFC98BFF"
+                android:type="linear" />
+            <stroke
+                android:width="0.8dp"
+                android:color="#66FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

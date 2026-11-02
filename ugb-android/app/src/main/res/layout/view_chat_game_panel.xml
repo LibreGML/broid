@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 一起玩：与礼物面板同壳——亚克力 + 原生网格按行定高 + 内容区 nav padding -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/gamePanelRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_gift_panel_clip"
+    android:clipToOutline="true">
+
+    <ge.mo.lin.common.widget.AcrylicBlurView
+        android:id="@+id/gamePanelBlur"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_chat_game_frost" />
+
+    <LinearLayout
+        android:id="@+id/gamePanelContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="10dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_gift_panel_handle" />
+
+        <TextView
+            android:id="@+id/gamePanelTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="@string/chat_game_panel_title"
+            android:textColor="#FF5C3D7A"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/gamePanelSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="@string/chat_game_panel_sub"
+            android:textColor="#FF9A86B0"
+            android:textSize="12sp" />
+
+        <FrameLayout
+            android:id="@+id/gameContentHost"
+            android:layout_width="match_parent"
+            android:layout_height="280dp"
+            android:layout_marginTop="14dp">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/gameGrid"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:nestedScrollingEnabled="false"
+                android:overScrollMode="never"
+                android:paddingStart="18dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="4dp"
+                tools:listitem="@layout/view_chat_game_item" />
+
+            <WebView
+                android:id="@+id/gameWeb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#00000000"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

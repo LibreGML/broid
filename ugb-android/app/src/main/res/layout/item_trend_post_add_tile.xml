@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与 item_trend_image_preview 同宽高、同外边距，避免添加格看起来更矮 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/dimen_104_dp"
+    android:layout_height="@dimen/dimen_104_dp"
+    android:layout_marginEnd="@dimen/dimen_8_dp"
+    android:background="@drawable/shape_f9f9f9_r12"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <ImageView
+        android:layout_width="@dimen/dimen_36_dp"
+        android:layout_height="@dimen/dimen_36_dp"
+        android:contentDescription="添加图片或视频"
+        android:src="@drawable/icon_trend_post_add_image" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/dimen_2_dp"
+        android:includeFontPadding="false"
+        android:text="图片 / 视频"
+        android:textColor="#FFAAAAAA"
+        android:textSize="11sp" />
+</LinearLayout>

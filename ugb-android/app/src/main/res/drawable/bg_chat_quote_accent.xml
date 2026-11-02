@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capsule tip: fixed short bar, not a full-height edge strip. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/chat_outgoing_bubble" />
+    <corners android:radius="1.5dp" />
+    <size
+        android:width="3dp"
+        android:height="14dp" />
+</shape>

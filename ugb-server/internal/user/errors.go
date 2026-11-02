@@ -1,0 +1,55 @@
+package user
+
+import (
+	"errors"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+type serviceError struct {
+	status                 int
+	errorCode, reason, msg string
+}
+
+func (e *serviceError) Error() string { return e.msg }
+
+var (
+	errProfileInvalid = &serviceError{400, "BAD_REQUEST", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
+	errProfileSensitive = &serviceError{400, "BAD_REQUEST", "SENSITIVE_WORD", "包含违禁词，请修改后重试"}
+	errAvatarInvalid  = &serviceError{400, "BAD_REQUEST", "USER_AVATAR_PRESET_INVALID", "头像不存在或已下架，请从平台预设头像中重新选择"}
+	errPhotoInvalid      = &serviceError{400, "BAD_REQUEST", "USER_PHOTO_INVALID", "照片不存在或不可用，请重新上传"}
+	errPhotoLimit        = &serviceError{400, "BAD_REQUEST", "USER_PHOTO_LIMIT", "形象照片最多上传6张，请先删除后再上传"}
+	errBackgroundInvalid = &serviceError{400, "BAD_REQUEST", "USER_BACKGROUND_INVALID", "主页背景不存在或不可用，请重新上传"}
+	errInvalidID      = &serviceError{400, "BAD_REQUEST", "", "实体 ID 格式不正确"}
+	errUserMissing    = &serviceError{401, "UNAUTHORIZED", "AUTH_USER_NOT_FOUND", "登录用户不存在，请重新登录"}
+	errDisabled       = &serviceError{401, "UNAUTHORIZED", "AUTH_ACCOUNT_DISABLED", "账号当前不可登录"}
+	errNotFound       = &serviceError{404, "NOT_FOUND", "", "操作对象不存在"}
+	errBlocked         = &serviceError{404, "NOT_FOUND", "", "用户不存在或不可访问"}
+	errLocationInvalid = &serviceError{400, "VALIDATION_ERROR", "LOCATION_INVALID", "定位坐标不合法"}
+)
+
+func validationError() *serviceError {
+	return &serviceError{400, "VALIDATION_ERROR", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
+}
+
+func writeError(c *gin.Context, err error) {
+	var domain *serviceError
+	if !errors.As(err, &domain) {
+		domain = &serviceError{500, "INTERNAL_ERROR", "", "服务器内部错误"}
+	}
+	body := gin.H{
+		"success":   false,
+		"code":      domain.status,
+		"error":     domain.errorCode,
+		"message":   domain.msg,
+		"path":      c.Request.URL.Path,
+		"requestId": response.RequestID(c),
+		"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	}
+	if domain.reason != "" {
+		body["reason"] = domain.reason
+	}
+	c.AbortWithStatusJSON(domain.status, body)
+}

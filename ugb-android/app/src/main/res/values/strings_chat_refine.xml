@@ -1,0 +1,9 @@
+<resources>
+    <string name="chat_composer_title">编辑消息</string>
+    <string name="chat_composer_count">%1$d 字</string>
+    <string name="chat_composer_empty_count">0 字</string>
+    <string name="chat_composer_expand">展开输入</string>
+    <string name="chat_composer_collapse">收起输入</string>
+    <string name="chat_context_message_title">消息操作</string>
+    <string name="chat_context_conversation_title">会话操作</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 在线客服：私聊同构控件，天蓝色主题 -->
+    <color name="cs_composer_accent">@color/cs_outgoing_bubble</color>
+    <color name="cs_composer_soft">#E0F2FE</color>
+    <color name="cs_composer_button">#BAE6FD</color>
+    <color name="cs_composer_on_button">#0369A1</color>
+    <color name="cs_composer_border">#B6E3FA</color>
+    <color name="cs_composer_focus">#38BDF8</color>
+    <color name="cs_composer_hint">#7AA8C4</color>
+    <color name="cs_composer_ink">#0F3A52</color>
+    <color name="cs_composer_ripple">#2638BDF8</color>
+    <color name="cs_editor_indicator">#38BDF8</color>
+    <color name="cs_editor_selection">#4038BDF8</color>
+    <color name="cs_chrome_soft">#CCE0F2FE</color>
+    <color name="cs_page_background">#F0F9FF</color>
+    <color name="cs_bubble_start">#38BDF8</color>
+    <color name="cs_outgoing_bubble">#0EA5E9</color>
+    <color name="cs_bubble_end">#0284C7</color>
+    <color name="cs_header_accent">@color/cs_outgoing_bubble</color>
+</resources>

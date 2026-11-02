@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ge.mo.lin.common.ui.SpringRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/feedRefresh" android:layout_width="match_parent" android:layout_height="match_parent">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_ugb_page_gradient">
+
+    <ImageView
+        android:id="@+id/headerBg"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_gravity="top"
+        android:alpha="0.28"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/home_bg" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_ugb_header_mist" />
+
+    <!-- 顶栏随内容滚走，不吸顶 -->
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <com.google.android.material.appbar.AppBarLayout
+            android:id="@+id/appBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:elevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                app:layout_scrollFlags="scroll">
+
+                <View
+                    android:id="@+id/statusBarSpace"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp" />
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/titleBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:clipChildren="false">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="15dp"
+                        android:clipChildren="false"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <FrameLayout
+                            android:id="@+id/tabFollowWrap"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clipChildren="false">
+
+                            <ImageView
+                                android:id="@+id/tabFollowIndicator"
+                                android:layout_width="38dp"
+                                android:layout_height="13dp"
+                                android:layout_gravity="bottom"
+                                android:layout_marginStart="3dp"
+                                android:layout_marginBottom="2dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/icon_indicator_bottom_line"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tabFollow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:clickable="true"
+                                android:includeFontPadding="false"
+                                android:paddingBottom="5dp"
+                                android:text="@string/trend_tab_follow"
+                                android:textColor="@color/ugb_ink_soft"
+                                android:textSize="16sp" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/tabTrendWrap"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="18dp"
+                            android:clipChildren="false">
+
+                            <ImageView
+                                android:id="@+id/tabTrendIndicator"
+                                android:layout_width="38dp"
+                                android:layout_height="13dp"
+                                android:layout_gravity="bottom"
+                                android:layout_marginStart="3dp"
+                                android:layout_marginBottom="2dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/icon_indicator_bottom_line" />
+
+                            <TextView
+                                android:id="@+id/tabTrend"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:clickable="true"
+                                android:includeFontPadding="false"
+                                android:paddingBottom="5dp"
+                                android:text="@string/trend_tab_dynamic"
+                                android:textColor="#FF181818"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/tabTrendHeart"
+                                android:layout_width="8dp"
+                                android:layout_height="8dp"
+                                android:layout_gravity="end|top"
+                                android:contentDescription="@null"
+                                android:src="@drawable/icon_indicator_heart"
+                                android:translationY="-4dp" />
+                        </FrameLayout>
+
+                        <!-- 同城：资料城市为标题，旁侧精致箭头打开城市选择 -->
+                        <FrameLayout
+                            android:id="@+id/tabCityWrap"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false">
+
+                            <ImageView
+                                android:id="@+id/tabCityIndicator"
+                                android:layout_width="38dp"
+                                android:layout_height="13dp"
+                                android:layout_gravity="bottom"
+                                android:layout_marginStart="2dp"
+                                android:layout_marginBottom="2dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/icon_indicator_bottom_line"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/tabCityRow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingBottom="5dp">
+
+                                <TextView
+                                    android:id="@+id/tabCity"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:clickable="true"
+                                    android:ellipsize="end"
+                                    android:includeFontPadding="false"
+                                    android:maxEms="4"
+                                    android:maxLines="1"
+                                    android:text="@string/trend_tab_city_fallback"
+                                    android:textColor="@color/ugb_ink_soft"
+                                    android:textSize="16sp" />
+
+                                <ImageView
+                                    android:id="@+id/tabCityChevron"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="@string/trend_tab_city_pick"
+                                    android:paddingStart="3dp"
+                                    android:paddingTop="7dp"
+                                    android:paddingEnd="5dp"
+                                    android:paddingBottom="8dp"
+                                    android:scaleType="fitCenter"
+                                    android:src="@drawable/ic_trend_city_chevron" />
+                            </LinearLayout>
+                        </FrameLayout>
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/noticeBell"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginEnd="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/icon_interact"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:tint="@color/ugb_ink_soft" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
+            </LinearLayout>
+        </com.google.android.material.appbar.AppBarLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/trendScroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:fillViewport="true"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/trendList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clipToPadding="false"
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="never"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="80dp"
+                        tools:listitem="@layout/item_trend" />
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+
+            <LinearLayout
+                android:id="@+id/trendEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="140dp"
+                    android:layout_height="140dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/default_img_match_empty" />
+
+                <TextView
+                    android:id="@+id/trendEmptyMessage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/trend_feed_empty"
+                    android:textColor="#99181818"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+    <FrameLayout
+        android:id="@+id/publishFab"
+        android:layout_width="62dp"
+        android:layout_height="62dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="50dp"
+        android:background="@drawable/bg_trend_fab"
+        android:clickable="true"
+        android:elevation="6dp"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackgroundBorderless">
+
+        <ImageView
+            android:id="@+id/publishFabIcon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center_horizontal|top"
+            android:layout_marginTop="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_fab_publish_white"
+            app:tint="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/publishFabLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="8dp"
+            android:includeFontPadding="false"
+            android:text="@string/trend_publish"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</FrameLayout>
+
+</ge.mo.lin.common.ui.SpringRefreshLayout>

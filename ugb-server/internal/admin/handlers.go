@@ -1,0 +1,1159 @@
+package admin
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+
+	"github.com/yougeban/ugb-server/internal/securityops"
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
+)
+
+type handler struct {
+	svc  *Service
+	opts RegisterOptions
+}
+
+func (h handler) login(c *gin.Context) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		MFACode  string `json:"mfaCode"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.Username == "" || body.Password == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "请输入用户名和密码")
+		return
+	}
+	token, display, roles, exp, err := h.svc.login(c.Request.Context(), body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
+	if errors.Is(err, errNeedMFA) {
+		response.Data(c, http.StatusOK, gin.H{"needMfa": true})
+		return
+	}
+	if errors.Is(err, errInvalidCredentials) {
+		response.Error(c, http.StatusUnauthorized, "ADMIN_LOGIN_FAILED", "用户名或密码错误")
+		return
+	}
+	if errors.Is(err, errDisabled) {
+		response.Error(c, http.StatusForbidden, "ADMIN_DISABLED", "账号已停用")
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{
+		"token": token, "displayName": display, "roles": roles, "expiresIn": exp,
+	})
+}
+
+func (h handler) me(c *gin.Context) {
+	actor := CurrentAdmin(c)
+	response.Data(c, http.StatusOK, gin.H{
+		"adminId":     strconv.FormatInt(actor.ID, 10),
+		"username":    actor.Username,
+		"displayName": actor.DisplayName,
+		"roles":       actor.Roles,
+	})
+}
+
+func (h handler) dashboard(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := h.svc.db
+	out := gin.H{}
+	var dayGMV int64
+	_ = db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount_fen), 0) FROM ugb_recharge_order
+		WHERE status = 'PAID' AND product_kind = 'RECHARGE'
+		  AND paid_at >= CURDATE()`).Scan(&dayGMV).Error
+	out["dayGmvFen"] = dayGMV
+	var dayU int64
+	_ = db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(delta), 0) FROM ugb_asset_ledger
+		WHERE delta > 0 AND created_at >= CURDATE()`).Scan(&dayU).Error
+	out["dayUIn"] = dayU
+	var vipOrders, rechargeOrders int64
+	_ = db.WithContext(ctx).Model(&ugb.RechargeOrder{}).Where("status = ? AND product_kind = ?", "PAID", ugb.ProductKindVIP).Count(&vipOrders).Error
+	_ = db.WithContext(ctx).Model(&ugb.RechargeOrder{}).Where("status = ? AND product_kind = ?", "PAID", ugb.ProductKindRecharge).Count(&rechargeOrders).Error
+	out["vipOrders"] = vipOrders
+	out["rechargeOrders"] = rechargeOrders
+	var pendingAudits, openReports int64
+	_ = db.WithContext(ctx).Model(&MediaAudit{}).Where("status = ?", "PENDING").Count(&pendingAudits).Error
+	_ = db.WithContext(ctx).Model(&Report{}).Where("status IN ?", []string{"OPEN", "IN_REVIEW"}).Count(&openReports).Error
+	out["pendingAudits"] = pendingAudits
+	out["openReports"] = openReports
+	var openCS int64
+	_ = db.WithContext(ctx).Raw(`
+		SELECT COUNT(DISTINCT COALESCE(CAST(user_id AS CHAR), guest_id))
+		FROM ugb_cs_message
+		WHERE role = 'user' AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`).Scan(&openCS).Error
+	out["openCs"] = openCS
+	response.Data(c, http.StatusOK, out)
+}
+
+func parseLimit(c *gin.Context, def, max int) int {
+	limit := def
+	if raw := c.Query("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if limit > max {
+		limit = max
+	}
+	return limit
+}
+
+// queryUserID returns optional userId filter from query string.
+func queryUserID(c *gin.Context) (int64, bool) {
+	raw := strings.TrimSpace(c.Query("userId"))
+	if raw == "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+func (h handler) listUsers(c *gin.Context) {
+	limit := parseLimit(c, 30, 100)
+	q := strings.TrimSpace(c.Query("q"))
+	db := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{})
+	if q != "" {
+		if id, err := strconv.ParseInt(q, 10, 64); err == nil && id > 0 {
+			db = db.Where("id = ? OR phone = ? OR phone LIKE ? OR nickname LIKE ?", id, q, "%"+q+"%", "%"+q+"%")
+		} else {
+			like := "%" + q + "%"
+			db = db.Where("phone LIKE ? OR nickname LIKE ? OR phone = ?", like, like, q)
+		}
+	}
+	var rows []legacy.User
+	if err := db.Order("id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, u := range rows {
+		ids = append(ids, u.ID)
+	}
+	wallets := map[int64]ugb.Wallet{}
+	if len(ids) > 0 {
+		var ws []ugb.Wallet
+		_ = h.svc.db.WithContext(c.Request.Context()).Where("user_id IN ?", ids).Find(&ws).Error
+		for _, w := range ws {
+			wallets[w.UserID] = w
+		}
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, u := range rows {
+		items = append(items, userWire(u, wallets[u.ID]))
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func userWire(u legacy.User, w ugb.Wallet) gin.H {
+	out := gin.H{
+		"id":             strconv.FormatInt(u.ID, 10),
+		"phone":          u.Phone,
+		"nickname":       u.Nickname,
+		"status":         u.Status,
+		"role":           u.Role,
+		"balanceWelfare": w.BalanceWelfare,
+		"balancePaid":    w.BalancePaid,
+	}
+	if u.City != nil {
+		out["city"] = *u.City
+	} else {
+		out["city"] = ""
+	}
+	if u.MutedUntil != nil {
+		out["mutedUntil"] = u.MutedUntil.UTC().Format(time.RFC3339)
+	}
+	if u.BanReason != nil {
+		out["banReason"] = *u.BanReason
+	}
+	return out
+}
+
+func (h handler) getUser(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效用户 ID")
+		return
+	}
+	var u legacy.User
+	if err := h.svc.db.WithContext(c.Request.Context()).Take(&u, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+			return
+		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	ctx := c.Request.Context()
+	var w ugb.Wallet
+	_ = h.svc.db.WithContext(ctx).Where("user_id = ?", id).Take(&w).Error
+	out := userWire(u, w)
+	var vip ugb.VipMembership
+	if err := h.svc.db.WithContext(ctx).Where("user_id = ?", id).Take(&vip).Error; err == nil {
+		out["vipTier"] = vip.Tier
+		out["vipSource"] = vip.Source
+		if vip.ExpireAt != nil {
+			out["vipExpireAt"] = vip.ExpireAt.UTC().Format(time.RFC3339)
+		}
+	}
+	var privacy ugb.VipPrivacy
+	if err := h.svc.db.WithContext(ctx).Where("user_id = ?", id).Take(&privacy).Error; err == nil {
+		out["hideOnline"] = privacy.HideOnline
+	}
+	var locks []ugb.UserDomainLock
+	_ = h.svc.db.WithContext(ctx).Where("user_id = ?", id).Find(&locks).Error
+	lockItems := make([]gin.H, 0, len(locks))
+	for _, lk := range locks {
+		lockItems = append(lockItems, gin.H{"domain": lk.Domain, "createdAt": lk.CreatedAt})
+	}
+	out["domainLocks"] = lockItems
+	var pwd ugb.UserPassword
+	out["hasPassword"] = h.svc.db.WithContext(ctx).Where("user_id = ?", id).Take(&pwd).Error == nil && pwd.PasswordHash != ""
+	var sessCount int64
+	_ = h.svc.db.WithContext(ctx).Model(&authSession{}).Where("user_id = ? AND revoked_at IS NULL", id).Count(&sessCount).Error
+	out["activeSessionCount"] = sessCount
+	response.Data(c, http.StatusOK, out)
+}
+
+func (h handler) patchUser(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效用户 ID")
+		return
+	}
+	var body struct {
+		Nickname *string `json:"nickname"`
+		City     *string `json:"city"`
+		Phone    *string `json:"phone"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	values := map[string]any{"updatedAt": time.Now().UTC()}
+	if body.Nickname != nil {
+		values["nickname"] = *body.Nickname
+	}
+	if body.City != nil {
+		values["city"] = *body.City
+	}
+	if body.Phone != nil {
+		values["phone"] = *body.Phone
+	}
+	if len(values) == 1 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "无更新字段")
+		return
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).Updates(values)
+	if res.Error != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_PATCH", fmt.Sprintf("user:%d", id), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) banUser(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	reason := strings.TrimSpace(body.Reason)
+	if reason == "" {
+		reason = "运营封禁"
+	}
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).
+		Updates(map[string]any{"status": "DISABLED", "banReason": reason, "updatedAt": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_BAN", fmt.Sprintf("user:%d", id), reason, clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) unbanUser(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).
+		Updates(map[string]any{"status": "ACTIVE", "banReason": nil, "updatedAt": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_UNBAN", fmt.Sprintf("user:%d", id), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) muteUser(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Hours int `json:"hours"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.Hours <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "hours 必须大于 0")
+		return
+	}
+	until := time.Now().UTC().Add(time.Duration(body.Hours) * time.Hour)
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).
+		Updates(map[string]any{"mutedUntil": until, "updatedAt": time.Now().UTC()})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_MUTE", fmt.Sprintf("user:%d", id), fmt.Sprintf("%dh", body.Hours), clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "mutedUntil": until.Format(time.RFC3339)})
+}
+
+func (h handler) unmuteUser(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).
+		Updates(map[string]any{"mutedUntil": nil, "updatedAt": time.Now().UTC()})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "用户不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_UNMUTE", fmt.Sprintf("user:%d", id), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) walletAdjust(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	if id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "用户无效")
+		return
+	}
+	var body struct {
+		Pool           string `json:"pool"`
+		Delta          int64  `json:"delta"`
+		Confirm        bool   `json:"confirm"`
+		IdempotencyKey string `json:"idempotencyKey"`
+		RequestID      string `json:"requestId"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || !body.Confirm || body.Delta == 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 confirm 且 delta 非零")
+		return
+	}
+	pool := strings.ToLower(strings.TrimSpace(body.Pool))
+	if pool != "welfare" && pool != "paid" {
+		response.Error(c, http.StatusBadRequest, "INVALID_POOL", "pool 必须为 welfare 或 paid")
+		return
+	}
+	rawKey := strings.TrimSpace(body.IdempotencyKey)
+	if rawKey == "" {
+		rawKey = strings.TrimSpace(body.RequestID)
+	}
+	requestID, err := securityops.RequireRequestID(rawKey)
+	if errors.Is(err, securityops.ErrMissingID) {
+		response.Error(c, http.StatusBadRequest, "IDEMPOTENCY_REQUIRED", "缺少幂等键 idempotencyKey")
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_IDEMPOTENCY_KEY", "幂等键格式无效")
+		return
+	}
+	actor := CurrentAdmin(c)
+	if actor.ID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "UNAUTHORIZED", "未登录")
+		return
+	}
+	ctx := c.Request.Context()
+	bizID := "OPS_ADJ_" + requestID
+	params := map[string]any{
+		"targetUserId": id,
+		"pool":         pool,
+		"delta":        body.Delta,
+	}
+	type adjustResult struct {
+		OK             bool  `json:"ok"`
+		Replayed       bool  `json:"replayed"`
+		BalanceWelfare int64 `json:"balanceWelfare"`
+		BalancePaid    int64 `json:"balancePaid"`
+		BalanceDiamond int64 `json:"balanceDiamond"`
+	}
+	var out adjustResult
+	err = h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var priorStatus string
+		_ = tx.Raw(
+			`SELECT status FROM ugb_security_operation
+			 WHERE actor_user_id = ? AND operation = ? AND request_id = ?`,
+			actor.ID, "WALLET_ADJUST", requestID,
+		).Scan(&priorStatus).Error
+		replay := priorStatus == "DONE"
+
+		res, execErr := securityops.Execute(tx, actor.ID, "WALLET_ADJUST", requestID, params, func(opID int64) (adjustResult, error) {
+			if err := walletpkg.Ensure(ctx, tx, id); err != nil {
+				return adjustResult{}, err
+			}
+			opPtr := &opID
+			if body.Delta > 0 {
+				if pool == "welfare" {
+					if _, err := walletpkg.CreditWelfare(ctx, tx, id, body.Delta, "OPS_ADJUST", bizID, opPtr); err != nil {
+						return adjustResult{}, err
+					}
+				} else if _, err := walletpkg.CreditPaid(ctx, tx, id, body.Delta, "OPS_ADJUST", bizID, opPtr); err != nil {
+					return adjustResult{}, err
+				}
+			} else {
+				amt := -body.Delta
+				if pool == "paid" {
+					if _, err := walletpkg.DebitPaidOnly(ctx, tx, id, amt, "OPS_ADJUST", bizID, opPtr); err != nil {
+						return adjustResult{}, err
+					}
+				} else if _, err := DebitWelfareOnly(ctx, tx, id, amt, "OPS_ADJUST", bizID, opPtr); err != nil {
+					return adjustResult{}, err
+				}
+			}
+			row, err := walletpkg.Lock(ctx, tx, id)
+			if err != nil {
+				return adjustResult{}, err
+			}
+			return adjustResult{
+				OK:             true,
+				Replayed:       false,
+				BalanceWelfare: row.BalanceWelfare,
+				BalancePaid:    row.BalancePaid,
+				BalanceDiamond: row.BalanceDiamond,
+			}, nil
+		})
+		if execErr != nil {
+			return execErr
+		}
+		out = res
+		out.Replayed = replay
+		out.OK = true
+		return nil
+	})
+	if errors.Is(err, securityops.ErrConflict) {
+		response.Error(c, http.StatusConflict, "IDEMPOTENCY_CONFLICT", "同一幂等键参数不一致，已拒绝")
+		return
+	}
+	if errors.Is(err, walletpkg.ErrInsufficient) {
+		response.Error(c, http.StatusBadRequest, "INSUFFICIENT", "余额不足")
+		return
+	}
+	if errors.Is(err, walletpkg.ErrWelfareBudgetExhausted) {
+		response.Error(c, http.StatusConflict, "WELFARE_POOL_EXHAUSTED", "福利池可用额度不足，无法调增")
+		return
+	}
+	if errors.Is(err, walletpkg.ErrWalletInvariant) {
+		response.Error(c, http.StatusConflict, "WALLET_INVARIANT", "钱包与福利池不一致，已拒绝调账")
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "调账失败")
+		return
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"pool": pool, "delta": body.Delta, "idempotencyKey": requestID, "replayed": out.Replayed,
+	})
+	_ = AppendAudit(ctx, h.svc.db, actor, "WALLET_ADJUST", fmt.Sprintf("user:%d", id), string(detail), clientIP(c))
+	response.Data(c, http.StatusOK, out)
+}
+
+func (h handler) financeLedgers(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	type ledgerWire struct {
+		ugb.AssetLedger
+		Phone string `json:"phone" gorm:"column:phone"`
+	}
+	q := h.svc.db.WithContext(c.Request.Context()).Table("ugb_asset_ledger AS l").
+		Select("l.*, COALESCE(u.phone, '') AS phone").
+		Joins("LEFT JOIN User u ON u.id = l.user_id").
+		Order("l.id DESC").Limit(limit)
+	if uid := c.Query("userId"); uid != "" {
+		if id, err := strconv.ParseInt(uid, 10, 64); err == nil {
+			q = q.Where("l.user_id = ?", id)
+		}
+	}
+	var rows []ledgerWire
+	if err := q.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) financeOrders(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	db := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.RechargeOrder{}).Order("id DESC").Limit(limit)
+	if uid, ok := queryUserID(c); ok {
+		db = db.Where("user_id = ?", uid)
+	}
+	if st := strings.TrimSpace(c.Query("status")); st != "" {
+		db = db.Where("status = ?", strings.ToUpper(st))
+	}
+	var rows []ugb.RechargeOrder
+	if err := db.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) financeWelfarePool(c *gin.Context) {
+	var row WelfarePoolRow
+	err := h.svc.db.WithContext(c.Request.Context()).Take(&row, 1).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	ctx := c.Request.Context()
+	var circulating int64
+	_ = h.svc.db.WithContext(ctx).Raw(
+		`SELECT COALESCE(SUM(balance_welfare), 0) FROM ugb_wallet`,
+	).Scan(&circulating).Error
+	// 前1000占用：每次按台账实时统计，并回写校正池计数（禁止用静态字段冒充）。
+	liveSlots, syncErr := walletpkg.SyncRegisterSlotsUsed(ctx, h.svc.db)
+	if syncErr != nil {
+		liveSlots, _ = walletpkg.CountOccupiedRegisterSlots(ctx, h.svc.db)
+	}
+	available := walletpkg.AvailableByPlan(liveSlots)
+	response.Data(c, http.StatusOK, gin.H{
+		"id":                row.ID,
+		"total":             row.Total,
+		"issued":            row.Issued,
+		"frozen":            row.Frozen,
+		"registerSlotsUsed": liveSlots,
+		"first1000Count":    liveSlots,
+		"companyReserve":    walletpkg.CompanyWelfareReserve,
+		"specialExtraTotal": walletpkg.SpecialWelfareExtra * 2,
+		"updatedAt":         row.UpdatedAt,
+		"circulating":       circulating,
+		"available":         available,
+		"remainingLocked":   walletpkg.WelfarePoolFrozen,
+		"invariantOk":       circulating == row.Issued,
+		"slotsLive":         true,
+	})
+}
+
+func (h handler) vipMembers(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	type vipWire struct {
+		UserID   int64      `json:"userId" gorm:"column:user_id"`
+		Tier     string     `json:"tier"`
+		ExpireAt *time.Time `json:"expireAt" gorm:"column:expire_at"`
+		Source   string     `json:"source"`
+		Phone    string     `json:"phone" gorm:"column:phone"`
+	}
+	q := h.svc.db.WithContext(c.Request.Context()).Table("ugb_vip_membership AS m").
+		Select("m.user_id, m.tier, m.expire_at, m.source, COALESCE(u.phone, '') AS phone").
+		Joins("LEFT JOIN User u ON u.id = m.user_id").
+		Order("m.updated_at DESC").Limit(limit)
+	if uid, ok := queryUserID(c); ok {
+		q = q.Where("m.user_id = ?", uid)
+	}
+	var rows []vipWire
+	if err := q.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) listMediaAudits(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []MediaAudit
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) decideMediaAudit(c *gin.Context) {
+	auditID, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	status := strings.ToUpper(strings.TrimSpace(body.Status))
+	if status != "PASS" && status != "BLOCK" {
+		response.Error(c, http.StatusBadRequest, "INVALID_STATUS", "status 必须为 PASS 或 BLOCK")
+		return
+	}
+	actor := CurrentAdmin(c)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&MediaAudit{}).Where("id = ?", auditID).
+		Updates(map[string]any{"status": status, "decided_by": actor.ID, "decided_at": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "记录不存在")
+		return
+	}
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "MEDIA_AUDIT_DECIDE", fmt.Sprintf("audit:%d", auditID), status, clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listTrends(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []ugb.Trend
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) deleteTrend(c *gin.Context) {
+	tid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.Trend{}).Where("id = ?", tid).
+		Update("status", "DELETED")
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "动态不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "TREND_DELETE", fmt.Sprintf("trend:%d", tid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listReports(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []Report
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) closeReport(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	actor := CurrentAdmin(c)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&Report{}).Where("id = ?", rid).
+		Updates(map[string]any{"status": "CLOSED", "handled_by": actor.ID, "handled_at": now})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "举报不存在")
+		return
+	}
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "REPORT_CLOSE", fmt.Sprintf("report:%d", rid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listNotices(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []ugb.Notice
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) createNotice(c *gin.Context) {
+	var body struct {
+		Title      string `json:"title"`
+		Content    string `json:"content"`
+		NoticeType string `json:"noticeType"`
+		Status     *int   `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.Title == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "标题必填")
+		return
+	}
+	status := 1
+	if body.Status != nil {
+		status = *body.Status
+	}
+	now := time.Now().UTC()
+	row := ugb.Notice{Title: body.Title, Content: body.Content, NoticeType: body.NoticeType, Status: status, PublishAt: &now, CreatedAt: now, UpdatedAt: now}
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "创建失败")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "NOTICE_CREATE", fmt.Sprintf("notice:%d", row.ID), body.Title, clientIP(c))
+	response.Data(c, http.StatusCreated, row)
+}
+
+func (h handler) patchNotice(c *gin.Context) {
+	nid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Title   *string `json:"title"`
+		Content *string `json:"content"`
+		Status  *int    `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	values := map[string]any{"updated_at": time.Now().UTC()}
+	if body.Title != nil {
+		values["title"] = *body.Title
+	}
+	if body.Content != nil {
+		values["content"] = *body.Content
+	}
+	if body.Status != nil {
+		values["status"] = *body.Status
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.Notice{}).Where("id = ?", nid).Updates(values)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "公告不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listPartyRooms(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []legacy.PartyRoom
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	banned := map[int64]bool{}
+	if len(ids) > 0 {
+		var bans []PartyRoomBan
+		_ = h.svc.db.WithContext(c.Request.Context()).Where("room_id IN ?", ids).Find(&bans).Error
+		for _, b := range bans {
+			banned[b.RoomID] = true
+		}
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, gin.H{
+			"id": r.ID, "title": r.Title, "status": r.Status, "visibility": r.Visibility,
+			"ownerUserId": r.OwnerUserID, "ownerId": r.OwnerUserID, "banned": banned[r.ID],
+		})
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func (h handler) closePartyRoom(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	now := time.Now().UTC()
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.PartyRoom{}).Where("id = ?", rid).
+		Updates(map[string]any{"status": "CLOSED", "closedAt": now, "updatedAt": now, "revision": gorm.Expr("revision + 1")})
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "房间不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "PARTY_CLOSE", fmt.Sprintf("room:%d", rid), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) banPartyRoom(c *gin.Context) {
+	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	reason := strings.TrimSpace(body.Reason)
+	if reason == "" {
+		reason = "运营封禁"
+	}
+	actor := CurrentAdmin(c)
+	ctx := c.Request.Context()
+	err := h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		ban := PartyRoomBan{RoomID: rid, Reason: reason, BannedBy: actor.ID, CreatedAt: time.Now().UTC()}
+		if err := tx.Create(&ban).Error; err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		return tx.Model(&legacy.PartyRoom{}).Where("id = ?", rid).
+			Updates(map[string]any{"status": "CLOSED", "closedAt": now, "updatedAt": now, "revision": gorm.Expr("revision + 1")}).Error
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "封禁失败")
+		return
+	}
+	_ = AppendAudit(ctx, h.svc.db, actor, "PARTY_BAN", fmt.Sprintf("room:%d", rid), reason, clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listCSThreads(c *gin.Context) {
+	type threadRow struct {
+		ThreadKey   string    `gorm:"column:thread_key" json:"key"`
+		UserID      *int64    `gorm:"column:user_id" json:"userId"`
+		GuestID     *string   `gorm:"column:guest_id" json:"guestId"`
+		Category    string    `gorm:"column:category" json:"category"`
+		LastContent string    `gorm:"column:last_content" json:"lastContent"`
+		LastAt      time.Time `gorm:"column:last_at" json:"lastAt"`
+		Open        int       `gorm:"column:open" json:"open"`
+	}
+	var rows []threadRow
+	err := h.svc.db.WithContext(c.Request.Context()).Raw(`
+		SELECT
+		  CASE WHEN m.user_id IS NOT NULL AND m.user_id > 0 THEN CONCAT('u:', m.user_id) ELSE CONCAT('g:', m.guest_id) END AS thread_key,
+		  m.user_id AS user_id, m.guest_id AS guest_id,
+		  COALESCE(m.category, '') AS category,
+		  SUBSTRING(m.content, 1, 120) AS last_content, m.created_at AS last_at,
+		  CASE
+		    WHEN m.category = 'system' AND m.content LIKE '%结束会话%' THEN 0
+		    ELSE 1
+		  END AS open
+		FROM ugb_cs_message m
+		INNER JOIN (
+		  SELECT MAX(id) AS max_id FROM ugb_cs_message GROUP BY COALESCE(user_id, 0), COALESCE(guest_id, '')
+		) t ON t.max_id = m.id
+		ORDER BY m.id DESC
+		LIMIT 100`).Scan(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, gin.H{
+			"key": r.ThreadKey, "userId": r.UserID, "guestId": r.GuestID,
+			"category": r.Category, "lastContent": r.LastContent, "lastAt": r.LastAt,
+			"open": r.Open != 0,
+		})
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func parseCSKey(key string) (userID int64, guestID string, ok bool) {
+	if strings.HasPrefix(key, "u:") {
+		id, err := strconv.ParseInt(key[2:], 10, 64)
+		return id, "", err == nil && id > 0
+	}
+	if strings.HasPrefix(key, "g:") {
+		g := strings.TrimSpace(key[2:])
+		return 0, g, g != ""
+	}
+	return 0, "", false
+}
+
+func (h handler) csThreadMessages(c *gin.Context) {
+	userID, guestID, ok := parseCSKey(c.Param("key"))
+	if !ok {
+		response.Error(c, http.StatusBadRequest, "INVALID_KEY", "线程 key 无效")
+		return
+	}
+	limit := parseLimit(c, 80, 200)
+	q := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.CsMessage{}).Order("id ASC").Limit(limit)
+	if userID > 0 {
+		q = q.Where("user_id = ?", userID)
+	} else {
+		q = q.Where("guest_id = ?", guestID)
+	}
+	var rows []ugb.CsMessage
+	if err := q.Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) csThreadReply(c *gin.Context) {
+	userID, guestID, ok := parseCSKey(c.Param("key"))
+	if !ok {
+		response.Error(c, http.StatusBadRequest, "INVALID_KEY", "线程 key 无效")
+		return
+	}
+	var body struct {
+		Content string `json:"content"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Content) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "内容不能为空")
+		return
+	}
+	row := ugb.CsMessage{Role: "agent", Content: strings.TrimSpace(body.Content), Category: "manual", CreatedAt: time.Now().UTC()}
+	if userID > 0 {
+		row.UserID = &userID
+	} else {
+		row.GuestID = &guestID
+	}
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "发送失败")
+		return
+	}
+	response.Data(c, http.StatusCreated, row)
+}
+
+func (h handler) csThreadClose(c *gin.Context) {
+	userID, guestID, ok := parseCSKey(c.Param("key"))
+	if !ok {
+		response.Error(c, http.StatusBadRequest, "INVALID_KEY", "线程 key 无效")
+		return
+	}
+	note := "[系统] 客服已结束会话"
+	row := ugb.CsMessage{Role: "agent", Content: note, Category: "system", CreatedAt: time.Now().UTC()}
+	if userID > 0 {
+		row.UserID = &userID
+	} else {
+		row.GuestID = &guestID
+	}
+	_ = h.svc.db.WithContext(c.Request.Context()).Create(&row).Error
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "CS_CLOSE", c.Param("key"), "", clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listMallApplies(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []ugb.MallMerchantApply
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, gin.H{
+			"id": r.ID, "userId": r.UserID,
+			"brand": r.BrandName, "brandName": r.BrandName,
+			"contact": r.ContactName, "contactName": r.ContactName,
+			"contactPhone": r.ContactPhone,
+			"website": "", "category": r.Category, "city": r.City,
+			"status": r.Status, "remark": r.Remark,
+			"createdAt": r.CreatedAt, "updatedAt": r.UpdatedAt,
+		})
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func (h handler) decideMallApply(c *gin.Context) {
+	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	status := strings.ToUpper(strings.TrimSpace(body.Status))
+	if status != "APPROVED" && status != "REJECTED" {
+		response.Error(c, http.StatusBadRequest, "INVALID_STATUS", "status 必须为 APPROVED 或 REJECTED")
+		return
+	}
+	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.MallMerchantApply{}).Where("id = ?", aid).
+		Update("status", status)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "申请不存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "MALL_APPLY_DECIDE", fmt.Sprintf("apply:%d", aid), status, clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) listMallShops(c *gin.Context) {
+	limit := parseLimit(c, 100, 500)
+	var rows []ugb.MallShop
+	err := h.svc.db.WithContext(c.Request.Context()).Order("sort_order ASC, id ASC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) listAdminAudits(c *gin.Context) {
+	limit := parseLimit(c, 100, 500)
+	var rows []AdminAudit
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) listAdmins(c *gin.Context) {
+	var rows []AdminUser
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id ASC").Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, gin.H{
+			"id": r.ID, "username": r.Username, "displayName": r.DisplayName,
+			"roles": parseRoles(r.Roles), "status": r.Status,
+		})
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}
+
+func (h handler) createAdmin(c *gin.Context) {
+	var body struct {
+		Username    string   `json:"username"`
+		Password    string   `json:"password"`
+		DisplayName string   `json:"displayName"`
+		Roles       []string `json:"roles"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.Username == "" || body.Password == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "用户名和密码必填")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "创建失败")
+		return
+	}
+	rolesJSON, _ := json.Marshal(body.Roles)
+	now := time.Now().UTC()
+	row := AdminUser{
+		Username: body.Username, PasswordHash: string(hash),
+		DisplayName: body.DisplayName, Roles: rolesJSON, Status: "ACTIVE",
+		CreatedAt: now, UpdatedAt: now,
+	}
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
+		response.Error(c, http.StatusConflict, "CONFLICT", "用户名已存在")
+		return
+	}
+	actor := CurrentAdmin(c)
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "ADMIN_CREATE", body.Username, "", clientIP(c))
+	response.Data(c, http.StatusCreated, gin.H{"id": row.ID})
+}
+
+func (h handler) listSensitiveWords(c *gin.Context) {
+	var rows []SensitiveWord
+	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(500).Find(&rows).Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) createSensitiveWord(c *gin.Context) {
+	var body struct {
+		Word   string `json:"word"`
+		Level  int8   `json:"level"`
+		Status int8   `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Word) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "word 必填")
+		return
+	}
+	if body.Level == 0 {
+		body.Level = 1
+	}
+	if body.Status == 0 {
+		body.Status = 1
+	}
+	row := SensitiveWord{Word: strings.TrimSpace(body.Word), Level: body.Level, Status: body.Status, CreatedAt: time.Now().UTC()}
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
+		response.Error(c, http.StatusConflict, "CONFLICT", "词条已存在")
+		return
+	}
+	response.Data(c, http.StatusCreated, row)
+}
+
+func (h handler) deleteSensitiveWord(c *gin.Context) {
+	wid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	res := h.svc.db.WithContext(c.Request.Context()).Delete(&SensitiveWord{}, wid)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "词条不存在")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) systemHealth(c *gin.Context) {
+	ctx := c.Request.Context()
+	sqlDB, err := h.svc.db.DB()
+	mysqlOK := err == nil && sqlDB.PingContext(ctx) == nil
+	redisOK := false
+	redisSkipped := true
+	if h.opts.PingRedis != nil {
+		redisSkipped = false
+		redisOK = h.opts.PingRedis(ctx) == nil
+	}
+	response.Data(c, http.StatusOK, gin.H{
+		"mysql": mysqlOK,
+		"redis": gin.H{"ok": redisOK, "skipped": redisSkipped},
+		"envPresent": gin.H{
+			"tencentSecretId":          strings.TrimSpace(h.opts.TencentSecretID) != "",
+			"imageAuditCallbackSecret": strings.TrimSpace(h.opts.ImageAuditCallbackSecret) != "",
+			"wechatPayEnabled":         h.opts.WechatPayEnabled,
+		},
+	})
+}
+
+func (h handler) giftCatalog(c *gin.Context) {
+	var rows []ugb.Gift
+	_ = h.svc.db.WithContext(c.Request.Context()).Order("sort_order ASC").Find(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) giftRecords(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	var rows []ugb.GiftRecord
+	_ = h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) listItems(c *gin.Context) {
+	var rows []ugb.Item
+	if err := h.svc.db.WithContext(c.Request.Context()).Order("id ASC").Find(&rows).Error; err != nil {
+		response.Data(c, http.StatusOK, gin.H{"items": []any{}})
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) socialFollows(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	type row struct {
+		ID         int64     `json:"followerId"`
+		Following  int64     `json:"followingId"`
+		CreatedAt  time.Time `json:"createdAt"`
+	}
+	var rows []row
+	_ = h.svc.db.WithContext(c.Request.Context()).Raw(
+		`SELECT followerId, followingId, createdAt FROM Follow ORDER BY id DESC LIMIT ?`, limit).Scan(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+
+func (h handler) socialBlocks(c *gin.Context) {
+	limit := parseLimit(c, 50, 200)
+	type row struct {
+		BlockerID int64     `gorm:"column:blockerId"`
+		BlockedID int64     `gorm:"column:blockedId"`
+		CreatedAt time.Time `gorm:"column:createdAt"`
+	}
+	var rows []row
+	_ = h.svc.db.WithContext(c.Request.Context()).Raw(
+		`SELECT blockerId, blockedId, createdAt FROM UserBlock ORDER BY id DESC LIMIT ?`, limit).Scan(&rows).Error
+	response.Data(c, http.StatusOK, gin.H{"items": rows})
+}
+

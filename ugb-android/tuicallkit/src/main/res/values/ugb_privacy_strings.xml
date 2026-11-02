@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ugb_private_incoming_title">UGB来电</string>
+    <string name="ugb_private_incoming_message">解锁后查看来电详情</string>
+</resources>

@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS `ugb_treehole_comment` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `treehole_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BIGINT NOT NULL,
+  `content` VARCHAR(300) NOT NULL,
+  `status` VARCHAR(16) NOT NULL DEFAULT 'NORMAL',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `ugb_treehole_comment_post_idx` (`treehole_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

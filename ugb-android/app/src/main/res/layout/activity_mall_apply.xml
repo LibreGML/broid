@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_mall_hub_root"
+    android:orientation="vertical">
+
+    <View
+        android:id="@+id/statusBarSpace"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="12dp">
+
+        <ImageView
+            android:id="@+id/backButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_mall_seg_off"
+            android:contentDescription="@string/back"
+            android:padding="10dp"
+            android:src="@drawable/bar_icon_back_black"
+            app:tint="#FF1C1630" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/mall_apply_title"
+            android:textColor="#FF1C1630"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="40dp"
+            android:layout_height="40dp" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/mall_apply_intro"
+                android:textColor="#FF8A8199"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_brand" />
+            <EditText
+                android:id="@+id/brandInput"
+                style="@style/MallApplyField"
+                android:hint="@string/mall_apply_brand_hint"
+                android:inputType="text"
+                android:maxLength="64" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_contact" />
+            <EditText
+                android:id="@+id/contactInput"
+                style="@style/MallApplyField"
+                android:hint="@string/mall_apply_contact_hint"
+                android:inputType="textPersonName"
+                android:maxLength="32" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_phone" />
+            <EditText
+                android:id="@+id/phoneInput"
+                style="@style/MallApplyField"
+                android:hint="@string/mall_apply_phone_hint"
+                android:inputType="phone"
+                android:maxLength="11" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_category" />
+            <EditText
+                android:id="@+id/categoryInput"
+                style="@style/MallApplyField"
+                android:hint="@string/mall_apply_category_hint"
+                android:inputType="text"
+                android:maxLength="32" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_city" />
+            <EditText
+                android:id="@+id/cityInput"
+                style="@style/MallApplyField"
+                android:hint="@string/mall_apply_city_hint"
+                android:inputType="text"
+                android:maxLength="32" />
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_collect" />
+            <RadioGroup
+                android:id="@+id/collectGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/collectSelf"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/mall_apply_collect_self"
+                    android:textColor="#FF1C1630" />
+
+                <RadioButton
+                    android:id="@+id/collectPlatform"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mall_apply_collect_platform"
+                    android:textColor="#FF1C1630" />
+
+                <RadioButton
+                    android:id="@+id/collectUnsure"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mall_apply_collect_unsure"
+                    android:textColor="#FF1C1630" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/MallApplyLabel"
+                android:text="@string/mall_apply_remark" />
+            <EditText
+                android:id="@+id/remarkInput"
+                style="@style/MallApplyField"
+                android:gravity="top"
+                android:hint="@string/mall_apply_remark_hint"
+                android:inputType="textMultiLine"
+                android:maxLength="400"
+                android:minLines="3" />
+
+            <TextView
+                android:id="@+id/submitButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="22dp"
+                android:background="@drawable/bg_mall_seg_on"
+                android:gravity="center"
+                android:text="@string/mall_apply_submit"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

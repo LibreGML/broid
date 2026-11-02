@@ -1,0 +1,164 @@
+package pay
+
+import (
+	"net/http"
+
+	"errors"
+	"github.com/gin-gonic/gin"
+	"github.com/wechatpay-apiv3/wechatpay-go/core/auth/verifiers"
+	"github.com/wechatpay-apiv3/wechatpay-go/core/notify"
+	"github.com/wechatpay-apiv3/wechatpay-go/services/payments"
+	"github.com/wechatpay-apiv3/wechatpay-go/utils"
+	"github.com/yougeban/ugb-server/internal/securejson"
+	"github.com/yougeban/ugb-server/internal/securityops"
+)
+
+type handler struct {
+	service     *Service
+	currentUser func(*gin.Context) (int64, bool)
+	handler     *notify.Handler
+}
+
+// Register mounts recharge create (auth) and WeChat notify (public).
+func Register(
+	router *gin.Engine,
+	service *Service,
+	authMiddleware gin.HandlerFunc,
+	currentUser func(*gin.Context) (int64, bool),
+) error {
+	h := &handler{service: service, currentUser: currentUser}
+	if service != nil && service.cfg.Enabled {
+		pub, err := utils.LoadPublicKeyWithPath(service.cfg.PublicKeyPath)
+		if err != nil {
+			return err
+		}
+		verifier := verifiers.NewSHA256WithRSAPubkeyVerifier(service.cfg.PubKeyID, *pub)
+		nh, err := notify.NewRSANotifyHandler(service.cfg.APIKey, verifier)
+		if err != nil {
+			return err
+		}
+		h.handler = nh
+	}
+
+	authGroup := router.Group("/api/ugb/pay")
+	authGroup.Use(authMiddleware)
+	authGroup.POST("/recharge/wechat/app", h.createApp)
+	authGroup.POST("/vip/wechat/app", h.createVipApp)
+	authGroup.GET("/recharge/orders/:orderNo", h.orderStatus)
+
+	router.POST("/api/ugb/pay/wechat/notify", h.notify)
+	return nil
+}
+
+type createReq struct {
+	RequestID string `json:"requestId,omitempty"`
+	PackageID string `json:"packageId"`
+}
+
+type createVipReq struct {
+	RequestID string `json:"requestId,omitempty"`
+	PlanID    string `json:"planId"`
+}
+
+func (h handler) createApp(c *gin.Context) {
+	userID, ok := h.currentUser(c)
+	if !ok || userID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "未登录"})
+		return
+	}
+	var req createReq
+	if err := securejson.Bind(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误"})
+		return
+	}
+	pkgID, err := ParsePackageID(req.PackageID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "套餐无效"})
+		return
+	}
+	ip := c.ClientIP()
+	if ip == "" {
+		ip = "127.0.0.1"
+	}
+	params, err := h.service.CreateWechatAppOrder(c.Request.Context(), userID, pkgID, ip, req.RequestID)
+	if err != nil {
+		if errors.Is(err, securityops.ErrConflict) {
+			c.JSON(409, gin.H{"code": 409, "message": "请求标识已用于其它充值"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "下单失败，请稍后重试"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
+}
+
+func (h handler) createVipApp(c *gin.Context) {
+	userID, ok := h.currentUser(c)
+	if !ok || userID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "未登录"})
+		return
+	}
+	var req createVipReq
+	if err := securejson.Bind(c, &req); err != nil || req.PlanID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误"})
+		return
+	}
+	ip := c.ClientIP()
+	if ip == "" {
+		ip = "127.0.0.1"
+	}
+	params, err := h.service.CreateVipWechatAppOrder(c.Request.Context(), userID, req.PlanID, ip, req.RequestID)
+	if err != nil {
+		if errors.Is(err, securityops.ErrConflict) {
+			c.JSON(409, gin.H{"code": 409, "message": "请求标识已用于其它支付"})
+			return
+		}
+		msg := err.Error()
+		if ve, ok := err.(interface{ Error() string }); ok {
+			msg = ve.Error()
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
+}
+
+func (h handler) notify(c *gin.Context) {
+	if h.handler == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "FAIL", "message": "disabled"})
+		return
+	}
+	// The SDK must read the original signed bytes, exactly once.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
+	content := new(payments.Transaction)
+	_, err := h.handler.ParseNotifyRequest(c.Request.Context(), c.Request, content)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "签名校验失败"})
+		return
+	}
+	if err := h.service.validateNotify(content); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "支付信息不匹配"})
+		return
+	}
+	if content.TradeState == nil || *content.TradeState != "SUCCESS" {
+		c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "忽略非成功状态"})
+		return
+	}
+	orderNo := ""
+	if content.OutTradeNo != nil {
+		orderNo = *content.OutTradeNo
+	}
+	txID := ""
+	if content.TransactionId != nil {
+		txID = *content.TransactionId
+	}
+	var amount int64
+	if content.Amount != nil && content.Amount.Total != nil {
+		amount = *content.Amount.Total
+	}
+	if err := h.service.MarkPaid(c.Request.Context(), orderNo, txID, amount); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "入账失败"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "成功"})
+}

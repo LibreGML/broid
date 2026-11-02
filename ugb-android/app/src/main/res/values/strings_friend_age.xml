@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="friend_age_range_default">18–65 岁</string>
+    <string name="friend_age_range_accessibility">滑动选择年龄范围，18至65岁</string>
+    <string name="friend_age_range_format">%1$d–%2$d 岁</string>
+    <string name="friend_age_value_format">%1$d岁</string>
+    <string name="birthday_age_range_tip">年龄须在 18–65 岁之间</string>
+</resources>

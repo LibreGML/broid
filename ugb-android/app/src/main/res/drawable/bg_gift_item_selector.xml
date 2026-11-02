@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- inset 保证描边画在 view 内侧，底行不被 RecyclerView 裁切 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <inset
+            android:insetLeft="1.5dp"
+            android:insetTop="1.5dp"
+            android:insetRight="1.5dp"
+            android:insetBottom="1.5dp">
+            <shape android:shape="rectangle">
+                <solid android:color="#33FFD6E8" />
+                <stroke
+                    android:width="1.5dp"
+                    android:color="#FFFF9FBF" />
+                <corners android:radius="16dp" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset
+            android:insetLeft="1.5dp"
+            android:insetTop="1.5dp"
+            android:insetRight="1.5dp"
+            android:insetBottom="1.5dp">
+            <shape android:shape="rectangle">
+                <solid android:color="@android:color/transparent" />
+                <corners android:radius="16dp" />
+            </shape>
+        </inset>
+    </item>
+</selector>

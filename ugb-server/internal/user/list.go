@@ -1,0 +1,220 @@
+package user
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/yougeban/ugb-server/internal/upload"
+	"github.com/yougeban/ugb-server/internal/vip"
+	"github.com/yougeban/ugb-server/internal/zodiac"
+	"gorm.io/gorm"
+)
+
+// ListUsersQuery filters the交友页全量用户列表。
+type ListUsersQuery struct {
+	Keyword   string
+	Gender    string
+	City      string
+	Interest  string
+	Zodiac    string
+	VoiceType string
+	MinAge    int
+	MaxAge    int
+	Page      int
+	PageSize  int
+	Sort      string // ACTIVE | NEWEST
+}
+
+// DiscoverUser is one card on the交友用户列表。
+type DiscoverUser struct {
+	ID        string   `json:"id"`
+	PublicID  *string  `json:"publicId"`
+	Nickname  string   `json:"nickname"`
+	AvatarURL *string  `json:"avatarUrl"`
+	Bio       *string  `json:"bio"`
+	City      *string  `json:"city"`
+	Gender    *string  `json:"gender"`
+	Age       *int     `json:"age"`
+	Zodiac    string   `json:"zodiac,omitempty"`
+	Interests []string `json:"interests"`
+	Online    bool     `json:"online"`
+	Following bool     `json:"isFollowing"`
+}
+
+// UserList is the wire page for GET /api/ugb/users.
+type UserList struct {
+	Items    []DiscoverUser `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int64          `json:"total"`
+	HasMore  bool           `json:"hasMore"`
+}
+
+type discoverRow struct {
+	ID                 int64      `gorm:"column:id"`
+	PublicID           *string    `gorm:"column:publicId"`
+	Nickname           string     `gorm:"column:nickname"`
+	Bio                *string    `gorm:"column:bio"`
+	City               *string    `gorm:"column:city"`
+	Gender             *string    `gorm:"column:gender"`
+	BirthYear          *int       `gorm:"column:birthYear"`
+	Birthday           *time.Time `gorm:"column:birthday"`
+	InterestsJSON      string     `gorm:"column:interestsJson"`
+	LastActiveAt       *time.Time `gorm:"column:lastActiveAt"`
+	PlatformAvatarPath *string    `gorm:"column:platformAvatarPath"`
+	UploadAvatarPath   *string    `gorm:"column:uploadAvatarPath"`
+}
+
+func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsersQuery) (UserList, error) {
+	if query.Page < 1 {
+		query.Page = 1
+	}
+	if query.PageSize < 1 || query.PageSize > 50 {
+		query.PageSize = 20
+	}
+	sort := strings.ToUpper(strings.TrimSpace(query.Sort))
+	if sort != "NEWEST" {
+		sort = "ACTIVE"
+	}
+	gs, ok := s.store.(gormStore)
+	if !ok {
+		return UserList{Items: []DiscoverUser{}, Page: query.Page, PageSize: query.PageSize}, nil
+	}
+	blocked, err := gs.blockedPeerIDs(ctx, viewerID)
+	if err != nil {
+		return UserList{}, err
+	}
+	exclude := append([]int64{viewerID}, blocked...)
+	year := s.now().Year()
+
+	apply := func(db *gorm.DB) *gorm.DB {
+		db = db.Where("u.status = ?", "ACTIVE").Where("u.id NOT IN ?", exclude)
+		if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
+			if utf8.RuneCountInString(keyword) > 40 {
+				keyword = string([]rune(keyword)[:40])
+			}
+			like := "%" + escapeLike(keyword) + "%"
+			cond := gs.db.Where("u.nickname LIKE ?", like).Or("u.publicId LIKE ?", like)
+			if id, err := strconv.ParseInt(keyword, 10, 64); err == nil && id > 0 {
+				cond = cond.Or("u.id = ?", id)
+			}
+			db = db.Where(cond)
+		}
+		if gender := strings.TrimSpace(query.Gender); gender != "" {
+			db = db.Where("u.gender = ?", gender)
+		}
+		if city := strings.TrimSpace(query.City); city != "" {
+			if utf8.RuneCountInString(city) > 32 {
+				city = string([]rune(city)[:32])
+			}
+			// Accept both "上海" and "上海市" / region variants.
+			base := strings.TrimSuffix(strings.TrimSuffix(city, "市"), "特别行政区")
+			db = db.Where(
+				"(u.city = ? OR u.city = ? OR u.city = ? OR u.region = ? OR u.region = ?)",
+				city, base, base+"市", city, base,
+			)
+		}
+		if interest := strings.TrimSpace(query.Interest); interest != "" {
+			if utf8.RuneCountInString(interest) > 50 {
+				interest = string([]rune(interest)[:50])
+			}
+			db = db.Where("u.interestsJson LIKE ?", "%"+escapeLike(interest)+"%")
+		}
+		if query.MinAge > 0 {
+			db = db.Where("u.birthYear IS NOT NULL AND u.birthYear <= ?", year-query.MinAge)
+		}
+		if query.MaxAge > 0 {
+			db = db.Where("u.birthYear IS NOT NULL AND u.birthYear >= ?", year-query.MaxAge)
+		}
+		if sign := zodiac.Normalize(query.Zodiac); sign != "" {
+			db = db.Joins("INNER JOIN ugb_user_ext e ON e.user_id = u.id AND e.birthday IS NOT NULL").
+				Where(zodiac.SQLExpr("e.birthday")+" = ?", sign)
+		}
+		if voice := strings.TrimSpace(query.VoiceType); voice != "" {
+			// EXISTS 避免与星座筛选的 ugb_user_ext JOIN 别名冲突
+			db = db.Where(
+				"EXISTS (SELECT 1 FROM ugb_user_ext ev WHERE ev.user_id = u.id AND ev.voice_type = ?)",
+				voice,
+			)
+		}
+		return db
+	}
+
+	var total int64
+	if err := apply(gs.db.WithContext(ctx).Table("User AS u")).Count(&total).Error; err != nil {
+		return UserList{}, err
+	}
+
+	order := "u.lastActiveAt DESC, u.id DESC"
+	if sort == "NEWEST" {
+		order = "u.createdAt DESC, u.id DESC"
+	}
+	var rows []discoverRow
+	err = apply(gs.db.WithContext(ctx).Table("User AS u").
+		Select(`u.id, u.publicId, u.nickname, u.bio, u.city, u.gender, u.birthYear, u.interestsJson, u.lastActiveAt,
+			ext.birthday AS birthday, avatar.path AS platformAvatarPath, media.path AS uploadAvatarPath`).
+		Joins("LEFT JOIN ugb_user_ext AS ext ON ext.user_id = u.id").
+		Joins("LEFT JOIN PlatformAvatar AS avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id")).
+		Order(order).
+		Offset((query.Page - 1) * query.PageSize).
+		Limit(query.PageSize).
+		Scan(&rows).Error
+	if err != nil {
+		return UserList{}, err
+	}
+
+	items := make([]DiscoverUser, 0, len(rows))
+	for _, row := range rows {
+		following, ferr := s.store.isFollowing(ctx, viewerID, row.ID)
+		if ferr != nil {
+			return UserList{}, ferr
+		}
+		var age *int
+		if row.BirthYear != nil && *row.BirthYear > 1900 && *row.BirthYear <= year {
+			value := year - *row.BirthYear
+			age = &value
+		}
+		sign := ""
+		if row.Birthday != nil {
+			sign = zodiac.FromTime(*row.Birthday)
+		}
+		avatarURL := resolveAvatarURL(deref(row.PlatformAvatarPath))
+		if path := strings.TrimSpace(deref(row.UploadAvatarPath)); path != "" {
+			avatarURL = strPtr(upload.PublicURL(path))
+		}
+		items = append(items, DiscoverUser{
+			ID: strconv.FormatInt(row.ID, 10), PublicID: row.PublicID, Nickname: row.Nickname,
+			AvatarURL: avatarURL, Bio: row.Bio, City: row.City, Gender: row.Gender, Age: age,
+			Zodiac: sign, Interests: parseList(row.InterestsJSON),
+			Online: vip.AppearsOnline(
+				ctx, s.db, row.ID,
+				row.LastActiveAt != nil && s.now().Sub(*row.LastActiveAt) < onlineWindow,
+			),
+			Following: following,
+		})
+	}
+	return UserList{
+		Items: items, Page: query.Page, PageSize: query.PageSize, Total: total,
+		HasMore: int64(query.Page*query.PageSize) < total,
+	}, nil
+}
+
+func (s gormStore) blockedPeerIDs(ctx context.Context, userID int64) ([]int64, error) {
+	var ids []int64
+	err := s.db.WithContext(ctx).Raw(
+		`SELECT CASE WHEN blockerId = ? THEN blockedId ELSE blockerId END AS peerId
+		 FROM BlockRelation WHERE blockerId = ? OR blockedId = ?`,
+		userID, userID, userID,
+	).Scan(&ids).Error
+	return ids, err
+}
+
+func escapeLike(value string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(value)
+}

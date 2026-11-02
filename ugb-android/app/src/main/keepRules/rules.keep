@@ -1,0 +1,34 @@
+# Runtime WebView lookup uses method names, including the legacy synchronous H5 API.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Retrofit suspend return types and serializer metadata are inspected at runtime.
+# Library consumer rules provide the corresponding serializer/adapter retention.
+-keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+# Vendored karaoke uses an anonymous generic TypeToken; older Gson releases do
+# not bundle full-mode consumer rules for the reflected base type.
+-keep,allowobfuscation class com.google.gson.reflect.TypeToken
+-keep,allowoptimization,allowshrinking,allowobfuscation class kotlin.coroutines.Continuation
+-keep,allowoptimization,allowshrinking,allowobfuscation interface ge.mo.lin.common.network.ApiService
+-keepclassmembers,allowoptimization interface ge.mo.lin.common.network.ApiService {
+    @retrofit2.http.* <methods>;
+}
+
+# OpenSDK constructs callback classes from the application package by convention.
+-keep class ge.mo.lin.wxapi.** { *; }
+
+# JNI/reflection entry points in the vendor stack. Keep vendor names until each
+# SDK's narrower rules have real-device evidence; UGB business code is optimized.
+-keep class com.tencent.** { *; }
+-keep class io.trtc.** { *; }
+-keep class com.trtc.** { *; }
+-keep class com.opensource.svgaplayer.** { *; }
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
+
+# Retrofit invokes these DTOs through generic signatures even when a caller
+# ignores a response (risk, password change, flash burn, badges, room actions).
+# Keep serializable API contracts; business/UI code remains optimized.
+-keep,allowobfuscation @kotlinx.serialization.Serializable class ge.mo.lin.common.network.** { *; }
