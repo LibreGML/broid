@@ -3,19 +3,20 @@
 # Claude Code 补充
 
 > **用途**: Claude 专属加载顺序；事实只在 `AGENTS.md`  
-> **最后更新**: 2026-10-24  
+> **最后更新**: 2026-11-02  
 > **状态**: 最新
 
 ## 加载顺序（强制）
 
-1. `docs/00-INDEX.md`（唯一任务导航 · 最终版）  
+1. `docs/00-INDEX.md`（唯一任务导航 · §B 意图 · **§F 源码速查**）  
 2. `PROGRESS.md` 交接区（产品/代码现状）  
 3. **零干预总章程** → `docs/workflow/ai-full-automation.md`（自决/自部署，禁止请示）  
 4. 写代码 → `docs/conventions/ai-quality-bar.md`（含 §5.5 标准返回）  
-5. 目录疑惑 → `docs/conventions/vibe-layout.md`  
+5. 目录疑惑 → `docs/conventions/vibe-layout.md` · `project-map.md`  
 6. 客户端可见 → `.agents/skills/android-verify/SKILL.md`  
 7. 后端行为变 → `.agents/skills/server-deploy/SKILL.md`（本会话自部署）  
-8. 其它 → `.agents/skills/ugb-dev/SKILL.md` 或 `diagnose/SKILL.md`
+8. 高并发 / 压测 → `docs/specs/high-concurrency.md` · `scripts/stress/` · 并发报告  
+9. 其它 → `.agents/skills/ugb-dev/SKILL.md` 或 `diagnose/SKILL.md` / `verify/SKILL.md`
 
 ## Claude 目录
 

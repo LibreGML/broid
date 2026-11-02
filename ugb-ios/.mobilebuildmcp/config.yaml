@@ -1,0 +1,14 @@
+# MobileBuildMCP / XcodeBuildMCP — 仅在 macOS+Xcode 生效
+# 文档: https://github.com/getsentry/MobileBuildMCP
+schemaVersion: 1
+# 真机复刻需要 device + debugging + UI；simulator 作辅助，不得单独满足 H4
+enabledWorkflows:
+  - simulator
+  - device
+  - debugging
+  - macos
+  - ui-automation
+  - swift-package
+  - project-discovery
+  # Xcode 26.3+ 才有 mcpbridge；没有也不影响其它 workflow
+  - xcode-ide

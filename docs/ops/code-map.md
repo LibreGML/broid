@@ -2,11 +2,12 @@
 
 > **用途**: 从用户现象 / 功能名反到目录与关键文件，并标明影响面  
 > **适用对象**: 排障、功能改动  
-> **最后更新**: 2026-10-23  
+> **最后更新**: 2026-11-02  
 > **状态**: 最新  
 > **可信度**: 高（包路径来自仓库树）
 
-开篇三句：按功能行找目录，再打开关键文件列；改前看影响面。路由授权见 `docs/13a`。导航：`docs/00-INDEX.md` §B5。
+开篇三句：按功能行找目录，再打开关键文件列；改前看影响面。路由授权见 `docs/13a`。导航：`docs/00-INDEX.md` §B5。  
+**文件名 / Activity 全表 / internal 全表**：`docs/FILE-LOCATOR.md`（比本文件更全）。
 
 ## 0. INDEX
 
@@ -25,7 +26,7 @@
 | 广场 / 动态 | `feature/trend` | `TrendFragment` `UgbTrendCardAdapter` | 动态流、发帖、主页动态卡 |
 | 首页语聊推荐 | `feature/main` | `VoiceRoomRecommendFragment` | 房卡、建房入口 |
 | 消息列表 | `feature/message` | `MessageFragment` | 会话未读、入口 |
-| 我的 | `feature/main` | `NewMineFragment` | 个人中心入口聚合 |
+| 我的 | `feature/mine` | `NewMineFragment` · `fragment_mine.xml` | 个人中心入口聚合 |
 | 私聊 | `feature/mine` | `ChatActivity` `ChatSandView` | 消息收发、主题、删除动效 |
 | 访客 | `feature/mine` | `VisitorsActivity` | 访客列表/聊聊 |
 | 钱包 / 充值 | `feature/mine` | `WalletActivity` `RechargeActivity` | 余额、支付桥 |

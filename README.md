@@ -110,50 +110,51 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 
 ```text
 <repo-root>/                   ← 仓库根（本 README）
-├── AGENTS.md                  ← 全仓铁律（唯一事实源入口之一）
+├── AGENTS.md                  ← 全仓铁律（唯一事实源）
+├── CLAUDE.md                  ← Claude 加载序（@AGENTS）
 ├── PROGRESS.md                ← 产品/代码进度账本
 ├── README.md                  ← 你正在读的文件
 │
-├── （Android 客户端）         ← Kotlin · 包名 ge.mo.lin
-│   ├── app/                   ← 主模块
+├── ugb-android/               ← Kotlin · 包名 ge.mo.lin
+│   ├── app/                   ← 主模块（feature/* · common/*）
 │   ├── tuicallkit/ tuilivekit/ atomic_x/  ← vendored IM/RTC UI
 │   └── README.md
 │
-├── （Go API）                 ← 服务端
+├── ugb-server/                ← Go API
 │   ├── cmd/server/            ← 进程入口
 │   ├── internal/              ← 业务域（auth/user/trend/party/wallet/admin…）
-│   ├── migrations/            ← 嵌入式 SQL（LatestVersion 见 embed.go）
-│   ├── deploy/                ← Docker / compose / 反代片段
+│   ├── migrations/            ← 嵌入式 SQL（LatestVersion ← embed.go，现网 95）
+│   ├── deploy/                ← Docker / compose / lb.conf / nginx-main.conf
 │   ├── .env                   ← 运行时密钥（灾备跟踪；勿公开散播）
 │   └── README.md
 │
-├── （Web 管理端）             ← React + Ant Design
-│   ├── src/shell/nav.ts       ← 侧栏信息架构
-│   ├── src/pages/             ← 页面与 Resource 注册表
+├── ugb-admin/                 ← React + Ant Design 管理端
+│   ├── src/                   ← 页面与 Resource
 │   └── README.md
 │
 ├── docs/                      ← 规格 / 工作流 / 约定 / 运维
-│   ├── 00-INDEX.md            ← ★ 唯一任务导航
+│   ├── 00-INDEX.md            ← ★ 唯一任务导航（§B 意图 · §F 源码速查）
 │   ├── product-overview.md
-│   ├── conventions/           ← 质量杠、目录宪法、进度写法
+│   ├── conventions/           ← 质量杠、目录宪法、进度写法、工程地图
 │   ├── workflow/              ← 零干预、Android 闭环、自部署
-│   ├── specs/                 ← 功能契约
-│   └── ops/                   ← 排障 / 容灾 / 凭证台账
+│   ├── specs/                 ← 功能契约（含 high-concurrency）
+│   ├── adr/                   ← 架构决定
+│   └── ops/                   ← 排障 / 容灾 / 凭证 / 并发报告
 │
 ├── scripts/                   ← PowerShell 5.1 自动化
-│   ├── bootstrap/             ← 环境准备
-│   ├── build/                 ← verify-android / verify-server
-│   ├── android/               ← 真机闭环：安装 / dump / 截图
-│   ├── deploy/                ← deploy-server / deploy-admin
-│   └── diagnose/              ← ready-check / diagnose
+│   ├── bootstrap/ · build/ · android/ · deploy/ · diagnose/
+│   ├── stress/                ← vegeta/k6 万级长连接 · 写满载 · restore
+│   ├── ops/ · security/ · device/
+│   └── README.md              ← 脚本台账
 │
-├── server-handoff/            ← 生产灾备材料（代理 conf、runtime 样例）
-├── evidence/                  ← 真机验收证据（默认 gitignore 大图）
+├── server-handoff/            ← 生产灾备 · 压测 stamp（sql.gz gitignore）
+├── evidence/                  ← 真机/压测证据（默认 gitignore 大图）
 ├── memory/                    ← 决策 / 坑 / 词表
-└── reference/                 ← 摘录，防幻觉查属性
+├── reference/                 ← 摘录，防幻觉查属性
+└── tools/                     ← 本机压测二进制缓存（gitignore）
 ```
 
-子系统细节请打开对应工程根目录下的 `README.md`。
+子系统细节：各工程 `README.md`。AI 定位任意文件：先开 `docs/00-INDEX.md` §B / §F。
 
 ---
 

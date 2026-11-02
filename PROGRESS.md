@@ -1,10 +1,10 @@
-# PROGRESS — 当前 App 状态账本
+# PROGRESS — 产品/代码状态账本
 
-> **ROLE**: 跨会话唯一**产品/代码**状态源（`AGENTS.md` §9）  
-> **READ_WHEN**: 每会话必读 **交接区** + §1 §8 §9  
-> **FACT_CHECK**: 2026-10-23  
-> **规则**: 交接区/DELTA **只记代码与功能**；**禁止**写入纯文档/规范/索引改动（见 `docs/conventions/progress-ledger.md`）  
-> **DELTA**: 最多保留最近 5 条功能/代码条目
+> **ROLE**: 跨会话唯一**产品/代码**状态（`AGENTS.md` §9）  
+> **READ**: 每会话必读 **交接区** → §SNAPSHOT → §BLOCKED → §DELTA  
+> **RULE**: 只记代码与功能；禁记文档/INDEX/规范（`docs/conventions/progress-ledger.md`）  
+> **DELTA**: 最新在上 · **最多 5 条**  
+> **FACT_CHECK**: 2026-11-02
 
 ---
 
@@ -12,151 +12,82 @@
 
 | 字段 | 内容 |
 |---|---|
-| 当前阶段 | **N 系列收官维护**（M0–M9 基线完成） |
-| 本次会话 | 高并发收口：FD/LB/池抬升并部署 `20261102-173521-be0b0656`；vegeta/k6 1k/5k/10k 长连接 PASS；写满载+restore L3 PASS |
-| 未完成 | §8 BLOCKED；商城真实货架未上线 |
-| 下一步 | 商城/RTC；正式短信/支付资质；可选公网多源 1k 对照 |
-| 已知问题 | 首页 RTC PARTIAL；商城 Hub API PARTIAL；管理端 IMS 凭据未注入；§8 全表 |
+| 阶段 | N 系列收官维护（M0–M9 基线已完成） |
+| 本次 | 交友列表滚动修复；我的页 stats 间距 +5dp；高并发 FD/LB/池抬升 + vegeta/k6 万级/写满载；正式包 `v1.0.1-20261102-1855` |
+| 未完成 | 商城真实货架；首页真实 RTC 验收；§BLOCKED 四项 |
+| 下一步 | 商城 Hub（`docs/12`）；RTC 真机验收；正式短信/支付资质 |
+| 坑 | 首页 RTC PARTIAL；商城 Hub PARTIAL；管理端 IMS 凭据未注入；短信仍为 `dev` |
 
 ---
 
-## 0. INDEX
-
-| 锚点 | 内容 |
-|---|---|
-| 交接区 | 五字段摘要（仅产品/代码） |
-| §1 | SNAPSHOT |
-| §2–§3 | 客户端能力 |
-| §4–§5 | 工程与后端 |
-| §6 | 运行时开关 |
-| §7 | REMOVED |
-| §8 | BLOCKED |
-| §9 | NEXT |
-| §10 | DELTA（近 5 条 · 仅代码/功能） |
-
----
-
-## 1. SNAPSHOT（2026-10-23）
+## SNAPSHOT
 
 | 键 | 值 |
 |---|---|
-| 产品阶段 | N 系列收官维护（M0–M9 基线完成） |
-| 客户端 | `ugb-android` / `ge.mo.lin` / API `https://minip.jsxzygb.com/ugb-api` |
-| 后端 | 生产 `20261102-173521-be0b0656`；`LatestVersion=95`；双实例 `ugb-api`+`ugb-api-2`+lb；池 MySQL16/12 Redis64；nofile 65535；lb keepalive2048；兼容 floor：schema≥76、auth≥2、asset≥1、client≥1、chat≥1；管理端 `/ugb-admin/` static `20261102-145049` |
-| 部署 | `root@124.220.198.219`；公网 `/ugb-api/` |
-| 灾备 | `server-handoff/` + `ugb-server/.env` + `certs/wechat` |
-| 安全 | 独立范围已收口；剩余 R01–R15 见 `docs/13-security-hardening.md` |
-| 启动 | 字标走 RenderThread/`AnimatedVectorDrawable`；详见 `docs/14-ui-motion.md` |
+| 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
+| 后端 release | `20261102-173521-be0b0656` |
+| schema | `LatestVersion=95`（`migrations/embed.go`） |
+| 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
+| 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
+| 管理端 | `/ugb-admin/` static `20261102-145049` |
+| 正式包 | GitHub `LibreGML/broid` · tag `v1.0.1-20261102-1855` · ~79MB |
+| 部署 | `scripts/deploy/deploy-server.ps1` · 主机见灾备（文档禁抄密钥） |
 
 ---
 
-## 2. 客户端：五 Tab
+## 能力速查
 
-| Tab | Fragment | 状态 |
-|---|---|---|
-| 交友 | `FriendFragment` | DONE |
-| 广场 | `TrendFragment` | DONE |
-| 首页 | `VoiceRoomRecommendFragment` | PARTIAL（真实 RTC 待验） |
-| 消息 | `MessageFragment` | DONE |
-| 我的 | `NewMineFragment` | DONE |
-
-壳：`SplashActivity` → `MainActivity`；未登录 `LoginMainActivity`。
-
----
-
-## 3. 客户端：页面 / 玩法 / 商城
-
-| 域 | 状态摘要 |
+| 面 | 状态 |
 |---|---|
-| 登录 | 短信 PARTIAL（dev 固定码）；密码登录/注册 DONE；资料引导 DONE |
-| 语音房 | 建房/麦位/礼物/搜索 DONE（主体） |
-| 私聊/IM | `ChatActivity` DONE（主题/引用/贴表情/沙粒删除）；CallKit PARTIAL；圈子群聊已下线 |
-| 广场/关系 | 动态/同城 DONE（发帖市级标签+同城筛）；圈子已下线；关注粉丝访客黑名单 DONE；随缘匹配 DONE |
-| 玩法 | 五子棋/小围棋/掼蛋/标枪对决（拖拽弹道）/双人扫雷/你画我猜 DONE |
-| 商城 | UGB商城占位页 DONE；真实货架/Hub API PARTIAL（权威 `docs/12`） |
-| 支付 | 微信开关开；APP 支付资质 BLOCKED |
-| 钱包/VIP | DONE（双池+四钻赠币；会员真钱 Sheet、充值页内支付；8 项权益硬门禁）；人脸 BLOCKED；实名 PARTIAL |
+| 五 Tab | 交友/广场/消息/我的 **DONE**；首页语聊推荐 **PARTIAL**（RTC 待验） |
+| 登录 | 密码 DONE；短信 **PARTIAL**（`UGB_SMS_PROVIDER=dev`） |
+| IM / 语聊 / 广场 / 关系 / 玩法 / 钱包VIP | 主体 **DONE**；CallKit PARTIAL |
+| 商城 / APP 支付 | 占位 DONE；货架与支付资质 **PARTIAL / BLOCKED** |
+| Feature 包 | `login friend trend main message mine voiceroom game mall gift web`（family 已下线） |
+
+运行时（无密钥）：`UGB_ENV=production` · 微信支付开 · TIM 生产核实 `false` · wire 默认 `legacy_u_<id>`。
 
 ---
 
-## 4. 客户端：工程坐标
-
-`ugb-android/app` + vendored `tuicallkit` / `tuilivekit` / `atomic_x`。  
-Feature：`login friend trend main message mine voiceroom game mall gift web`（family 已下线）。  
-网络 `common/network`；TIM `common/realtime`；UI `UgbDialog`/`UgbTip`。  
-验证：`scripts/build/verify-android.ps1`；可见改动另走 `scripts/android/*` 闭环。
-
----
-
-## 5. 后端：模块与迁移
-
-| 项 | 值 |
-|---|---|
-| 入口 | `ugb-server/cmd/server` |
-| 业务 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,minigame,...}`（family 已删） |
-| LatestVersion | **95** |
-| 健康检查 | `GET /ready` |
-| 部署 | `ugb-server/deploy/deploy.ps1` |
-| 验证 | `scripts/build/verify-server.ps1` |
-
-mall/pay = PARTIAL；其余主体 DONE。新表仅 `ugb_*`。
-
----
-
-## 6. 运行时与开关（无密钥）
-
-| 键 | 事实 |
-|---|---|
-| `UGB_ENV` | production（以服务器 `.env` 为准） |
-| `UGB_SMS_PROVIDER` | `dev` |
-| `TENCENT_IM_PRODUCTION_VERIFIED` | `false` |
-| `UGB_WECHAT_PAY_ENABLED` | `true` |
-| 私聊 feature | 开（圈子/群聊已下线） |
-| TIM wire | 默认 `legacy_u_<userId>` |
-
-完整键名见 `ugb-server/.env`（值勿抄文档）。
-
----
-
-## 7. REMOVED（禁止恢复）
-
-宠物家园 / 贡献榜 / 贵族财富入口 / 装扮中心（改商城） / 铭牌 / 高光时刻 / 树洞黄皮 / 靓号商城 / 聊天「正在房间」顶栏 / 人气主播倒计时 / 消息运营横滑卡 / 青少年模式入口 / 公会 / 亲密关系备注入口 / 星座女友 / 消消乐 / 抖音支付 / 账号小号与添加账号 / 圈子（Family） / 签到 / 任务中心；文档 `info/`、`docs/02|03|04|06|11`。
-
----
-
-## 8. BLOCKED
+## BLOCKED
 
 | ID | 项 |
 |---|---|
 | B1 | 正式短信通道 |
-| B2 | TIM/TRTC 专业版与生产核实 |
+| B2 | TIM/TRTC 专业版生产核实 |
 | B3 | 微信移动应用 + APP 支付资质 |
 | B4 | 人脸核身厂商 |
 
-其余条件性安全项：`docs/13` §剩余限制 R01–R15。
+安全余项：`docs/13` R01–R15。
 
 ---
 
-## 9. NEXT
+## REMOVED（禁恢复）
 
-按交接区「下一步」。条件性验收与双机/RTC 见 `docs/13` R 表；商城按 `docs/12`。
+圈子/Family · 签到/任务中心 · 公会 · 宠物家园 · 靓号/装扮中心入口等（完整名单见历史 ADR/产品决策；勿私自加回）。
 
 ---
 
-## 10. DELTA LOG（仅近 5 条 · 仅代码/功能）
+## DELTA（近 5 条 · 仅代码/功能）
 
-### 2026-11-02 · vegeta/k6 万级长连接+写满载（PASS）
-- 容器 nofile65535；nginx worker_connections16384；lb keepalive2048；MySQL16/12 Redis64；vegeta/k6 1k/5k/10k 持有 100%；写满载 29VU checks100% p95≈19ms + restore；server `20261102-173521-be0b0656`
+### 1. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
+- 交友：`CoordinatorLayout`/`AppBarLayout`，列表不再穿过滤面板
+- 我的：`statsRow` marginBottom 40→45dp
+- 清空构建缓存重打正式包；GitHub Latest：`v1.0.1-20261102-1855`
 
-### 2026-11-02 · Android 体积与性能优化（PASS）
-- ABI 仅 armeabi-v7a/arm64-v8a；移除未用 libpag+重复 login 视频；大图/H5 WebP；冷启延后 AboutPlanet/SensitiveWords；Coil size+RGB565+磁盘96MB；Tab 预热按邻接排序；真机五 Tab/语聊/R8 冒烟 PASS；debug≈107MB、releaseValidation≈79MB
+### 2. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
+- 部署 `20261102-173521-be0b0656`：nofile 65535、LB keepalive 2048、MySQL16/12、Redis64
+- vegeta/k6 1k/5k/10k 持有 0 失败；写满载 29VU checks 100% + restore L3
+- 工具：`scripts/stress/run-conn-ladder.ps1` · `run-write-load.ps1`
 
-### 2026-11-02 · 高并发真机收口+池抬升（PASS）
-- 真机 40931 五 Tab+语聊 PASS；会话缓存 90s；MySQL12/8 Redis32；lb keepalive64；OkHttp Dispatcher/Pool；ladder burst200 err=0%；server `20261102-155944-7eee13c6`
+### 3. 2026-11-02 · Android 体积与性能（PASS）
+- ABI 仅 ARM；去 libpag/重复资源；大图 WebP；冷启延后重活；Coil/Tab 预热
+- debug≈107MB · release≈79MB；真机五 Tab+语聊冒烟 PASS
 
-### 2026-11-02 · 高并发热点与双实例（PASS）
-- 鉴权 Redis 缓存；LikedBatch；migration 95；Redis IP 限流；双副本+lb；`/metrics`；server `20261102-154151-e04967c9`
+### 4. 2026-11-02 · 高并发基建双副本（PASS）
+- 鉴权 Redis 缓存、LikedBatch、migration 95、Redis IP 限流、`/metrics`
+- 双副本 + lb；真机 40931 五 Tab+语聊 PASS（前序 release 已由 §DELTA.2 承接）
 
-### 2026-11-02 · 调账面板短屏适配（PASS）
-- sheet≤560px/86dvh、Modal 居中限高；头脚固定 body 可滚；admin `20261102-145049`
-
+### 5. 2026-11-02 · 管理端调账短屏 + 侧栏清剿（PASS）
+- 调账 Sheet 短屏限高可滚；侧栏清剿冗余项
+- admin static `20261102-145049`
