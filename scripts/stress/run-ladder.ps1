@@ -3,7 +3,8 @@
 .SYNOPSIS
   阶梯压测 S0–S5（Invoke-WebRequest 并发近似）；错误率 >5% 或 /ready 失败则熔断。
 .NOTES
-  仅使用压测 Header；默认不对写路径冲顶。真实 20k 连接需外部 vegeta/k6。
+  仅使用压测 Header；默认不对写路径冲顶。
+  真·万级长连接请用 run-conn-ladder.ps1（vegeta/k6）；写满载用 run-write-load.ps1。
 #>
 param(
   [Parameter(Mandatory = $false)]
@@ -93,7 +94,7 @@ $stages = @(
   @{ name = 'S0'; path = '/ready'; auth = $false },
   # Prefer /metrics for S1 — /api/auth/* is IP-limited (60/min) and trips under fan-out.
   @{ name = 'S1'; path = '/metrics'; auth = $false },
-  @{ name = 'S2'; path = '/api/ugb/trend/feed?limit=20'; auth = $true }
+  @{ name = 'S2'; path = '/api/ugb/trends?limit=20'; auth = $true }
 )
 
 foreach ($stage in $stages) {

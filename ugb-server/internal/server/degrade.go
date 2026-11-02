@@ -14,8 +14,10 @@ import (
 func NonCriticalWriteDegrade() gin.HandlerFunc {
 	enabled := strings.EqualFold(strings.TrimSpace(os.Getenv("UGB_DEGRADE_NONCRITICAL_WRITES")), "true")
 	paths := []string{
-		"/api/ugb/profile/visit",
-		"/api/ugb/notice/badge",
+		"/api/ugb/social/visitors/read",
+		"/api/ugb/social/fans/read",
+		"/api/ugb/user-notices/read-all",
+		"/api/ugb/home/room-visit",
 	}
 	return func(c *gin.Context) {
 		if !enabled || c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {

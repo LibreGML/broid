@@ -21,7 +21,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -30,6 +29,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
 import coil.load
 import com.tencent.mmkv.MMKV
 import ge.mo.lin.R
@@ -88,20 +88,20 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
             binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams
                 .also { it.height = bars.top }
             binding.statusBarSpace.requestLayout()
-            ge.mo.lin.common.ui.MainTabChrome.applyBottomOverlayPadding(binding.contentScroll, insets)
+            ge.mo.lin.common.ui.MainTabChrome.applyBottomOverlayPadding(binding.userList, insets)
+            ge.mo.lin.common.ui.MainTabChrome.applyBottomOverlayPadding(binding.userCardStack, insets)
             insets
         }
         ViewCompat.requestApplyInsets(view)
         val accentPink = ContextCompat.getColor(requireContext(), R.color.ugb_home_accent_pink)
         binding.tabFindIndicator.setColorFilter(accentPink)
         binding.tabFindHeart.setColorFilter(accentPink)
-        // Restore RV virtualization: fixed viewport height + self-scroll (not NestedScroll measure-all).
+        // AppBar 承载筛选头；列表在独立 scrolling pane，虚拟化 + 嵌套滚动塌缩头部。
         binding.userList.layoutManager = LinearLayoutManager(requireContext())
         binding.userList.adapter = userAdapter
         binding.userList.isNestedScrollingEnabled = true
-        binding.userList.layoutParams = binding.userList.layoutParams.apply {
-            height = (resources.displayMetrics.heightPixels * 0.72f).toInt().coerceAtLeast(dp(420))
-        }
+        binding.userList.clipToPadding = true
+        binding.userList.clipChildren = true
         feedLoading = ge.mo.lin.common.ui.FeedLoadingController(binding.userList, R.layout.item_friend_user)
         binding.userList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -113,6 +113,9 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
                 }
             }
         })
+        binding.friendAppBar.addOnOffsetChangedListener(
+            AppBarLayout.OnOffsetChangedListener { _, _ -> dismissFilterPopup() },
+        )
         binding.userCardStack.listener = object : DiscoverCardStackView.Listener {
             override fun onOpen(user: DiscoverUserItem) {
                 UserProfileActivity.start(requireContext(), user.id)
@@ -153,17 +156,6 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
                 false
             }
         }
-        binding.contentScroll.setOnScrollChangeListener(
-            NestedScrollView.OnScrollChangeListener { v, _, scrollY, _, oldScrollY ->
-                // 页面一滚就关掉下拉，避免锚点上移后菜单“掉”到屏幕下方。
-                if (scrollY != oldScrollY) dismissFilterPopup()
-                if (scrollY <= oldScrollY) return@OnScrollChangeListener
-                val child = v.getChildAt(0) ?: return@OnScrollChangeListener
-                if (scrollY + v.height >= child.measuredHeight - dp(160)) {
-                    viewModel.loadMore()
-                }
-            },
-        )
         binding.cardMatch.setOnClickListener {
             ge.mo.lin.feature.message.FateMatchActivity.start(requireContext())
         }
@@ -184,7 +176,9 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
     }
 
     override fun scrollToTop() {
-        binding.contentScroll.smoothScrollTo(0, 0)
+        binding.friendAppBar.setExpanded(true, true)
+        binding.userList.stopScroll()
+        binding.userList.scrollToPosition(0)
     }
 
     private fun submitSearch() {
@@ -319,11 +313,11 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         binding.ageRangeSlider.addOnSliderTouchListener(object : com.google.android.material.slider.RangeSlider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: com.google.android.material.slider.RangeSlider) {
                 draggingAgeRange = true
-                binding.contentScroll.requestDisallowInterceptTouchEvent(true)
+                binding.friendCoordinator.requestDisallowInterceptTouchEvent(true)
             }
             override fun onStopTrackingTouch(slider: com.google.android.material.slider.RangeSlider) {
                 draggingAgeRange = false
-                binding.contentScroll.requestDisallowInterceptTouchEvent(false)
+                binding.friendCoordinator.requestDisallowInterceptTouchEvent(false)
                 viewModel.setAgeRange(slider.values.first().toInt(), slider.values.last().toInt())
             }
         })

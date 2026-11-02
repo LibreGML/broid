@@ -1,0 +1,6 @@
+﻿stamp=20261102-175725
+ready=https://minip.jsxzygb.com/ugb-api/ready
+dump=ugb-tables.sql.gz
+isolation_header=X-Ugb-Stress: 1
+biz_prefix=STRESS_
+notes=Do not stress real boss / welfare special / real pay orders

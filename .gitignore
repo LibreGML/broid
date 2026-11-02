@@ -106,6 +106,8 @@ server-handoff/stress/**/_*.py
 .tooling/
 .gradle-work/
 .tools/
+tools/k6/
+tools/vegeta/
 output/
 __pycache__/
 *.pyc

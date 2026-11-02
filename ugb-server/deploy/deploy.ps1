@@ -26,7 +26,7 @@ foreach ($member in $members) {
     }
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'ugb-api.conf', 'ugb_deploy.sh')) {
+foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh')) {
     # Git on Windows may check text out as CRLF. Linux shell payloads must
     # be normalized before checksumming, so remote verification stays exact.
     $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $file))
@@ -35,7 +35,7 @@ foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'ugb-api.
 }
 $metadata = @("release=$release", "schema_target=$($versions.LatestVersion)", "schema_source_min=$($versions.MinMigrationVersion)", "schema_min=$($versions.MinRuntimeVersion)", "schema_max=$($versions.MaxRuntimeVersion)")
 [IO.File]::WriteAllText((Join-Path $stage 'metadata'), (($metadata -join "`n") + "`n"), $utf8)
-$payload = @('ugb-server.tgz', 'Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'ugb-api.conf', 'ugb_deploy.sh', 'metadata')
+$payload = @('ugb-server.tgz', 'Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh', 'metadata')
 $checksums = foreach ($file in $payload) {
     # Use the framework SHA256 implementation even in minimal PS5.1 hosts
     # where the optional Get-FileHash cmdlet is unavailable.

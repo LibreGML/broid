@@ -1,0 +1,3 @@
+﻿current_release=20261102-173521-be0b0656
+schema_version=95
+last_good_image=sha256:8a930417d126d064d8b4cdc256c251604c33f83d36bcf5c14dc5d23987b85da7

@@ -13,9 +13,9 @@
 | 字段 | 内容 |
 |---|---|
 | 当前阶段 | **N 系列收官维护**（M0–M9 基线完成） |
-| 本次会话 | Android 体积/性能：ABI 仅 ARM、去 libpag/重复资源、大图 WebP、冷启延后星球烘焙与词库预热、Coil 尺寸/RGB565、Tab 预热排序；debug≈107MB（原≈271MB）、releaseValidation≈79MB；真机五 Tab+语聊+R8 冒烟 PASS |
-| 未完成 | §8 BLOCKED；商城真实货架未上线；外部 vegeta/k6 真·20k 长连接未做 |
-| 下一步 | 商城/RTC；正式短信/支付资质；可选继续抠 H5/礼物同质图 |
+| 本次会话 | 高并发收口：FD/LB/池抬升并部署 `20261102-173521-be0b0656`；vegeta/k6 1k/5k/10k 长连接 PASS；写满载+restore L3 PASS |
+| 未完成 | §8 BLOCKED；商城真实货架未上线 |
+| 下一步 | 商城/RTC；正式短信/支付资质；可选公网多源 1k 对照 |
 | 已知问题 | 首页 RTC PARTIAL；商城 Hub API PARTIAL；管理端 IMS 凭据未注入；§8 全表 |
 
 ---
@@ -42,7 +42,7 @@
 |---|---|
 | 产品阶段 | N 系列收官维护（M0–M9 基线完成） |
 | 客户端 | `ugb-android` / `ge.mo.lin` / API `https://minip.jsxzygb.com/ugb-api` |
-| 后端 | 生产 `20261102-155944-7eee13c6`；`LatestVersion=95`；双实例 `ugb-api`+`ugb-api-2`+lb；池 MySQL12/8 Redis32；兼容 floor：schema≥76、auth≥2、asset≥1、client≥1、chat≥1；管理端 `/ugb-admin/` static `20261102-145049` |
+| 后端 | 生产 `20261102-173521-be0b0656`；`LatestVersion=95`；双实例 `ugb-api`+`ugb-api-2`+lb；池 MySQL16/12 Redis64；nofile 65535；lb keepalive2048；兼容 floor：schema≥76、auth≥2、asset≥1、client≥1、chat≥1；管理端 `/ugb-admin/` static `20261102-145049` |
 | 部署 | `root@124.220.198.219`；公网 `/ugb-api/` |
 | 灾备 | `server-handoff/` + `ugb-server/.env` + `certs/wechat` |
 | 安全 | 独立范围已收口；剩余 R01–R15 见 `docs/13-security-hardening.md` |
@@ -145,6 +145,9 @@ mall/pay = PARTIAL；其余主体 DONE。新表仅 `ugb_*`。
 
 ## 10. DELTA LOG（仅近 5 条 · 仅代码/功能）
 
+### 2026-11-02 · vegeta/k6 万级长连接+写满载（PASS）
+- 容器 nofile65535；nginx worker_connections16384；lb keepalive2048；MySQL16/12 Redis64；vegeta/k6 1k/5k/10k 持有 100%；写满载 29VU checks100% p95≈19ms + restore；server `20261102-173521-be0b0656`
+
 ### 2026-11-02 · Android 体积与性能优化（PASS）
 - ABI 仅 armeabi-v7a/arm64-v8a；移除未用 libpag+重复 login 视频；大图/H5 WebP；冷启延后 AboutPlanet/SensitiveWords；Coil size+RGB565+磁盘96MB；Tab 预热按邻接排序；真机五 Tab/语聊/R8 冒烟 PASS；debug≈107MB、releaseValidation≈79MB
 
@@ -156,7 +159,4 @@ mall/pay = PARTIAL；其余主体 DONE。新表仅 `ugb_*`。
 
 ### 2026-11-02 · 调账面板短屏适配（PASS）
 - sheet≤560px/86dvh、Modal 居中限高；头脚固定 body 可滚；admin `20261102-145049`
-
-### 2026-11-02 · 管理端侧栏精简清剿（PASS）
-- 侧栏清剿 25 项；admin `20261102-144601`；server `20261102-144604-8bc846d7`
 

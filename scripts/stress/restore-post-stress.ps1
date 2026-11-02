@@ -66,7 +66,13 @@ $remotePy = "/tmp/ugb-stress-restore-$Stamp.py"
 & scp -i $SshKey $pyLocal "${Remote}:$remotePy"
 & ssh -i $SshKey $Remote "python3 $remotePy $Stamp"
 if ($LASTEXITCODE -ne 0) { throw 'RESTORE FAILED — BLOCKED' }
-& ssh -i $SshKey $Remote "docker exec 1Panel-redis-iAej redis-cli -n 1 --scan --pattern '*STRESS_*' | head -n 200 | while read -r k; do docker exec 1Panel-redis-iAej redis-cli -n 1 DEL \"`$k\" >/dev/null; done; rm -f $remoteDump $remotePy"
+& ssh -i $SshKey $Remote @"
+docker exec 1Panel-redis-iAej redis-cli -n 1 --scan --pattern '*STRESS_*' 2>/dev/null | head -n 200 | while read -r k; do
+  [ -n \"`$k\" ] || continue
+  docker exec 1Panel-redis-iAej redis-cli -n 1 DEL \"`$k\" >/dev/null || true
+done
+rm -f '$remoteDump' '$remotePy'
+"@
 # Cleanup is best-effort; restore success already validated by python exit code.
 
 $ready = Invoke-WebRequest -Uri 'https://minip.jsxzygb.com/ugb-api/ready' -UseBasicParsing -TimeoutSec 20

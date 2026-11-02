@@ -91,6 +91,7 @@ restore(){
   protocol_compatible "$image" || { log 'Rollback security protocol is incompatible'; return 1; }
   install -m 0600 "$dir/docker-compose.yml" "$RUN/docker-compose.yml" || return 1
   if [[ -f "$dir/lb.conf" ]]; then install -m 0644 "$dir/lb.conf" "$RUN/lb.conf" || return 1; fi
+  if [[ -f "$dir/nginx-main.conf" ]]; then install -m 0644 "$dir/nginx-main.conf" "$RUN/nginx-main.conf" || return 1; fi
   set_image "$image" || return 1
   compose_up "$image" || return 1
   wait_ready || { log 'Rollback API readiness failed'; return 1; }
@@ -152,6 +153,7 @@ label "$old_image" min > "$backup/schema-min"
 label "$old_image" max > "$backup/schema-max"
 cp "$RUN/docker-compose.yml" "$backup/docker-compose.yml"
 if [[ -f "$RUN/lb.conf" ]]; then cp "$RUN/lb.conf" "$backup/lb.conf"; fi
+if [[ -f "$RUN/nginx-main.conf" ]]; then cp "$RUN/nginx-main.conf" "$backup/nginx-main.conf"; fi
 if [[ -f "$PROXY" ]]; then cp "$PROXY" "$backup/proxy.conf"; else touch "$backup/proxy-absent"; fi
 if [[ ! -f "$RUN/.current-release" ]]; then atomic "$RUN/.current-release" "$base"; fi
 changed=0
@@ -213,6 +215,7 @@ if [[ "$asset_activation" == true ]]; then
 fi
 printf '%s\n' "$min" > "$release/schema-min"; printf '%s\n' "$max" > "$release/schema-max"
 cp docker-compose.yml "$release/docker-compose.yml"; cp ugb-api.conf "$release/proxy.conf"; cp lb.conf "$release/lb.conf"
+if [[ -f nginx-main.conf ]]; then cp nginx-main.conf "$release/nginx-main.conf"; fi
 (cd "$RUN" && UGB_IMAGE="$image" docker compose -f "$STAGE/docker-compose.yml" --project-directory "$RUN" config --quiet)
 atomic "$release/status" MIGRATING
 (cd "$RUN" && UGB_IMAGE="$image" docker compose -f "$STAGE/docker-compose.yml" --project-directory "$RUN" --profile tools run --rm migrate)
@@ -221,6 +224,7 @@ atomic "$release/status" SWITCHING
 changed=1
 install -m 0600 docker-compose.yml "$RUN/docker-compose.yml"
 install -m 0644 lb.conf "$RUN/lb.conf"
+if [[ -f nginx-main.conf ]]; then install -m 0644 nginx-main.conf "$RUN/nginx-main.conf"; fi
 set_image "$image"
 compose_up "$image"
 wait_ready
