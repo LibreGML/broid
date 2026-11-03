@@ -21,45 +21,20 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/cards")
 	group.Use(authMiddleware, minigame.RevisionMiddleware())
-	group.POST("/invite", h.invite)
+	// 冻结只读兼容一期（ADR 0007）：新局一律走 matchmaking + guandan。
+	group.POST("/invite", migrated)
 	group.GET("/:id", h.get)
-	group.POST("/:id/accept", h.accept)
+	group.POST("/:id/accept", migrated)
 	group.POST("/:id/play", h.play)
 	group.POST("/:id/pass", h.pass)
 	group.POST("/:id/resign", h.resign)
-	group.POST("/:id/rematch", h.rematch)
+	group.POST("/:id/rematch", migrated)
 }
 
-func (h handler) invite(c *gin.Context) {
-	me, ok := h.currentUser(c)
-	if !ok || me <= 0 {
-		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
-		return
-	}
-	var body struct {
-		PeerUserID     string `json:"peerUserId"`
-		ConversationID string `json:"conversationId"`
-	}
-	if err := securejson.Bind(c, &body); err != nil {
-		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
-		return
-	}
-	peer, _ := strconv.ParseInt(body.PeerUserID, 10, 64)
-	var conv int64
-	if body.ConversationID != "" {
-		parsed, parseErr := strconv.ParseInt(body.ConversationID, 10, 64)
-		if parseErr != nil || parsed < 0 {
-			response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "会话 ID 不合法")
-			return
-		}
-		conv = parsed
-	}
-	game, err := h.service.Invite(c.Request.Context(), me, peer, conv)
-	if err != nil {
-		h.writeErr(c, err)
-		return
-	}
-	response.Data(c, http.StatusOK, gin.H{"game": game, "inviteText": InviteText(mustID(game.ID))})
+// migrated answers the frozen entry points with GAME_MIGRATED so old clients
+// show a clear upgrade hint instead of starting a 1v1 pseudo-guandan.
+func migrated(c *gin.Context) {
+	response.Error(c, http.StatusGone, "GAME_MIGRATED", "掼蛋已升级为四人 2v2 对局，请更新到最新版本后从匹配大厅进入")
 }
 
 func (h handler) get(c *gin.Context) {
@@ -68,19 +43,6 @@ func (h handler) get(c *gin.Context) {
 		return
 	}
 	game, err := h.service.Get(c.Request.Context(), me, id)
-	if err != nil {
-		h.writeErr(c, err)
-		return
-	}
-	response.Data(c, http.StatusOK, game)
-}
-
-func (h handler) accept(c *gin.Context) {
-	me, id, ok := h.meAndID(c)
-	if !ok {
-		return
-	}
-	game, err := h.service.Accept(c.Request.Context(), me, id)
 	if err != nil {
 		h.writeErr(c, err)
 		return
@@ -134,19 +96,6 @@ func (h handler) resign(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
-func (h handler) rematch(c *gin.Context) {
-	me, id, ok := h.meAndID(c)
-	if !ok {
-		return
-	}
-	game, err := h.service.Rematch(c.Request.Context(), me, id)
-	if err != nil {
-		h.writeErr(c, err)
-		return
-	}
-	response.Data(c, http.StatusOK, game)
-}
-
 func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -168,9 +117,4 @@ func (h handler) writeErr(c *gin.Context, err error) {
 		return
 	}
 	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-}
-
-func mustID(s string) int64 {
-	id, _ := strconv.ParseInt(s, 10, 64)
-	return id
 }

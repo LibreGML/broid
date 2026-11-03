@@ -102,3 +102,11 @@ func NextRevision(previous time.Time) time.Time {
 	}
 	return now
 }
+
+// RevisionFrom exposes the If-Match / X-Game-Revision value captured by
+// RevisionMiddleware so newer game packages (guandan) can enforce it with
+// their own row locks.
+func RevisionFrom(ctx context.Context) (string, bool) {
+	value, ok := ctx.Value(versionKey{}).(string)
+	return value, ok && value != ""
+}

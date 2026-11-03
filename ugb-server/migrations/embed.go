@@ -5,7 +5,8 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 95
+	LatestVersion uint = 96
+	// Schema 96: guandan 2v2 + matchmaking (ticket/party/room/queue lock, guandan game/player).
 	// Schema 95: ugb_trend feed indexes (status,id) + (status,city,id).
 	// Schema 94: reset ugb_admin_user admin login password.
 	// Schema 93: welfare conservation rebase (5亿 plan; issued == SUM(welfare)).
@@ -20,7 +21,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 95
+	MaxRuntimeVersion   uint = 96
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

@@ -32,3 +32,14 @@
 - 赌博/筹码结算  
 - 跨服多区域匹配  
 - 用 UIKit 重做整 App（Android 继续现有栈）
+
+## 实现补记（2026-11-03）
+
+落地时补齐的决定（细节以 `docs/specs/guandan-2v2.md` 为准）：
+
+1. **配对串行化**：不用 Redis 脚本，改为同事务先 `SELECT … FOR UPDATE` 锁 `ugb_match_queue_lock`（每 gameType 一行），再锁 party / room；锁序固定，MySQL 即可保证不重复入座。
+2. **断线重连单入口**：`GET matchmaking/ticket` 汇总 `IN_GAME / QUEUED / IN_ROOM / IN_PARTY`，同时作排队心跳（15s 无心跳不参与配对）。
+3. **marker 拆分**：`ugb_guandan:<6位房号>`（私人房）与 `ugb_guandanparty:<partyId>`（组队），不再承载对局 ID；对局 ID 只由匹配产生。
+4. **牌局超时懒推进**：ready 30s 强开、出牌 30s 托管、结算 6s 发下一副，均在持行锁的读写请求里推进，无后台 worker。
+5. **进贡首期全自动**（贡最大、还最小 ≤10、双大王抗贡），玩家自选留作后续。
+6. **标枪队列暂不接**：`FIGHT` 返回 `GAME_TYPE_UNSUPPORTED`，锁行已预置。

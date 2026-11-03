@@ -1,0 +1,106 @@
+package guandan
+
+import (
+	"time"
+
+	"github.com/yougeban/ugb-server/internal/guandan/engine"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+)
+
+// SeatView is what every player may see about a seat. Hands of others are
+// exposed only as counts (spec §2.1 防篡改 / 手牌私密).
+type SeatView struct {
+	Seat       int    `json:"seat"`
+	SeatName   string `json:"seatName"`
+	Team       int    `json:"team"`
+	UserID     string `json:"userId"`
+	Nickname   string `json:"nickname"`
+	HandCount  int    `json:"handCount"`
+	Ready      bool   `json:"ready"`
+	FinishRank int    `json:"finishRank"` // 1=头游 … 0 = still playing
+	IsMe       bool   `json:"isMe"`
+}
+
+// View is the per-seat snapshot returned by every guandan endpoint.
+type View struct {
+	ID           string             `json:"id"`
+	Status       string             `json:"status"`
+	Round        int                `json:"round"`
+	Level        int                `json:"level"`
+	LevelLabel   string             `json:"levelLabel"`
+	TeamLevels   [2]int             `json:"teamLevels"`
+	MySeat       int                `json:"mySeat"`
+	MyTeam       int                `json:"myTeam"`
+	TurnSeat     int                `json:"turnSeat"`
+	MyTurn       bool               `json:"myTurn"`
+	CanPass      bool               `json:"canPass"`
+	DeadlineAt   *string            `json:"deadlineAt"`
+	Seats        []SeatView         `json:"seats"`
+	MyHand       []engine.Card      `json:"myHand"`
+	LastPlay     *engine.Play       `json:"lastPlay"`
+	Trick        []*engine.Play     `json:"trick"`
+	Tributes     []engine.Tribute   `json:"tributes"`
+	LastHand     *engine.HandResult `json:"lastHand"`
+	WinnerTeam   *int               `json:"winnerTeam"`
+	ResignedSeat *int               `json:"resignedSeat"`
+	UpdatedAt    string             `json:"updatedAt"`
+}
+
+func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, names map[int64]string) *View {
+	v := &View{
+		ID:         formatID(game.ID),
+		Status:     st.Phase,
+		Round:      st.Round,
+		Level:      st.Level,
+		LevelLabel: engine.RankLabel(st.Level),
+		TeamLevels: st.TeamLevels,
+		MySeat:     mySeat,
+		MyTeam:     engine.TeamOf(mySeat),
+		TurnSeat:   st.Turn,
+		MyHand:     append([]engine.Card{}, st.Hands[mySeat]...),
+		LastPlay:   st.LastPlay,
+		Trick:      st.Trick[:],
+		Tributes:   st.Tributes,
+		LastHand:   st.LastHand,
+		UpdatedAt:  game.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}
+	if v.Tributes == nil {
+		v.Tributes = []engine.Tribute{}
+	}
+	if st.Phase == engine.PhasePlaying {
+		v.MyTurn = st.Turn == mySeat
+		v.CanPass = v.MyTurn && st.LastPlay != nil
+	} else {
+		v.TurnSeat = -1
+	}
+	if st.DeadlineMs > 0 {
+		at := time.UnixMilli(st.DeadlineMs).UTC().Format(time.RFC3339Nano)
+		v.DeadlineAt = &at
+	}
+	if st.Phase == engine.PhaseFinished {
+		w := st.WinnerTeam
+		v.WinnerTeam = &w
+		if st.Resigned >= 0 {
+			r := st.Resigned
+			v.ResignedSeat = &r
+		}
+	}
+	rank := map[int]int{}
+	for i, s := range st.FinishOrder {
+		rank[s] = i + 1
+	}
+	for _, p := range players {
+		v.Seats = append(v.Seats, SeatView{
+			Seat:       p.Seat,
+			SeatName:   engine.SeatName(p.Seat),
+			Team:       p.Team,
+			UserID:     formatID(p.UserID),
+			Nickname:   names[p.UserID],
+			HandCount:  len(st.Hands[p.Seat]),
+			Ready:      st.Ready[p.Seat],
+			FinishRank: rank[p.Seat],
+			IsMe:       p.Seat == mySeat,
+		})
+	}
+	return v
+}

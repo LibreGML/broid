@@ -2,7 +2,7 @@
 
 > **ROLE**: 掼蛋重构唯一行为规格；接手同事 / AI 开工必读  
 > **READ_WHEN**: 改匹配、掼蛋规则、四座牌桌 UI、`api/ugb/guandan/*` / `matchmaking/*`  
-> **FACT_CHECK**: 2026-11-03 · 对照现仓 `internal/cards`（**现状非真掼蛋**）  
+> **FACT_CHECK**: 2026-11-03 · 代码已落 `internal/{matchmaking,guandan}` + migration 96 + Android `feature/game/guandan/`；**待生产部署与真机闭环**  
 > **ADR**: `docs/adr/0007-guandan-2v2-matchmaking.md`  
 > **并列任务**: 标枪见 `docs/specs/games.md` + `internal/fight`（可共用匹配骨架）
 
@@ -38,25 +38,27 @@
 
 **结论**: 不是「加两个座位」能完成；**匹配 + 规则 + UI + API** 整链重构。
 
+> 2026-11-03 起上表「目标」列已在代码落地（见 §11）；「现仓事实」列仅描述旧 `cards`（已冻结）。
+
 ---
 
 ## 2. 产品目标 / DoD
 
 ### 2.1 MUST
 
-- [ ] 单人排队可在合理时间匹配到 4 人局并自动分队开局  
-- [ ] 两人组队排队，只与另一支两人队对阵（对家固定为队友）  
-- [ ] 私人房间：创建 → 邀请/房号 → 四人 Ready → 开局  
-- [ ] 牌桌四座布局；己方手牌私密；对家/对方手牌仅数量  
-- [ ] 出牌/过牌/胜负/升级由服务端裁决；防篡改  
-- [ ] 断线重连：拉 `GET game` 恢复座位与手牌视角  
+- [x] 单人排队可在合理时间匹配到 4 人局并自动分队开局（代码 + MySQL 并发测；生产待部署）  
+- [x] 两人组队排队，只与另一支两人队对阵（对家固定为队友）  
+- [x] 私人房间：创建 → 邀请/房号 → 四人 Ready → 开局  
+- [x] 牌桌四座布局；己方手牌私密；对家/对方手牌仅数量（Android 代码；真机截图待补）  
+- [x] 出牌/过牌/胜负/升级由服务端裁决；防篡改  
+- [x] 断线重连：`GET matchmaking/ticket`（返回 `IN_GAME`+`gameId`）→ `GET guandan/{id}` 恢复座位与手牌视角  
 - [ ] Android 真机闭环（§7）+ 服务端自部署（§7.5）  
-- [ ] 旧 `cards` 入口不导致崩溃（引导或只读提示）
+- [x] 旧 `cards` 入口不导致崩溃（服务端 410 `GAME_MIGRATED`；客户端重定向大厅并提示）
 
 ### 2.2 标枪（同批同事可并行）
 
 - [ ] 保持现有实时投掷权威（`fight` schema v4）  
-- [ ] 可选：`FIGHT_SOLO_QUEUE` 走同一 `matchmaking`（1v1）  
+- [ ] 可选：`FIGHT_SOLO_QUEUE` 走同一 `matchmaking`（1v1）——**首期未接**：`gameType:"FIGHT"` 统一返回 400 `GAME_TYPE_UNSUPPORTED`；队列锁行 `FIGHT` 已预置  
 - [ ] 不阻塞掼蛋主路径
 
 ### 2.3 完成定义
@@ -90,18 +92,23 @@ Client                    matchmaking                      guandan
 1. FIFO 或分桶（首期 FIFO 即可）  
 2. 凑满 4 人 → 随机洗座位 → 固定对家为队友  
 3. 创建 `guandan` 局 `WAITING_READY` → 全体 Ready 或倒计时强制开 → `PLAYING`  
-4. 超时（建议队列 120s / Ready 30s）回队或取消并通知
+4. 超时：票 **120s** 未配上 → `EXPIRED`（客户端提示重来）；匹配局 **Ready 30s** 未齐 → 服务端强制开局（掉线者由出牌超时托管）  
+5. 心跳：排队期间客户端每 2s `GET ticket`，刷新 `last_seen_at`；超过 **15s** 无心跳的票不参与配对（防幽灵玩家）  
+6. 触发：入队事务内即时配对；轮询时对排队 >4s 的票补一次配对
 
 ### 3.3 组队（PARTY）
 
-1. 队长 `POST party` → 邀请好友（IM marker 或站内邀请）  
-2. 满 2 人且都 Ready → `enqueue party`  
-3. 与另一 party 配对；**禁止**拆队；座位保证队友对家
+1. 队长 `POST party` → `POST party/{id}/invite`（返回 `inviteText`，由私聊代发 marker `ugb_guandanparty:<partyId>`）  
+2. 被邀请人点开 → `POST party/{id}/ready {ready:true}`（INVITED→JOINED 并准备）；队长也需准备  
+3. 满 2 人且都 Ready → 队长 `POST queue {mode:"PARTY",partyId}`；每名队员各持一张带 `party_id` 的票  
+4. 与另一 party 配对；**禁止**拆队；座位保证队友对家（A 队 = 座 0/2，B 队 = 座 1/3）  
+5. 任一成员 `leave` 或取消排队 → 整队票取消、队伍回 `OPEN` 且全员取消准备；队长离开 = 解散
 
 ### 3.4 并发
 
-- 配对与入座用事务 / `SELECT FOR UPDATE` 或 Redis 原子脚本  
-- 参考 `internal/minigame` 行锁与 `concurrency_mysql_test.go` 写匹配并发测
+- 配对与入座：同一事务内先锁 `ugb_match_queue_lock`（按 gameType 一行）再锁 party / room 行，锁序固定防死锁  
+- 牌局：`ugb_guandan_game` 行锁覆盖「读→推进超时→裁决→写」；写操作支持 `X-Game-Revision`（=上次快照 `updatedAt`），不一致 409 `GAME_VERSION_CONFLICT`  
+- 并发测：`internal/matchmaking/matchmaking_mysql_test.go`（8 人并发 SOLO → 恰好 2 桌）
 
 ---
 
@@ -109,8 +116,20 @@ Client                    matchmaking                      guandan
 
 ### 4.1 状态
 
-`MATCHING` → `SEATING` → `READY` → `PLAYING` → `SETTLING` → `FINISHED`  
-（可用更细子状态；写入 API 文档）
+分两层（原草案把两层混成一条链，实现按下表冻结）：
+
+| 层 | 状态 | 载体 |
+|---|---|---|
+| 匹配（每用户） | `IDLE` / `QUEUED` / `IN_PARTY` / `IN_ROOM` / `IN_GAME` | `GET matchmaking/ticket` 的 `status` |
+| 票 | `QUEUED` → `MATCHED` \| `CANCELLED` \| `EXPIRED` | `ugb_match_ticket.status` |
+| 队伍 | `OPEN` → `QUEUED` → `MATCHED` \| `DISBANDED` | `ugb_match_party.status` |
+| 房间 | `OPEN` → `STARTED` \| `CLOSED` | `ugb_match_room.status` |
+| 牌局 | `READY` → `PLAYING` ⇄ `SETTLING` → `FINISHED` | `ugb_guandan_game.status` |
+
+- `READY`：匹配局等待四人确认（30s 后强制开局）；私人房已在房内 Ready，牌局直接 `PLAYING`  
+- `SETTLING`：一副结束展示结果 6s，期间完成升级，随后自动发下一副（含进贡/还贡）  
+- `FINISHED`：某队过 A，或任一玩家认输（整队判负）  
+- 出牌超时 **30s**：跟牌者自动「不出」，领出者自动出最小单张（`play.auto=true`）；超时均由轮询懒推进
 
 ### 4.2 规则范围（首期 MUST）
 
@@ -123,6 +142,26 @@ Client                    matchmaking                      guandan
 - 头游/末游与升级、是否继续打本级  
 
 **首期可不做**（登记差异即可）：网络级段位、贡还贡复杂变体之外的地方规则、录像分享。
+
+**引擎常量表（已冻结，`internal/guandan/engine/combo.go`）**
+
+| 类型 | 常量 | 张数 | 说明 |
+|---|---|---|---|
+| 单张 | `SINGLE` | 1 | 大小：2<…<A<级牌<小王<大王 |
+| 对子 | `PAIR` | 2 | 含王对（同色王） |
+| 三同张 | `TRIPLE` | 3 | |
+| 三带二 | `FULL_HOUSE` | 5 | 三张 + 一对；比三张点数 |
+| 顺子 | `STRAIGHT` | 5 | A 可作 1 或 14；不循环（K-A-2 非法）；级牌按自然点数 |
+| 连对 | `TUBE` | 6 | 三连对 |
+| 钢板 | `PLATE` | 6 | 两连三张 |
+| 炸弹 | `BOMB` | 4–10 | 同点数 |
+| 同花顺 | `STRAIGHT_FLUSH` | 5 | 炸弹序：4炸<5炸<同花顺<6炸<…<10炸 |
+| 天王炸 | `JOKER_BOMB` | 4 | 四王，最大 |
+
+- 逢人配：红心级牌可替任意非王牌；同一组牌多种解读时，领出取最强，跟牌取「能压过的同类型最弱解读」，避免误炸  
+- 升级：头游 + 对家二游 = 升 3；三游 = 升 2；末游 = 升 1；下一副打赢方的级  
+- 过 A：本队级为 A 且本副打 A 时，头游且对家非末游 → 整场胜（**未做**「打 A 三次不过降级」）  
+- 进贡（首期由服务端自动完成，不开放选择）：末游向头游贡最大非逢人配牌；双下时两名输家各贡、较大者给头游；头游还贡**最小的点数 ≤10 的牌**；进贡方合计持两张大王 = 抗贡，头游先出；否则贡大牌者先出
 
 ### 4.3 与旧 engine 关系
 
@@ -138,42 +177,53 @@ Client                    matchmaking                      guandan
 
 | Method | Path | 说明 |
 |---|---|---|
-| POST | `matchmaking/queue` | body: `{gameType:"GUANDAN"\|"FIGHT", mode:"SOLO"\|"PARTY", partyId?}` |
-| DELETE | `matchmaking/queue` | 取消排队 |
-| GET | `matchmaking/ticket` | 当前票：排队中 / 已分配 matchId |
-| POST | `matchmaking/party` | 创建两人队 |
-| POST | `matchmaking/party/{id}/invite` | 邀请 |
-| POST | `matchmaking/party/{id}/ready` | 队员 Ready |
-| POST | `matchmaking/rooms` | 建私人房 |
-| POST | `matchmaking/rooms/{code}/join` | 加入 |
-| POST | `matchmaking/rooms/{id}/ready` | 座位 Ready |
-| POST | `matchmaking/rooms/{id}/start` | 房主开（或满员自动） |
+| POST | `matchmaking/queue` | body: `{gameType:"GUANDAN"\|"FIGHT", mode:"SOLO"\|"PARTY", partyId?}`；返回 Status |
+| DELETE | `matchmaking/queue` | 取消排队（组队票整队取消）；返回 Status |
+| GET | `matchmaking/ticket` | **唯一恢复入口**：`{status, gameId?, roomId?, partyId?, queuedSeconds, timeoutSeconds}`；兼作排队心跳 |
+| POST | `matchmaking/party` | body `{gameType}`；创建两人队（自动退出旧 OPEN 队） |
+| GET | `matchmaking/party/{id}` | 队伍快照（成员/准备）——原草案缺失，已补 |
+| POST | `matchmaking/party/{id}/invite` | body `{peerUserId, conversationId?}`；队长邀请；返回 `inviteText` |
+| POST | `matchmaking/party/{id}/ready` | body `{ready}`；被邀请人即加入 |
+| POST | `matchmaking/party/{id}/leave` | 离队（队长=解散）——原草案缺失，已补 |
+| POST | `matchmaking/rooms` | body `{gameType}`；建私人房，返回 6 位 `code` + `inviteText` |
+| GET | `matchmaking/rooms/{ref}` | 房间快照（ref=房间 id）——已补 |
+| POST | `matchmaking/rooms/{ref}/join` | ref=**6 位房号** |
+| POST | `matchmaking/rooms/{ref}/ready` | ref=房间 id；body `{ready}`；四人全 Ready **自动开局** |
+| POST | `matchmaking/rooms/{ref}/start` | 房主手动触发（仍要求四人 Ready） |
+| POST | `matchmaking/rooms/{ref}/leave` | 离座（房主离开=关房）——已补 |
+
+> gin 同一段通配必须同名：原草案 `rooms/{code}/join` 与 `rooms/{id}/ready` 会冲突，统一为 `:ref`，语义见上表。
+
+常见错误码：`ALREADY_IN_GAME`(409) · `ALREADY_QUEUED`(409) · `ALREADY_IN_ROOM`(409) · `PARTY_NOT_FULL` / `PARTY_NOT_READY` / `PARTY_STATE` / `PARTY_FULL`(409) · `PARTY_FORBIDDEN`(403) · `ROOM_FULL` / `ROOM_NOT_READY`(409) · `ROOM_FORBIDDEN`(403) · `ROOM_NOT_FOUND` / `PARTY_NOT_FOUND`(404) · `GAME_TYPE_UNSUPPORTED`(400)
 
 ### 5.2 guandan
 
 | Method | Path | 说明 |
 |---|---|---|
-| GET | `guandan/{id}` | 视角快照（手牌仅自己） |
-| POST | `guandan/{id}/ready` | |
-| POST | `guandan/{id}/play` | 出牌意图 |
-| POST | `guandan/{id}/pass` | |
-| POST | `guandan/{id}/resign` | 认输/解散策略产品定（默认整队判负） |
+| GET | `guandan/{id}` | 视角快照（手牌仅自己；他人 `handCount`）；同时懒推进超时 |
+| POST | `guandan/{id}/ready` | 匹配局 READY 阶段确认 |
+| POST | `guandan/{id}/play` | body `{cardIds:[...]}`（1–10 张）；支持 `X-Game-Revision` |
+| POST | `guandan/{id}/pass` | 领出者不可过；支持 `X-Game-Revision` |
+| POST | `guandan/{id}/resign` | 认输 = 整队判负，整场 FINISHED |
 
-旧 `api/ugb/cards/*`：保留至多一个版本周期，返回明确错误码 `GAME_MIGRATED`。
+快照字段：`status round level levelLabel teamLevels[2] mySeat myTeam turnSeat myTurn canPass deadlineAt seats[] myHand[] lastPlay trick[4] tributes[] lastHand winnerTeam resignedSeat updatedAt`；牌 `{id,suit:S|H|C|D|J,rank:2..14|16|17,deck}`。规则错误：`NOT_YOUR_TURN`/`GAME_NOT_PLAYING`(409)、`INVALID_MOVE`(400)。
+
+旧 `api/ugb/cards/*`：保留至多一个版本周期。`invite` / `accept` / `rematch` 返回 **410 `GAME_MIGRATED`**；`GET` / `play` / `pass` / `resign` 仍可把在途旧局打完（只读兼容）。下个版本周期整组下线。
 
 ---
 
 ## 6. 数据模型（新表 · 仅 `ugb_`）
 
-示意（迁移号接手时取 `LatestVersion+1`）：
+已落 **migration 96**（`000096_guandan_matchmaking.up.sql`）：
 
-- `ugb_match_ticket`：user_id, game_type, mode, party_id, status, created_at  
-- `ugb_match_party`：id, game_type, leader_id, status  
-- `ugb_match_party_member`：party_id, user_id, ready  
-- `ugb_match_room`：code, game_type, host_id, status  
+- `ugb_match_queue_lock`：game_type（PK，预置 GUANDAN/FIGHT）——配对串行化锁行（原草案缺）  
+- `ugb_match_ticket`：user_id, game_type, mode, party_id, status, **game_id, last_seen_at**, created_at  
+- `ugb_match_party`：id, game_type, leader_id, status, **game_id**  
+- `ugb_match_party_member`：party_id, user_id, **status(INVITED/JOINED/LEFT)**, ready  
+- `ugb_match_room`：code, game_type, host_id, status, **game_id**  
 - `ugb_match_room_seat`：room_id, seat, user_id, ready  
-- `ugb_guandan_game`：id, match_ref, level_rank, status, state_json, version, updated_at  
-- `ugb_guandan_player`：game_id, user_id, seat, team, hand_count（手牌在 state 或加密列）
+- `ugb_guandan_game`：id, match_ref(`solo`/`party`/`room:<id>`), level_rank, status, **winner_team**, state_json, version, updated_at  
+- `ugb_guandan_player`：game_id, user_id, seat, team, hand_count, **active**（手牌只在 state_json，按视角裁剪下发）
 
 **禁止** `ALTER` Nest 表。
 
@@ -183,10 +233,11 @@ Client                    matchmaking                      guandan
 
 | 现路径 | 动作 |
 |---|---|
-| `feature/game/cards/*` | 重构为四座牌桌 + ViewModel；或新建 `feature/game/guandan/` 后旧 Activity 重定向 |
-| `feature/game/dual/MiniGameInvite` | 增 `GUANDAN` marker；`CARDS` 标废弃 |
-| 入口 | 私聊「一起玩」→ 匹配大厅（模式三选一）为主；保留分享房号 |
-| 网络 | `ApiService` 增 matchmaking + guandan；删减对旧 cards 依赖 |
+| `feature/game/cards/*` | **已做**：`CardsActivity` 仅重定向大厅（带迁移提示）；旧牌面视图删除 |
+| `feature/game/guandan/` | **已做**：`GuandanLobbyActivity`（三模式 + 房号加入）· `GuandanTableActivity`（四座：下=我/上=队友/右=下家/左=上家，多选出牌、不出、倒计时、进贡/结算展示） |
+| `feature/game/dual/MiniGameInvite` | **已做**：`GUANDAN`（`ugb_guandan:<6位房号>`）· `GUANDAN_PARTY`（`ugb_guandanparty:<partyId>`）；`CARDS` 废弃，点开进大厅 |
+| 入口 | **已做**：私聊「一起玩 → 掼蛋」打开大厅；邀请/房号文本以 Activity 结果回传私聊页代发（IM 发送依赖会话上下文），非私聊入口复制到剪贴板 |
+| 网络 | **已做**：`ApiService` 增 matchmaking + guandan；旧 cards 接口方法已删（模型保留给 androidTest） |
 | 质量杠 | 圆角、返回 `ic_about_back`、顶栏标题居中 |
 
 标枪：`feature/game/fight/*` 并行维护；队列入口可复用大厅。
@@ -209,7 +260,8 @@ Client                    matchmaking                      guandan
 ## 9. 验证与禁区
 
 - 验证：`verify-server` → `deploy-server` → ready；Android §7 截图  
-- 压测：4×N 虚拟用户进 SOLO 队列（可扩 `scripts/stress`）  
+- 压测：4×N 虚拟用户进 SOLO 队列（可扩 `scripts/stress`）——**未做**  
+- 已有：`go test ./internal/guandan/...`（引擎金样例 + 自对局终止）；`UGB_AUTH_TEST_MYSQL_DSN=… go test ./internal/matchmaking/`（SOLO 并发 / 组队对家 / 私人房开局出牌认输）  
 - NEVER：mock 冒充匹配成功；客户端自判胜负；改非 `ugb_` 表  
 
 ---
@@ -218,10 +270,27 @@ Client                    matchmaking                      guandan
 
 | 用途 | 路径 |
 |---|---|
-| 旧掼蛋（对照勿扩） | `ugb-server/internal/cards/` · `ugb-android/.../feature/game/cards/` |
+| 新掼蛋 | `ugb-server/internal/guandan/`（`engine/` 纯规则）· `ugb-android/.../feature/game/guandan/` |
+| 匹配 | `ugb-server/internal/matchmaking/` |
+| 新表 | `migrations/000096_guandan_matchmaking.up.sql` |
+| 旧掼蛋（冻结勿扩） | `ugb-server/internal/cards/` · `ugb-android/.../feature/game/cards/CardsActivity.kt`（重定向） |
 | 邀请 | `ugb-android/.../feature/game/dual/MiniGameInvite.kt` |
 | 锁/错误 | `ugb-server/internal/minigame/` |
 | 标枪 | `ugb-server/internal/fight/` · `feature/game/fight/` |
 | 表 | `migrations/000072_create_ugb_dual_games.up.sql`（`ugb_cards_game`） |
 | 路由登记 | `docs/13a-route-authorization.md`（新路由必须补） |
 | 玩法总表 | `docs/specs/games.md` |
+
+---
+
+## 11. 实现状态（2026-11-03）
+
+| 轨 | 状态 | 证据 / 余项 |
+|---|---|---|
+| A 匹配后端 | 代码 DONE | MySQL 集成测 3 例通过（本地 MariaDB 10.11）；**生产未部署** |
+| B 掼蛋引擎 | 代码 DONE | 引擎单测 10 例（牌型金样例、炸弹序、级牌、接风、升级、过 A、超时托管、自对局终止） |
+| C Android 大厅+牌桌 | 代码 DONE | 未在本会话编译出包（缺 Android SDK）；**真机截图闭环待做** |
+| D 标枪 | 未接队列 | `FIGHT` 返回 `GAME_TYPE_UNSUPPORTED` |
+| 压测 | 未做 | §9 |
+
+已知取舍（改动前先改本节）：还贡自动选最小牌、不支持玩家自选；过 A 无「三次不过」降级；无观战/录像；昵称取 `User.nickname`，无头像。

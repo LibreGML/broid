@@ -110,6 +110,44 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
+    /** 掼蛋大厅回传邀请文本（房号 / 组队）：由私聊代发后重新打开大厅。 */
+    private val openGuandanLobby = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val text = result.data
+            ?.getStringExtra(ge.mo.lin.feature.game.guandan.GuandanLobbyActivity.EXTRA_SHARE_TEXT)
+            .orEmpty()
+        if (result.resultCode != RESULT_OK || text.isBlank()) return@registerForActivityResult
+        lifecycleScope.launch {
+            val sent = sendViaTim(
+                ChatOutboundRequest(
+                    type = "TEXT",
+                    text = text,
+                    clientMsgId = newClientMsgId(),
+                    targetUserId = peerId,
+                ),
+            )
+            UgbTip.show(
+                binding.root,
+                if (sent) R.string.guandan_invite_sent else R.string.chat_game_invite_send_failed,
+            )
+            launchGuandanLobby()
+        }
+    }
+
+    private fun launchGuandanLobby(joinCode: String = "", partyId: String = "", migrated: Boolean = false) {
+        openGuandanLobby.launch(
+            ge.mo.lin.feature.game.guandan.GuandanLobbyActivity.intent(
+                this,
+                conversationId = conversationId,
+                peerId = peerId,
+                joinCode = joinCode,
+                partyId = partyId,
+                migrated = migrated,
+            ),
+        )
+    }
+
     private val openChatSearch = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -2688,6 +2726,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         type: ge.mo.lin.feature.game.dual.MiniGameType,
         sheet: com.google.android.material.bottomsheet.BottomSheetDialog?,
     ) {
+        if (type.isGuandan) {
+            // 掼蛋 2v2：不再私聊 1v1 邀约，统一进匹配大厅（spec guandan-2v2 §7）
+            sheet?.dismiss()
+            launchGuandanLobby()
+            return
+        }
         if (peerId.isBlank() || conversationId.isBlank()) {
             UgbTip.show(binding.root, R.string.gomoku_need_peer)
             return
@@ -2702,10 +2746,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 when (type) {
                     ge.mo.lin.feature.game.dual.MiniGameType.GOMOKU -> {
                         val env = api.inviteGomoku(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.CARDS -> {
-                        val env = api.inviteCards(inviteReq)
                         env.data.game.id to env.data.inviteText
                     }
                     ge.mo.lin.feature.game.dual.MiniGameType.FIGHT -> {
@@ -2724,6 +2764,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         val env = api.inviteLittleGo(inviteReq)
                         env.data.game.id to env.data.inviteText
                     }
+                    ge.mo.lin.feature.game.dual.MiniGameType.CARDS,
+                    ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN,
+                    ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY,
+                    -> error("掼蛋走匹配大厅")
                 }
             }.getOrElse {
                 UgbTip.show(binding.root, ApiErrorMapper.message(it))
@@ -2764,6 +2808,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private fun openMiniGameFromMessage(content: String) {
         val parsed = ge.mo.lin.feature.game.dual.MiniGameInvite.parse(content) ?: return
+        when (parsed.type) {
+            ge.mo.lin.feature.game.dual.MiniGameType.CARDS -> return launchGuandanLobby(migrated = true)
+            ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN -> return launchGuandanLobby(joinCode = parsed.gameId)
+            ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY -> return launchGuandanLobby(partyId = parsed.gameId)
+            else -> Unit
+        }
         startActivity(
             ge.mo.lin.feature.game.dual.DualGameLauncher.intent(
                 this,

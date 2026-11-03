@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 掼蛋四座牌桌：下=我，上=对家（队友），左/右=对手（docs/specs/guandan-2v2.md §2.1） -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_dual_game_felt">
+
+    <View
+        android:id="@+id/statusBarSpace"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <ImageButton
+        android:id="@+id/backButton"
+        style="@style/Widget.Ugb.BackButton"
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="4dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/statusBarSpace"
+        app:tint="@color/ugb_back_tint_on_dark" />
+
+    <TextView
+        android:id="@+id/titleText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/cards_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/backButton"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/backButton" />
+
+    <TextView
+        android:id="@+id/resignButton"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_fight_chrome_btn"
+        android:gravity="center"
+        android:paddingHorizontal="12dp"
+        android:text="@string/dual_game_resign"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp"
+        app:layout_constraintBottom_toBottomOf="@id/backButton"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/backButton" />
+
+    <TextView
+        android:id="@+id/levelText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="#FFFFE082"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/backButton"
+        tools:text="第 1 副 · 打 2 · 我方 2 | 对方 2" />
+
+    <!-- 对家（队友） -->
+    <TextView
+        android:id="@+id/topSeat"
+        style="@style/Widget.Ugb.GuandanSeat"
+        android:layout_marginTop="8dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/levelText"
+        tools:text="队友 小明\n剩 27 张" />
+
+    <TextView
+        android:id="@+id/topPlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topSeat"
+        tools:text="不出" />
+
+    <View
+        android:id="@+id/tableFelt"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="10dp"
+        android:background="@drawable/bg_cards_table_oval"
+        app:layout_constraintBottom_toTopOf="@id/statusText"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topPlay" />
+
+    <!-- 左右对手 -->
+    <TextView
+        android:id="@+id/leftSeat"
+        style="@style/Widget.Ugb.GuandanSeat"
+        android:layout_marginStart="8dp"
+        app:layout_constraintBottom_toBottomOf="@id/tableFelt"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/tableFelt"
+        app:layout_constraintVertical_bias="0.3"
+        tools:text="对手 阿强\n剩 27 张" />
+
+    <TextView
+        android:id="@+id/leftPlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:maxWidth="120dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        app:layout_constraintStart_toStartOf="@id/leftSeat"
+        app:layout_constraintTop_toBottomOf="@id/leftSeat"
+        tools:text="♠9 ♣9" />
+
+    <TextView
+        android:id="@+id/rightSeat"
+        style="@style/Widget.Ugb.GuandanSeat"
+        android:layout_marginEnd="8dp"
+        app:layout_constraintBottom_toBottomOf="@id/tableFelt"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/tableFelt"
+        app:layout_constraintVertical_bias="0.3"
+        tools:text="对手 小红\n剩 27 张" />
+
+    <TextView
+        android:id="@+id/rightPlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="end"
+        android:maxWidth="120dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        app:layout_constraintEnd_toEndOf="@id/rightSeat"
+        app:layout_constraintTop_toBottomOf="@id/rightSeat"
+        tools:text="不出" />
+
+    <TextView
+        android:id="@+id/centerText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="120dp"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/tableFelt"
+        app:layout_constraintEnd_toEndOf="@id/tableFelt"
+        app:layout_constraintStart_toStartOf="@id/tableFelt"
+        app:layout_constraintTop_toTopOf="@id/tableFelt"
+        tools:text="对子 9" />
+
+    <TextView
+        android:id="@+id/myPlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        app:layout_constraintBottom_toBottomOf="@id/tableFelt"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:text="我：♥5" />
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_fight_chrome_btn"
+        android:gravity="center"
+        android:paddingVertical="8dp"
+        android:textColor="#FFFFFFFF"
+        app:layout_constraintBottom_toTopOf="@id/handScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:text="轮到你出牌 · 25s" />
+
+    <HorizontalScrollView
+        android:id="@+id/handScroll"
+        android:layout_width="0dp"
+        android:layout_height="112dp"
+        android:layout_marginHorizontal="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@id/actionRow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <LinearLayout
+            android:id="@+id/handContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingBottom="4dp" />
+    </HorizontalScrollView>
+
+    <LinearLayout
+        android:id="@+id/actionRow"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="6dp"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toTopOf="@id/bottomBar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <TextView
+            android:id="@+id/passButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_fight_chrome_btn"
+            android:gravity="center"
+            android:text="@string/cards_pass"
+            android:textColor="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/clearButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_fight_chrome_btn"
+            android:gravity="center"
+            android:text="@string/guandan_clear"
+            android:textColor="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/playButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1.4"
+            android:background="@drawable/bg_fight_rematch"
+            android:gravity="center"
+            android:text="@string/guandan_play"
+            android:textColor="#FF1A2744"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <TextView
+            android:id="@+id/readyButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_fight_rematch"
+            android:gravity="center"
+            android:text="@string/guandan_ready"
+            android:textColor="#FF1A2744"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/lobbyButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_fight_rematch"
+            android:gravity="center"
+            android:text="@string/guandan_back_lobby"
+            android:textColor="#FF1A2744"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -135,8 +135,19 @@
             android:name=".feature.game.mines.MinesActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <!-- 旧 1v1 伪掼蛋：仅重定向到 2v2 大厅（ADR 0007） -->
         <activity
             android:name=".feature.game.cards.CardsActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".feature.game.guandan.GuandanLobbyActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.game.guandan.GuandanTableActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
