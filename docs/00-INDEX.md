@@ -83,7 +83,9 @@
 | U 币 / 会员视觉 | `docs/specs/u-coin-membership-redesign.md` | `feature/mine` · wallet/vip UI |
 | 商城 | **`docs/12`** + `docs/specs/mall.md` | `feature/mall` · `internal/mall` |
 | **Web 管理后台** | `docs/specs/web-admin-console.md` · `ugb-admin/README.md` | `ugb-admin/src/` · `/api/ugb/admin/*` · `scripts/deploy/deploy-admin.ps1` |
-| 玩法 | `docs/specs/games.md` | `feature/game` · `internal/{gomoku,littlego,mines,drawguess,fight,minigame}` |
+| 玩法（总表） | `docs/specs/games.md` | `feature/game` · `internal/{gomoku,littlego,mines,drawguess,fight,minigame,cards}` |
+| **掼蛋真·2v2 + 匹配（交接）** | **`docs/specs/guandan-2v2.md`** · ADR `0007` | 新建 `internal/matchmaking` · `internal/guandan`；旧 `cards` 冻结 |
+| 标枪对决 | `games.md` + `internal/fight` | `feature/game/fight`；可挂 SOLO 匹配队列 |
 | 我的 / 设置 | `docs/specs/profile-mine.md` | `feature/mine`（`NewMineFragment` · `fragment_mine.xml`） |
 | UI · 图片圆角 · **标准返回** · **顶栏标题居中** | 质量杠 §5–§5.6（`Widget.Ugb.BackButton`） | `feature/**` · `res/` · `common/ui` |
 | XML / 属性防幻觉 | `docs/reference-index.md` | `res/` · `reference/` |
@@ -216,7 +218,8 @@
 | `wallet-pay.md` | 钱包 / 支付 |
 | `u-coin-membership-redesign.md` | U 币 / 会员 |
 | `mall.md` | 商城（权威仍听 `docs/12`） |
-| `games.md` | 玩法 |
+| `games.md` | 玩法总表 |
+| `guandan-2v2.md` | **掼蛋 2v2 匹配重构（交接）** |
 | `profile-mine.md` | 我的 |
 | `web-admin-console.md` | Web 管理端 |
 | `high-concurrency.md` | 高并发门槛 / 压测隔离 |
@@ -231,6 +234,7 @@
 | `0004-real-device-only.md` | 真机验收 |
 | `0005-mall-docs12-authority.md` | 商城 docs/12 权威 |
 | `0006-tuikit-surface.md` | TUIKit 表面 |
+| `0007-guandan-2v2-matchmaking.md` | 掼蛋真 2v2 + 通用匹配骨架 |
 
 ### C5 · workflow/ · ops/
 

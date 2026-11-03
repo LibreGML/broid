@@ -56,6 +56,10 @@
 | H5 | `ugb-android/app/src/main/assets/h5/` |
 | 布局 XML | `ugb-android/app/src/main/res/layout/`（**185**） |
 | 字符串/色 | `res/values/strings.xml` · `colors.xml` |
+| 玩法总表 | `docs/specs/games.md` |
+| **掼蛋 2v2 / 匹配交接** | `docs/specs/guandan-2v2.md` · `docs/adr/0007-guandan-2v2-matchmaking.md` |
+| 标枪对决 | `ugb-android/.../feature/game/fight/` · `ugb-server/internal/fight/` |
+| 旧掼蛋对照（冻结） | `feature/game/cards/` · `ugb-server/internal/cards/` |
 
 ---
 
@@ -102,6 +106,9 @@ Test/
 | mine | `.../feature/mine/` |
 | voiceroom | `.../feature/voiceroom/` |
 | game | `.../feature/game/`（含 `cards` `drawguess` `fight` `littlego` `mines` …） |
+| 掼蛋（旧 1v1 对照） | `feature/game/cards/` · `ugb-server/internal/cards/`（**冻结**；真 2v2 见规格） |
+| 标枪 | `feature/game/fight/` · `ugb-server/internal/fight/` |
+| 匹配/新掼蛋（建设中） | `ugb-server/internal/matchmaking/` · `internal/guandan/` |
 | mall | `.../feature/mall/` |
 | gift | `.../feature/gift/` |
 | web | `.../feature/web/` |

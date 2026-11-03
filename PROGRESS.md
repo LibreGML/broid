@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | N 系列收官维护（M0–M9 基线已完成） |
-| 本次 | 交友列表滚动修复；我的页 stats 间距 +5dp；高并发 FD/LB/池抬升 + vegeta/k6 万级/写满载；正式包 `v1.0.1-20261102-1855` |
-| 未完成 | 商城真实货架；首页真实 RTC 验收；§BLOCKED 四项 |
-| 下一步 | 商城 Hub（`docs/12`）；RTC 真机验收；正式短信/支付资质 |
-| 坑 | 首页 RTC PARTIAL；商城 Hub PARTIAL；管理端 IMS 凭据未注入；短信仍为 `dev` |
+| 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
+| 本次 | 交接规格已落：`docs/specs/guandan-2v2.md` + ADR 0007；**实现未开工** |
+| 未完成 | 掼蛋 2v2 全链；匹配三模式；旧 cards 迁移；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
+| 下一步 | **同事按 `guandan-2v2.md` §8 拆轨**：A 匹配后端 → B 引擎 → C Android 四座桌；标枪可穿插 |
+| 坑 | 现网「掼蛋」=`internal/cards` 实为 1v1 半副牌出单张，**不可**在旧表上加座；短信仍 `dev` |
 
 ---
 
@@ -70,24 +70,24 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
+### 1. 2026-11-03 · 掼蛋 2v2 / 匹配交接立项（规格 PASS · 代码未动）
+- 目标：真掼蛋 2v2 + SOLO/组队/房间匹配；旧 `cards` 冻结
+- 同事入口：`docs/specs/guandan-2v2.md`；架构：`docs/adr/0007-guandan-2v2-matchmaking.md`
+- 标枪：`fight` 引擎保留，可选挂同一 matchmaking
+
+### 2. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
 - 交友：`CoordinatorLayout`/`AppBarLayout`，列表不再穿过滤面板
 - 我的：`statsRow` marginBottom 40→45dp
-- 清空构建缓存重打正式包；GitHub Latest：`v1.0.1-20261102-1855`
+- 正式包：`v1.0.1-20261102-1855`
 
-### 2. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
+### 3. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
 - 部署 `20261102-173521-be0b0656`：nofile 65535、LB keepalive 2048、MySQL16/12、Redis64
 - vegeta/k6 1k/5k/10k 持有 0 失败；写满载 29VU checks 100% + restore L3
-- 工具：`scripts/stress/run-conn-ladder.ps1` · `run-write-load.ps1`
 
-### 3. 2026-11-02 · Android 体积与性能（PASS）
+### 4. 2026-11-02 · Android 体积与性能（PASS）
 - ABI 仅 ARM；去 libpag/重复资源；大图 WebP；冷启延后重活；Coil/Tab 预热
 - debug≈107MB · release≈79MB；真机五 Tab+语聊冒烟 PASS
 
-### 4. 2026-11-02 · 高并发基建双副本（PASS）
+### 5. 2026-11-02 · 高并发基建双副本（PASS）
 - 鉴权 Redis 缓存、LikedBatch、migration 95、Redis IP 限流、`/metrics`
-- 双副本 + lb；真机 40931 五 Tab+语聊 PASS（前序 release 已由 §DELTA.2 承接）
-
-### 5. 2026-11-02 · 管理端调账短屏 + 侧栏清剿（PASS）
-- 调账 Sheet 短屏限高可滚；侧栏清剿冗余项
-- admin static `20261102-145049`
+- 双副本 + lb；真机五 Tab+语聊 PASS
