@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 掼蛋大厅 / 牌桌通用圆角按钮（复用标枪 chrome 底） -->
-    <style name="Widget.Ugb.GuandanAction">
+    <!-- 掼蛋大厅 / 牌桌通用圆角按钮（复用标枪 chrome 底）；显式 parent，避免缺 Widget.Ugb 链导致 AAPT 失败 -->
+    <style name="Widget.Ugb.GuandanAction" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:layout_marginTop">12dp</item>
@@ -12,7 +12,7 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="Widget.Ugb.GuandanHint">
+    <style name="Widget.Ugb.GuandanHint" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">4dp</item>
@@ -21,7 +21,7 @@
         <item name="android:textSize">12sp</item>
     </style>
 
-    <style name="Widget.Ugb.GuandanSeat">
+    <style name="Widget.Ugb.GuandanSeat" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minWidth">96dp</item>

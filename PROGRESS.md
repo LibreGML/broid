@@ -13,10 +13,10 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
-| 本次 | 掼蛋 2v2 + 匹配三模式**代码落地**（server `matchmaking`/`guandan` + migration 96；Android 大厅 + 四座桌）；Go 单测 + 隔离 MySQL 集成测 PASS |
-| 未完成 | **生产部署（schema 96）**；Android 编译出包 + 真机截图闭环；SOLO 队列压测；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
-| 下一步 | `verify-server` → `deploy-server`（含迁移 96）→ `/ready`；`build-install` → 私聊「一起玩→掼蛋」四账号闭环（单排 / 组队 / 房号） |
-| 坑 | 现网「掼蛋」=`internal/cards` 实为 1v1 半副牌出单张，**不可**在旧表上加座；短信仍 `dev` |
+| 本次 | 生产部署 `20261103-141303-03f7fc57`（schema **96**，`/ready` 绿）；debug 包装到 `192.168.0.139:41171`（掼蛋 style parent 本地修补可编） |
+| 未完成 | 掼蛋真机截图闭环（单排/组队/房号）；SOLO 队列压测；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
+| 下一步 | 私聊「一起玩→掼蛋」多账号真机验收；SOLO 压测 |
+| 坑 | 旧「掼蛋」=`internal/cards` 1v1 不可加座；短信仍 `dev`；`Widget.Ugb.Guandan*` 需显式 parent 才能 AAPT |
 
 ---
 
@@ -25,8 +25,8 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261102-173521-be0b0656` |
-| schema | 代码 `LatestVersion=96`；**生产 95**（96 未部署） |
+| 后端 release | `20261103-141303-03f7fc57` |
+| schema | 代码/生产均为 **96** |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
 | 管理端 | `/ugb-admin/` static `20261102-145049` |
@@ -70,26 +70,20 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-03 · 掼蛋真·2v2 + 匹配（代码 PASS · 未部署 · 未真机）
-- server：`internal/guandan/engine`（10 牌型 + 逢人配 + 升级/过 A + 进贡抗贡 + 超时托管）· `internal/guandan`（行锁视角快照）· `internal/matchmaking`（SOLO/PARTY/ROOM，队列锁行串行配对）· migration 96
-- 旧 `api/ugb/cards` invite/accept/rematch → 410 `GAME_MIGRATED`；marker 新增 `ugb_guandan:<房号>` / `ugb_guandanparty:<id>`
-- Android：`feature/game/guandan/` 大厅 + 四座桌；私聊掼蛋入口改开大厅；`CardsActivity` 仅重定向
-- 证据：`go test ./internal/guandan/... ./internal/minigame/`；`UGB_AUTH_TEST_MYSQL_DSN=… go test ./internal/matchmaking/`（MariaDB 10.11 本地）；API 字段契约脚本无新增失败
+### 1. 2026-11-03 · 掼蛋后端上线 + debug 装机（PASS）
+- 生产 `20261103-141303-03f7fc57`，migration **96**，公网 `/ugb-api/ready` 绿
+- debug 装到 `192.168.0.139:41171`（`pm clear` + gradle clean）；掼蛋 style 补显式 parent 才过 AAPT
 
-### 2. 2026-11-03 · 掼蛋 2v2 / 匹配交接立项（规格 PASS · 代码未动）
-- 目标：真掼蛋 2v2 + SOLO/组队/房间匹配；旧 `cards` 冻结
-- 同事入口：`docs/specs/guandan-2v2.md`；架构：`docs/adr/0007-guandan-2v2-matchmaking.md`
-- 标枪：`fight` 引擎保留，可选挂同一 matchmaking
+### 2. 2026-11-03 · 掼蛋真·2v2 + 匹配（代码 PASS）
+- server：`internal/guandan/engine` · `internal/guandan` · `internal/matchmaking` · migration 96
+- 旧 `api/ugb/cards` invite/accept/rematch → 410 `GAME_MIGRATED`
+- Android：`feature/game/guandan/` 大厅 + 四座桌；私聊入口改开大厅
 
-### 3. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
-- 交友：`CoordinatorLayout`/`AppBarLayout`，列表不再穿过滤面板
-- 我的：`statsRow` marginBottom 40→45dp
+### 3. 2026-11-03 · 掼蛋 2v2 / 匹配交接立项（规格 PASS）
+- `docs/specs/guandan-2v2.md` · `docs/adr/0007-guandan-2v2-matchmaking.md`
+
+### 4. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
 - 正式包：`v1.0.1-20261102-1855`
 
-### 4. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
-- 部署 `20261102-173521-be0b0656`：nofile 65535、LB keepalive 2048、MySQL16/12、Redis64
-- vegeta/k6 1k/5k/10k 持有 0 失败；写满载 29VU checks 100% + restore L3
-
-### 5. 2026-11-02 · Android 体积与性能（PASS）
-- ABI 仅 ARM；去 libpag/重复资源；大图 WebP；冷启延后重活；Coil/Tab 预热
-- debug≈107MB · release≈79MB；真机五 Tab+语聊冒烟 PASS
+### 5. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
+- 部署 `20261102-173521-be0b0656`；vegeta/k6 1k/5k/10k 持有 0 失败
