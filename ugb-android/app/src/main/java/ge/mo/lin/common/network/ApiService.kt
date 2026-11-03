@@ -3,6 +3,7 @@
 package ge.mo.lin.common.network
 
 import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.MultipartBody
 import retrofit2.http.Body
@@ -600,30 +601,68 @@ interface ApiService {
     @POST("api/ugb/mines/{id}/rematch")
     suspend fun minesRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<MinesGame>
 
-    @POST("api/ugb/cards/invite")
-    suspend fun inviteCards(@Body request: GomokuInviteRequest): ApiEnvelope<CardsInviteResult>
+    // 旧 api/ugb/cards/* 已冻结（invite/accept/rematch 返回 410 GAME_MIGRATED）；客户端改走 matchmaking + guandan。
+    // ---- 掼蛋 2v2 + 匹配（docs/specs/guandan-2v2.md §5） ----
+    @POST("api/ugb/matchmaking/queue")
+    suspend fun matchEnqueue(@Body request: MatchQueueRequest): ApiEnvelope<MatchStatus>
 
-    @GET("api/ugb/cards/{id}")
-    suspend fun cardsGame(@Path("id") id: String): ApiEnvelope<CardsGame>
+    @DELETE("api/ugb/matchmaking/queue")
+    suspend fun matchCancel(): ApiEnvelope<MatchStatus>
 
-    @POST("api/ugb/cards/{id}/accept")
-    suspend fun acceptCards(@Path("id") id: String): ApiEnvelope<CardsGame>
+    @GET("api/ugb/matchmaking/ticket")
+    suspend fun matchTicket(): ApiEnvelope<MatchStatus>
 
-    @POST("api/ugb/cards/{id}/play")
-    suspend fun cardsPlay(
+    @POST("api/ugb/matchmaking/party")
+    suspend fun matchCreateParty(@Body request: MatchGameTypeRequest): ApiEnvelope<MatchParty>
+
+    @GET("api/ugb/matchmaking/party/{id}")
+    suspend fun matchParty(@Path("id") id: String): ApiEnvelope<MatchParty>
+
+    @POST("api/ugb/matchmaking/party/{id}/invite")
+    suspend fun matchPartyInvite(@Path("id") id: String, @Body request: GomokuInviteRequest): ApiEnvelope<MatchParty>
+
+    @POST("api/ugb/matchmaking/party/{id}/ready")
+    suspend fun matchPartyReady(@Path("id") id: String, @Body request: MatchReadyRequest): ApiEnvelope<MatchParty>
+
+    @POST("api/ugb/matchmaking/party/{id}/leave")
+    suspend fun matchPartyLeave(@Path("id") id: String): ApiEnvelope<MatchParty>
+
+    @POST("api/ugb/matchmaking/rooms")
+    suspend fun matchCreateRoom(@Body request: MatchGameTypeRequest): ApiEnvelope<MatchRoom>
+
+    @GET("api/ugb/matchmaking/rooms/{ref}")
+    suspend fun matchRoom(@Path("ref") id: String): ApiEnvelope<MatchRoom>
+
+    @POST("api/ugb/matchmaking/rooms/{ref}/join")
+    suspend fun matchJoinRoom(@Path("ref") code: String): ApiEnvelope<MatchRoom>
+
+    @POST("api/ugb/matchmaking/rooms/{ref}/ready")
+    suspend fun matchRoomReady(@Path("ref") id: String, @Body request: MatchReadyRequest): ApiEnvelope<MatchRoom>
+
+    @POST("api/ugb/matchmaking/rooms/{ref}/start")
+    suspend fun matchRoomStart(@Path("ref") id: String): ApiEnvelope<MatchRoom>
+
+    @POST("api/ugb/matchmaking/rooms/{ref}/leave")
+    suspend fun matchRoomLeave(@Path("ref") id: String): ApiEnvelope<MatchRoom>
+
+    @GET("api/ugb/guandan/{id}")
+    suspend fun guandanGame(@Path("id") id: String): ApiEnvelope<GuandanGame>
+
+    @POST("api/ugb/guandan/{id}/ready")
+    suspend fun guandanReady(@Path("id") id: String): ApiEnvelope<GuandanGame>
+
+    @POST("api/ugb/guandan/{id}/play")
+    suspend fun guandanPlay(
         @Path("id") id: String,
-        @Body request: CardsPlayRequest,
+        @Body request: GuandanPlayRequest,
         @Header("X-Game-Revision") revision: String? = null,
-    ): ApiEnvelope<CardsGame>
+    ): ApiEnvelope<GuandanGame>
 
-    @POST("api/ugb/cards/{id}/pass")
-    suspend fun cardsPass(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<CardsGame>
+    @POST("api/ugb/guandan/{id}/pass")
+    suspend fun guandanPass(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<GuandanGame>
 
-    @POST("api/ugb/cards/{id}/resign")
-    suspend fun cardsResign(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<CardsGame>
-
-    @POST("api/ugb/cards/{id}/rematch")
-    suspend fun cardsRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<CardsGame>
+    @POST("api/ugb/guandan/{id}/resign")
+    suspend fun guandanResign(@Path("id") id: String): ApiEnvelope<GuandanGame>
 
     @POST("api/ugb/fight/invite")
     suspend fun inviteFight(@Body request: GomokuInviteRequest): ApiEnvelope<FightInviteResult>
@@ -2447,3 +2486,162 @@ data class CsSendResult(
     val agentMessage: CsMessageItem,
     val online: Boolean = true,
 )
+
+// ---- 掼蛋 2v2 + 匹配 ----
+@Serializable
+data class MatchQueueRequest(
+    @EncodeDefault val gameType: String = "GUANDAN",
+    @EncodeDefault val mode: String = "SOLO",
+    @EncodeDefault val partyId: String = "",
+)
+
+@Serializable
+data class MatchGameTypeRequest(@EncodeDefault val gameType: String = "GUANDAN")
+
+@Serializable
+data class MatchReadyRequest(@EncodeDefault val ready: Boolean = true)
+
+/** IDLE | QUEUED | IN_GAME | IN_ROOM | IN_PARTY；断线重连统一入口。 */
+@Serializable
+data class MatchStatus(
+    val status: String = "IDLE",
+    val ticketId: String? = null,
+    val gameType: String = "GUANDAN",
+    val mode: String = "",
+    val gameId: String? = null,
+    val roomId: String? = null,
+    val partyId: String? = null,
+    val queuedSeconds: Int = 0,
+    val timeoutSeconds: Int = 120,
+)
+
+@Serializable
+data class MatchPartyMember(
+    val userId: String = "",
+    val nickname: String = "",
+    val status: String = "",
+    val ready: Boolean = false,
+    val isLeader: Boolean = false,
+    val isMe: Boolean = false,
+)
+
+@Serializable
+data class MatchParty(
+    val id: String = "",
+    val gameType: String = "GUANDAN",
+    val leaderUserId: String = "",
+    val status: String = "",
+    val gameId: String? = null,
+    val members: List<MatchPartyMember> = emptyList(),
+    val inviteText: String = "",
+)
+
+@Serializable
+data class MatchRoomSeat(
+    val seat: Int = 0,
+    val team: Int = 0,
+    val userId: String? = null,
+    val nickname: String = "",
+    val ready: Boolean = false,
+    val isMe: Boolean = false,
+    val isHost: Boolean = false,
+)
+
+@Serializable
+data class MatchRoom(
+    val id: String = "",
+    val code: String = "",
+    val gameType: String = "GUANDAN",
+    val hostUserId: String = "",
+    val status: String = "",
+    val gameId: String? = null,
+    val seats: List<MatchRoomSeat> = emptyList(),
+    val inviteText: String = "",
+)
+
+/** suit: S/H/C/D/J；rank 2..14（A=14），小王 16，大王 17。 */
+@Serializable
+data class GuandanCard(
+    val id: String = "",
+    val suit: String = "",
+    val rank: Int = 0,
+    val deck: Int = 0,
+)
+
+@Serializable
+data class GuandanCombo(
+    val type: String = "",
+    val size: Int = 0,
+    val key: Int = 0,
+    val label: String = "",
+)
+
+@Serializable
+data class GuandanPlay(
+    val seat: Int = 0,
+    val pass: Boolean = false,
+    val cards: List<GuandanCard>? = emptyList(),
+    val combo: GuandanCombo? = null,
+    val auto: Boolean = false,
+)
+
+@Serializable
+data class GuandanTribute(
+    val from: Int = 0,
+    val to: Int = 0,
+    val card: GuandanCard = GuandanCard(),
+    @SerialName("return") val isReturn: Boolean = false,
+)
+
+@Serializable
+data class GuandanHandResult(
+    val round: Int = 0,
+    val level: Int = 2,
+    val finishOrder: List<Int> = emptyList(),
+    val winnerTeam: Int = 0,
+    val upgrade: Int = 0,
+    val teamLevels: List<Int> = listOf(2, 2),
+    val resisted: Boolean = false,
+)
+
+@Serializable
+data class GuandanSeat(
+    val seat: Int = 0,
+    val seatName: String = "",
+    val team: Int = 0,
+    val userId: String = "",
+    val nickname: String = "",
+    val handCount: Int = 0,
+    val ready: Boolean = false,
+    val finishRank: Int = 0,
+    val isMe: Boolean = false,
+)
+
+/** 服务端视角快照：手牌仅自己；他人仅张数。状态 READY|PLAYING|SETTLING|FINISHED。 */
+@Serializable
+data class GuandanGame(
+    val id: String = "",
+    val status: String = "",
+    val round: Int = 0,
+    val level: Int = 2,
+    val levelLabel: String = "2",
+    val teamLevels: List<Int> = listOf(2, 2),
+    val mySeat: Int = 0,
+    val myTeam: Int = 0,
+    val turnSeat: Int = -1,
+    val myTurn: Boolean = false,
+    val canPass: Boolean = false,
+    val deadlineAt: String? = null,
+    val seats: List<GuandanSeat> = emptyList(),
+    val myHand: List<GuandanCard>? = emptyList(),
+    val lastPlay: GuandanPlay? = null,
+    val trick: List<GuandanPlay?>? = emptyList(),
+    val tributes: List<GuandanTribute>? = emptyList(),
+    val lastHand: GuandanHandResult? = null,
+    val winnerTeam: Int? = null,
+    val resignedSeat: Int? = null,
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class GuandanPlayRequest(val cardIds: List<String>)

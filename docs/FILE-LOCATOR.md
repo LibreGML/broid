@@ -54,12 +54,14 @@
 | TLS Pin | `ugb-android/app/security/tls-pins.properties` |
 | 正式签名 | `ugb-android/keystore.properties` · `ugb-android/app/ugb-release.jks` |
 | H5 | `ugb-android/app/src/main/assets/h5/` |
-| 布局 XML | `ugb-android/app/src/main/res/layout/`（**185**） |
+| 布局 XML | `ugb-android/app/src/main/res/layout/`（**186**） |
 | 字符串/色 | `res/values/strings.xml` · `colors.xml` |
 | 玩法总表 | `docs/specs/games.md` |
 | **掼蛋 2v2 / 匹配交接** | `docs/specs/guandan-2v2.md` · `docs/adr/0007-guandan-2v2-matchmaking.md` |
 | 标枪对决 | `ugb-android/.../feature/game/fight/` · `ugb-server/internal/fight/` |
-| 旧掼蛋对照（冻结） | `feature/game/cards/` · `ugb-server/internal/cards/` |
+| 掼蛋 2v2（大厅 / 四座桌） | `feature/game/guandan/` · `ugb-server/internal/guandan/`（`engine/` 规则） |
+| 匹配（单排 / 组队 / 私人房） | `ugb-server/internal/matchmaking/` · migration `000096` |
+| 旧掼蛋（冻结，仅重定向） | `feature/game/cards/CardsActivity.kt` · `ugb-server/internal/cards/` |
 
 ---
 
@@ -105,10 +107,11 @@ Test/
 | message | `.../feature/message/` |
 | mine | `.../feature/mine/` |
 | voiceroom | `.../feature/voiceroom/` |
-| game | `.../feature/game/`（含 `cards` `drawguess` `fight` `littlego` `mines` …） |
-| 掼蛋（旧 1v1 对照） | `feature/game/cards/` · `ugb-server/internal/cards/`（**冻结**；真 2v2 见规格） |
+| game | `.../feature/game/`（含 `guandan` `cards` `drawguess` `fight` `littlego` `mines` …） |
+| 掼蛋 2v2 | `feature/game/guandan/` · `ugb-server/internal/guandan/` |
+| 掼蛋（旧 1v1，冻结） | `feature/game/cards/`（仅重定向）· `ugb-server/internal/cards/` |
 | 标枪 | `feature/game/fight/` · `ugb-server/internal/fight/` |
-| 匹配/新掼蛋（建设中） | `ugb-server/internal/matchmaking/` · `internal/guandan/` |
+| 匹配/新掼蛋 | `ugb-server/internal/matchmaking/` · `internal/guandan/` |
 | mall | `.../feature/mall/` |
 | gift | `.../feature/gift/` |
 | web | `.../feature/web/` |
@@ -176,7 +179,9 @@ Test/
 | `feature/mall/MallApplyActivity.kt` |
 | `feature/web/WebViewActivity.kt` |
 | `feature/game/GomokuActivity.kt` |
-| `feature/game/cards/CardsActivity.kt` |
+| `feature/game/cards/CardsActivity.kt`（重定向大厅） |
+| `feature/game/guandan/GuandanLobbyActivity.kt` |
+| `feature/game/guandan/GuandanTableActivity.kt` |
 | `feature/game/drawguess/DrawGuessActivity.kt` |
 | `feature/game/fight/FightActivity.kt` |
 | `feature/game/littlego/LittleGoActivity.kt` |
@@ -221,7 +226,7 @@ Test/
 
 ### 4.1 `internal/` 包全表（现仓）
 
-`abuse` · `admin` · `auth` · `cards` · `chat` · `config` · `cs` · `drawguess` · `fate` · `fight` · `geo` · `gift` · `gomoku` · `home` · `im` · `level` · `littlego` · `mall` · `mine` · `mines` · `minigame` · `notice` · `party` · `pay` · `post` · `relation` · `risk` · `schema_guard` · `securejson` · `securityops` · `sensitive` · `server` · `social` · `sticker` · `store` · `trend` · `upload` · `user` · `vip` · `wallet` · `zodiac`
+`abuse` · `admin` · `auth` · `cards` · `chat` · `config` · `cs` · `drawguess` · `fate` · `fight` · `geo` · `gift` · `gomoku` · `guandan` · `home` · `im` · `level` · `littlego` · `mall` · `matchmaking` · `mine` · `mines` · `minigame` · `notice` · `party` · `pay` · `post` · `relation` · `risk` · `schema_guard` · `securejson` · `securityops` · `sensitive` · `server` · `social` · `sticker` · `store` · `trend` · `upload` · `user` · `vip` · `wallet` · `zodiac`
 
 域 → 包对照（常用）：
 

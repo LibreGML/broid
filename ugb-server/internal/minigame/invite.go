@@ -16,6 +16,10 @@ const (
 	DrawGuess Type = "drawguess"
 	Mines     Type = "mines"
 	LittleGo  Type = "littlego"
+	// Guandan: 私人房分享，数字为 6 位房号（非对局 ID）。
+	Guandan Type = "guandan"
+	// GuandanParty: 组队邀请，数字为 partyId。
+	GuandanParty Type = "guandanparty"
 )
 
 type Parsed struct {
@@ -23,7 +27,7 @@ type Parsed struct {
 	GameID int64
 }
 
-var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|drawguess|mines|littlego):(\d+)\s*$`)
+var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|drawguess|mines|littlego|guandan|guandanparty):(\d+)\s*$`)
 
 func InviteText(t Type, gameID int64) string {
 	switch t {
@@ -39,6 +43,10 @@ func InviteText(t Type, gameID int64) string {
 		return fmt.Sprintf("双人扫雷邀请\nugb_mines:%d\n点开即可进入对局", gameID)
 	case LittleGo:
 		return fmt.Sprintf("小围棋邀请\nugb_littlego:%d\n点开即可进入对局 · 吃3子胜", gameID)
+	case Guandan:
+		return fmt.Sprintf("掼蛋房间邀请 · 房号 %06d\nugb_guandan:%06d\n点开入座，四人准备后开局", gameID, gameID)
+	case GuandanParty:
+		return fmt.Sprintf("掼蛋组队邀请\nugb_guandanparty:%d\n点开加入队伍，一起匹配 2v2", gameID)
 	default:
 		return fmt.Sprintf("小游戏邀请\nugb_%s:%d\n点开即可进入对局", t, gameID)
 	}
@@ -58,6 +66,10 @@ func PreviewLabel(t Type) string {
 		return "[双人扫雷邀请]"
 	case LittleGo:
 		return "[小围棋邀请]"
+	case Guandan:
+		return "[掼蛋房间邀请]"
+	case GuandanParty:
+		return "[掼蛋组队邀请]"
 	default:
 		return "[小游戏邀请]"
 	}
@@ -69,7 +81,7 @@ func Parse(content string) (Parsed, bool) {
 		// also accept marker anywhere on a line
 		for _, line := range strings.Split(content, "\n") {
 			line = strings.TrimSpace(line)
-			for _, t := range []Type{Gomoku, Cards, Fight, DrawGuess, Mines, LittleGo} {
+			for _, t := range []Type{Gomoku, Cards, Fight, DrawGuess, Mines, LittleGo, GuandanParty, Guandan} {
 				prefix := "ugb_" + string(t) + ":"
 				if strings.HasPrefix(line, prefix) {
 					id, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(line, prefix)), 10, 64)
@@ -97,6 +109,8 @@ func PreviewOfText(text string) (string, bool) {
 		label  string
 	}{
 		{"五子棋邀请", "[五子棋邀请]"},
+		{"掼蛋房间邀请", "[掼蛋房间邀请]"},
+		{"掼蛋组队邀请", "[掼蛋组队邀请]"},
 		{"掼蛋邀请", "[掼蛋邀请]"},
 		{"打牌邀请", "[掼蛋邀请]"}, // 历史文案兼容
 		{"标枪对决邀请", "[标枪对决邀请]"},

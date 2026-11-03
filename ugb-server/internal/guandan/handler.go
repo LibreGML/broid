@@ -1,0 +1,111 @@
+package guandan
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/minigame"
+	"github.com/yougeban/ugb-server/internal/securejson"
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+type handler struct {
+	service     *Service
+	currentUser func(*gin.Context) (int64, bool)
+}
+
+// Register mounts /api/ugb/guandan/* (spec §5.2). All routes RequireAuth.
+func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
+	h := &handler{service: service, currentUser: currentUser}
+	group := router.Group("/api/ugb/guandan")
+	group.Use(authMiddleware, minigame.RevisionMiddleware())
+	group.GET("/:id", h.get)
+	group.POST("/:id/ready", h.ready)
+	group.POST("/:id/play", h.play)
+	group.POST("/:id/pass", h.pass)
+	group.POST("/:id/resign", h.resign)
+}
+
+func (h handler) get(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	h.write(c)(h.service.Get(c.Request.Context(), me, id))
+}
+
+func (h handler) ready(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	h.write(c)(h.service.Ready(c.Request.Context(), me, id))
+}
+
+func (h handler) play(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		CardIDs []string `json:"cardIds"`
+	}
+	if err := securejson.Bind(c, &body); err != nil || len(body.CardIDs) == 0 || len(body.CardIDs) > 10 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	h.write(c)(h.service.Play(c.Request.Context(), me, id, body.CardIDs))
+}
+
+func (h handler) pass(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	h.write(c)(h.service.Pass(c.Request.Context(), me, id))
+}
+
+func (h handler) resign(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	h.write(c)(h.service.Resign(c.Request.Context(), me, id))
+}
+
+func (h handler) write(c *gin.Context) func(*View, error) {
+	return func(view *View, err error) {
+		if err != nil {
+			WriteError(c, err)
+			return
+		}
+		response.Data(c, http.StatusOK, view)
+	}
+}
+
+func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
+	me, ok := h.currentUser(c)
+	if !ok || me <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return 0, 0, false
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "对局 ID 不合法")
+		return 0, 0, false
+	}
+	return me, id, true
+}
+
+// WriteError maps domain errors to the standard error envelope.
+func WriteError(c *gin.Context, err error) {
+	var domain *minigame.Error
+	if errors.As(err, &domain) {
+		response.Error(c, domain.Status, domain.Code, domain.Message)
+		return
+	}
+	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+}

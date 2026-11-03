@@ -1,0 +1,293 @@
+package matchmaking
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/guandan"
+	"github.com/yougeban/ugb-server/internal/securejson"
+	"github.com/yougeban/ugb-server/internal/server/response"
+)
+
+type handler struct {
+	service     *Service
+	currentUser func(*gin.Context) (int64, bool)
+}
+
+// Register mounts /api/ugb/matchmaking/* (spec §5.1). All routes RequireAuth.
+// Room routes share one wildcard name (gin): `:ref` is the 6-digit code for
+// join and the numeric room id elsewhere.
+func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
+	h := &handler{service: service, currentUser: currentUser}
+	g := router.Group("/api/ugb/matchmaking")
+	g.Use(authMiddleware)
+	g.POST("/queue", h.enqueue)
+	g.DELETE("/queue", h.cancel)
+	g.GET("/ticket", h.ticket)
+	g.POST("/party", h.createParty)
+	g.GET("/party/:id", h.getParty)
+	g.POST("/party/:id/invite", h.inviteParty)
+	g.POST("/party/:id/ready", h.readyParty)
+	g.POST("/party/:id/leave", h.leaveParty)
+	g.POST("/rooms", h.createRoom)
+	g.GET("/rooms/:ref", h.getRoom)
+	g.POST("/rooms/:ref/join", h.joinRoom)
+	g.POST("/rooms/:ref/ready", h.readyRoom)
+	g.POST("/rooms/:ref/start", h.startRoom)
+	g.POST("/rooms/:ref/leave", h.leaveRoom)
+}
+
+func (h handler) me(c *gin.Context) (int64, bool) {
+	me, ok := h.currentUser(c)
+	if !ok || me <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return 0, false
+	}
+	return me, true
+}
+
+func (h handler) pathID(c *gin.Context, name, label string) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param(name), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", label+" ID 不合法")
+		return 0, false
+	}
+	return id, true
+}
+
+func respond[T any](c *gin.Context, v *T, err error) {
+	if err != nil {
+		guandan.WriteError(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, v)
+}
+
+func (h handler) enqueue(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		GameType string `json:"gameType"`
+		Mode     string `json:"mode"`
+		PartyID  string `json:"partyId"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	var partyID int64
+	if body.Mode == ModeParty {
+		parsed, err := strconv.ParseInt(body.PartyID, 10, 64)
+		if err != nil || parsed <= 0 {
+			response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "组队匹配需要 partyId")
+			return
+		}
+		partyID = parsed
+	}
+	v, err := h.service.Enqueue(c.Request.Context(), me, body.GameType, body.Mode, partyID)
+	respond(c, v, err)
+}
+
+func (h handler) cancel(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	v, err := h.service.Cancel(c.Request.Context(), me)
+	respond(c, v, err)
+}
+
+func (h handler) ticket(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	v, err := h.service.Ticket(c.Request.Context(), me)
+	respond(c, v, err)
+}
+
+func (h handler) createParty(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		GameType string `json:"gameType"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	v, err := h.service.CreateParty(c.Request.Context(), me, body.GameType)
+	respond(c, v, err)
+}
+
+func (h handler) getParty(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "id", "队伍")
+	if !ok {
+		return
+	}
+	v, err := h.service.GetParty(c.Request.Context(), me, id)
+	respond(c, v, err)
+}
+
+func (h handler) inviteParty(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "id", "队伍")
+	if !ok {
+		return
+	}
+	var body struct {
+		PeerUserID     string `json:"peerUserId"`
+		ConversationID string `json:"conversationId"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	peer, err := strconv.ParseInt(body.PeerUserID, 10, 64)
+	if err != nil || peer <= 0 {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "被邀请人不合法")
+		return
+	}
+	var conv int64
+	if body.ConversationID != "" {
+		conv, err = strconv.ParseInt(body.ConversationID, 10, 64)
+		if err != nil || conv < 0 {
+			response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "会话 ID 不合法")
+			return
+		}
+	}
+	v, err := h.service.InviteParty(c.Request.Context(), me, id, peer, conv)
+	respond(c, v, err)
+}
+
+func (h handler) readyParty(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "id", "队伍")
+	if !ok {
+		return
+	}
+	var body struct {
+		Ready *bool `json:"ready"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	ready := body.Ready == nil || *body.Ready
+	v, err := h.service.ReadyParty(c.Request.Context(), me, id, ready)
+	respond(c, v, err)
+}
+
+func (h handler) leaveParty(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "id", "队伍")
+	if !ok {
+		return
+	}
+	v, err := h.service.LeaveParty(c.Request.Context(), me, id)
+	respond(c, v, err)
+}
+
+func (h handler) createRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		GameType string `json:"gameType"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	v, err := h.service.CreateRoom(c.Request.Context(), me, body.GameType)
+	respond(c, v, err)
+}
+
+func (h handler) getRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "ref", "房间")
+	if !ok {
+		return
+	}
+	v, err := h.service.GetRoom(c.Request.Context(), me, id)
+	respond(c, v, err)
+}
+
+func (h handler) joinRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	v, err := h.service.JoinRoom(c.Request.Context(), me, c.Param("ref"))
+	respond(c, v, err)
+}
+
+func (h handler) readyRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "ref", "房间")
+	if !ok {
+		return
+	}
+	var body struct {
+		Ready *bool `json:"ready"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	ready := body.Ready == nil || *body.Ready
+	v, err := h.service.ReadyRoom(c.Request.Context(), me, id, ready)
+	respond(c, v, err)
+}
+
+func (h handler) startRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "ref", "房间")
+	if !ok {
+		return
+	}
+	v, err := h.service.StartRoom(c.Request.Context(), me, id)
+	respond(c, v, err)
+}
+
+func (h handler) leaveRoom(c *gin.Context) {
+	me, ok := h.me(c)
+	if !ok {
+		return
+	}
+	id, ok := h.pathID(c, "ref", "房间")
+	if !ok {
+		return
+	}
+	v, err := h.service.LeaveRoom(c.Request.Context(), me, id)
+	respond(c, v, err)
+}

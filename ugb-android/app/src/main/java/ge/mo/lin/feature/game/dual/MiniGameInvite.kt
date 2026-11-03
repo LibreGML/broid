@@ -24,6 +24,7 @@ enum class MiniGameType(
         iconRes = R.drawable.ic_game_gomoku,
         previewLabel = "[五子棋邀请]",
     ),
+    /** 旧 1v1 伪掼蛋邀请（废弃期）：点开只引导到新匹配大厅。 */
     CARDS(
         id = "cards",
         marker = "ugb_cards:",
@@ -63,7 +64,28 @@ enum class MiniGameType(
         subtitleRes = R.string.chat_game_littlego_hint,
         iconRes = R.drawable.ic_game_littlego,
         previewLabel = "[小围棋邀请]",
+    ),
+    /** 掼蛋 2v2 私人房分享：marker 后为 6 位房号（不是对局 ID）。 */
+    GUANDAN(
+        id = "guandan",
+        marker = "ugb_guandan:",
+        titleRes = R.string.chat_game_cards,
+        subtitleRes = R.string.chat_game_cards_hint,
+        iconRes = R.drawable.ic_game_cards,
+        previewLabel = "[掼蛋房间邀请]",
+    ),
+    /** 掼蛋 2v2 组队邀请：marker 后为 partyId。 */
+    GUANDAN_PARTY(
+        id = "guandanparty",
+        marker = "ugb_guandanparty:",
+        titleRes = R.string.chat_game_cards,
+        subtitleRes = R.string.chat_game_cards_hint,
+        iconRes = R.drawable.ic_game_cards,
+        previewLabel = "[掼蛋组队邀请]",
     );
+
+    /** 掼蛋系邀请都进入匹配大厅，而不是双人对局页。 */
+    val isGuandan: Boolean get() = this == CARDS || this == GUANDAN || this == GUANDAN_PARTY
 
     companion object {
         fun fromId(id: String): MiniGameType? = entries.firstOrNull { it.id == id }
@@ -93,6 +115,8 @@ enum class MiniGameType(
                     DRAWGUESS -> listOf("你画我猜邀请")
                     MINES -> listOf("双人扫雷邀请")
                     LITTLEGO -> listOf("小围棋邀请")
+                    GUANDAN -> listOf("掼蛋房间邀请")
+                    GUANDAN_PARTY -> listOf("掼蛋组队邀请")
                 }
                 if (t.contains(type.marker) || t == type.previewLabel || names.any { n -> t.contains(n) }) {
                     return type.previewLabel

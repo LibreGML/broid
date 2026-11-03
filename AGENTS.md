@@ -77,7 +77,7 @@
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
 | Metrics | `GET https://minip.jsxzygb.com/ugb-api/metrics` |
 | 万级/写压测 | `scripts\stress\run-conn-ladder.ps1` · `run-write-load.ps1` |
-| LatestVersion | `ugb-server/migrations/embed.go`（读到 **95**） |
+| LatestVersion | `ugb-server/migrations/embed.go`（读到 **96**；生产仍 95 直至部署） |
 
 ## 5. NEVER
 

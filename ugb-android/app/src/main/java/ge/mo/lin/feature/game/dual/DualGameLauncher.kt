@@ -3,9 +3,9 @@ package ge.mo.lin.feature.game.dual
 import android.content.Context
 import android.content.Intent
 import ge.mo.lin.feature.game.GomokuActivity
-import ge.mo.lin.feature.game.cards.CardsActivity
 import ge.mo.lin.feature.game.drawguess.DrawGuessActivity
 import ge.mo.lin.feature.game.fight.FightActivity
+import ge.mo.lin.feature.game.guandan.GuandanLobbyActivity
 import ge.mo.lin.feature.game.littlego.LittleGoActivity
 import ge.mo.lin.feature.game.mines.MinesActivity
 
@@ -23,8 +23,14 @@ object DualGameLauncher {
             MiniGameType.GOMOKU -> GomokuActivity.intent(
                 context, gameId, conversationId, peerId, peerName, peerAvatar,
             )
-            MiniGameType.CARDS -> CardsActivity.intent(
-                context, gameId, conversationId, peerId, peerName, peerAvatar,
+            MiniGameType.CARDS -> GuandanLobbyActivity.intent(
+                context, conversationId = conversationId, peerId = peerId, migrated = true,
+            )
+            MiniGameType.GUANDAN -> GuandanLobbyActivity.intent(
+                context, conversationId = conversationId, peerId = peerId, joinCode = gameId,
+            )
+            MiniGameType.GUANDAN_PARTY -> GuandanLobbyActivity.intent(
+                context, conversationId = conversationId, peerId = peerId, partyId = gameId,
             )
             MiniGameType.FIGHT -> FightActivity.intent(
                 context, gameId, conversationId, peerId, peerName, peerAvatar,

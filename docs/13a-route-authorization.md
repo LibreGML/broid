@@ -26,7 +26,7 @@
 | 项 | 事实 |
 |---|---|
 | 来源 | 实际Register链、handler/DTO与service/SQL；按method/path定位文件，移除会随修订漂移的旧行号；不是只按客户端调用推定接口 |
-| 数量 | **221条**显式method/path，包括GET/HEAD媒体、UserSig alias、callback GET与ready；不计NoRoute/NoMethod兜底 |
+| 数量 | **240条**显式method/path（2026-11-03 +19：guandan 5 / matchmaking 14），包括GET/HEAD媒体、UserSig alias、callback GET与ready；不计NoRoute/NoMethod兜底 |
 | DONE | 本地身份/字段/列出的授权链有源码证据；不是全功能、生产或负向安全验收完成 |
 | PARTIAL | 注册/输入已定位，service未全面证明、隐私边界待定或确认有缺口；不能仅凭RequireAuth宣称对象安全 |
 | 输入 | P=路径；Q=查询；J=JSON/multipart；H=特殊头；普通Authorization不重复列 |
@@ -74,13 +74,13 @@
 
 | ID | Method / Path | 身份 | 角色 / 对象 | 输入字段 | 未知JSON | 状态 | 注册 → handler证据 |
 |---|---|---|---|---|---|---|---|
-| R015 | `POST /api/ugb/cards/invite` | RequireAuth | 本人邀请ACTIVE peer；conversation>0须DIRECT双成员；0保旧入口 | J:peerUserId,conversationId | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/cards/handler.go` |
+| R015 | `POST /api/ugb/cards/invite` | RequireAuth | **冻结**：恒 410 `GAME_MIGRATED`，不读 body | — | — | FROZEN | `ugb-server/internal/cards/handler.go` |
 | R016 | `GET /api/ugb/cards/:id` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id | — | PARTIAL | `ugb-server/internal/cards/handler.go` |
-| R017 | `POST /api/ugb/cards/:id/accept` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id | 未解析 | PARTIAL | `ugb-server/internal/cards/handler.go` |
+| R017 | `POST /api/ugb/cards/:id/accept` | RequireAuth | **冻结**：恒 410 `GAME_MIGRATED` | — | — | FROZEN | `ugb-server/internal/cards/handler.go` |
 | R018 | `POST /api/ugb/cards/:id/play` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id；J:cardId | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/cards/handler.go` |
 | R019 | `POST /api/ugb/cards/:id/pass` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id | 未解析 | PARTIAL | `ugb-server/internal/cards/handler.go` |
 | R020 | `POST /api/ugb/cards/:id/resign` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id | 未解析 | PARTIAL | `ugb-server/internal/cards/handler.go` |
-| R021 | `POST /api/ugb/cards/:id/rematch` | RequireAuth | 限本局参与者；不存在/非参与者404；已可见对象的回合/角色拒绝可403 | P:id | 未解析 | PARTIAL | `ugb-server/internal/cards/handler.go` |
+| R021 | `POST /api/ugb/cards/:id/rematch` | RequireAuth | **冻结**：恒 410 `GAME_MIGRATED` | — | — | FROZEN | `ugb-server/internal/cards/handler.go` |
 
 ### 3.3 chat（8条）
 
@@ -393,6 +393,30 @@
 |---|---|---|---|---|---|---|---|
 | R217 | `POST /api/ugb/security/risk` | RequireAuth | actor来自认证会话；只收version=1及三个布尔，不收设备标识 | J:version,debuggable,debuggerAttached,testKeys | 拒绝未知/重复键，1024B | PARTIAL | `ugb-server/internal/risk/handler.go`；真实Redis及指定优化包202/nondebug通过，默认report不阻断 |
 | R218 | `GET /api/ugb/mine/silver-ledger` | — | **REMOVED**；改用 `GET /api/ugb/mine/u-ledger`（或 diamond-ledger） | — | — | REMOVED | — |
+
+### 3.29 guandan + matchmaking（19条 · 2026-11-03）
+
+| ID | 方法/路径 | 鉴权 | 角色/对象约束 | 可写输入 | 未知JSON | 状态 | 实现 |
+|---|---|---|---|---|---|---|---|
+| R222 | `GET /api/ugb/guandan/:id` | RequireAuth | 仅本局四名玩家；非玩家/不存在同404；手牌按视角裁剪 | P:id | — | PARTIAL | `ugb-server/internal/guandan/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R223 | `POST /api/ugb/guandan/:id/ready` | RequireAuth | 同上；READY 阶段确认，幂等 | P:id | — | PARTIAL | `ugb-server/internal/guandan/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R224 | `POST /api/ugb/guandan/:id/play` | RequireAuth | 同上；行锁内校验回合与手牌归属；可选X-Game-Revision | P:id；J:cardIds(1–10) | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/guandan/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R225 | `POST /api/ugb/guandan/:id/pass` | RequireAuth | 同上；领出者不可过 | P:id | — | PARTIAL | `ugb-server/internal/guandan/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R226 | `POST /api/ugb/guandan/:id/resign` | RequireAuth | 同上；整队判负 | P:id | — | PARTIAL | `ugb-server/internal/guandan/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R227 | `POST /api/ugb/matchmaking/queue` | RequireAuth | actor=会话用户；PARTY仅队长且两人JOINED+ready；在局/在房/已排队409 | J:gameType,mode,partyId | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R228 | `DELETE /api/ugb/matchmaking/queue` | RequireAuth | 仅取消本人票；组队票整队取消 | — | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R229 | `GET /api/ugb/matchmaking/ticket` | RequireAuth | 仅本人状态；兼心跳 | — | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R230 | `POST /api/ugb/matchmaking/party` | RequireAuth | actor为队长 | J:gameType | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R231 | `GET /api/ugb/matchmaking/party/:id` | RequireAuth | 仅INVITED/JOINED成员；外人同404 | P:id | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R232 | `POST /api/ugb/matchmaking/party/:id/invite` | RequireAuth | 仅队长；peer须ACTIVE；conversation>0须DIRECT双成员 | P:id；J:peerUserId,conversationId | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R233 | `POST /api/ugb/matchmaking/party/:id/ready` | RequireAuth | 仅被邀请人/成员；OPEN才可改 | P:id；J:ready | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R234 | `POST /api/ugb/matchmaking/party/:id/leave` | RequireAuth | 仅成员；队长=解散 | P:id | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R235 | `POST /api/ugb/matchmaking/rooms` | RequireAuth | actor为房主；自动离开旧OPEN房 | J:gameType | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R236 | `GET /api/ugb/matchmaking/rooms/:ref` | RequireAuth | ref=房间id；仅在座者或该房对局玩家；外人同404 | P:ref | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R237 | `POST /api/ugb/matchmaking/rooms/:ref/join` | RequireAuth | ref=6位房号；持房号即可入座；满座409 | P:ref | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R238 | `POST /api/ugb/matchmaking/rooms/:ref/ready` | RequireAuth | 仅在座者；四人全ready自动开局 | P:ref；J:ready | 拒绝未知/重复键，64KiB | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R239 | `POST /api/ugb/matchmaking/rooms/:ref/start` | RequireAuth | 仅房主；仍要求四人ready | P:ref | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
+| R240 | `POST /api/ugb/matchmaking/rooms/:ref/leave` | RequireAuth | 仅在座者；房主离开=关房 | P:ref | — | PARTIAL | `ugb-server/internal/matchmaking/handler.go`；隔离MySQL集成测通过，生产待部署 |
 
 ## 4. 已确认缺口与分工
 

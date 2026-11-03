@@ -19,3 +19,4 @@
 | — | AI 质量杠强制 | 健壮/高性能/高内聚松耦合；UI 现代圆润 | `docs/conventions/ai-quality-bar.md` |
 | — | 所有图片四角圆角 | 截图直角 = FAIL | 质量杠 §5 · `AGENTS` §11 |
 | — | 标准返回 = 关于页图标 | `ic_about_back` 无圆底；新页强制 `Widget.Ugb.BackButton` | 质量杠 §5.5 |
+| 0007 | 掼蛋真·2v2 + 通用匹配骨架 | 旧 cards 冻结；配对锁 `ugb_match_queue_lock` 行；房号/组队 marker 分开；进贡首期自动 | `docs/adr/0007-guandan-2v2-matchmaking.md` · `docs/specs/guandan-2v2.md` §11 |

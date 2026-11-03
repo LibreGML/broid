@@ -23,10 +23,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/geo"
 	"github.com/yougeban/ugb-server/internal/gift"
 	"github.com/yougeban/ugb-server/internal/gomoku"
+	"github.com/yougeban/ugb-server/internal/guandan"
 	"github.com/yougeban/ugb-server/internal/home"
 	"github.com/yougeban/ugb-server/internal/im"
 	"github.com/yougeban/ugb-server/internal/littlego"
 	"github.com/yougeban/ugb-server/internal/mall"
+	"github.com/yougeban/ugb-server/internal/matchmaking"
 	"github.com/yougeban/ugb-server/internal/mine"
 	"github.com/yougeban/ugb-server/internal/mines"
 	"github.com/yougeban/ugb-server/internal/notice"
@@ -257,6 +259,14 @@ func main() {
 					return identity.ID, identity.ID > 0
 				})
 				cards.Register(router, cards.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				guandan.Register(router, guandan.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				matchmaking.Register(router, matchmaking.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
