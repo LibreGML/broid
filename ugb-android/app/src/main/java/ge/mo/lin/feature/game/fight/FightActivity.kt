@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
@@ -39,6 +40,8 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
     private var gameId = ""
     private var peerName = "对手"
     private var game: FightGame? = null
+    private var throwing = false
+    private var lastThrowAt = 0L
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityFightBinding.inflate(inflater)
 
@@ -73,23 +76,29 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
         super.onDestroy()
     }
 
+    /**
+     * 实时对决：双方随时可投，对方每次出手都会刷新 updatedAt，
+     * 所以投掷不带 X-Game-Revision（带了几乎必然 409「对局已更新」）；并发由服务端行锁 + 个人装填保证。
+     */
     private fun submitThrow(angleDeg: Double, power: Double) {
         val g = game ?: return
         if (g.status != "PLAYING" || !g.schemaOk || !g.canThrow) {
             UgbTip.show(binding.root, R.string.fight_locked_or_waiting)
             return
         }
+        val now = SystemClock.elapsedRealtime()
+        if (throwing || now - lastThrowAt < RELOAD_MS) {
+            UgbTip.show(binding.root, R.string.fight_reloading)
+            return
+        }
+        throwing = true
+        lastThrowAt = now
         poller.acting = true
         lifecycleScope.launch {
-            runCatching {
-                api.fightThrow(
-                    gameId,
-                    FightThrowRequest(angleDeg = angleDeg, power = power),
-                    revision = g.updatedAt.takeIf { it.isNotBlank() },
-                )
-            }
+            runCatching { api.fightThrow(gameId, FightThrowRequest(angleDeg = angleDeg, power = power)) }
                 .onSuccess { applyGame(it.data) }
                 .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+            throwing = false
             poller.acting = false
         }
     }
@@ -145,7 +154,7 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
                 status = status,
                 myName = getString(R.string.fight_fighter_me),
                 peerName = peerName,
-                canAim = canThrow && !poller.acting,
+                canAim = canThrow,
                 ended = ended,
                 iAmHost = iAmHost,
                 phase = g.phase.ifBlank { "AIMING" },
@@ -153,7 +162,7 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
                 matchRemainSec = matchSec,
                 lastThrowKey = throwKey,
                 pathWorld = path,
-                flightMs = lt.flightMs.coerceAtLeast(350L),
+                flightMs = lt.flightMs,
                 damage = lt.damage,
                 throwerIsMe = throwerIsMe,
                 hitZone = lt.hitZone,
@@ -167,7 +176,7 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
                 status = status,
                 myName = getString(R.string.fight_fighter_me),
                 peerName = peerName,
-                canAim = canThrow && !poller.acting,
+                canAim = canThrow,
                 ended = ended,
                 iAmHost = iAmHost,
                 phase = g.phase.ifBlank { "AIMING" },
@@ -220,6 +229,8 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
     }
 
     companion object {
+        /** 与服务端 throwReload（450ms）一致。 */
+        private const val RELOAD_MS = 450L
         const val EXTRA_GAME_ID = "game_id"
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_PEER_ID = "peer_id"

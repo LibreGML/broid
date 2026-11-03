@@ -84,25 +84,42 @@ func TestLegacySchemaNotV4(t *testing.T) {
 	}
 }
 
-func TestMaxPowerCanReachOpponent(t *testing.T) {
-	hit := false
-	var ms int64
-	for _, ang := range []float64{28, 32, 36, 40, 44, 48, 52} {
-		_, zone, dmg, flightMs := simulateThrow(ang, 1.0, true)
-		if zone != hitNone {
-			hit = true
-			ms = flightMs
-			if dmg < 10 {
-				t.Fatalf("full-power hit dmg too low: %d zone=%s", dmg, zone)
+// Every launch angle in the clamp window must have a power that hits, and the
+// hit band must sit mid-pull: weak falls short, max power at steep angles flies
+// over the head (projectile physics, not a "full pull always wins" button).
+func TestEveryAngleHasAHitBand(t *testing.T) {
+	for ang := 18.0; ang <= 50; ang += 4 {
+		var hits int
+		var ms int64
+		for p := 0.15; p <= 1.0001; p += 0.01 {
+			_, zone, dmg, flightMs := simulateThrow(ang, p, true)
+			if zone != hitNone {
+				hits++
+				ms = flightMs
+				if dmg < 1 {
+					t.Fatalf("hit without damage at %.0f° p=%.2f", ang, p)
+				}
 			}
-			break
+		}
+		if hits < 10 {
+			t.Fatalf("%.0f°: hit band too narrow (%d of 86 power steps)", ang, hits)
+		}
+		if ms > 1100 {
+			t.Fatalf("%.0f°: flight too slow %dms", ang, ms)
 		}
 	}
-	if !hit {
-		t.Fatal("max power never reaches opponent — retune v/g")
+	if _, zone, _, _ := simulateThrow(50, 1.0, true); zone != hitNone {
+		t.Fatalf("max power at 50° should fly over, got %s", zone)
 	}
-	if ms > 1100 {
-		t.Fatalf("full-power flight too slow: %dms", ms)
+}
+
+func TestGuestThrowIsMirrored(t *testing.T) {
+	for _, c := range []struct{ a, p float64 }{{22, 0.7}, {34, 0.55}, {46, 0.6}} {
+		_, zh, dh, _ := simulateThrow(c.a, c.p, true)
+		_, zg, dg, _ := simulateThrow(c.a, c.p, false)
+		if zh != zg || dh != dg {
+			t.Fatalf("%.0f° p=%.2f host=%s/%d guest=%s/%d", c.a, c.p, zh, dh, zg, dg)
+		}
 	}
 }
 
@@ -119,18 +136,9 @@ func TestDamageScalesWithPullPower(t *testing.T) {
 	if chipHead >= fullHead || chipHead < 1 {
 		t.Fatalf("damageFor must scale: chip=%d full=%d", chipHead, fullHead)
 	}
-	hit := false
-	for _, ang := range []float64{30, 34, 38, 42, 46} {
-		_, zStrong, dStrong, _ := simulateThrow(ang, 1.0, true)
-		if zStrong != hitNone {
-			hit = true
-			if dStrong < damageFor(zStrong, 0.9) {
-				t.Fatalf("full pull should hit hard: zone=%s dmg=%d", zStrong, dStrong)
-			}
-			break
-		}
-	}
-	if !hit {
-		t.Fatal("expected full-power hit in athletics angle window")
+	// Flat full-power throw still connects and hits harder than a soft lob.
+	_, zStrong, dStrong, _ := simulateThrow(18, 1.0, true)
+	if zStrong == hitNone || dStrong < damageFor(zStrong, 0.9) {
+		t.Fatalf("flat full pull should hit hard: zone=%s dmg=%d", zStrong, dStrong)
 	}
 }

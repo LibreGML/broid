@@ -59,14 +59,19 @@ class FightArenaView @JvmOverloads constructor(
     private var phase = "AIMING"
 
     private var aiming = false
-    private var aimAngle = 28.0
-    private var aimPower = 0.45
-    private var smoothAngle = 28.0
-    private var smoothPower = 0.45
+    /** 拉够最小距离才算上弦；轻点或拉得太短松手不出手。 */
+    private var armed = false
+    private var aimAngle = 30.0
+    private var aimPower = 0.15
     private var dragPointer = -1
-    private var fingerSx = 0f
-    private var fingerSy = 0f
+    private var downSx = 0f
+    private var downSy = 0f
     private var previewDots = emptyList<Pair<Float, Float>>()
+
+    // 等比投影：世界坐标锚定到背景图两根石柱（左右同一比例，抛物线不被压扁）。
+    private var pxPerUnit = 1f
+    private var worldLeftSx = 0f
+    private var footSy = 0f
 
     private var flightPath = emptyList<Pair<Float, Float>>()
     private var flightProgress = 0f
@@ -132,7 +137,8 @@ class FightArenaView @JvmOverloads constructor(
         if (lastThrowKey.isNotBlank() && lastThrowKey != this.lastThrowKey && pathWorld.isNotEmpty()) {
             this.lastThrowKey = lastThrowKey
             flightPath = pathWorld
-            flightDurationMs = max(220f, flightMs.toFloat())
+            // 服务端 flightMs 即真实模拟时长，按原速回放。
+            flightDurationMs = max(120f, flightMs.toFloat())
             flightProgress = 0f
             flightActive = true
             mePose = if (throwerIsMe) Pose.THROW else Pose.IDLE
@@ -158,6 +164,7 @@ class FightArenaView @JvmOverloads constructor(
         if (bg == null) {
             bg = BitmapFactory.decodeResource(resources, R.drawable.javelin_arena_bg)
         }
+        layoutWorld(width, height)
         running = true
         lastNs = 0L
         choreographer.postFrameCallback(this)
@@ -167,6 +174,27 @@ class FightArenaView @JvmOverloads constructor(
         running = false
         choreographer.removeFrameCallback(this)
         super.onDetachedFromWindow()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        layoutWorld(w, h)
+    }
+
+    /** 背景 cover 铺满；世界 x=LEFT_FOOT/RIGHT_FOOT 落在两根石柱上，y=FOOT_Y 落在柱顶。 */
+    private fun layoutWorld(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val bw = (bg?.width ?: BG_W).toFloat()
+        val bh = (bg?.height ?: BG_H).toFloat()
+        val scale = max(w / bw, h / bh)
+        val dw = bw * scale
+        val dh = bh * scale
+        val left = (w - dw) / 2f
+        val top = (h - dh) / 2f
+        bgDst.set(left, top, left + dw, top + dh)
+        pxPerUnit = dw * (RIGHT_PILLAR_FX - LEFT_PILLAR_FX) / (RIGHT_FOOT - LEFT_FOOT)
+        worldLeftSx = left + dw * LEFT_PILLAR_FX - LEFT_FOOT * pxPerUnit
+        footSy = top + dh * PILLAR_TOP_FY
     }
 
     override fun doFrame(frameTimeNs: Long) {
@@ -200,9 +228,9 @@ class FightArenaView @JvmOverloads constructor(
         drawStick(canvas, peerX, peerPose, mine = false)
 
         if (aiming && canAim) {
-            drawRubberBand(canvas, meX)
+            drawRubberBand(canvas, pullSx, pullSy)
             drawPowerMeter(canvas, meX)
-            drawPreviewDots(canvas)
+            if (armed) drawPreviewDots(canvas)
         }
         if (flightActive || (flightPath.isNotEmpty() && phase == "FLYING")) {
             drawFlight(canvas)
@@ -227,12 +255,6 @@ class FightArenaView @JvmOverloads constructor(
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         val bmp = bg
         if (bmp != null && !bmp.isRecycled) {
-            val scale = max(w / bmp.width, h / bmp.height)
-            val dw = bmp.width * scale
-            val dh = bmp.height * scale
-            val left = (w - dw) / 2f
-            val top = (h - dh) / 2f
-            bgDst.set(left, top, left + dw, top + dh)
             canvas.drawBitmap(bmp, null, bgDst, paint)
         } else {
             paint.shader = LinearGradient(
@@ -248,125 +270,100 @@ class FightArenaView @JvmOverloads constructor(
 
     private enum class Pose { IDLE, AIM, THROW, HIT }
 
+    /**
+     * 火柴人全部按世界坐标绘制，与服务端判定框重合：
+     * 腿 202–246、躯干 224–284、头 268–308（见 ugb-server/internal/fight/engine.go fighterBoxes）。
+     * 出手点 = 世界 (footX±10, FOOT_Y+70)，即持枪手的位置。
+     */
     private fun drawStick(canvas: Canvas, footX: Float, pose: Pose, mine: Boolean) {
-        val scale = (width / WORLD_W) * 1.12f
+        val u = pxPerUnit
         val baseX = sx(footX)
-        val baseY = sy(FOOT_Y)
-        val faceRight = mine
-        val dir = if (faceRight) 1f else -1f
+        // 本方永远画在左侧朝右，对手在右侧朝左。
+        val dir = if (mine) 1f else -1f
+        fun px(dx: Float) = baseX + dx * u * dir
+        fun py(wy: Float) = sy(wy)
 
-        // Everyday / athletics carry people recognize:
-        // IDLE — javelin rests on the throwing shoulder, tip toward opponent ~12° up,
-        //        hand grips mid-shaft beside the ear (not sky-vertical, not lance-thrust).
-        // AIM  — withdrawal: hand pulls further back, shaft still tip-forward.
-        // THROW — arm comes through over the shoulder.
-        var lean = 0.05f * dir
-        var spearDeg = 18f
-        var carry = true // shoulder-rest / withdrawal (hand near ear)
-        when (pose) {
-            Pose.IDLE -> {
-                spearDeg = 18f
-                lean = 0.05f * dir
-                carry = true
-            }
-            Pose.AIM -> {
-                spearDeg = smoothAngle.toFloat().coerceIn(12f, 40f)
-                lean = -0.12f * dir
-                carry = true
-            }
-            Pose.THROW -> {
-                spearDeg = 18f
-                lean = 0.24f * dir
-                carry = false
-            }
-            Pose.HIT -> {
-                spearDeg = 8f
-                lean = 0.28f * dir
-                carry = false
-            }
+        val lean = when (pose) {
+            Pose.IDLE -> 1f
+            Pose.AIM -> -4f
+            Pose.THROW -> 6f
+            Pose.HIT -> -7f
         }
-        val spearRad = if (faceRight) {
-            -spearDeg * Math.PI.toFloat() / 180f
-        } else {
-            Math.PI.toFloat() + spearDeg * Math.PI.toFloat() / 180f
-        }
-
-        val hipX = baseX + lean * 12f * dens
-        val hipY = baseY - 30f * scale
-        val shX = baseX + lean * 20f * dens
-        val shY = baseY - 62f * scale
-        val headR = 12.5f * dens
-        val headY = baseY - 86f * scale
+        val hipX = lean * 0.4f
+        val shX = lean
+        val hipY = FOOT_Y + 34f
+        val shY = FOOT_Y + 64f
+        val headY = FOOT_Y + 80f
+        val headR = 14f
 
         paint.shader = RadialGradient(
-            baseX, baseY, 20f * dens,
+            baseX, py(FOOT_Y), 22f * u,
             intArrayOf(0x55000000.toInt(), Color.TRANSPARENT),
             null, Shader.TileMode.CLAMP,
         )
-        canvas.drawOval(baseX - 18f * dens, baseY - 3f * dens, baseX + 18f * dens, baseY + 10f * dens, paint)
+        canvas.drawOval(baseX - 20f * u, py(FOOT_Y) - 3f * u, baseX + 20f * u, py(FOOT_Y) + 6f * u, paint)
         paint.shader = null
 
         stroke.color = Color.BLACK
-        stroke.strokeWidth = 5.8f * dens
-        val rearFootX = baseX - 16f * dens * dir * (if (pose == Pose.AIM) 1.35f else 1.15f)
-        val frontFootX = baseX + 15f * dens * dir
-        val frontKneeX = baseX + 9f * dens * dir
-        val frontKneeY = baseY - 15f * dens
-        canvas.drawLine(hipX, hipY, rearFootX, baseY, stroke)
-        canvas.drawLine(hipX, hipY, frontKneeX, frontKneeY, stroke)
-        canvas.drawLine(frontKneeX, frontKneeY, frontFootX, baseY, stroke)
-        stroke.strokeWidth = 6.2f * dens
-        canvas.drawLine(hipX, hipY, shX, shY, stroke)
+        stroke.strokeWidth = 4.2f * u
+        val rearFoot = if (pose == Pose.AIM) -16f else -12f
+        canvas.drawLine(px(hipX), py(hipY), px(rearFoot), py(FOOT_Y), stroke)
+        canvas.drawLine(px(hipX), py(hipY), px(9f), py(FOOT_Y + 16f), stroke)
+        canvas.drawLine(px(9f), py(FOOT_Y + 16f), px(13f), py(FOOT_Y), stroke)
+        stroke.strokeWidth = 4.6f * u
+        canvas.drawLine(px(hipX), py(hipY), px(shX), py(shY), stroke)
 
         paint.color = Color.BLACK
-        canvas.drawCircle(shX, headY, headR, paint)
+        canvas.drawCircle(px(shX + 1f), py(headY), headR * u, paint)
 
-        val handX: Float
-        val handY: Float
-        val elbowX: Float
-        val elbowY: Float
-        if (carry) {
-            // Temple/ear carry: shaft beside the head (not balanced on the crown).
-            val pull = if (pose == Pose.AIM) 1.4f else 1f
-            elbowX = shX - 6f * dens * dir * pull
-            elbowY = shY + 14f * dens
-            handX = shX - 14f * dens * dir * pull
-            handY = headY - headR * 0.1f
-        } else {
-            elbowX = shX + 12f * dens * dir
-            elbowY = shY - 2f * dens
-            handX = shX + 34f * dens * dir
-            handY = shY - 16f * dens
+        // 持枪手：IDLE 扛在肩侧，AIM 随拉弓后撤，THROW 手臂前送（枪已出手不再画）。
+        val carry = pose == Pose.IDLE || pose == Pose.AIM
+        val (elbowDx, elbowY, handDx, handY) = when (pose) {
+            Pose.IDLE -> Quad(-8f, shY - 8f, -10f, FOOT_Y + 70f)
+            Pose.AIM -> Quad(-14f, shY - 6f, -10f - 14f * aimPower.toFloat(), FOOT_Y + 70f)
+            Pose.THROW -> Quad(10f, shY + 4f, 22f, shY + 14f)
+            Pose.HIT -> Quad(-6f, shY - 12f, -14f, shY - 4f)
         }
-        stroke.strokeWidth = 5.4f * dens
-        canvas.drawLine(shX, shY, elbowX, elbowY, stroke)
-        canvas.drawLine(elbowX, elbowY, handX, handY, stroke)
-        // Lead arm toward opponent
-        canvas.drawLine(shX, shY, shX + 26f * dens * dir, shY - 4f * dens, stroke)
+        stroke.strokeWidth = 3.8f * u
+        canvas.drawLine(px(shX), py(shY), px(elbowDx), py(elbowY), stroke)
+        canvas.drawLine(px(elbowDx), py(elbowY), px(handDx), py(handY), stroke)
+        // 前导手指向对手
+        canvas.drawLine(px(shX), py(shY), px(shX + 18f), py(shY + 2f), stroke)
 
-        // Mid-shaft grip: tip past face toward peer, butt a bit behind the head
-        val tipLen = 48f * dens
-        val buttLen = 34f * dens
-        val tipX = handX + cos(spearRad) * tipLen
-        val tipY = handY + sin(spearRad) * tipLen
-        val buttX = handX - cos(spearRad) * buttLen
-        val buttY = handY - sin(spearRad) * buttLen
-        stroke.strokeWidth = 3.2f * dens
-        stroke.color = 0xFF212121.toInt()
-        canvas.drawLine(buttX, buttY, tipX, tipY, stroke)
-        paint.color = 0xFFFFF8E1.toInt()
-        canvas.drawCircle(tipX, tipY, 2.8f * dens, paint)
+        if (carry) {
+            // 瞄准时枪身角度 = 实际出手角，所见即所投。
+            val deg = if (pose == Pose.AIM && mine) aimAngle.toFloat() else 16f
+            val rad = Math.toRadians(deg.toDouble())
+            val c = cos(rad).toFloat()
+            val s = sin(rad).toFloat()
+            val tipLen = 46f
+            val buttLen = 34f
+            val hx = px(handDx)
+            val hy = py(handY)
+            val tipX = hx + c * tipLen * u * dir
+            val tipY = hy - s * tipLen * u
+            val buttX = hx - c * buttLen * u * dir
+            val buttY = hy + s * buttLen * u
+            stroke.strokeWidth = 2.4f * u
+            stroke.color = 0xFF212121.toInt()
+            canvas.drawLine(buttX, buttY, tipX, tipY, stroke)
+            paint.color = 0xFFFFF8E1.toInt()
+            canvas.drawCircle(tipX, tipY, 2.2f * u, paint)
+        }
     }
 
-    private fun drawRubberBand(canvas: Canvas, footX: Float) {
-        val ox = sx(if (iAmHost) footX + 10f else footX - 10f)
-        val oy = sy(FOOT_Y + 70f)
-        stroke.color = 0x66FFFFFF.toInt()
+    private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
+
+    /** 皮筋：从持枪手连到「手 + 拖拽向量」，方向与力度同手指一致。 */
+    private fun drawRubberBand(canvas: Canvas, pullSx: Float, pullSy: Float) {
+        val ox = sx(launchX(iAmHost))
+        val oy = sy(LAUNCH_Y)
+        stroke.color = 0x88FFFFFF.toInt()
         stroke.strokeWidth = 2f * dens
         stroke.pathEffect = null
-        canvas.drawLine(ox, oy, fingerSx, fingerSy, stroke)
-        paint.color = 0xAAFFFFFF.toInt()
-        canvas.drawCircle(fingerSx, fingerSy, 6f * dens, paint)
+        canvas.drawLine(ox, oy, ox - pullSx, oy - pullSy, stroke)
+        paint.color = if (armed) 0xDDFFFFFF.toInt() else 0x66FFFFFF
+        canvas.drawCircle(ox - pullSx, oy - pullSy, 6f * dens, paint)
     }
 
     private fun drawPowerMeter(canvas: Canvas, footX: Float) {
@@ -417,29 +414,32 @@ class FightArenaView @JvmOverloads constructor(
         }
     }
 
+    /** 按时间在服务端路径点之间线性插值（点按等时间间隔采样），枪身沿速度方向。 */
     private fun drawFlight(canvas: Canvas) {
         if (flightPath.isEmpty()) return
-        val idx = ((flightPath.size - 1) * flightProgress.coerceIn(0f, 1f)).toInt()
-            .coerceIn(0, flightPath.lastIndex)
-        for (i in 0 until idx step 2) {
+        val f = (flightPath.size - 1) * flightProgress.coerceIn(0f, 1f)
+        val i0 = f.toInt().coerceIn(0, flightPath.lastIndex)
+        val i1 = (i0 + 1).coerceAtMost(flightPath.lastIndex)
+        val t = f - i0
+        for (i in 0 until i0 step 2) {
             val q = flightPath[i]
-            val fade = i / max(1f, idx.toFloat())
+            val fade = i / max(1f, i0.toFloat())
             paint.color = Color.argb((50 + fade * 140).toInt(), 255, 240, 200)
             canvas.drawCircle(sx(q.first), sy(q.second), (2.2f + fade * 2.2f) * dens, paint)
         }
-        val p = flightPath[idx]
-        val x = sx(p.first)
-        val y = sy(p.second)
-        val ang = if (idx > 0) {
-            val prev = flightPath[idx - 1]
-            atan2(y - sy(prev.second), x - sx(prev.first))
-        } else 0f
+        val p0 = flightPath[i0]
+        val p1 = flightPath[i1]
+        val x = sx(p0.first + (p1.first - p0.first) * t)
+        val y = sy(p0.second + (p1.second - p0.second) * t)
+        val (ax, ay) = if (i1 > i0) p0 to p1 else (flightPath.getOrNull(i0 - 1) ?: p0) to p0
+        val ang = if (ax != ay) atan2(sy(ay.second) - sy(ax.second), sx(ay.first) - sx(ax.first)) else 0f
         stroke.color = 0xFF212121.toInt()
-        stroke.strokeWidth = 4.2f * dens
-        val len = 32f * dens
-        canvas.drawLine(x - cos(ang) * len, y - sin(ang) * len, x + cos(ang) * len, y + sin(ang) * len, stroke)
+        stroke.strokeWidth = 2.6f * pxPerUnit
+        val len = 40f * pxPerUnit
+        // 手持点在枪身中部偏后：尖端在前 0.55，尾端在后 0.45。
+        canvas.drawLine(x - cos(ang) * len * 0.45f, y - sin(ang) * len * 0.45f, x + cos(ang) * len * 0.55f, y + sin(ang) * len * 0.55f, stroke)
         paint.color = 0xFFFFF59D.toInt()
-        canvas.drawCircle(x, y, 5.8f * dens, paint)
+        canvas.drawCircle(x + cos(ang) * len * 0.55f, y + sin(ang) * len * 0.55f, 2.6f * pxPerUnit, paint)
     }
 
     private fun drawHud(canvas: Canvas, w: Float, h: Float) {
@@ -589,122 +589,120 @@ class FightArenaView @JvmOverloads constructor(
         return "%02d:%02d".format(s / 60, s % 60)
     }
 
+    private var pullSx = 0f
+    private var pullSy = 0f
+
+    /**
+     * 弹弓式瞄准：按下处为锚点，往反方向拉。
+     * - 出手方向 = 拖拽向量的反方向（屏幕等比，所见即所得），夹到服务端同一窗口 18°–50°；
+     * - 力度与拉伸长度线性（弹性势能 → 出手速度 v∝x），无平滑滞后，松手用的就是手指所在位置；
+     * - 拉伸不足 [MIN_PULL_DP] 视为取消，轻点不会误投。
+     */
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!canAim || ended) return false
+        if (ended || (!canAim && !aiming)) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragPointer = event.getPointerId(0)
+                downSx = event.x
+                downSy = event.y
                 aiming = true
-                updateAimFromTouch(event.x, event.y, snap = true)
+                armed = false
+                pullSx = 0f
+                pullSy = 0f
+                previewDots = emptyList()
+                parent?.requestDisallowInterceptTouchEvent(true)
+                invalidate()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (dragPointer < 0) return false
                 val idx = event.findPointerIndex(dragPointer)
-                if (idx < 0) return false
-                updateAimFromTouch(event.getX(idx), event.getY(idx), snap = false)
+                if (!aiming || idx < 0) return aiming
+                updateAim(event.getX(idx), event.getY(idx))
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!aiming) return false
-                aiming = false
-                dragPointer = -1
-                val a = smoothAngle
-                val p = smoothPower
-                previewDots = emptyList()
-                mePose = Pose.THROW
-                invalidate()
-                if (event.actionMasked == MotionEvent.ACTION_UP && p >= 0.20) {
-                    throwListener?.onThrow(a, p)
-                } else {
-                    mePose = Pose.IDLE
-                }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == dragPointer) finishAim(event, release = true)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                finishAim(event, release = true)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                finishAim(event, release = false)
                 return true
             }
         }
-        return false
+        return aiming
     }
 
-    private fun updateAimFromTouch(screenX: Float, screenY: Float, snap: Boolean) {
-        fingerSx = screenX
-        fingerSy = screenY
-        val originX = if (iAmHost) LEFT_FOOT + 10f else RIGHT_FOOT - 10f
-        val originY = FOOT_Y + 70f
-        val wx = screenToWorldX(screenX)
-        val wy = screenToWorldY(screenY)
-        // Slingshot: pull opposite of throw direction
-        val dx = originX - wx
-        val dy = originY - wy
-        val len = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-        // Pull distance → power (0.2..1): farther back = farther flight + higher damage.
-        val pull = ((len - 20f) / 180f).coerceIn(0f, 1f)
-        val eased = pull.toDouble().let { t -> t * t * (3 - 2 * t) }
-        val rawPower = (0.20 + (0.50 * pull + 0.50 * eased) * 0.80).coerceIn(0.20, 1.0)
-        var rawAng = if (iAmHost) {
-            Math.toDegrees(atan2(dy.toDouble(), dx.toDouble()))
-        } else {
-            Math.toDegrees(atan2(dy.toDouble(), -dx.toDouble()))
-        }
-        // Compress pull direction toward ~35° athletics sweet spot (steep pulls still work,
-        // but won't become near-vertical short-range lobbies).
-        rawAng = rawAng.coerceIn(10.0, 70.0)
-        val launchAng = (36.0 + (rawAng - 36.0) * 0.40).coerceIn(20.0, 48.0)
-        if (snap) {
-            smoothAngle = launchAng
-            smoothPower = rawPower
-        } else {
-            smoothAngle += (launchAng - smoothAngle) * 0.30
-            smoothPower += (rawPower - smoothPower) * 0.34
-        }
-        aimAngle = smoothAngle
-        aimPower = smoothPower
-        previewDots = simulatePreview(aimAngle, aimPower, iAmHost)
+    private fun finishAim(event: MotionEvent, release: Boolean) {
+        if (!aiming) return
+        val idx = event.findPointerIndex(dragPointer)
+        if (release && idx >= 0) updateAim(event.getX(idx), event.getY(idx))
+        val fire = release && armed && canAim
+        aiming = false
+        armed = false
+        dragPointer = -1
+        previewDots = emptyList()
+        mePose = if (fire) Pose.THROW else Pose.IDLE
+        invalidate()
+        if (fire) throwListener?.onThrow(aimAngle, aimPower)
+    }
+
+    private fun updateAim(screenX: Float, screenY: Float) {
+        // 拉伸向量（手 → 皮筋末端），屏幕 y 向下。
+        pullSx = downSx - screenX
+        pullSy = downSy - screenY
+        val lenDp = hypot(pullSx.toDouble(), pullSy.toDouble()).toFloat() / dens
+        armed = lenDp >= MIN_PULL_DP
+        // 本方永远在左侧朝右：往左下拉 → 向右上投。
+        val raw = Math.toDegrees(atan2((screenY - downSy).toDouble(), (downSx - screenX).toDouble()))
+        aimAngle = raw.coerceIn(MIN_ANGLE, MAX_ANGLE)
+        val t = ((lenDp - MIN_PULL_DP) / (FULL_PULL_DP - MIN_PULL_DP)).coerceIn(0f, 1f)
+        aimPower = MIN_POWER + (1.0 - MIN_POWER) * t
+        // 皮筋长度封顶在满弓，方向按夹紧后的出手角显示。
+        val shownLen = (lenDp.coerceAtMost(FULL_PULL_DP) * dens).toDouble()
+        val rad = Math.toRadians(aimAngle)
+        pullSx = (cos(rad) * shownLen).toFloat()
+        pullSy = (-sin(rad) * shownLen).toFloat()
+        previewDots = if (armed) simulatePreview(aimAngle, aimPower, iAmHost) else emptyList()
         mePose = Pose.AIM
         invalidate()
     }
 
+    /** 与服务端 simulateThrow 同一积分器与常量（半隐式欧拉，dt=1/120）。 */
     private fun simulatePreview(angleDeg: Double, power: Double, throwerIsHost: Boolean): List<Pair<Float, Float>> {
-        // Must match ugb-server/internal/fight engine projectile constants.
-        val rad = Math.toRadians(if (throwerIsHost) angleDeg else 180.0 - angleDeg)
-        val v = V_MIN + power * (V_MAX - V_MIN)
-        var x = if (throwerIsHost) LEFT_FOOT + 10f else RIGHT_FOOT - 10f
-        var y = FOOT_Y + 70f
-        var vx = (v * cos(rad)).toFloat()
+        val a = angleDeg.coerceIn(MIN_ANGLE, MAX_ANGLE)
+        val p = power.coerceIn(MIN_POWER, 1.0)
+        val rad = Math.toRadians(if (throwerIsHost) a else 180.0 - a)
+        val v = V_MIN + p * (V_MAX - V_MIN)
+        var x = launchX(throwerIsHost)
+        var y = LAUNCH_Y
+        val vx = (v * cos(rad)).toFloat()
         var vy = (v * sin(rad)).toFloat()
-        val dots = ArrayList<Pair<Float, Float>>(12)
+        val dots = ArrayList<Pair<Float, Float>>(PREVIEW_DOTS)
         var step = 0
-        while (step < 240 && dots.size < 12) {
+        while (step < 240 && dots.size < PREVIEW_DOTS) {
             vy -= (GRAVITY * DT).toFloat()
             x += vx * DT.toFloat()
             y += vy * DT.toFloat()
-            if (step % 8 == 7) dots.add(x to y)
             if (y < 0f || x < -40f || x > WORLD_W + 40f) break
+            if (step % 8 == 7) dots.add(x to y)
             step++
         }
         return dots
     }
 
+    private fun launchX(throwerIsHost: Boolean): Float =
+        if (throwerIsHost) LEFT_FOOT + 10f else RIGHT_FOOT - 10f
+
     private fun sx(worldX: Float): Float {
         val x = if (mirrorWorld) WORLD_W - worldX else worldX
-        return (x / WORLD_W) * width
+        return worldLeftSx + x * pxPerUnit
     }
 
-    private fun sy(worldY: Float): Float {
-        val ground = height * 0.78f
-        val scale = width / WORLD_W
-        return ground - worldY * scale * 0.72f
-    }
-
-    private fun screenToWorldX(screenX: Float): Float {
-        val x = screenX / width * WORLD_W
-        return if (mirrorWorld) WORLD_W - x else x
-    }
-
-    private fun screenToWorldY(screenY: Float): Float {
-        val ground = height * 0.78f
-        val scale = width / WORLD_W * 0.72f
-        return (ground - screenY) / scale
-    }
+    private fun sy(worldY: Float): Float = footSy - (worldY - FOOT_Y) * pxPerUnit
 
     companion object {
         private const val WORLD_W = 1000f
@@ -713,8 +711,25 @@ class FightArenaView @JvmOverloads constructor(
         private const val FOOT_Y = 210f
         private const val FIGHTER_H = 88f
         private const val GRAVITY = 1600.0
-        private const val V_MIN = 560.0
-        private const val V_MAX = 1000.0
+        private const val V_MIN = 650.0
+        private const val V_MAX = 1250.0
         private const val DT = 1.0 / 120.0
+        private const val LAUNCH_Y = FOOT_Y + 70f
+
+        // 服务端 clampThrow 窗口。
+        private const val MIN_ANGLE = 18.0
+        private const val MAX_ANGLE = 50.0
+        private const val MIN_POWER = 0.15
+
+        private const val MIN_PULL_DP = 24f
+        private const val FULL_PULL_DP = 170f
+        private const val PREVIEW_DOTS = 12
+
+        // javelin_arena_bg.jpg（1280×720）里两根石柱的位置：柱心 x 比例与柱顶 y 比例。
+        private const val BG_W = 1280
+        private const val BG_H = 720
+        private const val LEFT_PILLAR_FX = 0.220f
+        private const val RIGHT_PILLAR_FX = 0.773f
+        private const val PILLAR_TOP_FY = 0.490f
     }
 }
