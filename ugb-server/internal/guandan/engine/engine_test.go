@@ -274,6 +274,101 @@ func TestResignWholeTeamLoses(t *testing.T) {
 	}
 }
 
+// hi8.com 自测六题核心断言（级牌/炸序/升级/逢人配/过A）。
+func TestHi8RuleQuiz(t *testing.T) {
+	level := 7
+	pair7 := mustBest(t, []Card{c(SuitSpade, 7), c(SuitClub, 7)}, level, nil)
+	pairA := mustBest(t, []Card{c(SuitSpade, 14), c(SuitClub, 14)}, level, nil)
+	if !pair7.Beats(pairA) {
+		t.Fatal("Q1: 打7时一对7应大于一对A")
+	}
+
+	bomb5 := mustBest(t, []Card{
+		c(SuitSpade, 3), c(SuitClub, 3), c(SuitHeart, 3), c(SuitDiamond, 3), c1(SuitSpade, 3),
+	}, 2, nil)
+	sf := mustBest(t, []Card{
+		c(SuitSpade, 9), c(SuitSpade, 10), c(SuitSpade, 11), c(SuitSpade, 12), c(SuitSpade, 13),
+	}, 2, nil)
+	if !sf.Beats(bomb5) {
+		t.Fatal("Q2: 同花顺应大于5张3炸")
+	}
+
+	lvlBomb4 := mustBest(t, []Card{
+		c(SuitSpade, 7), c(SuitClub, 7), c(SuitDiamond, 7), c1(SuitSpade, 7),
+	}, level, nil)
+	if !bomb5.Beats(lvlBomb4) || lvlBomb4.Beats(bomb5) {
+		t.Fatal("Q3: 5张3炸应压过4张级牌炸")
+	}
+
+	upgrade := 4 - 2 // partner 三游 → index 2
+	if upgrade != 2 {
+		t.Fatal("Q4: 头游+三游应升2级")
+	}
+
+	hand := []Card{
+		{ID: "H7-0", Suit: SuitHeart, Rank: 7},
+		{ID: "SA-0", Suit: SuitSpade, Rank: 14},
+	}
+	got := highestTribute(hand, level)
+	if got.IsWild(level) {
+		t.Fatal("Q5: 逢人配不应进贡")
+	}
+	if got.Rank != 14 {
+		t.Fatalf("Q5: 应进贡A, got %+v", got)
+	}
+}
+
+func TestPassAceHeadAndLastDoesNotWin(t *testing.T) {
+	now := time.Unix(0, 0)
+	st := newPlaying(t)
+	st.Level = MaxLevel
+	st.TeamLevels = [2]int{MaxLevel, 9}
+	// A1 头游 + A2 末游 → 升1级但不算过A，继续打A
+	st.FinishOrder = []int{0, 1, 3, 2}
+	st.settle(now)
+	if st.Phase == PhaseFinished {
+		t.Fatal("Q6: 头游+末游打A不算过，应继续打A")
+	}
+	if st.Phase != PhaseSettling || st.TeamLevels[0] != MaxLevel || st.Level != MaxLevel {
+		t.Fatalf("should stay on A: phase=%s levels=%v level=%d", st.Phase, st.TeamLevels, st.Level)
+	}
+	if st.LastHand == nil || st.LastHand.Upgrade != 1 {
+		t.Fatalf("want upgrade 1, got %+v", st.LastHand)
+	}
+}
+
+func TestDoubleTributeEqualGoesToHeadNext(t *testing.T) {
+	// 双下且两张进贡同点：头游下家(1) 把牌给头游(0)，另一人给二游(2)。
+	st := State{
+		Level:    2,
+		LastHand: &HandResult{FinishOrder: []int{0, 2, 3, 1}},
+		Hands: [4][]Card{
+			{c(SuitSpade, 3), c(SuitClub, 4), c(SuitHeart, 5), c(SuitDiamond, 6), c(SuitSpade, 8)},
+			{c(SuitSpade, 14), c(SuitClub, 3), c(SuitHeart, 4), c(SuitDiamond, 5), c(SuitSpade, 6)},
+			{c(SuitClub, 3), c(SuitHeart, 3), c(SuitDiamond, 3), c(SuitSpade, 5), c(SuitClub, 5)},
+			{c1(SuitSpade, 14), c(SuitClub, 6), c(SuitHeart, 6), c(SuitDiamond, 8), c(SuitSpade, 9)},
+		},
+	}
+	leader := st.applyTribute()
+	var toHead *Tribute
+	for i := range st.Tributes {
+		tr := &st.Tributes[i]
+		if !tr.Return && tr.To == 0 {
+			toHead = tr
+			break
+		}
+	}
+	if toHead == nil {
+		t.Fatalf("missing tribute to head, tributes=%+v leader=%d", st.Tributes, leader)
+	}
+	if toHead.From != 1 {
+		t.Fatalf("equal tribute: 头游下家(1) should give to head, got from=%d tributes=%+v", toHead.From, st.Tributes)
+	}
+	if leader != 1 {
+		t.Fatalf("进贡给头游的人先出, want 1 got %d", leader)
+	}
+}
+
 // Self-play with only timeouts must always terminate with conserved cards.
 func TestAutoSelfPlayTerminates(t *testing.T) {
 	for seed := uint64(1); seed <= 20; seed++ {

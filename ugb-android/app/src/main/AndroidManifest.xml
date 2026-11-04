@@ -144,12 +144,14 @@
         <activity
             android:name=".feature.game.guandan.GuandanLobbyActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".feature.game.guandan.GuandanTableActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
         <activity
             android:name=".feature.game.fight.FightActivity"
             android:exported="false"

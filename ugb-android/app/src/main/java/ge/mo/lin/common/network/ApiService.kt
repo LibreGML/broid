@@ -645,6 +645,10 @@ interface ApiService {
     @POST("api/ugb/matchmaking/rooms/{ref}/leave")
     suspend fun matchRoomLeave(@Path("ref") id: String): ApiEnvelope<MatchRoom>
 
+    /** 单人练习局：三人机器人补位，便于调试牌桌 UI。 */
+    @POST("api/ugb/guandan/practice")
+    suspend fun guandanPractice(): ApiEnvelope<GuandanGame>
+
     @GET("api/ugb/guandan/{id}")
     suspend fun guandanGame(@Path("id") id: String): ApiEnvelope<GuandanGame>
 
@@ -2611,6 +2615,7 @@ data class GuandanSeat(
     val team: Int = 0,
     val userId: String = "",
     val nickname: String = "",
+    val avatarUrl: String = "",
     val handCount: Int = 0,
     val ready: Boolean = false,
     val finishRank: Int = 0,

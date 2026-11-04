@@ -1398,6 +1398,11 @@
     <string name="guandan_migrated">旧版掼蛋已升级为四人 2v2，已为你打开匹配大厅</string>
     <string name="guandan_play">出牌</string>
     <string name="guandan_clear">重选</string>
+    <string name="guandan_sort">一键理</string>
+    <string name="guandan_exit_practice">退出练习</string>
+    <string name="guandan_role_teammate">队友</string>
+    <string name="guandan_role_opponent">对手</string>
+    <string name="guandan_level_badge">本局打 %1$s</string>
     <string name="guandan_pick_cards">请先选择要出的牌</string>
     <string name="guandan_back_lobby">返回大厅</string>
     <string name="guandan_wait_ready">等待四人准备… %1$d 秒后自动开局</string>
@@ -1409,4 +1414,8 @@
     <string name="guandan_lose">对方获胜</string>
     <string name="guandan_resign_confirm">认输将判整队负，确认结束本场？</string>
     <string name="guandan_pass_label">不出</string>
+    <string name="guandan_table_showcase">牌桌预览 · 不公开他人剩牌数</string>
+    <string name="guandan_card_showcase">手牌预览 · 出牌区显示真实扑克</string>
+    <string name="guandan_practice">练习局（调试）</string>
+    <string name="guandan_practice_hint">一人开桌，另三席为机器人自动出牌</string>
 </resources>

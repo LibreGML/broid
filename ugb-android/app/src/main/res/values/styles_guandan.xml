@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 掼蛋大厅 / 牌桌通用圆角按钮（复用标枪 chrome 底）；显式 parent，避免缺 Widget.Ugb 链导致 AAPT 失败 -->
     <style name="Widget.Ugb.GuandanAction" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:layout_marginTop">12dp</item>
-        <item name="android:background">@drawable/bg_fight_chrome_btn</item>
+        <item name="android:layout_marginTop">14dp</item>
+        <item name="android:background">@drawable/bg_guandan_btn_dark</item>
         <item name="android:gravity">center</item>
-        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textColor">#FFECEFF1</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
     </style>
@@ -15,22 +14,25 @@
     <style name="Widget.Ugb.GuandanHint" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginTop">6dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:textColor">#B3FFFFFF</item>
+        <item name="android:textColor">#99A8C3B5</item>
         <item name="android:textSize">12sp</item>
     </style>
 
     <style name="Widget.Ugb.GuandanSeat" parent="Widget.AppCompat.TextView">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minWidth">96dp</item>
-        <item name="android:background">@drawable/bg_fight_chrome_btn</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:background">@drawable/bg_guandan_seat</item>
+        <item name="android:elevation">2dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:lineSpacingExtra">1dp</item>
+        <item name="android:maxLines">2</item>
         <item name="android:paddingHorizontal">10dp</item>
-        <item name="android:paddingVertical">6dp</item>
-        <item name="android:textColor">#FFFFFFFF</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:paddingVertical">5dp</item>
+        <item name="android:textColor">#FFECEFF1</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 </resources>

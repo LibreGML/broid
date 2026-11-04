@@ -74,36 +74,40 @@ func ActiveGameID(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
 // ---- public operations -------------------------------------------------------
 
 func (s *Service) Get(ctx context.Context, me, id int64) (*View, error) {
-	return s.withGame(ctx, me, id, false, func(*engine.State, int) error { return nil })
+	return s.withGame(ctx, me, id, false, true, func(*engine.State, int) error { return nil })
 }
 
 func (s *Service) Ready(ctx context.Context, me, id int64) (*View, error) {
-	return s.withGame(ctx, me, id, false, func(st *engine.State, seat int) error {
+	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.SetReady(nil, seat, s.now())
 	})
 }
 
 func (s *Service) Play(ctx context.Context, me, id int64, cardIDs []string) (*View, error) {
-	return s.withGame(ctx, me, id, true, func(st *engine.State, seat int) error {
+	// advanceBots=false: keep turn on the next seat so the client can paint it
+	// (下家 B1 etc.) before the following Get steps the bot.
+	return s.withGame(ctx, me, id, true, false, func(st *engine.State, seat int) error {
 		return st.PlayCards(seat, cardIDs, s.now())
 	})
 }
 
 func (s *Service) Pass(ctx context.Context, me, id int64) (*View, error) {
-	return s.withGame(ctx, me, id, true, func(st *engine.State, seat int) error {
+	return s.withGame(ctx, me, id, true, false, func(st *engine.State, seat int) error {
 		return st.Pass(seat, s.now())
 	})
 }
 
 func (s *Service) Resign(ctx context.Context, me, id int64) (*View, error) {
-	return s.withGame(ctx, me, id, false, func(st *engine.State, seat int) error {
+	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.Resign(seat, s.now())
 	})
 }
 
 // withGame locks the row for the whole read/advance/decide/write cycle.
 // Deadlines (ready / turn / settle) advance lazily here, driven by polling.
-func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision bool, fn func(*engine.State, int) error) (*View, error) {
+// advanceBots runs practice bot steps (one per call); false on Play/Pass and
+// the initial Practice snapshot so each seat's turn is visible on the table.
+func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, advanceBots bool, fn func(*engine.State, int) error) (*View, error) {
 	var out *View
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var game ugb.GuandanGame
@@ -137,8 +141,9 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision bool
 			return err
 		}
 		before := game.StateJSON
-		rng := rand.New(rand.NewPCG(uint64(s.now().UnixNano()), uint64(id)))
-		st.Advance(rng, s.now())
+		now := s.now()
+		rng := rand.New(rand.NewPCG(uint64(now.UnixNano()), uint64(id)))
+		st.Advance(rng, now)
 		if err := fn(&st, seat); err != nil {
 			var rule *engine.RuleError
 			if errors.As(err, &rule) {
@@ -149,6 +154,9 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision bool
 			}
 			return err
 		}
+		if advanceBots {
+			resolvePracticeBots(&st, players, me, game.MatchRef, rng, now)
+		}
 		raw, err := json.Marshal(st)
 		if err != nil {
 			return err
@@ -158,7 +166,7 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision bool
 				return err
 			}
 		}
-		out = buildView(&game, players, &st, seat, s.loadNames(tx, players))
+		out = buildView(&game, players, &st, seat, s.loadProfiles(tx, players))
 		return nil
 	})
 	return out, err
@@ -198,23 +206,47 @@ func (s *Service) persist(tx *gorm.DB, game *ugb.GuandanGame, players []ugb.Guan
 	return nil
 }
 
-func (s *Service) loadNames(tx *gorm.DB, players []ugb.GuandanPlayer) map[int64]string {
+type seatProfile struct {
+	Nickname  string
+	AvatarURL string
+}
+
+func (s *Service) loadProfiles(tx *gorm.DB, players []ugb.GuandanPlayer) map[int64]seatProfile {
 	ids := make([]int64, 0, len(players))
 	for _, p := range players {
+		if isPracticeBot(p.UserID) {
+			continue
+		}
 		ids = append(ids, p.UserID)
 	}
-	var rows []struct {
-		ID       int64  `gorm:"column:id"`
-		Nickname string `gorm:"column:nickname"`
+	out := map[int64]seatProfile{}
+	if len(ids) == 0 {
+		return out
 	}
-	names := map[int64]string{}
-	if err := tx.Table("User").Select("id, nickname").Where("id IN ?", ids).Find(&rows).Error; err != nil {
-		return names // names are cosmetic; never fail the game on them
+	var rows []struct {
+		ID               int64   `gorm:"column:id"`
+		Nickname         string  `gorm:"column:nickname"`
+		AvatarPath       *string `gorm:"column:avatarPath"`
+		AvatarUploadPath *string `gorm:"column:avatarUploadPath"`
+	}
+	// 与 /me、语聊房一致：上传头像覆盖平台预设；失败不阻断对局。
+	err := tx.Table("`User` AS u").
+		Select("u.id AS id, u.nickname AS nickname, avatar.path AS avatarPath, media.path AS avatarUploadPath").
+		Joins("LEFT JOIN PlatformAvatar AS avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
+		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL").
+		Where("u.id IN ?", ids).
+		Scan(&rows).Error
+	if err != nil {
+		return out
 	}
 	for _, r := range rows {
-		names[r.ID] = r.Nickname
+		out[r.ID] = seatProfile{
+			Nickname:  r.Nickname,
+			AvatarURL: resolveSeatAvatarURL(r.AvatarPath, r.AvatarUploadPath),
+		}
 	}
-	return names
+	return out
 }
 
 func formatID(id int64) string { return strconv.FormatInt(id, 10) }

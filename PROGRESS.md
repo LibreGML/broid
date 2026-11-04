@@ -13,9 +13,9 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
-| 本次 | 生产部署 `20261103-141303-03f7fc57`（schema **96**，`/ready` 绿）；debug 包装到 `192.168.0.139:41171`（掼蛋 style parent 本地修补可编） |
-| 未完成 | 掼蛋真机截图闭环（单排/组队/房号）；SOLO 队列压测；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
-| 下一步 | 私聊「一起玩→掼蛋」多账号真机验收；SOLO 压测 |
+| 本次 | 练习机器人接入八大口诀；生产 `20261104-140535-1368923e` |
+| 未完成 | 掼蛋单排/组队/房号完整对局压测；SOLO 队列压测；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
+| 下一步 | SOLO 压测；练习局观察口诀出牌 |
 | 坑 | 旧「掼蛋」=`internal/cards` 1v1 不可加座；短信仍 `dev`；`Widget.Ugb.Guandan*` 需显式 parent 才能 AAPT |
 
 ---
@@ -25,7 +25,7 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261103-141303-03f7fc57` |
+| 后端 release | `20261104-140535-1368923e` |
 | schema | 代码/生产均为 **96** |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
@@ -70,20 +70,22 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-03 · 掼蛋后端上线 + debug 装机（PASS）
-- 生产 `20261103-141303-03f7fc57`，migration **96**，公网 `/ugb-api/ready` 绿
-- debug 装到 `192.168.0.139:41171`（`pm clear` + gradle clean）；掼蛋 style 补显式 parent 才过 AAPT
+### 1. 2026-11-04 · 练习机器人八大口诀（PASS）
+- 对子先行 / 逢五出二·逢六出三 / 七八出夯 / 九单十对；有鬼打单、没鬼打夯
+- 枪打头一顺、炸五不炸四、打七不打八；轻易不主顺；生产 `20261104-140535-1368923e` ready 200
 
-### 2. 2026-11-03 · 掼蛋真·2v2 + 匹配（代码 PASS）
-- server：`internal/guandan/engine` · `internal/guandan` · `internal/matchmaking` · migration 96
-- 旧 `api/ugb/cards` invite/accept/rematch → 410 `GAME_MIGRATED`
-- Android：`feature/game/guandan/` 大厅 + 四座桌；私聊入口改开大厅
+### 2. 2026-11-04 · hi8 规约对齐 + 机器人口诀（PASS）
+- 双下同点进贡：头游下家给头游；机器人不压对家、不单甩逢人配、报单不出单
+- 生产 `20261104-135908-2befba85` ready 200
 
-### 3. 2026-11-03 · 掼蛋 2v2 / 匹配交接立项（规格 PASS）
-- `docs/specs/guandan-2v2.md` · `docs/adr/0007-guandan-2v2-matchmaking.md`
+### 3. 2026-11-04 · 机器人补齐顺子/三连对/钢板（PASS）
+- `EnumeratePlays` 按淮安规约生成 5 连顺、3 连对、2 连三；先手评分优先结构牌
+- 生产 `20261104-134741-ae730443` ready 200
 
-### 4. 2026-11-02 · 交友滚动 + 我的间距 + Release（PASS）
-- 正式包：`v1.0.1-20261102-1855`
+### 4. 2026-11-04 · 手牌再放大 + 机器人三带二（PASS）
+- 横屏手牌 48×68；先出优先三带二/对子/三张，枚举不再被单张挤掉
+- 生产 `20261104-134058-5a5ad4ee` ready 200；`guandan-hand-bot/final/`
 
-### 5. 2026-11-02 · 万级长连接 + 写满载 + 容量抬升（PASS）
-- 部署 `20261102-173521-be0b0656`；vegeta/k6 1k/5k/10k 持有 0 失败
+### 5. 2026-11-04 · 牌面轻圆角+手牌放大（PASS）
+- 圆角 7→3dp；横屏手牌 44×62；扇叠 -6dp；手牌区 102dp
+- `guandan-card-round/final/`

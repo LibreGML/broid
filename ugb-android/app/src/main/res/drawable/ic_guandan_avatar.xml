@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小鸡头像：草帽 + 墨镜，贴近参考学习桌 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- 底 -->
+    <path
+        android:fillColor="#FF4E342E"
+        android:pathData="M2,2 h60 v60 h-60 z" />
+    <!-- 帽檐 -->
+    <path
+        android:fillColor="#FFC18A3A"
+        android:pathData="M5,28 C10,18 20,14 32,14 C44,14 54,18 59,28 L59,32 L5,32 Z" />
+    <!-- 帽顶 -->
+    <path
+        android:fillColor="#FFD4A04E"
+        android:pathData="M16,14 C16,8 22,4 32,4 C42,4 48,8 48,14 L48,28 L16,28 Z" />
+    <!-- 脸 -->
+    <path
+        android:fillColor="#FFFFCA28"
+        android:pathData="M10,30 C10,30 8,54 32,54 C56,54 54,30 54,30 C54,44 44,52 32,52 C20,52 10,44 10,30 Z" />
+    <!-- 墨镜左 -->
+    <path
+        android:fillColor="#FF212121"
+        android:pathData="M12,34 h14 c1.5,0 2.5,1 2.5,2.5 v5 c0,1.5 -1,2.5 -2.5,2.5 h-14 c-1.5,0 -2.5,-1 -2.5,-2.5 v-5 c0,-1.5 1,-2.5 2.5,-2.5 z" />
+    <!-- 墨镜右 -->
+    <path
+        android:fillColor="#FF212121"
+        android:pathData="M36,34 h14 c1.5,0 2.5,1 2.5,2.5 v5 c0,1.5 -1,2.5 -2.5,2.5 h-14 c-1.5,0 -2.5,-1 -2.5,-2.5 v-5 c0,-1.5 1,-2.5 2.5,-2.5 z" />
+    <!-- 鼻梁 -->
+    <path
+        android:fillColor="#FF212121"
+        android:pathData="M28,37 h8 v3 h-8 z" />
+    <!-- 嘴 -->
+    <path
+        android:fillColor="#FFFF6D00"
+        android:pathData="M26,48 L32,54 L38,48 Z" />
+</vector>

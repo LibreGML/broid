@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 掼蛋匹配大厅：单人匹配 / 组队匹配 / 私人房间（docs/specs/guandan-2v2.md §7） -->
+<!-- 掼蛋匹配大厅：精致工整，无装饰性预览 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_dual_game_felt"
+    android:background="@drawable/bg_guandan_room"
     android:orientation="vertical">
 
     <View
@@ -13,7 +13,6 @@
         android:layout_width="match_parent"
         android:layout_height="0dp" />
 
-    <!-- 顶栏：标题整栏居中，返回为标准 ic_about_back -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="48dp">
@@ -30,7 +29,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="@string/guandan_lobby_title"
-            android:textColor="#FFFFFFFF"
+            android:textColor="#FFECEFF1"
             android:textSize="18sp"
             android:textStyle="bold" />
     </FrameLayout>
@@ -39,33 +38,36 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="24dp">
+            android:paddingHorizontal="20dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="28dp">
 
             <TextView
                 android:id="@+id/statusText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/bg_fight_chrome_btn"
+                android:background="@drawable/bg_guandan_panel"
                 android:gravity="center"
-                android:lineSpacingExtra="2dp"
-                android:padding="14dp"
-                android:textColor="#FFFFFFFF"
-                android:textSize="15sp"
+                android:lineSpacingExtra="3dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp"
+                android:textColor="#FFECEFF1"
+                android:textSize="14sp"
                 tools:text="选择一种方式开始 2v2 掼蛋" />
 
-            <!-- 空闲：三种模式 -->
             <LinearLayout
                 android:id="@+id/idlePanel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical">
 
                 <TextView
@@ -95,43 +97,59 @@
                     style="@style/Widget.Ugb.GuandanHint"
                     android:text="@string/guandan_mode_room_hint" />
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="20dp"
+                    android:layout_marginBottom="4dp"
+                    android:background="#224D8570" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <EditText
                         android:id="@+id/codeInput"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_fight_chrome_btn"
+                        android:background="@drawable/bg_guandan_btn_dark"
                         android:hint="@string/guandan_room_code_hint"
                         android:importantForAutofill="no"
                         android:inputType="number"
                         android:maxLength="6"
                         android:paddingHorizontal="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#99FFFFFF"
+                        android:textColor="#FFECEFF1"
+                        android:textColorHint="#66A8C3B5"
                         android:textSize="15sp" />
 
                     <TextView
                         android:id="@+id/joinButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:layout_marginStart="10dp"
-                        android:background="@drawable/bg_fight_rematch"
+                        android:background="@drawable/bg_guandan_btn_play"
                         android:gravity="center"
-                        android:paddingHorizontal="20dp"
+                        android:paddingHorizontal="22dp"
                         android:text="@string/guandan_room_join"
                         android:textColor="#FF1A2744"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/practiceButton"
+                    style="@style/Widget.Ugb.GuandanAction"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/guandan_practice" />
+
+                <TextView
+                    style="@style/Widget.Ugb.GuandanHint"
+                    android:text="@string/guandan_practice_hint" />
             </LinearLayout>
 
-            <!-- 队伍 / 房间 / 排队中：成员列表与操作 -->
             <LinearLayout
                 android:id="@+id/activePanel"
                 android:layout_width="match_parent"
@@ -144,10 +162,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_fight_chrome_btn"
+                    android:background="@drawable/bg_guandan_panel"
                     android:lineSpacingExtra="6dp"
                     android:padding="14dp"
-                    android:textColor="#FFFFFFFF"
+                    android:textColor="#FFECEFF1"
                     android:textSize="14sp"
                     tools:text="A1 我（房主）✓\nB1 空位" />
 
@@ -164,7 +182,7 @@
                 <TextView
                     android:id="@+id/primaryButton"
                     style="@style/Widget.Ugb.GuandanAction"
-                    android:background="@drawable/bg_fight_rematch"
+                    android:background="@drawable/bg_guandan_btn_play"
                     android:textColor="#FF1A2744"
                     tools:text="开始匹配" />
 

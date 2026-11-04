@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 参考图：深蓝牌室渐变 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#FF1A4A7A"
+        android:endColor="#FF0E2F52"
+        android:startColor="#FF2563A0" />
+</shape>

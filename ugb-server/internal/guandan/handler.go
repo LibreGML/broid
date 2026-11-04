@@ -22,11 +22,22 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/guandan")
 	group.Use(authMiddleware, minigame.RevisionMiddleware())
+	// /practice must be registered before /:id or gin treats "practice" as an id.
+	group.POST("/practice", h.practice)
 	group.GET("/:id", h.get)
 	group.POST("/:id/ready", h.ready)
 	group.POST("/:id/play", h.play)
 	group.POST("/:id/pass", h.pass)
 	group.POST("/:id/resign", h.resign)
+}
+
+func (h handler) practice(c *gin.Context) {
+	me, ok := h.currentUser(c)
+	if !ok || me <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return
+	}
+	h.write(c)(h.service.Practice(c.Request.Context(), me))
 }
 
 func (h handler) get(c *gin.Context) {

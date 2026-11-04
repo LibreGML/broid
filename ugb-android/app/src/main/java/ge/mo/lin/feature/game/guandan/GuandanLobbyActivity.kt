@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
@@ -22,7 +26,6 @@ import ge.mo.lin.common.network.MatchStatus
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityGuandanLobbyBinding
-import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -52,7 +55,17 @@ class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
         super.onCreate(savedInstanceState)
         conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
         peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
-        binding.root.applyDualGameInsets(binding.statusBarSpace, binding.root)
+        enterImmersive()
+        val root = binding.root
+        val statusBar = binding.statusBarSpace
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            statusBar.layoutParams = statusBar.layoutParams.also { it.height = 1 }
+            statusBar.requestLayout()
+            root.setPadding(cutout.left, 0, cutout.right, cutout.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         binding.backButton.setOnClickListener { finish() }
         binding.soloButton.setOnClickListener { act { status = api.matchEnqueue(MatchQueueRequest(mode = "SOLO")).data } }
         binding.partyButton.setOnClickListener {
@@ -62,6 +75,12 @@ class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
             act { room = api.matchCreateRoom(MatchGameTypeRequest()).data }
         }
         binding.joinButton.setOnClickListener { joinRoom(binding.codeInput.text?.toString().orEmpty().trim()) }
+        binding.practiceButton.setOnClickListener {
+            act {
+                val game = api.guandanPractice().data
+                openTable(game.id)
+            }
+        }
         if (savedInstanceState == null) {
             if (intent.getBooleanExtra(EXTRA_MIGRATED, false)) {
                 UgbTip.show(binding.root, R.string.guandan_migrated)
@@ -90,6 +109,20 @@ class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
         pollJob?.cancel()
         pollJob = null
         super.onStop()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersive()
+    }
+
+    /** 全面屏手游：隐藏状态栏/导航栏。 */
+    private fun enterImmersive() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, binding.root).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     private fun joinRoom(code: String) {

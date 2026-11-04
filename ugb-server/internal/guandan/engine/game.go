@@ -169,8 +169,18 @@ func (st *State) applyTribute() int {
 	for _, g := range givers {
 		gifts = append(gifts, gift{from: g, card: highestTribute(st.Hands[g], st.Level)})
 	}
-	if double && gifts[1].card.Value(st.Level) > gifts[0].card.Value(st.Level) {
-		gifts[0], gifts[1] = gifts[1], gifts[0]
+	if double {
+		v0, v1 := gifts[0].card.Value(st.Level), gifts[1].card.Value(st.Level)
+		switch {
+		case v1 > v0:
+			gifts[0], gifts[1] = gifts[1], gifts[0]
+		case v1 == v0:
+			// 一样大时：头游下家那位进贡给头游（hi8 / 淮安常见规约）
+			headNext := (order[0] + 1) % PlayersPerGame
+			if gifts[0].from != headNext && gifts[1].from == headNext {
+				gifts[0], gifts[1] = gifts[1], gifts[0]
+			}
+		}
 	}
 	for i, gf := range gifts {
 		to := receivers[i]
@@ -269,6 +279,8 @@ func (st *State) apply(seat int, cards []Card, combo *Combo, auto bool, now time
 	play := &Play{Seat: seat, Cards: cards, Combo: combo, Auto: auto}
 	st.LastPlay = play
 	st.Passes = 0
+	// New beat cycle: drop prior lead/passes so the table only shows this play.
+	st.Trick = [4]*Play{}
 	st.Trick[seat] = play
 	if len(st.Hands[seat]) == 0 {
 		st.FinishOrder = append(st.FinishOrder, seat)

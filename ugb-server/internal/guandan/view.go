@@ -15,6 +15,7 @@ type SeatView struct {
 	Team       int    `json:"team"`
 	UserID     string `json:"userId"`
 	Nickname   string `json:"nickname"`
+	AvatarURL  string `json:"avatarUrl"`
 	HandCount  int    `json:"handCount"`
 	Ready      bool   `json:"ready"`
 	FinishRank int    `json:"finishRank"` // 1=头游 … 0 = still playing
@@ -46,7 +47,7 @@ type View struct {
 	UpdatedAt    string             `json:"updatedAt"`
 }
 
-func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, names map[int64]string) *View {
+func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, profiles map[int64]seatProfile) *View {
 	v := &View{
 		ID:         formatID(game.ID),
 		Status:     st.Phase,
@@ -90,12 +91,18 @@ func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.St
 		rank[s] = i + 1
 	}
 	for _, p := range players {
+		prof := profiles[p.UserID]
+		nick := prof.Nickname
+		if nick == "" && isPracticeBot(p.UserID) {
+			nick = practiceBotNickname(p.Seat)
+		}
 		v.Seats = append(v.Seats, SeatView{
 			Seat:       p.Seat,
 			SeatName:   engine.SeatName(p.Seat),
 			Team:       p.Team,
 			UserID:     formatID(p.UserID),
-			Nickname:   names[p.UserID],
+			Nickname:   nick,
+			AvatarURL:  prof.AvatarURL,
 			HandCount:  len(st.Hands[p.Seat]),
 			Ready:      st.Ready[p.Seat],
 			FinishRank: rank[p.Seat],
