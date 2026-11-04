@@ -18,9 +18,13 @@ const (
 	// Too little v → falls short; too much v → still ascending / flies over the head.
 	// Similar transform of prior sweet-spot (g=400,v=280..500): scale time by 1/k.
 	// k=2 → same parabola shape, ~2× muzzle speed, half the flight time.
-	gravity  = 1600.0
-	vMin     = 560.0  // weak pull: short of peer
-	vMax     = 1000.0 // full pull @26–50° lands in body/head band
+	gravity = 1600.0
+	// Gap origin→peer ≈ 630 world units, so range ≈ v²·sin2θ/g needs v≈1000 at 40°.
+	// 650..1250 puts the hit band mid-pull (≈0.45–0.75 power across 18°–50°):
+	// too weak falls short, too strong flies over the head — a real aiming window.
+	// Android FightArenaView preview mirrors these constants.
+	vMin     = 650.0
+	vMax     = 1250.0
 	dtSim    = 1.0 / 120.0
 	maxSteps = 720
 

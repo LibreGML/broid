@@ -935,6 +935,7 @@
     <string name="fight_phase_flying">标枪飞行中…</string>
     <string name="fight_legacy_rematch">旧版对局已失效，请再来一局</string>
     <string name="fight_locked_or_waiting">对局未开始或已结束</string>
+    <string name="fight_reloading">装填中，稍等再投</string>
 
     <string name="drawguess_title">你画我猜</string>
     <string name="drawguess_score">比分 %1$d : %2$d</string>

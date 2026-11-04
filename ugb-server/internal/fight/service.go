@@ -391,8 +391,12 @@ func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
+// Throw ignores X-Game-Revision: the duel is realtime and every throw from
+// either side bumps updated_at, so a revision check would reject most throws
+// with GAME_VERSION_CONFLICT. The row lock plus the personal reload in
+// applyThrow already serialize concurrent throws.
 func (s *Service) Throw(ctx context.Context, me, gameID int64, angleDeg, power float64) (*GameView, error) {
-	return minigame.WithGameLock(ctx, s.db, "ugb_fight_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
+	return minigame.WithGameLock(ctx, s.db, "ugb_fight_game", gameID, me, false, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
 		view, err := scoped.throwLocked(ctx, me, gameID, angleDeg, power)
 		if err != nil || view == nil {
