@@ -130,6 +130,8 @@ Client                    matchmaking                      guandan
 - `SETTLING`：一副结束展示结果 6s，期间完成升级，随后自动发下一副（含进贡/还贡）  
 - `FINISHED`：某队过 A，或任一玩家认输（整队判负）  
 - 出牌超时 **30s**：跟牌者自动「不出」，领出者自动出最小单张（`play.auto=true`）；超时均由轮询懒推进
+- 托管：玩家可一键托管；**连续 2 次**出牌超时自动托管（手动出牌/不出清零计数）。托管座位轮到时等 1.2s 后由服务端机器人（`BotActForced`，八大口诀）代打；状态 `State.hosted[4] / timeouts[4]`，整场保留至本人取消
+- 服务端主动推进：`Service.Run` 每 250ms 处理到期对局（出牌超时 / 托管思考 / 练习机器人 1.6s），每 10s 全量扫一次活跃局补登记；多实例安全（行锁）。真人局四家都离线也会靠超时→托管打完；练习局只驱动机器人座位，人类座位不托管就停在其回合
 
 ### 4.2 规则范围（首期 MUST）
 
@@ -200,13 +202,14 @@ Client                    matchmaking                      guandan
 
 | Method | Path | 说明 |
 |---|---|---|
-| GET | `guandan/{id}` | 视角快照（手牌仅自己；他人 `handCount`）；同时懒推进超时 |
+| GET | `guandan/{id}` | 视角快照（手牌仅自己；他人 `handCount`）；同时懒推进超时。`?wait=<updatedAt>` 为长轮询：版本未变时挂起至有变化或 15s |
 | POST | `guandan/{id}/ready` | 匹配局 READY 阶段确认 |
 | POST | `guandan/{id}/play` | body `{cardIds:[...]}`（1–10 张）；支持 `X-Game-Revision` |
 | POST | `guandan/{id}/pass` | 领出者不可过；支持 `X-Game-Revision` |
 | POST | `guandan/{id}/resign` | 认输 = 整队判负，整场 FINISHED |
+| POST | `guandan/{id}/hosting` | body `{on:true\|false}`：一键托管 / 取消托管（取消时清零超时计数） |
 
-快照字段：`status round level levelLabel teamLevels[2] mySeat myTeam turnSeat myTurn canPass deadlineAt seats[] myHand[] lastPlay trick[4] tributes[] lastHand winnerTeam resignedSeat updatedAt`；牌 `{id,suit:S|H|C|D|J,rank:2..14|16|17,deck}`。规则错误：`NOT_YOUR_TURN`/`GAME_NOT_PLAYING`(409)、`INVALID_MOVE`(400)。
+快照字段：`status round level levelLabel teamLevels[2] mySeat myTeam turnSeat myTurn canPass myHosted myTimeouts deadlineAt seats[] myHand[] lastPlay trick[4] tributes[] lastHand winnerTeam resignedSeat updatedAt`；`seats[]` 含 `hosted`（托管中）/ `bot`（练习机器人），客户端据此在头像角标显示 bot；牌 `{id,suit:S|H|C|D|J,rank:2..14|16|17,deck}`。规则错误：`NOT_YOUR_TURN`/`GAME_NOT_PLAYING`(409)、`INVALID_MOVE`(400)。
 
 旧 `api/ugb/cards/*`：保留至多一个版本周期。`invite` / `accept` / `rematch` 返回 **410 `GAME_MIGRATED`**；`GET` / `play` / `pass` / `resign` 仍可把在途旧局打完（只读兼容）。下个版本周期整组下线。
 
@@ -234,7 +237,7 @@ Client                    matchmaking                      guandan
 | 现路径 | 动作 |
 |---|---|
 | `feature/game/cards/*` | **已做**：`CardsActivity` 仅重定向大厅（带迁移提示）；旧牌面视图删除 |
-| `feature/game/guandan/` | **已做**：`GuandanLobbyActivity`（三模式 + 房号加入）· `GuandanTableActivity`（四座：下=我/上=队友/右=下家/左=上家，多选出牌、不出、倒计时、进贡/结算展示） |
+| `feature/game/guandan/` | **已做**：`GuandanLobbyActivity`（三模式 + 房号加入）· `GuandanTableActivity`（四座：下=我/上=队友/右=下家/左=上家，多选出牌、不出、倒计时、进贡/结算展示）；操作区居中「不出 / 提示 / 出牌」；**本地提示** `GuandanHint`（与 `engine/combo.go` 同口径，跟牌小牌优先、不拆炸、炸弹最后）；发牌动画播完再按点数分组压紧，27 张横屏一屏放下；一键托管 / 托管条取消，头像 bot 角标；手牌按住横滑批量选/取消；选牌实时校验（牌型名 / 压不过 / 不是牌型，非法出牌按钮置灰）；理牌「点数 / 牌型」切换（牌型：天王炸 → 同花顺 → 炸弹 → 其余）；倒计时每 0.5s 本地刷新，轮到我剩 ≤5s 震动一次；长轮询 `?wait=`（旧服务端自动退回 1.5s 轮询） |
 | `feature/game/dual/MiniGameInvite` | **已做**：`GUANDAN`（`ugb_guandan:<6位房号>`）· `GUANDAN_PARTY`（`ugb_guandanparty:<partyId>`）；`CARDS` 废弃，点开进大厅 |
 | 入口 | **已做**：私聊「一起玩 → 掼蛋」打开大厅；邀请/房号文本以 Activity 结果回传私聊页代发（IM 发送依赖会话上下文），非私聊入口复制到剪贴板 |
 | 网络 | **已做**：`ApiService` 增 matchmaking + guandan；旧 cards 接口方法已删（模型保留给 androidTest） |

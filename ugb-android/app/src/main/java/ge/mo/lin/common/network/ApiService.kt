@@ -649,8 +649,9 @@ interface ApiService {
     @POST("api/ugb/guandan/practice")
     suspend fun guandanPractice(): ApiEnvelope<GuandanGame>
 
+    /** [wait]=上次快照 updatedAt 时为长轮询：有变化立即返回，最多挂 15 秒。 */
     @GET("api/ugb/guandan/{id}")
-    suspend fun guandanGame(@Path("id") id: String): ApiEnvelope<GuandanGame>
+    suspend fun guandanGame(@Path("id") id: String, @Query("wait") wait: String? = null): ApiEnvelope<GuandanGame>
 
     @POST("api/ugb/guandan/{id}/ready")
     suspend fun guandanReady(@Path("id") id: String): ApiEnvelope<GuandanGame>
@@ -667,6 +668,10 @@ interface ApiService {
 
     @POST("api/ugb/guandan/{id}/resign")
     suspend fun guandanResign(@Path("id") id: String): ApiEnvelope<GuandanGame>
+
+    /** 一键托管 / 取消托管：服务端机器人代打，其他座位头像显示 bot 角标。 */
+    @POST("api/ugb/guandan/{id}/hosting")
+    suspend fun guandanHosting(@Path("id") id: String, @Body request: GuandanHostingRequest): ApiEnvelope<GuandanGame>
 
     @POST("api/ugb/fight/invite")
     suspend fun inviteFight(@Body request: GomokuInviteRequest): ApiEnvelope<FightInviteResult>
@@ -2620,6 +2625,10 @@ data class GuandanSeat(
     val ready: Boolean = false,
     val finishRank: Int = 0,
     val isMe: Boolean = false,
+    /** 托管中（机器人代打）。 */
+    val hosted: Boolean = false,
+    /** 练习机器人席位。 */
+    val bot: Boolean = false,
 )
 
 /** 服务端视角快照：手牌仅自己；他人仅张数。状态 READY|PLAYING|SETTLING|FINISHED。 */
@@ -2636,6 +2645,9 @@ data class GuandanGame(
     val turnSeat: Int = -1,
     val myTurn: Boolean = false,
     val canPass: Boolean = false,
+    val myHosted: Boolean = false,
+    /** 连续超时次数；达到 2 次服务端自动托管。 */
+    val myTimeouts: Int = 0,
     val deadlineAt: String? = null,
     val seats: List<GuandanSeat> = emptyList(),
     val myHand: List<GuandanCard>? = emptyList(),
@@ -2650,3 +2662,6 @@ data class GuandanGame(
 
 @Serializable
 data class GuandanPlayRequest(val cardIds: List<String>)
+
+@Serializable
+data class GuandanHostingRequest(@EncodeDefault val on: Boolean = true)

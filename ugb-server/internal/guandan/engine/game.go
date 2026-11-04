@@ -74,6 +74,8 @@ type State struct {
 	Resigned    int          `json:"resigned"`   // seat that resigned or -1
 	DeadlineMs  int64        `json:"deadlineMs"`
 	History     []HandResult `json:"history"`
+	Hosted      [4]bool      `json:"hosted"`   // 托管中（机器人代打）
+	Timeouts    [4]int       `json:"timeouts"` // 连续超时次数，手动出牌/不出清零
 }
 
 // RuleError is a rejected intent; Code is the API error code.
@@ -270,6 +272,7 @@ func (st *State) PlayCards(seat int, ids []string, now time.Time) error {
 		}
 		return ruleErr("INVALID_MOVE", "不是合法牌型")
 	}
+	st.Timeouts[seat] = 0
 	st.apply(seat, cards, &combo, false, now)
 	return nil
 }
@@ -304,6 +307,7 @@ func (st *State) Pass(seat int, now time.Time) error {
 	if st.LastPlay == nil {
 		return ruleErr("INVALID_MOVE", "首家必须出牌")
 	}
+	st.Timeouts[seat] = 0
 	st.pass(seat, false, now)
 	return nil
 }
@@ -422,7 +426,7 @@ func (st *State) Advance(rng *rand.Rand, now time.Time) bool {
 		case PhaseSettling:
 			st.startHand(rng, deadline)
 		case PhasePlaying:
-			st.autoAct(deadline)
+			st.autoAct(rng, deadline)
 		default:
 			return changed
 		}
@@ -432,8 +436,13 @@ func (st *State) Advance(rng *rand.Rand, now time.Time) bool {
 }
 
 // autoAct: on timeout a follower passes; a leader plays its lowest single.
-func (st *State) autoAct(now time.Time) {
+// The second consecutive timeout switches the seat to 托管 and the bot plays.
+func (st *State) autoAct(rng *rand.Rand, now time.Time) {
 	seat := st.Turn
+	if st.noteTimeout(seat) {
+		st.BotActForced(rng, now)
+		return
+	}
 	if st.LastPlay != nil {
 		st.pass(seat, true, now)
 		return

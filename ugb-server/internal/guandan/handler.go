@@ -29,6 +29,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/play", h.play)
 	group.POST("/:id/pass", h.pass)
 	group.POST("/:id/resign", h.resign)
+	group.POST("/:id/hosting", h.hosting)
 }
 
 func (h handler) practice(c *gin.Context) {
@@ -45,7 +46,8 @@ func (h handler) get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	h.write(c)(h.service.Get(c.Request.Context(), me, id))
+	// ?wait=<updatedAt>：长轮询，对局有变化立即返回，最多挂 MaxLongPoll。
+	h.write(c)(h.service.GetWait(c.Request.Context(), me, id, c.Query("wait")))
 }
 
 func (h handler) ready(c *gin.Context) {
@@ -77,6 +79,22 @@ func (h handler) pass(c *gin.Context) {
 		return
 	}
 	h.write(c)(h.service.Pass(c.Request.Context(), me, id))
+}
+
+// hosting: body {"on": true|false} — 一键托管 / 取消托管。
+func (h handler) hosting(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		On *bool `json:"on"`
+	}
+	if err := securejson.Bind(c, &body); err != nil || body.On == nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	h.write(c)(h.service.SetHosting(c.Request.Context(), me, id, *body.On))
 }
 
 func (h handler) resign(c *gin.Context) {
