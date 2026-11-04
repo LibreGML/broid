@@ -2,7 +2,12 @@ package ge.mo.lin.feature.game.guandan
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -14,7 +19,9 @@ import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
+import ge.mo.lin.common.network.GuandanCard
 import ge.mo.lin.common.network.GuandanGame
+import ge.mo.lin.common.network.GuandanHostingRequest
 import ge.mo.lin.common.network.GuandanPlayRequest
 import ge.mo.lin.common.network.GuandanSeat
 import ge.mo.lin.common.network.NetworkModule
@@ -27,6 +34,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -38,8 +47,8 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
     override val edgeToEdgeLightBars = false
 
     private val api = NetworkModule.api
-    // 对方/机器人回合稍慢，避免「下家 B1」出牌中一闪就被 poll 推走
-    private val poller = DualGamePoller(lifecycleScope, intervalMs = 1500L, opponentIntervalMs = 1600L)
+    // 长轮询：服务端有变化才返回（机器人节奏由服务端控制），这里只留很短的间隔
+    private val poller = DualGamePoller(lifecycleScope, intervalMs = LONG_POLL_GAP_MS, opponentIntervalMs = LONG_POLL_GAP_MS)
     private var gameId = ""
     private var conversationId = ""
     private var peerId = ""
@@ -50,6 +59,21 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
     private var stateEpoch = 0
     /** seat → 已加载的 avatarUrl，避免 poll 反复打 Coil。 */
     private val avatarLoaded = HashMap<Int, String>()
+
+    /** 提示候选缓存：同一手牌 + 同一上家出牌时循环点「提示」。 */
+    private var hints: List<List<GuandanCard>> = emptyList()
+    private var hintKey = ""
+    private var hintIndex = 0
+
+    /** 发牌动画：只在新一副开局播放一次，播完再理牌分组。 */
+    private var dealtRound = -1
+    private var dealing = false
+    private var dealJob: Job? = null
+
+    /** 理牌方式：false=按点数，true=按牌型（炸弹/同花顺单独成组）。 */
+    private var sortByType = false
+    /** 本回合是否已震动提醒（按 deadlineAt 去重）。 */
+    private var warnedDeadline: String? = null
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityGuandanTableBinding.inflate(inflater)
 
@@ -71,6 +95,27 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.playButton.setOnClickListener { playSelected() }
         binding.passButton.setOnClickListener { passTurn() }
+        binding.hintButton.setOnClickListener { showHint() }
+        binding.hostButton.setOnClickListener { setHosting(true) }
+        binding.hostingBar.setOnClickListener { setHosting(false) }
+        sortByType = getPreferences(MODE_PRIVATE).getBoolean(PREF_SORT_BY_TYPE, false)
+        updateSortButton()
+        binding.sortButton.setOnClickListener {
+            sortByType = !sortByType
+            getPreferences(MODE_PRIVATE).edit().putBoolean(PREF_SORT_BY_TYPE, sortByType).apply()
+            updateSortButton()
+            if (!dealing) {
+                handSignature = ""
+                game?.let { renderHand(it) }
+            }
+        }
+        binding.handContainer.listener = object : GuandanHandLayout.Listener {
+            override fun isCardSelected(id: String) = id in selected
+            override fun onCardsSelected(changes: Map<String, Boolean>) {
+                changes.forEach { (id, on) -> if (on) selected.add(id) else selected.remove(id) }
+                syncSelection()
+            }
+        }
         binding.readyButton.setOnClickListener { act { api.guandanReady(gameId).data } }
         binding.lobbyButton.setOnClickListener {
             startActivity(GuandanLobbyActivity.intent(this, conversationId, peerId))
@@ -78,7 +123,48 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
         lifecycleScope.launch { runCatching { refresh() }.onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) } }
         poller.start { refresh() }
+        startCountdown()
     }
+
+    /** 倒计时每秒本地刷新；轮到我且剩 ≤5 秒时震动一次。 */
+    private fun startCountdown() {
+        lifecycleScope.launch {
+            while (true) {
+                delay(COUNTDOWN_TICK_MS)
+                val g = game ?: continue
+                val line = statusLine(g)
+                if (binding.statusText.text.toString() != line) binding.statusText.text = line
+                val left = GuandanText.secondsLeft(g.deadlineAt)
+                if (g.status == "PLAYING" && g.myTurn && !g.myHosted && left in 1..5 &&
+                    warnedDeadline != g.deadlineAt
+                ) {
+                    warnedDeadline = g.deadlineAt
+                    buzz()
+                }
+            }
+        }
+    }
+
+    private fun buzz() {
+        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val vibrator = getSystemService(Vibrator::class.java) ?: return
+        if (!vibrator.hasVibrator()) return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(250L, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(250L)
+            }
+        }
+    }
+
+    private fun updateSortButton() {
+        binding.sortButton.setText(if (sortByType) R.string.guandan_sort_type else R.string.guandan_sort_rank)
+    }
+
+    private fun groupsOf(hand: List<GuandanCard>, level: Int): List<List<GuandanCard>> =
+        if (sortByType) GuandanHint.groupByType(hand, level) else GuandanHint.groupHand(hand, level)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -86,6 +172,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
     }
 
     override fun onDestroy() {
+        dealJob?.cancel()
         poller.stop()
         super.onDestroy()
     }
@@ -102,7 +189,16 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
     private suspend fun refresh() {
         if (poller.acting) return
         val epoch = stateEpoch
-        val next = api.guandanGame(gameId).data
+        val current = game
+        // 长轮询：带上当前版本，服务端有变化立刻返回，否则最多挂 15 秒
+        val wait = if (current != null && current.status != "FINISHED") current.updatedAt.takeIf { it.isNotBlank() } else null
+        val started = SystemClock.elapsedRealtime()
+        val next = api.guandanGame(gameId, wait).data
+        // 旧服务端不认 wait 会立刻原样返回：退回普通轮询节奏，避免空转
+        if (wait != null && next.updatedAt == wait && SystemClock.elapsedRealtime() - started < 1000L) {
+            poller.holdFor(LEGACY_POLL_MS)
+        }
+        if (next.status == "FINISHED") poller.holdFor(LEGACY_POLL_MS * 2)
         // 操作中/已有更新的结果：丢弃飞行中的旧 Get，否则会把 B1 回合直接推到对家
         if (poller.acting || epoch != stateEpoch) return
         apply(next)
@@ -124,12 +220,6 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
                 }
                 if (epoch != stateEpoch) return@launch
                 apply(next)
-                // 轮到机器人时维持 acting，挡住并发 Get，让「下家出牌中」停够一会
-                val g = game
-                if (g != null && g.status == "PLAYING" && !g.myTurn) {
-                    poller.holdFor(BOT_TURN_HOLD_MS)
-                    kotlinx.coroutines.delay(BOT_TURN_HOLD_MS)
-                }
             } finally {
                 if (epoch == stateEpoch) poller.acting = false
             }
@@ -142,6 +232,17 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         if (selected.isEmpty()) {
             UgbTip.show(binding.root, R.string.guandan_pick_cards)
             return
+        }
+        // 本地已判定不合法：直接提示，不浪费一次请求
+        val g = game
+        if (g != null) {
+            val picked = g.myHand.orEmpty().filter { it.id in selected }
+            val prev = GuandanHint.fromServer(g.lastPlay?.takeIf { !it.pass }?.combo)
+            when (GuandanHint.check(picked, g.level, prev)) {
+                GuandanHint.Check.CannotBeat -> { UgbTip.show(binding.root, R.string.guandan_check_cannot_beat); return }
+                GuandanHint.Check.NotACombo -> { UgbTip.show(binding.root, R.string.guandan_check_not_combo); return }
+                else -> Unit
+            }
         }
         val ids = selected.toList()
         act {
@@ -159,6 +260,40 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
     }
 
+    /** 一键托管 / 取消托管：服务端机器人代打，别人看到我头像上的 bot 角标。 */
+    private fun setHosting(on: Boolean) {
+        act {
+            val next = api.guandanHosting(gameId, GuandanHostingRequest(on)).data
+            selected.clear()
+            UgbTip.show(binding.root, if (on) R.string.guandan_hosting_started else R.string.guandan_hosting_cancelled)
+            next
+        }
+    }
+
+    /** 本地提示：按上家牌型给出能压过的最小组合，再点循环下一组。 */
+    private fun showHint() {
+        val g = game ?: return
+        if (!g.myTurn || dealing || g.myHosted) return
+        val hand = g.myHand.orEmpty()
+        val last = g.lastPlay?.takeIf { !it.pass }
+        val key = hand.joinToString(",") { it.id } + "|" + g.level + "|" +
+            (last?.cards.orEmpty().joinToString(",") { it.id })
+        if (key != hintKey) {
+            hintKey = key
+            hintIndex = 0
+            hints = GuandanHint.suggestions(hand, g.level, GuandanHint.fromServer(last?.combo))
+        }
+        if (hints.isEmpty()) {
+            UgbTip.show(binding.root, R.string.guandan_hint_none)
+            return
+        }
+        val pick = hints[hintIndex % hints.size]
+        hintIndex++
+        selected.clear()
+        pick.forEach { selected.add(it.id) }
+        syncSelection()
+    }
+
     private fun confirmResign() {
         UgbDialog.Builder(this)
             .setTitle(R.string.dual_game_resign)
@@ -173,11 +308,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         val b = binding
         val playing = g.status == "PLAYING"
         poller.myTurn = playing && g.myTurn
-        poller.fastMode = g.status == "SETTLING" || g.status == "READY"
-        // 轮到机器人时先停住，让「下家/对家/上家出牌中」能看清再步进
-        if (playing && !g.myTurn) {
-            poller.holdFor(BOT_TURN_HOLD_MS)
-        }
+        // 长轮询下机器人/托管节奏由服务端控制（思考 1.2–1.6s），客户端不再自行停顿
 
         // 参考图顶栏只留「本局打 X」
         b.levelText.text = getString(R.string.guandan_level_badge, g.levelLabel)
@@ -191,6 +322,11 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         renderSeat(b.topSeat, b.topAvatar, seatAt(2), g, teammate = true)
         renderSeat(b.leftSeat, b.leftAvatar, seatAt(3), g, teammate = false)
         renderSeatAvatar(b.myAvatar, seatAt(0))
+        // 托管 / 机器人：头像右下角 bot 角标，四个座位都能看到
+        renderBotBadge(b.rightBot, seatAt(1))
+        renderBotBadge(b.topBot, seatAt(2))
+        renderBotBadge(b.leftBot, seatAt(3))
+        renderBotBadge(b.myBot, seatAt(0))
         GuandanPlayStrip.bind(b.rightPlay, playAt((g.mySeat + 1) % 4), g.level, passLabel, Gravity.CENTER)
         GuandanPlayStrip.bind(b.topPlay, playAt((g.mySeat + 2) % 4), g.level, passLabel, Gravity.CENTER_HORIZONTAL)
         GuandanPlayStrip.bind(b.leftPlay, playAt((g.mySeat + 3) % 4), g.level, passLabel, Gravity.CENTER)
@@ -202,17 +338,68 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         b.statusText.text = statusLine(g)
         b.statusText.isVisible = b.statusText.text.isNotBlank()
 
+        if (g.myHosted) selected.clear()
         renderHand(g)
+        updateControls(g)
+    }
+
+    /** 操作区：轮到我才出现居中的「不出 / 提示 / 出牌」；托管中换成取消托管条。 */
+    private fun updateControls(g: GuandanGame) {
+        val b = binding
+        val playing = g.status == "PLAYING"
         val ended = g.status == "FINISHED"
-        b.actionRow.isVisible = playing
-        b.playButton.isEnabled = g.myTurn
-        b.playButton.alpha = if (g.myTurn) 1f else 0.5f
-        b.passButton.isEnabled = g.canPass
-        b.passButton.alpha = if (g.canPass) 1f else 0.5f
+        val myAction = playing && g.myTurn && !g.myHosted && !dealing
+        b.actionRow.visibility = if (myAction) View.VISIBLE else View.INVISIBLE
+        b.playButton.isEnabled = myAction
+        b.hintButton.isEnabled = myAction
+        b.passButton.isEnabled = myAction && g.canPass
+        b.passButton.alpha = if (g.canPass) 1f else 0.4f
+        b.hostingBar.isVisible = g.myHosted && !ended
+        b.hostButton.isVisible = !ended && !g.myHosted
+        b.handContainer.touchEnabled = !dealing && !g.myHosted
+        updateSelectionCheck()
         val me = g.seats.firstOrNull { it.isMe }
         b.readyButton.isVisible = g.status == "READY" && me?.ready == false
         b.lobbyButton.isVisible = ended
         b.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
+    }
+
+    /** 选牌实时校验：合法 → 牌型名 + 出牌可点；不合法 → 原因 + 出牌置灰。 */
+    private fun updateSelectionCheck() {
+        val g = game ?: return
+        val b = binding
+        val myAction = g.status == "PLAYING" && g.myTurn && !g.myHosted && !dealing
+        if (!myAction) {
+            b.comboLabel.visibility = View.INVISIBLE
+            return
+        }
+        val hand = g.myHand.orEmpty()
+        val picked = hand.filter { it.id in selected }
+        val prev = GuandanHint.fromServer(g.lastPlay?.takeIf { !it.pass }?.combo)
+        when (val check = GuandanHint.check(picked, g.level, prev)) {
+            GuandanHint.Check.Empty -> {
+                b.comboLabel.visibility = View.INVISIBLE
+                b.playButton.alpha = 0.4f
+            }
+            is GuandanHint.Check.Ok -> {
+                b.comboLabel.text = check.label
+                b.comboLabel.setTextColor(COLOR_OK)
+                b.comboLabel.visibility = View.VISIBLE
+                b.playButton.alpha = 1f
+            }
+            GuandanHint.Check.CannotBeat, GuandanHint.Check.NotACombo -> {
+                b.comboLabel.setText(
+                    if (check == GuandanHint.Check.CannotBeat) R.string.guandan_check_cannot_beat else R.string.guandan_check_not_combo,
+                )
+                b.comboLabel.setTextColor(COLOR_BAD)
+                b.comboLabel.visibility = View.VISIBLE
+                b.playButton.alpha = 0.4f
+            }
+        }
+    }
+
+    private fun renderBotBadge(badge: ImageView, seat: GuandanSeat?) {
+        badge.isVisible = seat != null && (seat.hosted || seat.bot)
     }
 
     /** 座位：圆形头像 +「队友/对手」；真人用 APP 头像，练习机器人用默认鸡仔。 */
@@ -315,8 +502,9 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         return when (g.status) {
             "READY" -> getString(R.string.guandan_wait_ready, left)
             "PLAYING" -> when {
-                g.myTurn && g.lastPlay == null -> getString(R.string.guandan_your_turn_lead, left)
-                g.myTurn -> getString(R.string.guandan_your_turn, left)
+                g.myTurn && g.myHosted -> getString(R.string.guandan_hosting_started)
+                g.myTurn && g.lastPlay == null -> getString(R.string.guandan_your_turn_lead, left) + timeoutWarn(g)
+                g.myTurn -> getString(R.string.guandan_your_turn, left) + timeoutWarn(g)
                 else -> getString(R.string.guandan_other_turn, nameOf(g, g.turnSeat), left)
             }
             "SETTLING" -> getString(R.string.guandan_settling, left)
@@ -325,43 +513,150 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
     }
 
+    private fun timeoutWarn(g: GuandanGame): String =
+        if (g.myTimeouts >= 1 && !g.myHosted) getString(R.string.guandan_hosting_warn) else ""
+
     private fun renderHand(g: GuandanGame) {
         val hand = g.myHand.orEmpty()
         val ids = hand.map { it.id }.toSet()
         val signature = hand.joinToString(",") { it.id } + "|" + g.level
         selected.retainAll(ids)
         if (signature == handSignature) {
-            syncSelection()
+            if (!dealing) syncSelection()
             return
         }
+        // 手牌变了（出牌/进贡）：中止发牌动画，直接理好
+        if (dealing) {
+            dealJob?.cancel()
+            binding.handContainer.animate().cancel()
+            dealing = false
+        }
         handSignature = signature
+        if (isFreshDeal(g, hand)) {
+            dealtRound = g.round
+            playDealAnimation(hand, g.level)
+            return
+        }
+        if (g.round > dealtRound) dealtRound = g.round
+        layoutHand(groupsOf(hand, g.level), g.level, animate = false)
+    }
+
+    /** 新一副刚发完：四家都满手、桌面无人出过牌。重进对局中途不重播。 */
+    private fun isFreshDeal(g: GuandanGame, hand: List<GuandanCard>): Boolean =
+        g.status == "PLAYING" && g.round > dealtRound && hand.size >= 20 &&
+            g.lastPlay == null && g.trick.orEmpty().all { it == null } &&
+            g.seats.size == 4 && g.seats.all { it.handCount == hand.size }
+
+    /** 发牌：乱序一张张飞入（不理牌），发完 → 自动按点数分组并压紧排好。 */
+    private fun playDealAnimation(hand: List<GuandanCard>, level: Int) {
+        dealing = true
+        game?.let { updateControls(it) }
+        val shuffled = hand.shuffled()
         val container = binding.handContainer
         container.removeAllViews()
-        val dm = resources.displayMetrics
-        val landscape = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        hand.forEachIndexed { index, card ->
-            val view = GuandanCardView(this).apply {
-                setSizeMode(GuandanCardView.SizeMode.HAND)
-                bind(card, g.level)
-                tag = card.id
-                val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
-                // 轻叠收一点：放大后仍露出角标/花色，避免糊成一条
-                if (index > 0) lp.marginStart = ((if (landscape) -6f else -10f) * dm.density).toInt()
-                layoutParams = lp
-                elevation = (3 + index * 0.2f) * dm.density
-                translationZ = 0f
-                setOnClickListener {
-                    if (!selected.remove(card.id)) selected.add(card.id)
-                    syncSelection()
-                }
+        dealJob?.cancel()
+        dealJob = lifecycleScope.launch {
+            val steps = handSteps(shuffled.size, 1)
+            val dens = resources.displayMetrics.density
+            shuffled.forEachIndexed { i, card ->
+                val v = newCardView(card, level, i, if (i == 0) 0 else steps.first)
+                v.alpha = 0f
+                v.translationY = -40f * dens
+                container.addView(v)
+                v.animate().alpha(1f).translationY(0f).setDuration(160L).start()
+                delay(DEAL_STEP_MS)
             }
-            container.addView(view)
+            delay(260L)
+            val sig = handSignature
+            container.animate().alpha(0f).setDuration(120L).withEndAction {
+                if (sig != handSignature || !dealing) return@withEndAction
+                dealing = false
+                layoutHand(groupsOf(hand, level), level, animate = true)
+                game?.let { updateControls(it) }
+            }.start()
+        }
+    }
+
+    /**
+     * 理好的手牌：同点数一组，组内叠得更紧、组间留缝；
+     * 步长按可用宽度自动压缩，27 张横屏一屏放下（太窄才退回横向滚动）。
+     */
+    private fun layoutHand(groups: List<List<GuandanCard>>, level: Int, animate: Boolean) {
+        val container = binding.handContainer
+        val scrollW = binding.handScroll.width
+        if (scrollW == 0) {
+            binding.handScroll.post { layoutHand(groups, level, animate) }
+            return
+        }
+        container.removeAllViews()
+        val total = groups.sumOf { it.size }
+        val (inner, between) = handSteps(total, groups.size)
+        var index = 0
+        groups.forEachIndexed { gi, group ->
+            group.forEachIndexed { ci, card ->
+                val step = when {
+                    index == 0 -> 0
+                    ci == 0 && gi > 0 -> between
+                    else -> inner
+                }
+                container.addView(newCardView(card, level, index, step))
+                index++
+            }
+        }
+        if (animate) {
+            container.alpha = 0f
+            container.animate().alpha(1f).setDuration(180L).start()
+        } else {
+            container.alpha = 1f
         }
         syncSelection()
+    }
+
+    /** 组内步长 / 组间步长（px）。 */
+    private fun handSteps(cards: Int, groups: Int): Pair<Int, Int> {
+        val dens = resources.displayMetrics.density
+        val cardW = cardWidthPx()
+        val avail = binding.handScroll.width - binding.handContainer.paddingStart - binding.handContainer.paddingEnd
+        val maxInner = (cardW * 0.62f).toInt()
+        val minInner = (15f * dens).toInt()
+        if (cards <= 1) return maxInner to maxInner
+        val innerSlots = (cards - groups).coerceAtLeast(0)
+        val betweenSlots = (groups - 1).coerceAtLeast(0)
+        // between = inner * 1.5
+        val units = innerSlots + betweenSlots * 1.5f
+        val fit = if (avail > cardW && units > 0f) ((avail - cardW) / units).toInt() else maxInner
+        val inner = fit.coerceIn(minInner, maxInner)
+        val between = if (fit < minInner) inner + (4f * dens).toInt() else (inner * 1.5f).toInt()
+        return inner to between
+    }
+
+    private fun cardWidthPx(): Int {
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        return ((if (landscape) 48f else 54f) * resources.displayMetrics.density).toInt()
+    }
+
+    private fun newCardView(card: GuandanCard, level: Int, index: Int, stepPx: Int): GuandanCardView {
+        val dens = resources.displayMetrics.density
+        return GuandanCardView(this).apply {
+            setSizeMode(GuandanCardView.SizeMode.HAND)
+            bind(card, level)
+            tag = card.id
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            if (index > 0) lp.marginStart = stepPx - cardWidthPx()
+            layoutParams = lp
+            elevation = (3 + index * 0.2f) * dens
+            translationZ = 0f
+            setOnClickListener {
+                val g = game
+                if (dealing || g?.myHosted == true) return@setOnClickListener
+                if (!selected.remove(card.id)) selected.add(card.id)
+                syncSelection()
+            }
+        }
     }
 
     private fun syncSelection() {
@@ -385,6 +680,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
             }
         }
         if (needLayout) container.requestLayout()
+        updateSelectionCheck()
     }
 
     /** 全面屏：不占状态栏高度；仅刘海左右安全区；底边留少量手牌边距。 */
@@ -417,7 +713,13 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         const val EXTRA_GAME_ID = "game_id"
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_PEER_ID = "peer_id"
-        private const val BOT_TURN_HOLD_MS = 1800L
+        private const val LONG_POLL_GAP_MS = 120L
+        private const val LEGACY_POLL_MS = 1500L
+        private const val COUNTDOWN_TICK_MS = 500L
+        private const val PREF_SORT_BY_TYPE = "guandan_sort_by_type"
+        private val COLOR_OK = 0xFFFFD54F.toInt()
+        private val COLOR_BAD = 0xFFFF8A80.toInt()
+        private const val DEAL_STEP_MS = 40L
 
         fun intent(context: Context, gameId: String, conversationId: String = "", peerId: String = ""): Intent =
             Intent(context, GuandanTableActivity::class.java)

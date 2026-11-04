@@ -20,6 +20,8 @@ type SeatView struct {
 	Ready      bool   `json:"ready"`
 	FinishRank int    `json:"finishRank"` // 1=头游 … 0 = still playing
 	IsMe       bool   `json:"isMe"`
+	Hosted     bool   `json:"hosted"` // 托管中：头像显示 bot 角标
+	Bot        bool   `json:"bot"`    // 练习机器人席位
 }
 
 // View is the per-seat snapshot returned by every guandan endpoint.
@@ -35,6 +37,8 @@ type View struct {
 	TurnSeat     int                `json:"turnSeat"`
 	MyTurn       bool               `json:"myTurn"`
 	CanPass      bool               `json:"canPass"`
+	MyHosted     bool               `json:"myHosted"`
+	MyTimeouts   int                `json:"myTimeouts"` // 连续超时次数（达到 2 自动托管）
 	DeadlineAt   *string            `json:"deadlineAt"`
 	Seats        []SeatView         `json:"seats"`
 	MyHand       []engine.Card      `json:"myHand"`
@@ -64,6 +68,8 @@ func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.St
 		Tributes:   st.Tributes,
 		LastHand:   st.LastHand,
 		UpdatedAt:  game.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		MyHosted:   st.Hosted[mySeat],
+		MyTimeouts: st.Timeouts[mySeat],
 	}
 	if v.Tributes == nil {
 		v.Tributes = []engine.Tribute{}
@@ -107,6 +113,8 @@ func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.St
 			Ready:      st.Ready[p.Seat],
 			FinishRank: rank[p.Seat],
 			IsMe:       p.Seat == mySeat,
+			Hosted:     st.Hosted[p.Seat],
+			Bot:        isPracticeBot(p.UserID),
 		})
 	}
 	return v

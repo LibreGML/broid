@@ -21,9 +21,10 @@ import (
 type Service struct {
 	db  *gorm.DB
 	now func() time.Time
+	hub *hub
 }
 
-func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now} }
+func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now, hub: newHub()} }
 
 // ActiveStatuses are the game statuses that still hold the players.
 var ActiveStatuses = []string{engine.PhaseReady, engine.PhasePlaying, engine.PhaseSettling}
@@ -97,6 +98,14 @@ func (s *Service) Pass(ctx context.Context, me, id int64) (*View, error) {
 	})
 }
 
+// SetHosting toggles 托管 for the caller. Turning it on during the caller's
+// turn lets the bot act right away (advanceBots=true).
+func (s *Service) SetHosting(ctx context.Context, me, id int64, on bool) (*View, error) {
+	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
+		return st.SetHosted(seat, on)
+	})
+}
+
 func (s *Service) Resign(ctx context.Context, me, id int64) (*View, error) {
 	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.Resign(seat, s.now())
@@ -105,10 +114,12 @@ func (s *Service) Resign(ctx context.Context, me, id int64) (*View, error) {
 
 // withGame locks the row for the whole read/advance/decide/write cycle.
 // Deadlines (ready / turn / settle) advance lazily here, driven by polling.
-// advanceBots runs practice bot steps (one per call); false on Play/Pass and
-// the initial Practice snapshot so each seat's turn is visible on the table.
+// advanceBots runs one practice-bot / 托管 step per call; false on Play/Pass
+// and the initial Practice snapshot so each seat's turn is visible on the table.
 func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, advanceBots bool, fn func(*engine.State, int) error) (*View, error) {
 	var out *View
+	var due int64
+	changed := false
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var game ugb.GuandanGame
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&game).Error; err != nil {
@@ -155,7 +166,7 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, adv
 			return err
 		}
 		if advanceBots {
-			resolvePracticeBots(&st, players, me, game.MatchRef, rng, now)
+			resolveBots(&st, players, game.MatchRef, rng, now)
 		}
 		raw, err := json.Marshal(st)
 		if err != nil {
@@ -165,10 +176,18 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, adv
 			if err := s.persist(tx, &game, players, &st, string(raw)); err != nil {
 				return err
 			}
+			changed = true
 		}
+		due = nextDue(&st, game.MatchRef)
 		out = buildView(&game, players, &st, seat, s.loadProfiles(tx, players))
 		return nil
 	})
+	if err == nil {
+		s.hub.schedule(id, due)
+		if changed {
+			s.hub.notify(id)
+		}
+	}
 	return out, err
 }
 

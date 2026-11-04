@@ -52,6 +52,20 @@
         tools:text="本局打 4" />
 
     <TextView
+        android:id="@+id/sortButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_guandan_badge"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp"
+        android:text="@string/guandan_sort_rank"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        app:layout_constraintBaseline_toBaselineOf="@id/levelText"
+        app:layout_constraintStart_toEndOf="@id/levelText" />
+
+    <TextView
         android:id="@+id/titleText"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -72,6 +86,25 @@
         android:textColor="#FFFFFFFF"
         android:textSize="10sp"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/statusBarSpace" />
+
+    <TextView
+        android:id="@+id/hostButton"
+        android:layout_width="wrap_content"
+        android:layout_height="24dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_guandan_badge"
+        android:drawableStart="@drawable/ic_guandan_bot"
+        android:drawablePadding="3dp"
+        android:gravity="center"
+        android:paddingStart="5dp"
+        android:paddingEnd="8dp"
+        android:text="@string/guandan_hosting_on"
+        android:textColor="#FFFFFFFF"
+        android:textSize="10sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/resignButton"
         app:layout_constraintTop_toBottomOf="@id/statusBarSpace" />
 
     <!-- 分区更靠边缘：桌心更大 -->
@@ -150,6 +183,15 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_guandan_avatar" />
+
+            <ImageView
+                android:id="@+id/topBot"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="bottom|end"
+                android:contentDescription="@string/guandan_bot_badge"
+                android:src="@drawable/ic_guandan_bot"
+                android:visibility="gone" />
         </FrameLayout>
 
         <TextView
@@ -208,6 +250,15 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_guandan_avatar" />
+
+            <ImageView
+                android:id="@+id/leftBot"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="bottom|end"
+                android:contentDescription="@string/guandan_bot_badge"
+                android:src="@drawable/ic_guandan_bot"
+                android:visibility="gone" />
         </FrameLayout>
 
         <TextView
@@ -266,6 +317,15 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_guandan_avatar" />
+
+            <ImageView
+                android:id="@+id/rightBot"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="bottom|end"
+                android:contentDescription="@string/guandan_bot_badge"
+                android:src="@drawable/ic_guandan_bot"
+                android:visibility="gone" />
         </FrameLayout>
 
         <TextView
@@ -363,39 +423,95 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <LinearLayout
-            android:id="@+id/actionRow"
+        <!-- 操作区居中：不出 / 提示 / 出牌；托管中换成「托管中 · 点击取消」条 -->
+        <FrameLayout
+            android:id="@+id/actionArea"
             android:layout_width="match_parent"
-            android:layout_height="28dp"
+            android:layout_height="30dp"
             android:layout_marginBottom="8dp"
-            android:elevation="4dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:elevation="4dp">
+
+            <LinearLayout
+                android:id="@+id/actionRow"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <!-- 与右侧牌型标签等宽，保持三个按钮居中 -->
+                <Space
+                    android:layout_width="96dp"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/passButton"
+                    android:layout_width="72dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_guandan_btn_dark"
+                    android:gravity="center"
+                    android:text="@string/guandan_pass_label"
+                    android:textColor="#FFECEFF1"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/hintButton"
+                    android:layout_width="72dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_guandan_btn_hint"
+                    android:gravity="center"
+                    android:text="@string/guandan_hint"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/playButton"
+                    android:layout_width="84dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_guandan_btn_play"
+                    android:gravity="center"
+                    android:text="@string/guandan_play"
+                    android:textColor="#FF1A2744"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <!-- 选牌实时校验：合法显示牌型名，不合法给原因 -->
+                <TextView
+                    android:id="@+id/comboLabel"
+                    android:layout_width="96dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="0dp"
+                    android:ellipsize="end"
+                    android:gravity="start|center_vertical"
+                    android:maxLines="1"
+                    android:paddingStart="10dp"
+                    android:textColor="#FFFFD54F"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible"
+                    tools:text="对 9" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/passButton"
-                android:layout_width="64dp"
+                android:id="@+id/hostingBar"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                android:background="@drawable/bg_guandan_btn_dark"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_guandan_hosting_bar"
+                android:drawableStart="@drawable/ic_guandan_bot"
+                android:drawablePadding="6dp"
                 android:gravity="center"
-                android:text="@string/guandan_pass_label"
-                android:textColor="#FFECEFF1"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/playButton"
-                android:layout_width="72dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_guandan_btn_play"
-                android:gravity="center"
-                android:text="@string/guandan_play"
-                android:textColor="#FF1A2744"
+                android:paddingHorizontal="14dp"
+                android:text="@string/guandan_hosting_bar"
+                android:textColor="#FFFFFFFF"
                 android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -427,6 +543,15 @@
                         android:contentDescription="@null"
                         android:scaleType="centerCrop"
                         android:src="@drawable/ic_guandan_avatar" />
+
+                    <ImageView
+                        android:id="@+id/myBot"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="bottom|end"
+                        android:contentDescription="@string/guandan_bot_badge"
+                        android:src="@drawable/ic_guandan_bot"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <TextView
@@ -451,17 +576,18 @@
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:elevation="8dp"
+                android:fillViewport="true"
                 android:overScrollMode="never"
                 android:paddingTop="12dp"
                 android:scrollbars="none">
 
-                <LinearLayout
+                <ge.mo.lin.feature.game.guandan.GuandanHandLayout
                     android:id="@+id/handContainer"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:gravity="bottom"
+                    android:gravity="bottom|center_horizontal"
                     android:orientation="horizontal"
                     android:paddingStart="2dp"
                     android:paddingEnd="10dp"

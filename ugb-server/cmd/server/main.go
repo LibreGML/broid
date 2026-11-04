@@ -101,6 +101,7 @@ func main() {
 		logger.Error("create Tencent IM service", "error", err)
 		os.Exit(1)
 	}
+	guandanService := guandan.New(mysql.GORM())
 	chatService := chat.NewService(chat.New(mysql.GORM()))
 	noticePublisher := notice.NewPublisher(mysql.GORM())
 	noticeService := notice.NewService(notice.New(mysql.GORM()))
@@ -262,7 +263,7 @@ func main() {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
-				guandan.Register(router, guandan.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+				guandan.Register(router, guandanService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
@@ -351,6 +352,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// 掼蛋：服务端到点推进超时/托管，不依赖客户端轮询。
+	go guandanService.Run(ctx)
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()

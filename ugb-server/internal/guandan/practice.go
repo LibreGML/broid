@@ -88,48 +88,39 @@ func (s *Service) Practice(ctx context.Context, me int64) (*View, error) {
 	return s.withGame(ctx, me, gameID, false, false, func(*engine.State, int) error { return nil })
 }
 
-// resolvePracticeBots advances bot seats so UI debug does not wait for the
-// normal 30s turn timeout. Only a few steps per call so the client can paint
-// each bot play/pass — collapsing 48 steps made every response look like
-// "always my lead" with an empty trick.
-func resolvePracticeBots(st *engine.State, players []ugb.GuandanPlayer, me int64, matchRef string, rng *rand.Rand, now time.Time) {
-	if !isPracticeMatch(matchRef) {
-		return
-	}
+// resolveBots advances bot seats: practice bots (so UI debug does not wait
+// for the normal 30s turn timeout) and any 托管 seat in every match. Only one
+// step per call so the client can paint each bot play/pass — collapsing 48
+// steps made every response look like "always my lead" with an empty trick.
+func resolveBots(st *engine.State, players []ugb.GuandanPlayer, matchRef string, rng *rand.Rand, now time.Time) {
+	practice := isPracticeMatch(matchRef)
 	seatUser := map[int]int64{}
 	for _, p := range players {
 		seatUser[p.Seat] = p.UserID
 	}
-	// One visible step per poll so each bot seat (esp. 下家 B1) paints「出牌中」.
-	const maxSteps = 1
 	// Bot must keep the turn briefly; otherwise a Get right after Play/Pass eats
 	// B1's turn before the client can show it.
 	const botTurnPaintMs int64 = 1600
-	for i := 0; i < maxSteps; i++ {
-		switch st.Phase {
-		case engine.PhasePlaying:
-			uid := seatUser[st.Turn]
-			if uid == me || !isPracticeBot(uid) {
-				return
-			}
-			remain := st.DeadlineMs - now.UnixMilli()
-			elapsed := engine.TurnTimeout.Milliseconds() - remain
-			if elapsed < botTurnPaintMs {
-				return
-			}
-			beforeTurn := st.Turn
-			beforePhase := st.Phase
-			st.BotActForced(rng, now)
-			if st.Turn == beforeTurn && st.Phase == beforePhase {
-				return
-			}
-		case engine.PhaseReady, engine.PhaseSettling:
-			st.DeadlineMs = now.UnixMilli() - 1
-			if !st.Advance(rng, now) {
-				return
-			}
-		default:
+	switch st.Phase {
+	case engine.PhasePlaying:
+		if st.Hosted[st.Turn] {
+			st.StepHosted(rng, now)
 			return
 		}
+		if !practice || !isPracticeBot(seatUser[st.Turn]) {
+			return
+		}
+		remain := st.DeadlineMs - now.UnixMilli()
+		elapsed := engine.TurnTimeout.Milliseconds() - remain
+		if elapsed < botTurnPaintMs {
+			return
+		}
+		st.BotActForced(rng, now)
+	case engine.PhaseReady, engine.PhaseSettling:
+		if !practice {
+			return
+		}
+		st.DeadlineMs = now.UnixMilli() - 1
+		st.Advance(rng, now)
 	}
 }
