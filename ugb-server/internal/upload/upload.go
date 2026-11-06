@@ -4,11 +4,13 @@
 package upload
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path"
@@ -20,6 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
@@ -64,9 +67,20 @@ var (
 
 // MediaItem is the wire form of one upload.
 type MediaItem struct {
-	ID   string `json:"id"`
-	URL  string `json:"url"`
-	Mime string `json:"mime"`
+	ID          string `json:"id"`
+	URL         string `json:"url"`
+	Mime        string `json:"mime"`
+	AuditStatus string `json:"auditStatus,omitempty"` // PASS | REVIEW (gated images)
+	AuditReason string `json:"auditReason,omitempty"`
+}
+
+// ImageAuditHook is invoked after a public image is stored (local and/or COS).
+type ImageAuditHook func(ctx context.Context, mediaID, userID int64, biz, publicURL, objectKey, jobID, suggestion string)
+
+// Options configures COS-backed public image upload + audit enqueue.
+type Options struct {
+	Cos        *ugbcos.Client
+	AfterImage ImageAuditHook
 }
 
 type handler struct {
@@ -74,15 +88,21 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 	baseDir     string
 	publicBase  string
+	cos         *ugbcos.Client
+	afterImage  ImageAuditHook
 }
 
 // Register mounts POST /api/ugb/media and the public GET file route.
-func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
+func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool), opts ...Options) {
 	h := &handler{
 		db:          db,
 		currentUser: currentUser,
 		baseDir:     strings.TrimSpace(os.Getenv("UGB_MEDIA_DIR")),
 		publicBase:  strings.TrimRight(strings.TrimSpace(os.Getenv("UGB_MEDIA_PUBLIC_BASE_URL")), "/"),
+	}
+	if len(opts) > 0 {
+		h.cos = opts[0].Cos
+		h.afterImage = opts[0].AfterImage
 	}
 	if h.baseDir == "" {
 		h.baseDir = "/data/ugb-media"
@@ -90,6 +110,7 @@ func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, c
 	group := router.Group("/api/ugb/media")
 	group.Use(authMiddleware)
 	group.POST("", h.upload)
+	group.GET("/:id/audit", h.mediaAuditStatus)
 	group.GET("/private/*filepath", h.privateRead(false))
 	group.HEAD("/private/*filepath", h.privateRead(true))
 
@@ -221,13 +242,18 @@ func (h *handler) upload(c *gin.Context) {
 		return
 	}
 
+	gated := strings.HasPrefix(mime, "image/") && GatedImageKind(kind)
+	status := "NORMAL"
+	if gated {
+		status = "AUDITING"
+	}
 	media := &ugb.Media{
 		OwnerUserID: userID,
 		Kind:        kind,
 		Path:        filepath.ToSlash(rel),
 		Mime:        mime,
 		Size:        len(data),
-		Status:      "NORMAL",
+		Status:      status,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -236,11 +262,59 @@ func (h *handler) upload(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
-	response.Data(c, http.StatusOK, MediaItem{
+
+	// Preview/contract URL stays on API file path until PASS (CDN only after audit).
+	previewURL := h.publicURL(media.Path)
+	objectKey := ""
+	jobID := ""
+	suggestion := ""
+	if strings.HasPrefix(mime, "image/") && h.cos != nil && h.cos.Ready() && auditableImageKind(kind) {
+		objectKey = ugbcos.ObjectKey(kind, ext)
+		if putErr := h.cos.PutObject(c.Request.Context(), objectKey, data, mime); putErr != nil {
+			slog.Error("cos put object failed", "kind", kind, "error", putErr)
+			suggestion = "cos_put_failed"
+			objectKey = ""
+		} else {
+			suggestion = "cos_uploaded"
+			_ = h.db.WithContext(c.Request.Context()).Model(media).Updates(map[string]any{
+				"object_key": objectKey, "updated_at": now,
+			}).Error
+			media.ObjectKey = objectKey
+			if id, submitErr := h.cos.SubmitImageAudit(c.Request.Context(), objectKey); submitErr != nil {
+				slog.Warn("cos submit image audit failed", "objectKey", objectKey, "error", submitErr)
+				suggestion = "cos_submit_failed"
+			} else {
+				jobID = id
+				if suggestion == "cos_uploaded" {
+					suggestion = "cos_audit_submitted"
+				}
+			}
+		}
+	}
+	if h.afterImage != nil && strings.HasPrefix(mime, "image/") && auditableImageKind(kind) {
+		h.afterImage(c.Request.Context(), media.ID, userID, kind, previewURL, objectKey, jobID, suggestion)
+	}
+
+	item := MediaItem{
 		ID:   strconv.FormatInt(media.ID, 10),
-		URL:  h.publicURL(media.Path),
+		URL:  previewURL,
 		Mime: media.Mime,
-	})
+	}
+	if gated {
+		item.AuditStatus = "REVIEW"
+	} else {
+		item.AuditStatus = "PASS"
+	}
+	response.Data(c, http.StatusOK, item)
+}
+
+func auditableImageKind(kind string) bool {
+	switch kind {
+	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindRoomCover, KindChatImage, KindMallCover, KindMallLogo:
+		return true
+	default:
+		return false
+	}
 }
 
 func (h *handler) serve(c *gin.Context) {

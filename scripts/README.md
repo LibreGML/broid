@@ -37,7 +37,7 @@
 | `stress/run-ladder.ps1` | 公网 Runspace 阶梯 | 读冒烟 | `-Levels` `-MaxStage` | 压测流量 | 否 | 中 |
 | `stress/run-conn-ladder.ps1` | vegeta/k6 1k–10k 长连接 | 万级验证 | `-Levels` | 主机 loopback 压测 | 否 | 中高 |
 | `stress/run-write-load.ps1` | 写满载 + restore | 写路径验收 | `-VUs` `-TokenCount` | 写库后 restore | 否 | **高**（有闸门） |
-| `stress/install-remote-tools.ps1` | 远端 vegeta/k6 | 压测前 | 无 | 写 `/opt/ugb-stress` | 是 | 低 |
+| `stress/install-remote-tools.ps1` | 远端 vegeta/k6 | 压测前 | 无 | 写 `/opt/200gb-ssd/ugb-stress` | 是 | 低 |
 | `stress/mint-stress-token.ps1` | 单号压测 token | 写/鉴权压测 | `-Phone` | 登录 | 否 | 中 |
 | `stress/mint-stress-token-pool.ps1` | 批量 token | 写满载 | `-Count` | 多号登录 | 否 | 中 |
 | `stress/backup-pre-stress.ps1` | 测前 ugb_* dump | 写压前 | `-Stamp` | 大包 handoff | 否 | 中 |

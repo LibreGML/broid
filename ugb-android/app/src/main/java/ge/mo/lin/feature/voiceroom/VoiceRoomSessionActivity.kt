@@ -39,12 +39,10 @@ import ge.mo.lin.common.network.PartySeatItem
 import ge.mo.lin.common.network.PartySeatOccupant
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityVoiceRoomSessionBinding
-import ge.mo.lin.feature.gift.GiftIcons
+import ge.mo.lin.feature.gift.GiftEffectPlayer
+import ge.mo.lin.feature.gift.GiftPanelController
 import ge.mo.lin.ui.common.UgbDialog
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 语音房业务会话页：join 成功后渲染麦位网格、举手列表与上麦/下麦操作。
@@ -66,8 +64,17 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
     private var hostSeatView: SeatItemView? = null
     private var bossSeatView: SeatItemView? = null
     private val chatAdapter = ChatAdapter()
+    /** 发送公屏后等 feed 回灌时滚到最新；未回灌前保持 pending。 */
+    private var pendingScrollChatToLatest = false
     private var appliedRoomBackgroundKey: String? = null
     private var enterBannerPlayed = false
+    private val giftEffectPlayer by lazy { GiftEffectPlayer(this) }
+    private val giftPanelController by lazy { GiftPanelController(this, this) }
+    private val seenGiftFeedIds = LinkedHashSet<String>()
+    private var giftFeedSeeded = false
+    private var giftBalanceCollectJob: kotlinx.coroutines.Job? = null
+    private var roomFavorited = false
+    private var favoriteBusy = false
 
     /** 背景图铺满全屏；顶栏用 statusBarSpace 避让，底栏自行垫导航 inset。 */
     override val fitsSystemWindowInsets = false
@@ -126,28 +133,32 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                 }
             }
         }
-        var favorited = false
         binding.favoriteButton.setOnClickListener {
+            if (favoriteBusy) return@setOnClickListener
+            favoriteBusy = true
             lifecycleScope.launch {
-                val next = !favorited
+                val next = !roomFavorited
                 runCatching {
                     if (next) PartyRoomRepository().addFavorite(roomId)
                     else PartyRoomRepository().removeFavorite(roomId)
                 }.onSuccess {
-                    favorited = next
+                    bindFavoriteButton(next)
                     UgbTip.show(
                         binding.root,
-                        if (favorited) R.string.room_favorite_on else R.string.room_favorite_off,
+                        if (next) R.string.room_favorite_on else R.string.room_favorite_off,
                     )
                 }.onFailure { err ->
                     UgbTip.show(binding.root, ApiErrorMapper.message(err))
                 }
+                favoriteBusy = false
             }
         }
         lifecycleScope.launch {
             runCatching { PartyRoomRepository().isFavorite(roomId) }
-                .onSuccess { favorited = it }
+                .onSuccess { bindFavoriteButton(it) }
         }
+        binding.floatChatBadge.isVisible = false
+        refreshFloatChatBadge()
         binding.moreOnlineButton.setOnClickListener { showHeaderMorePanel() }
         binding.closeButton.setOnClickListener { showQuitRoomConfirmDialog() }
         binding.settingsButton.setOnClickListener { showBottomToolsPanel() }
@@ -164,7 +175,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         }
         binding.seatActionButton.setOnClickListener { onSeatActionButtonClicked() }
         binding.retryButton.setOnClickListener { viewModel.retry() }
-        binding.chatList.layoutManager = LinearLayoutManager(this)
+        binding.chatList.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.chatList.adapter = chatAdapter
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -178,7 +189,26 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                                 UgbTip.show(binding.root, event.text)
                                 finish()
                             }
+                            is VoiceRoomSessionEvent.GiftEffect ->
+                                playRoomGiftEffect(
+                                    giftCode = event.giftCode,
+                                    animationUrl = event.animationUrl,
+                                    giftName = event.giftName,
+                                    recordNo = event.recordNo,
+                                )
                         }
+                    }
+                }
+                launch {
+                    // 新消息到达时刷新角标；与消息 Tab 同源 conversations.unreadCount
+                    ge.mo.lin.common.realtime.TimChatClient.inboundMessages.collect {
+                        refreshFloatChatBadge()
+                    }
+                }
+                launch {
+                    while (true) {
+                        kotlinx.coroutines.delay(15_000L)
+                        refreshFloatChatBadge()
                     }
                 }
             }
@@ -186,13 +216,68 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         viewModel.start(roomId, roomTitle)
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshFloatChatBadge()
+        // 从房间设置返回后刷新标题/公告/壁纸
+        viewModel.refreshRoom()
+    }
+
+    /** 房间设置仅房主可进；普通人点入口直接 Tip，不进设置页。 */
+    private fun openRoomSettingsIfOwner() {
+        val ready = viewModel.state.value as? VoiceRoomSessionUiState.Ready
+        if (ready == null || !isRoomOwner(ready)) {
+            UgbTip.show(binding.root, R.string.voice_settings_not_owner)
+            return
+        }
+        startActivity(
+            android.content.Intent(this, VoiceRoomSettingsActivity::class.java)
+                .putExtra(VoiceRoomSettingsActivity.EXTRA_ROOM_ID, roomId),
+        )
+    }
+
+    private fun bindFavoriteButton(favorited: Boolean) {
+        roomFavorited = favorited
+        binding.favoriteButton.text = getString(
+            if (favorited) R.string.room_favorite_done else R.string.room_favorite,
+        )
+        binding.favoriteButton.setBackgroundResource(
+            if (favorited) R.drawable.bg_chat_room_collect_on else R.drawable.bg_chat_room_collect,
+        )
+        binding.favoriteButton.setTextColor(
+            if (favorited) "#FFFFE08A".toColorInt() else Color.WHITE,
+        )
+    }
+
+    private fun refreshFloatChatBadge() {
+        lifecycleScope.launch {
+            val unread = runCatching {
+                ge.mo.lin.common.data.ConversationRepository()
+                    .conversations()
+                    .items
+                    .sumOf { it.unreadCount.coerceAtLeast(0) }
+            }.getOrDefault(-1)
+            if (isFinishing || isDestroyed) return@launch
+            if (unread < 0) return@launch
+            val badge = binding.floatChatBadge
+            if (unread <= 0) {
+                badge.isVisible = false
+                badge.text = ""
+            } else {
+                badge.isVisible = true
+                badge.text = if (unread > 99) "99+" else unread.toString()
+            }
+        }
+    }
+
     /**
      * 自己进房时播左侧进场条（对齐 CUCU LeftWelcomeEnterRoomPopup）。
-     * 背景用 XML 渐变条；另播本地 SVGA（cucu_res 全量 asset）。
+     * 仅文字横幅，不播进场 SVGA。
      */
     private fun playSelfEnterBannerOnce(state: VoiceRoomSessionUiState.Ready) {
         if (enterBannerPlayed) return
         enterBannerPlayed = true
+        binding.enterRoomSvga.isVisible = false
         val popup = binding.enterRoomPopup
         // 自己进场条用当前登录昵称，避免落到「我」或缺省文案。
         val nick = ge.mo.lin.common.network.NetworkModule.sessions.nickname
@@ -221,40 +306,6 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                     }, 2200L)
                 }
                 .start()
-        }
-        playLocalEnterSvga()
-    }
-
-    /** 进场 SVGA：assets/gift_enter_combo_update_bg.svga（cucu_res 全量）。 */
-    private fun playLocalEnterSvga() {
-        val view = binding.enterRoomSvga
-        view.isVisible = true
-        try {
-            val parser = com.opensource.svgaplayer.SVGAParser(this)
-            parser.decodeFromAssets(
-                "gift_enter_combo_update_bg.svga",
-                object : com.opensource.svgaplayer.SVGAParser.ParseCompletion {
-                    override fun onComplete(videoItem: com.opensource.svgaplayer.SVGAVideoEntity) {
-                        view.setVideoItem(videoItem)
-                        view.startAnimation()
-                        view.callback = object : com.opensource.svgaplayer.SVGACallback {
-                            override fun onPause() = Unit
-                            override fun onFinished() {
-                                view.isVisible = false
-                                view.clear()
-                            }
-                            override fun onRepeat() = Unit
-                            override fun onStep(frame: Int, percentage: Double) = Unit
-                        }
-                    }
-
-                    override fun onError() {
-                        view.isVisible = false
-                    }
-                },
-            )
-        } catch (_: Throwable) {
-            view.isVisible = false
         }
     }
 
@@ -294,7 +345,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { rightMargin = (8 * density).toInt() }
-                setOnClickListener { viewModel.sendBarrage(phrase) }
+                setOnClickListener { sendBarrageAndFollow(phrase) }
             }
             binding.quickRow.addView(pill)
         }
@@ -372,7 +423,8 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                 bindSeats(state)
                 bindSeatAction(state)
                 bindHeadline(state)
-                chatAdapter.submit(state.messages)
+                bindChatMessages(state.messages)
+                consumeGiftFeed(state.messages)
                 playSelfEnterBannerOnce(state)
             }
             is VoiceRoomSessionUiState.Unavailable -> {
@@ -428,14 +480,16 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
     override fun onDestroy() {
         passwordDialog?.dismiss()
         passwordDialog = null
+        giftEffectPlayer.release()
         super.onDestroy()
     }
 
     /** 公告区；房主资料走标题点击，不再使用经典中心房主区。 */
     private fun bindRoomInfo(state: VoiceRoomSessionUiState.Ready) {
         val info = state.roomInfo
-        val coverFromState = info?.coverUrl?.takeIf(String::isNotBlank)
-        applyRoomBackground(coverFromState ?: roomCover)
+        val wallpaper = info?.wallpaperUrl?.takeIf(String::isNotBlank)
+            ?: info?.coverUrl?.takeIf(String::isNotBlank)
+        applyRoomBackground(wallpaper ?: roomCover)
         binding.ownerArea.isVisible = false
         val announcement = info?.announcement?.takeIf(String::isNotBlank)
         binding.announcementText.isVisible = !announcement.isNullOrBlank()
@@ -790,10 +844,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             },
             MoreEntry(R.drawable.icon_room_more_setting, getString(R.string.voice_settings_entry)) {
                 dialog.dismiss()
-                startActivity(
-                    android.content.Intent(this, VoiceRoomSettingsActivity::class.java)
-                        .putExtra(VoiceRoomSettingsActivity.EXTRA_ROOM_ID, roomId)
-                )
+                openRoomSettingsIfOwner()
             },
         )
         if (isOwner && state.hands.isNotEmpty()) {
@@ -835,7 +886,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         dialog.show()
     }
 
-    /** 底栏设置钮：底部功能网格（房间设置/音乐/分享/清屏/…），对齐 CUCU VoiceRoomSetDialog 视觉。 */
+    /** 底栏设置钮：房间功能网格（已下线音乐/发红包/特效入口）。 */
     private fun showBottomToolsPanel() {
         val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_BottomSheet)
         val panel = layoutInflater.inflate(R.layout.dialog_voice_room_tools, null)
@@ -845,14 +896,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         val tools = listOf(
             Tool(R.drawable.icon_room_more_setting, getString(R.string.voice_settings_entry)) {
                 sheet.dismiss()
-                startActivity(
-                    android.content.Intent(this, VoiceRoomSettingsActivity::class.java)
-                        .putExtra(VoiceRoomSettingsActivity.EXTRA_ROOM_ID, roomId)
-                )
-            },
-            Tool(R.drawable.icon_room_more_music, getString(R.string.voice_room_tool_music)) {
-                sheet.dismiss()
-                showMusicPickerSheet()
+                openRoomSettingsIfOwner()
             },
             Tool(R.drawable.icon_room_more_share, getString(R.string.voice_room_tool_share)) {
                 sheet.dismiss()
@@ -861,14 +905,6 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             Tool(R.drawable.icon_room_more_clear_message, getString(R.string.voice_room_tool_clear)) {
                 sheet.dismiss()
                 showClearScreenConfirmDialog()
-            },
-            Tool(R.drawable.icon_room_more_send_red, getString(R.string.voice_room_tool_red)) {
-                sheet.dismiss()
-                showRedPacketSheet()
-            },
-            Tool(R.drawable.icon_room_more_effect_audio_off, getString(R.string.voice_room_tool_effect)) {
-                sheet.dismiss()
-                showGiftEffectSheet()
             },
             Tool(R.drawable.icon_room_more_audio_off, getString(R.string.voice_room_tool_audio)) {
                 sheet.dismiss()
@@ -989,113 +1025,6 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         sheet.show()
     }
 
-    private fun showGiftEffectSheet() {
-        val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_BottomSheet)
-        val panel = layoutInflater.inflate(R.layout.bottom_sheet_voice_room_effect, null)
-        val effect = panel.findViewById<MaterialSwitch>(R.id.giftEffectSwitch)
-        effect.isChecked = VoiceRoomLocalPrefs.isGiftEffectEnabled(this)
-        effect.setOnCheckedChangeListener { _, checked ->
-            VoiceRoomLocalPrefs.setGiftEffectEnabled(this, checked)
-        }
-        sheet.setContentView(panel)
-        sheet.show()
-    }
-
-    private fun showRedPacketSheet() {
-        val amounts = intArrayOf(10, 50, 100, 200, 500)
-        val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_BottomSheet)
-        val panel = layoutInflater.inflate(R.layout.bottom_sheet_voice_room_red_packet, null)
-        val row = panel.findViewById<LinearLayout>(R.id.redAmountRow)
-        val density = resources.displayMetrics.density
-        val chipMargin = (8 * density).toInt()
-        val chipPadH = (14 * density).toInt()
-        val chipPadV = (8 * density).toInt()
-        var selectedChip: TextView? = null
-        var selectedAmount = amounts.first()
-        amounts.forEachIndexed { index, amount ->
-            val chip = TextView(this).apply {
-                text = getString(R.string.voice_room_red_diamond_fmt, amount)
-                textSize = 13f
-                setTextColor(0xFFB7B7BF.toInt())
-                gravity = android.view.Gravity.CENTER
-                setBackgroundResource(R.drawable.selector_red_packet_chip)
-                setPadding(chipPadH, chipPadV, chipPadH, chipPadV)
-                isSelected = index == 0
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    if (index > 0) marginStart = chipMargin
-                }
-                setOnClickListener {
-                    selectedChip?.isSelected = false
-                    isSelected = true
-                    selectedChip = this
-                    selectedAmount = amount
-                }
-            }
-            if (index == 0) selectedChip = chip
-            row.addView(chip)
-        }
-        panel.findViewById<TextView>(R.id.redSendButton).setOnClickListener {
-            sheet.dismiss()
-            UgbTip.show(this, getString(R.string.voice_room_red_sent_toast) + " (${selectedAmount}钻)")
-        }
-        sheet.setContentView(panel)
-        sheet.show()
-    }
-
-    private fun showMusicEmptyDialog() {
-        showMusicPickerSheet()
-    }
-
-    private fun showMusicPickerSheet() {
-        data class Track(val title: String, val meta: String, val cover: Int)
-        val tracks = listOf(
-            Track("夜色温柔", "氛围 · 3:24", R.drawable.ugb_msg_header_bg),
-            Track("星河慢摇", "流行 · 2:58", R.drawable.home_hot_song),
-            Track("雨声白噪", "助眠 · 4:10", R.drawable.ugb_gift_wall_1),
-            Track("霓虹街角", "电子 · 3:05", R.drawable.ugb_mount_soul_bike),
-            Track("晚风吉他", "原声 · 3:41", R.drawable.ugb_gift_wall_1),
-        )
-        val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_BottomSheet)
-        val panel = layoutInflater.inflate(R.layout.bottom_sheet_voice_room_music, null)
-        val list = panel.findViewById<RecyclerView>(R.id.musicList)
-        list.layoutManager = LinearLayoutManager(this)
-        list.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            private var playing = -1
-            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-                val view = LayoutInflater.from(parent.context).inflate(R.layout.item_voice_room_music, parent, false)
-                return object : RecyclerView.ViewHolder(view) {}
-            }
-
-            override fun getItemCount(): Int = tracks.size
-
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-                val track = tracks[position]
-                holder.itemView.findViewById<ImageView>(R.id.musicCover).setImageResource(track.cover)
-                holder.itemView.findViewById<TextView>(R.id.musicTitle).text = track.title
-                holder.itemView.findViewById<TextView>(R.id.musicMeta).text = track.meta
-                val action = holder.itemView.findViewById<TextView>(R.id.musicAction)
-                val on = position == playing
-                action.text = getString(if (on) R.string.voice_room_music_playing else R.string.voice_room_music_play)
-                action.alpha = if (on) 0.7f else 1f
-                val play = View.OnClickListener {
-                    val currentPosition = holder.bindingAdapterPosition
-                    if (currentPosition == RecyclerView.NO_POSITION) return@OnClickListener
-                    val currentTrack = tracks.getOrNull(currentPosition) ?: return@OnClickListener
-                    playing = currentPosition
-                    notifyDataSetChanged()
-                    UgbTip.show(this@VoiceRoomSessionActivity, getString(R.string.voice_room_music_switched, currentTrack.title))
-                }
-                action.setOnClickListener(play)
-                holder.itemView.setOnClickListener(play)
-            }
-        }
-        sheet.setContentView(panel)
-        sheet.show()
-    }
-
     private fun showHandsApproval(state: VoiceRoomSessionUiState.Ready) {
         val names = state.hands.map { it.nickname }.toTypedArray()
         UgbDialog.Builder(this)
@@ -1132,10 +1061,49 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             val text = input.text?.toString()?.trim().orEmpty()
             if (text.isEmpty()) return@setOnClickListener
             sheet.dismiss()
-            viewModel.sendBarrage(text)
+            sendBarrageAndFollow(text)
         }
         sheet.setContentView(panel)
         sheet.show()
+    }
+
+    /** 发送公屏并标记：feed 回灌后滚到最新。 */
+    private fun sendBarrageAndFollow(text: String) {
+        val body = text.trim()
+        if (body.isEmpty()) return
+        pendingScrollChatToLatest = true
+        scrollChatToLatest()
+        viewModel.sendBarrage(body)
+    }
+
+    private fun bindChatMessages(messages: List<PartyRoomEvent>) {
+        val prevCount = chatAdapter.itemCount
+        val nearBottom = isChatNearBottom()
+        chatAdapter.submit(messages)
+        val grew = chatAdapter.itemCount > prevCount
+        val firstPaint = prevCount == 0 && chatAdapter.itemCount > 0
+        if (pendingScrollChatToLatest || (grew && nearBottom) || firstPaint) {
+            scrollChatToLatest()
+        }
+        if (pendingScrollChatToLatest && grew) {
+            pendingScrollChatToLatest = false
+        }
+    }
+
+    private fun isChatNearBottom(): Boolean {
+        val lm = binding.chatList.layoutManager as? LinearLayoutManager ?: return true
+        val last = chatAdapter.itemCount - 1
+        if (last < 0) return true
+        return lm.findLastVisibleItemPosition() >= last - 1
+    }
+
+    private fun scrollChatToLatest() {
+        val last = chatAdapter.itemCount - 1
+        if (last < 0) return
+        binding.chatList.post {
+            val end = chatAdapter.itemCount - 1
+            if (end >= 0) binding.chatList.scrollToPosition(end)
+        }
     }
 
     private fun onSeatClicked(state: VoiceRoomSessionUiState.Ready, seatNo: Int) {
@@ -1175,7 +1143,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         ge.mo.lin.common.ui.CircularAvatar.load(avatar, occupant.avatarUrl)
         panel.findViewById<View>(R.id.sheetAt).setOnClickListener {
             sheet.dismiss()
-            viewModel.sendBarrage("@${occupant.nickname}")
+            sendBarrageAndFollow("@${occupant.nickname}")
         }
         panel.findViewById<View>(R.id.sheetFollow).setOnClickListener {
             lifecycleScope.launch {
@@ -1304,111 +1272,89 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         seatAction(state).second.invoke()
     }
 
-    /** 礼物面板：先定高再弹出，亚克力铺满手势条。 */
+    /** 礼物面板：3x4 固定网格，送礼成功与公屏 GIFT_SENT 共用全屏 SVGA。 */
     private fun openGiftPanel() {
         viewModel.loadGifts()
-        lifecycleScope.launch {
-            val gifts = kotlinx.coroutines.withTimeoutOrNull(1200) {
-                viewModel.gifts.first()
-            } ?: viewModel.gifts.value
-            val sheet = BottomSheetDialog(this@VoiceRoomSessionActivity, R.style.Theme_Ugb_GiftSheet)
-            val sheetScope = kotlinx.coroutines.CoroutineScope(
-                kotlinx.coroutines.Job() + kotlinx.coroutines.Dispatchers.Main,
-            )
-            val panel = layoutInflater.inflate(R.layout.view_gift_panel, null)
-            panel.clipToOutline = true
-            val density = resources.displayMetrics.density
-            val topRadius = 24f * density
-            panel.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height + topRadius.toInt(), topRadius)
-                }
+        val ready = viewModel.state.value as? VoiceRoomSessionUiState.Ready
+        val occupied = ready?.seats?.filter { it.occupant != null }.orEmpty()
+        val balanceSink = kotlinx.coroutines.flow.MutableStateFlow(ready?.balance)
+        giftBalanceCollectJob?.cancel()
+        giftBalanceCollectJob = lifecycleScope.launch {
+            viewModel.state.collect { st ->
+                if (st is VoiceRoomSessionUiState.Ready) balanceSink.value = st.balance
             }
-            val balanceText = panel.findViewById<TextView>(R.id.giftBalanceText)
-            val emptyHint = panel.findViewById<TextView>(R.id.giftEmptyHint)
-            val contentHost = panel.findViewById<View>(R.id.giftContentHost)
-            val contentColumn = panel.findViewById<View>(R.id.giftPanelContent)
-            val chargeText = panel.findViewById<TextView>(R.id.giftChargeText)
-            val sendButton = panel.findViewById<TextView>(R.id.giftSendButton)
-            val seatRow = panel.findViewById<View>(R.id.giftSeatRow)
-            val seatCancel = panel.findViewById<TextView>(R.id.giftSeatCancel)
-            val seatList = panel.findViewById<RecyclerView>(R.id.giftSeatList)
-            val grid = panel.findViewById<RecyclerView>(R.id.giftGrid)
-            grid.layoutManager = ge.mo.lin.feature.mine.GiftPanelLayout.fixedGrid(this@VoiceRoomSessionActivity, 4)
-            ge.mo.lin.feature.mine.GiftPanelLayout.lockRecycler(grid)
-            val giftAdapter = GiftPanelAdapter()
-            grid.adapter = giftAdapter
-            seatList.layoutManager = LinearLayoutManager(this@VoiceRoomSessionActivity, LinearLayoutManager.HORIZONTAL, false)
-            val seatAdapter = GiftSeatAdapter()
-            seatList.adapter = seatAdapter
-            seatCancel.setOnClickListener { seatAdapter.clearSelection() }
-            val countText = panel.findViewById<TextView>(R.id.giftSendCount)
-            val countOptions = intArrayOf(1, 10, 66, 99, 520)
-            var countIndex = 0
-            fun bumpCount() {
-                countIndex = (countIndex + 1) % countOptions.size
-                countText.text = countOptions[countIndex].toString()
-            }
-            countText.setOnClickListener { bumpCount() }
-            chargeText.setOnClickListener {
-                sheet.dismiss()
-                startActivity(android.content.Intent(this@VoiceRoomSessionActivity, ge.mo.lin.feature.mine.RechargeActivity::class.java))
-            }
-            sendButton.protectSensitiveTouch()
-            sendButton.setOnClickListener {
-                val gift = giftAdapter.selected()
-                if (gift == null) {
-                    UgbTip.show(panel, R.string.gift_pick_required)
-                    return@setOnClickListener
-                }
-                val receivers = seatAdapter.selectedMemberIds()
-                if (seatRow.isVisible && receivers.isEmpty()) {
-                    UgbTip.show(panel, "请选择送礼对象")
-                    return@setOnClickListener
-                }
-                viewModel.sendGift(gift, receivers, count = countOptions[countIndex])
-                sheet.dismiss()
-            }
-            giftAdapter.submit(gifts)
-            emptyHint.isVisible = gifts.isEmpty()
-            emptyHint.text = getString(R.string.gift_empty)
-            grid.isVisible = gifts.isNotEmpty()
-            ge.mo.lin.feature.mine.GiftPanelLayout.sizeGrid(contentHost, gifts.size)
-            ge.mo.lin.feature.mine.GiftPanelLayout.applyContentNavPadding(
-                contentColumn,
-                ge.mo.lin.feature.mine.GiftPanelLayout.navInset(this@VoiceRoomSessionActivity),
-            )
-            (viewModel.state.value as? VoiceRoomSessionUiState.Ready)?.let { state ->
-                balanceText.text = (state.balance ?: 0L).toString()
-                val occupied = state.seats.filter { it.occupant != null }
-                seatRow.isVisible = occupied.isNotEmpty()
-                seatAdapter.submit(occupied)
-            }
-            sheetScope.launch {
-                viewModel.gifts.collect { latest ->
-                    giftAdapter.submit(latest)
-                    emptyHint.isVisible = latest.isEmpty()
-                    grid.isVisible = latest.isNotEmpty()
-                    // 弹出后只刷新数据，不再改 Sheet 高度（避免跳变）
-                    if (latest.size != gifts.size) {
-                        ge.mo.lin.feature.mine.GiftPanelLayout.sizeGrid(contentHost, latest.size)
-                    }
-                }
-            }
-            sheetScope.launch {
-                viewModel.state.collect { state ->
-                    if (state is VoiceRoomSessionUiState.Ready) {
-                        balanceText.text = (state.balance ?: 0L).toString()
-                        val occupied = state.seats.filter { it.occupant != null }
-                        seatRow.isVisible = occupied.isNotEmpty()
-                        seatAdapter.submit(occupied)
-                    }
-                }
-            }
-            ge.mo.lin.feature.mine.GiftPanelLayout.attach(sheet, panel, this@VoiceRoomSessionActivity)
-            sheet.setOnDismissListener { sheetScope.cancel() }
-            sheet.show()
         }
+        giftPanelController.open(
+            GiftPanelController.Config(
+                roomId = roomId,
+                showSeatPicker = occupied.isNotEmpty(),
+                seats = occupied.map { seat ->
+                    object : GiftPanelController.SeatOccupant {
+                        override fun memberId() = seat.occupantMemberId ?: seat.occupant?.id
+                        override fun seatId() = seat.id
+                        override fun seatNo() = seat.seatNo
+                        override fun avatarUrl() = seat.occupant?.avatarUrl
+                    }
+                },
+                countOptions = intArrayOf(1, 10, 66, 99, 520),
+                giftsFlow = viewModel.gifts,
+                balanceFlow = balanceSink,
+                sendOverride = { gift, count, receivers ->
+                    viewModel.sendGiftForPanel(gift, receivers, count)
+                },
+                // 动效由 ViewModel.emitGiftEffect → GiftEffect 事件统一播放，避免与 onSent 双通道
+                onSent = { _, _ -> },
+            ),
+        )
+    }
+
+    private fun consumeGiftFeed(messages: List<PartyRoomEvent>) {
+        val gifts = messages.filter { it.action == "GIFT_SENT" }
+        if (!giftFeedSeeded) {
+            // 进房首帧 messages 为空，随后第一次轮询会灌入历史公屏。
+            // 在拿到首次快照前只记已见、绝不播放，避免「一进房播最后一次送礼」。
+            gifts.forEach { seenGiftFeedIds.add(dedupeKey(it)) }
+            val ready = viewModel.state.value as? VoiceRoomSessionUiState.Ready
+            if (ready?.balance != null || messages.isNotEmpty()) {
+                giftFeedSeeded = true
+            }
+            return
+        }
+        // 同帧可能积压多条：只播最新一条，旧的记已见即可（播放器也会打断）
+        var latest: PartyRoomEvent? = null
+        gifts.forEach { event ->
+            val key = dedupeKey(event)
+            if (!seenGiftFeedIds.add(key)) return@forEach
+            while (seenGiftFeedIds.size > 64) {
+                seenGiftFeedIds.remove(seenGiftFeedIds.first())
+            }
+            latest = event
+        }
+        val event = latest ?: return
+        playRoomGiftEffect(
+            giftCode = event.giftCode,
+            animationUrl = event.animationUrl,
+            giftName = event.giftName,
+            recordNo = event.recordNo.ifBlank { dedupeKey(event) },
+        )
+    }
+
+    private fun dedupeKey(event: PartyRoomEvent): String =
+        event.recordNo.ifBlank { event.id }
+
+    private fun playRoomGiftEffect(
+        giftCode: String?,
+        animationUrl: String?,
+        giftName: String?,
+        recordNo: String?,
+    ) {
+        if (!VoiceRoomLocalPrefs.isGiftEffectEnabled(this)) return
+        giftEffectPlayer.play(
+            giftCode = giftCode,
+            animationUrl = animationUrl,
+            giftName = giftName,
+            recordNo = recordNo,
+        )
     }
 
     private class SeatItemView(root: View) {
@@ -1451,128 +1397,6 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         }
     }
 
-
-    private class GiftSeatAdapter : RecyclerView.Adapter<GiftSeatAdapter.SeatHolder>() {
-        private val items = mutableListOf<PartySeatItem>()
-        private val selected = linkedSetOf<String>()
-
-        fun submit(seats: List<PartySeatItem>) {
-            items.clear()
-            items.addAll(seats)
-            if (selected.isEmpty()) {
-                seats.mapNotNull { it.id }.forEach { selected.add(it) }
-            } else {
-                selected.retainAll(seats.map { it.id }.toSet())
-            }
-            notifyDataSetChanged()
-        }
-
-        fun clearSelection() {
-            selected.clear()
-            notifyDataSetChanged()
-        }
-
-        /** 已勾选麦位对应的成员 ID（送礼目标）。 */
-        fun selectedMemberIds(): List<String> =
-            items.mapNotNull { seat ->
-                val mid = seat.occupantMemberId ?: seat.occupant?.id
-                if (mid != null && selected.contains(seat.id)) mid else null
-            }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SeatHolder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.view_gift_seat_item, parent, false)
-            return SeatHolder(view)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: SeatHolder, position: Int) {
-            val seat = items[position]
-            holder.bind(seat, selected.contains(seat.id)) {
-                if (selected.contains(seat.id)) selected.remove(seat.id) else selected.add(seat.id)
-                notifyItemChanged(position)
-            }
-        }
-
-        class SeatHolder(view: View) : RecyclerView.ViewHolder(view) {
-            private val ring: View = view.findViewById(R.id.giftSeatSelectRing)
-            private val avatar: ImageView = view.findViewById(R.id.giftSeatAvatar)
-            private val seatNo: TextView = view.findViewById(R.id.giftSeatNo)
-
-            fun bind(seat: PartySeatItem, selected: Boolean, onClick: () -> Unit) {
-                ring.visibility = if (selected) View.VISIBLE else View.INVISIBLE
-                seatNo.text = seat.seatNo.toString()
-                ge.mo.lin.common.ui.CircularAvatar.load(
-                    avatar,
-                    seat.occupant?.avatarUrl,
-                    placeholder = R.drawable.gift_icon_holder,
-                )
-                itemView.setOnClickListener { onClick() }
-            }
-        }
-    }
-
-    private class GiftPanelAdapter : RecyclerView.Adapter<GiftPanelAdapter.GiftHolder>() {
-        private val items = mutableListOf<GiftItem>()
-        private var selectedId: String? = null
-
-        fun submit(gifts: List<GiftItem>) {
-            items.clear()
-            items.addAll(gifts)
-            if (selectedId == null || items.none { it.id == selectedId }) {
-                selectedId = items.firstOrNull()?.id
-            }
-            notifyDataSetChanged()
-        }
-
-        fun selected(): GiftItem? = items.firstOrNull { it.id == selectedId }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): GiftHolder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.view_gift_item, parent, false)
-            return GiftHolder(view)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: GiftHolder, position: Int) {
-            val gift = items[position]
-            holder.bind(gift, gift.id == selectedId) {
-                val old = selectedId
-                selectedId = gift.id
-                val oldIndex = items.indexOfFirst { it.id == old }
-                if (oldIndex >= 0) notifyItemChanged(oldIndex)
-                notifyItemChanged(position)
-            }
-        }
-
-        class GiftHolder(view: View) : RecyclerView.ViewHolder(view) {
-            private val icon: ImageView = view.findViewById(R.id.giftIcon)
-            private val name: TextView = view.findViewById(R.id.giftName)
-            private val price: TextView = view.findViewById(R.id.giftPrice)
-
-            fun bind(gift: GiftItem, selected: Boolean, onClick: () -> Unit) {
-                itemView.isSelected = selected
-                name.text = gift.name
-                price.text = itemView.context.getString(R.string.gift_price_format, gift.priceDiamond)
-                val localIcon = GiftIcons.localRes(gift)
-                icon.setBackgroundColor(Color.TRANSPARENT)
-                if (GiftIcons.preferLocal(gift)) {
-                    icon.setImageResource(localIcon)
-                } else {
-                    val remote = ge.mo.lin.common.config.MediaUrl.resolve(gift.iconUrl)
-                    if (!remote.isNullOrBlank()) {
-                        icon.load(remote) {
-                            placeholder(localIcon)
-                            error(localIcon)
-                        }
-                    } else {
-                        icon.setImageResource(localIcon)
-                    }
-                }
-                itemView.setOnClickListener { onClick() }
-            }
-        }
-    }
 
     /** 房主判定：snapshot.role 或房间详情 ownerUserId（防止 join 快照 role 丢失）。 */
     private fun isRoomOwner(state: VoiceRoomSessionUiState.Ready): Boolean {

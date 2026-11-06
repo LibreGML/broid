@@ -60,7 +60,7 @@ powershell -NoProfile -File .\scripts\diagnose\ready-check.ps1
 1. 确认本机存在部署用 SSH 私钥：`deploy.ps1` 使用  
    `$env:USERPROFILE\.ssh\id_ed25519_1panel` → 目标 `root@124.220.198.219`。  
    **私钥故意不进仓**（最终拍板，见凭证台账 §4 / vibe-layout §8）。  
-2. 服务器已按 `server-handoff/MANIFEST.txt` 装好 Docker/MySQL/Redis/OpenResty，且 `/opt/ugb-server` 有运行时 `.env` 与微信证书挂载。  
+2. 服务器已按 `server-handoff/MANIFEST.txt` 装好 Docker/MySQL/Redis/OpenResty，且 `/opt/200gb-ssd/ugb-server` 有运行时 `.env` 与微信证书挂载。  
 3. 仓库根执行：
 
 ```powershell

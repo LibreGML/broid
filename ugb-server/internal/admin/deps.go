@@ -1,6 +1,11 @@
 package admin
 
-import "context"
+import (
+	"context"
+
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
+	"github.com/yougeban/ugb-server/internal/notice"
+)
 
 // RegisterOptions carries admin-console runtime configuration.
 type RegisterOptions struct {
@@ -12,5 +17,7 @@ type RegisterOptions struct {
 	TencentSecretKey         string
 	ImageAuditCallbackSecret string
 	WechatPayEnabled         bool
+	Cos                      *ugbcos.Client
+	Notices                  *notice.Publisher
 	PingRedis                func(context.Context) error
 }

@@ -10,7 +10,7 @@ import org.junit.Test
 
 class AnimationProtoCompatibilityTest {
     @Test fun existingGiftAnimationRetainsItsContentWithCurrentWire() {
-        val fixture = File("src/main/assets/gift_enter_combo_update_bg.svga")
+        val fixture = File("src/main/assets/svgassets/四叶草.svga")
         val bytes = InflaterInputStream(fixture.inputStream()).use { it.readBytes() }
         val animation = MovieEntity.ADAPTER.decode(bytes)
         assertTrue(animation.images.isNotEmpty())

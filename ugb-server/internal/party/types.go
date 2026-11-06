@@ -50,6 +50,7 @@ type Room struct {
 	Title          string        `json:"title"`
 	Category       string        `json:"category"`
 	CoverURL       *string       `json:"coverUrl"`
+	WallpaperURL   *string       `json:"wallpaperUrl"`
 	Announcement   *string       `json:"announcement"`
 	Status         string        `json:"status"`
 	Visibility     string        `json:"visibility"`

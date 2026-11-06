@@ -47,7 +47,12 @@ export type WelfarePool = {
   companyReserve?: number
   specialExtraTotal?: number
   circulating?: number
+  /** 未发放 = total − issued（调账守恒主口径） */
+  unissued?: number
+  /** 同 unissued；历史字段兼容 */
   available?: number
+  /** 前1000方案推演剩余（不含人工调账） */
+  planAvailable?: number
   remainingLocked?: number
   invariantOk?: boolean
   slotsLive?: boolean

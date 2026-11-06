@@ -12,6 +12,7 @@ import (
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
 func (h handler) closeFinanceOrder(c *gin.Context) {
@@ -47,6 +48,12 @@ func (h handler) patchWelfarePool(c *gin.Context) {
 	}
 	if *body.Frozen < 0 {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "frozen 不能为负")
+		return
+	}
+	// 方案硬锁：5亿−2亿−200万＝2.98亿必须始终冻结，禁止下调。
+	if *body.Frozen < walletpkg.WelfarePoolFrozen {
+		response.Error(c, http.StatusConflict, "FROZEN_FLOOR",
+			fmt.Sprintf("冻结额不得低于方案锁定值 %d", walletpkg.WelfarePoolFrozen))
 		return
 	}
 	ctx := c.Request.Context()

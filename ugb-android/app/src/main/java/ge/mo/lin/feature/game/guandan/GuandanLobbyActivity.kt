@@ -8,9 +8,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
@@ -37,7 +35,7 @@ import kotlinx.coroutines.launch
  */
 class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
     override val fitsSystemWindowInsets = false
-    override val edgeToEdgeLightBars = false
+    override val edgeToEdgeLightBars = true
 
     private val api = NetworkModule.api
     private var conversationId = ""
@@ -55,14 +53,23 @@ class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
         super.onCreate(savedInstanceState)
         conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
         peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
-        enterImmersive()
         val root = binding.root
         val statusBar = binding.statusBarSpace
+        val scroll = binding.lobbyScroll
+        val scrollPadBottom = (28f * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            statusBar.layoutParams = statusBar.layoutParams.also { it.height = 1 }
-            statusBar.requestLayout()
-            root.setPadding(cutout.left, 0, cutout.right, cutout.bottom)
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val h = bars.top.coerceAtLeast(1)
+            if (statusBar.layoutParams.height != h) {
+                statusBar.layoutParams = statusBar.layoutParams.also { it.height = h }
+                statusBar.requestLayout()
+            }
+            // 导航栏内边距进 ScrollView，避免 root 底部分层把末项 elevation/圆角裁成「两层面板」
+            root.setPadding(0, 0, 0, 0)
+            scroll.setPadding(scroll.paddingLeft, scroll.paddingTop, scroll.paddingRight, scrollPadBottom + nav.bottom)
             insets
         }
         ViewCompat.requestApplyInsets(root)
@@ -109,20 +116,6 @@ class GuandanLobbyActivity : BaseActivity<ActivityGuandanLobbyBinding>() {
         pollJob?.cancel()
         pollJob = null
         super.onStop()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) enterImmersive()
-    }
-
-    /** 全面屏手游：隐藏状态栏/导航栏。 */
-    private fun enterImmersive() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, binding.root).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
     }
 
     private fun joinRoom(code: String) {

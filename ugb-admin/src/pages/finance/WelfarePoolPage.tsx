@@ -41,9 +41,17 @@ export default function WelfarePoolPage() {
   }
 
   const first1000 = data.registerSlotsUsed
-  const available =
-    data.available ??
-    Math.max(0, data.total - (data.companyReserve ?? 1_000_000) - (data.specialExtraTotal ?? 200_000_000) - first1000 * 1000)
+  const unissued =
+    data.unissued ?? data.available ?? Math.max(0, data.total - data.issued)
+  const planAvailable =
+    data.planAvailable ??
+    Math.max(
+      0,
+      data.total -
+        (data.companyReserve ?? 1_000_000) -
+        (data.specialExtraTotal ?? 200_000_000) -
+        first1000 * 1000,
+    )
   const circulating = data.circulating ?? data.issued
   const invariantOk = data.invariantOk ?? circulating === data.issued
   const lockedTarget = data.remainingLocked ?? 298_000_000
@@ -52,7 +60,7 @@ export default function WelfarePoolPage() {
     <div className="page">
       <PageHeader
         title="福利总池"
-        description="可用额度 = 5亿 − 公司内部100万 − 两老总各1亿 − 前1000真实人数×1000；满1000名时剩余正好 2.98 亿"
+        description="总额 5 亿固定；冻结锁定 2.98 亿（5亿−2亿−200万）不可动用。未发放＝总额−已发放；前1000/两老总/公司测试均在可发放 2.02 亿内。"
         actions={
           <Tag color={invariantOk ? 'success' : 'error'}>
             {invariantOk ? '账面对齐' : '账面倒挂'}
@@ -75,24 +83,25 @@ export default function WelfarePoolPage() {
           tone={invariantOk ? 'success' : 'warning'}
         />
         <StatCard
-          label="方案最终剩余（满1000）"
+          label="未发放额度"
+          value={unissued.toLocaleString('zh-CN')}
+          icon={<WalletOutlined />}
+          tone="tertiary"
+          footer="总额 − 已发放；调账后会变"
+        />
+        <StatCard
+          label="方案锁定剩余（2.98亿）"
           value={lockedTarget.toLocaleString('zh-CN')}
           icon={<LockOutlined />}
           tone="warning"
-        />
-        <StatCard
-          label="可用额度"
-          value={available.toLocaleString('zh-CN')}
-          icon={<WalletOutlined />}
-          tone="tertiary"
-          footer={`前1000已占用 ${first1000.toLocaleString('zh-CN')} / 1000（台账实时统计）`}
+          footer={`硬锁不可发放；满前1000后方案可用亦等于此值（现方案可用 ${planAvailable.toLocaleString('zh-CN')}，前1000 ${first1000}/1000）`}
         />
       </div>
 
       <Surface title="发放上限（技术冻结值）">
         <p className="md-body-medium text-variant" style={{ marginBottom: 16 }}>
-          「冻结」只是口头上的最终剩余口径：满 1000 名后剩下 {lockedTarget.toLocaleString('zh-CN')}。
-          库里的冻结值仅用于限制最大可发放（总额 − 冻结 = 可发放上限 2.02 亿），不直接扣减上方可用额度。仅超级管理员可改。
+          冻结硬锁 {lockedTarget.toLocaleString('zh-CN')}：总额 − 冻结 = 可发放上限 2.02 亿（两老总 2 亿 + 前1000 共 100 万 + 公司测试 100 万）。
+          禁止把冻结调到低于 {lockedTarget.toLocaleString('zh-CN')}。仅超级管理员可上调。
         </p>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <InputNumber

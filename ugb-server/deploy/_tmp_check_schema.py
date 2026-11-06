@@ -2,7 +2,7 @@ import re
 import subprocess
 import sys
 
-text = open("/opt/ugb-server/.env", encoding="utf-8").read()
+text = open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8").read()
 m = re.search(r"^UGB_MYSQL_DSN=(.+)$", text, re.M)
 if not m:
     raise SystemExit("no DSN")

@@ -38,6 +38,7 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.location.LocationHelper
 import ge.mo.lin.common.location.RegionSession
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.MediaUploadItem
 import ge.mo.lin.common.network.NetworkModule
@@ -165,7 +166,17 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             val urls = savedInstanceState.getStringArrayList("uploaded_urls").orEmpty()
             val ids = savedInstanceState.getStringArrayList("uploaded_ids").orEmpty()
             val mimes = savedInstanceState.getStringArrayList("uploaded_mimes").orEmpty()
-            urls.forEachIndexed { i, url -> uploadedImages += MediaUploadItem(ids.getOrElse(i) { "" }, url, mimes.getOrElse(i) { "" }) }
+            val audits = savedInstanceState.getStringArrayList("uploaded_audits").orEmpty()
+            val reasons = savedInstanceState.getStringArrayList("uploaded_reasons").orEmpty()
+            urls.forEachIndexed { i, url ->
+                uploadedImages += MediaUploadItem(
+                    ids.getOrElse(i) { "" },
+                    url,
+                    mimes.getOrElse(i) { "" },
+                    auditStatus = audits.getOrElse(i) { "" },
+                    auditReason = reasons.getOrElse(i) { "" },
+                )
+            }
             uploadedImages.forEach { selectionOrder.add(uploadedSources[it.url] ?: localVideoSources[it.url] ?: it.url) }
             attachedVoiceUrl = savedInstanceState.getString("voice_url")
             attachedVoiceSeconds = savedInstanceState.getInt("voice_seconds", 0)
@@ -598,6 +609,14 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             UgbTip.show(binding.root, "有媒体上传失败，请点击提示重试，或长按提示移除失败项")
             return
         }
+        if (uploadedImages.any { it.mime.startsWith("image/") && it.auditStatus.equals("BLOCK", true) }) {
+            UgbTip.error(this, "有图片未通过审核，请移除或更换后发布")
+            return
+        }
+        if (uploadedImages.any { it.mime.startsWith("image/") && !it.auditStatus.equals("PASS", true) }) {
+            UgbTip.show(binding.root, "图片仍在审核中，请稍候再发布")
+            return
+        }
         if (pendingUploads.isNotEmpty() || pendingPosters.isNotEmpty()) {
             UgbTip.show(binding.root, "媒体正在上传，请稍候")
             return
@@ -812,15 +831,30 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
                     uploaded
                 } }
                 if (NetworkModule.sessions.snapshot().generation != origin.generation) throw SessionChangedException()
-                uploadedSources[result.data.url] = uri.toString()
-                visualStates[uri.toString()] = UploadVisual(1f, UploadState.DONE)
-                uploadedImages += result.data
-                uploadedPoster?.let { videoPosters[result.data.url] = it.url }
+                var item = result.data
+                uploadedSources[item.url] = uri.toString()
+                if (!video && item.mime.startsWith("image/")) {
+                    item = awaitImageAudit(item, uri.toString(), "trend")
+                } else {
+                    visualStates[uri.toString()] = UploadVisual(1f, UploadState.DONE)
+                }
+                uploadedPoster?.let { posterItem ->
+                    val auditedPoster = awaitImageAudit(posterItem, uri.toString() + "#poster", "trend")
+                    if (auditedPoster.auditStatus.equals("PASS", true)) {
+                        videoPosters[item.url] = auditedPoster.url.ifBlank { posterItem.url }
+                    } else {
+                        failedPosters.add(item.url)
+                        if (auditedPoster.auditStatus.equals("BLOCK", true)) {
+                            UgbTip.error(this@TrendPostActivity, MediaAuditWait.blockMessage("trend", auditedPoster.auditReason))
+                        }
+                    }
+                }
+                uploadedImages += item
                 if (posterFailed) {
-                    failedPosters.add(result.data.url)
+                    failedPosters.add(item.url)
                     UgbTip.show(binding.root, "视频和正文已保留，封面上传失败，请点击提示重试")
                 }
-                if (video) localVideoSources[result.data.url] = uri.toString()
+                if (video) localVideoSources[item.url] = uri.toString()
                 renderImagePreviews()
             } catch (failure: Throwable) {
                 if (failure is CancellationException) throw failure
@@ -834,6 +868,37 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
                 pendingUploads.remove(uri.toString())
                 renderImagePreviews()
                 refreshUploadState()
+            }
+        }
+    }
+
+    private suspend fun awaitImageAudit(item: MediaUploadItem, sourceKey: String, kind: String): MediaUploadItem {
+        if (item.auditStatus.equals("PASS", true) || item.auditStatus.isBlank() && !item.mime.startsWith("image/")) {
+            visualStates[sourceKey] = UploadVisual(1f, UploadState.DONE)
+            return item
+        }
+        visualStates[sourceKey] = UploadVisual(1f, UploadState.AUDITING)
+        renderImagePreviews()
+        val result = MediaAuditWait.await(api, item.id)
+        return when (result.status) {
+            "PASS" -> {
+                visualStates[sourceKey] = UploadVisual(1f, UploadState.DONE)
+                item.copy(
+                    url = result.url.ifBlank { item.url },
+                    auditStatus = "PASS",
+                    auditReason = "",
+                )
+            }
+            "BLOCK" -> {
+                visualStates[sourceKey] = UploadVisual(0f, UploadState.AUDIT_FAILED)
+                failedUploads += sourceKey
+                UgbTip.error(this, MediaAuditWait.blockMessage(kind, result.reason))
+                item.copy(auditStatus = "BLOCK", auditReason = result.reason)
+            }
+            else -> {
+                visualStates[sourceKey] = UploadVisual(1f, UploadState.AUDITING)
+                UgbTip.show(binding.root, "审核较慢，请稍后在消息中查看结果后再发布")
+                item.copy(auditStatus = "REVIEW")
             }
         }
     }
@@ -876,17 +941,26 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
     }
 
     private fun refreshUploadState() {
+        val auditing = uploadedImages.any {
+            it.mime.startsWith("image/") && it.auditStatus.equals("REVIEW", true)
+        } || visualStates.values.any { it.state == UploadState.AUDITING }
         binding.publishButton.isEnabled =
             pendingUploads.isEmpty() && pendingPosters.isEmpty() && failedUploads.isEmpty() &&
-                failedPosters.isEmpty() && !publishing && !voiceUploading
+                failedPosters.isEmpty() && !publishing && !voiceUploading && !auditing &&
+                uploadedImages.none { it.mime.startsWith("image/") && it.auditStatus.equals("BLOCK", true) }
         binding.uploadStatus.text = when {
             voiceUploading -> getString(R.string.trend_voice_uploading)
+            auditing -> "图片审核中，通过后可发布…"
             pendingPosters.isNotEmpty() -> "正在重试上传视频封面…"
             failedPosters.isNotEmpty() -> "视频封面上传失败 · 点击重试，或长按视频预览移除（正文已保留）"
             failedUploads.isNotEmpty() -> "${failedUploads.size}个媒体上传失败 · 点击重试，长按移除失败项"
             else -> "最多9张图片（8MB/张）或1个MP4视频（64MB），可另加语音；点右上角 × 移除"
         }
-        binding.publishButton.text = if (pendingUploads.isEmpty()) getString(R.string.trend_publish) else "上传中（${pendingUploads.size}）"
+        binding.publishButton.text = when {
+            pendingUploads.isNotEmpty() -> "上传中（${pendingUploads.size}）"
+            auditing -> "审核中"
+            else -> getString(R.string.trend_publish)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -903,6 +977,8 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         outState.putStringArrayList("uploaded_urls", ArrayList(uploadedImages.map { it.url }))
         outState.putStringArrayList("uploaded_ids", ArrayList(uploadedImages.map { it.id }))
         outState.putStringArrayList("uploaded_mimes", ArrayList(uploadedImages.map { it.mime }))
+        outState.putStringArrayList("uploaded_audits", ArrayList(uploadedImages.map { it.auditStatus }))
+        outState.putStringArrayList("uploaded_reasons", ArrayList(uploadedImages.map { it.auditReason }))
         outState.putStringArrayList("pending_uris", ArrayList(pendingUploads.keys + failedUploads))
         outState.putString("voice_url", attachedVoiceUrl)
         outState.putInt("voice_seconds", attachedVoiceSeconds)
@@ -1073,7 +1149,7 @@ private class ImagePreviewAdapter(
         holder.progress.bind(item.visual.progress, item.visual.state)
         if (item.video) holder.badge.text = if (item.uploading) "▶ 上传中" else "▶ 预览"
         holder.itemView.setOnClickListener {
-            if (item.visual.state == UploadState.FAILED) onRetry(item)
+            if (item.visual.state == UploadState.FAILED || item.visual.state == UploadState.AUDIT_FAILED) onRetry(item)
             else if (item.video) TrendVideoPlayerActivity.startSelectedPreview(holder.image.context, item.source, item.media?.url)
             else if (!item.local) ImageViewerActivity.start(holder.image.context, listOf(item.source), 0, 0, 0)
             else {

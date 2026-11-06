@@ -175,7 +175,7 @@ func (m *fakeMembership) RoomMemberActive(_ context.Context, _, _ int64) (bool, 
 	return m.receiverOK, nil
 }
 
-func (m *fakeMembership) AppendGiftAudit(_ context.Context, _, _ int64, _ *int64, giftName string, count int) error {
+func (m *fakeMembership) AppendGiftAudit(_ context.Context, _, _ int64, _ *int64, giftName string, count int, _ int64, _, _, _ string) error {
 	m.audits = append(m.audits, giftName)
 	return nil
 }

@@ -12,6 +12,8 @@ import (
 )
 
 var ErrMediaReference = errors.New("media not found")
+var ErrMediaAuditPending = errors.New("media audit pending")
+var ErrMediaAuditBlocked = errors.New("media audit blocked")
 
 func ReferencePath(raw string) (string, bool) {
 	if len(raw) == 0 || len(raw) > 4096 {
@@ -36,21 +38,26 @@ func ReferencePath(raw string) (string, bool) {
 // Reference preserves ordinary forwarding: a non-owner may forward an existing
 // non-flash message from a conversation they can read. Knowing a URL alone is
 // insufficient. Flash sends and public posts always require ownership.
+// Gated images must be NORMAL (audit PASS) before attach/publish.
 func Reference(ctx context.Context, db *gorm.DB, actor int64, raw string, kinds []string, allowForward bool) (*ugb.Media, error) {
-	rel, ok := ReferencePath(raw)
-	if !ok {
-		return nil, ErrMediaReference
-	}
-	var media ugb.Media
-	err := db.WithContext(ctx).Where("path=? AND status=? AND kind IN ?", rel, "NORMAL", kinds).Take(&media).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrMediaReference
-	}
+	media, err := lookupMediaByURL(ctx, db, raw)
 	if err != nil {
 		return nil, err
 	}
+	if !kindAllowed(media.Kind, kinds) {
+		return nil, ErrMediaReference
+	}
+	switch strings.ToUpper(media.Status) {
+	case "AUDITING":
+		return nil, ErrMediaAuditPending
+	case "QUARANTINE", "BLOCKED":
+		return nil, ErrMediaAuditBlocked
+	case "NORMAL":
+	default:
+		return nil, ErrMediaReference
+	}
 	if media.OwnerUserID == actor {
-		return &media, nil
+		return media, nil
 	}
 	if !allowForward {
 		return nil, ErrMediaReference
@@ -68,5 +75,53 @@ func Reference(ctx context.Context, db *gorm.DB, actor int64, raw string, kinds 
 	if count == 0 {
 		return nil, ErrMediaReference
 	}
-	return &media, nil
+	return media, nil
+}
+
+func lookupMediaByURL(ctx context.Context, db *gorm.DB, raw string) (*ugb.Media, error) {
+	raw = strings.TrimSpace(raw)
+	var media ugb.Media
+	if rel, ok := ReferencePath(raw); ok {
+		err := db.WithContext(ctx).Where("path = ?", rel).Take(&media).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrMediaReference
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &media, nil
+	}
+	// CDN / stored public_url after PASS.
+	err := db.WithContext(ctx).Where("public_url = ?", raw).Take(&media).Error
+	if err == nil {
+		return &media, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	if u, parseErr := url.Parse(raw); parseErr == nil && u.Path != "" {
+		key := strings.TrimPrefix(u.EscapedPath(), "/")
+		if key != "" {
+			err = db.WithContext(ctx).Where("object_key = ?", key).Take(&media).Error
+			if err == nil {
+				return &media, nil
+			}
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, err
+			}
+		}
+	}
+	return nil, ErrMediaReference
+}
+
+func kindAllowed(kind string, kinds []string) bool {
+	if len(kinds) == 0 {
+		return true
+	}
+	for _, k := range kinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
 }

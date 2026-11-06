@@ -121,11 +121,14 @@
 
             <TextView
                 android:id="@+id/favoriteButton"
-                android:layout_width="37dp"
+                android:layout_width="wrap_content"
                 android:layout_height="22dp"
                 android:background="@drawable/bg_chat_room_collect"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:minWidth="37dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="@string/room_favorite"
                 android:textColor="#FFFFFFFF"
                 android:textSize="10sp"
@@ -672,22 +675,41 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 右侧浮动：聊天入口（对照 page017 右下角） -->
+    <!-- 右侧浮动：聊天入口（图标+文案竖排，文案不再溢出底栏） -->
     <FrameLayout
         android:id="@+id/floatChatEntry"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="48dp"
+        android:layout_height="54dp"
         android:layout_gravity="end|bottom"
         android:layout_marginEnd="10dp"
-        android:layout_marginBottom="120dp">
+        android:layout_marginBottom="120dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-        <ImageView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/txt_chat"
-            android:scaleType="fitCenter"
-            android:src="@drawable/icon_voice_room_message" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingTop="2dp">
+
+            <ImageView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/txt_chat"
+                android:scaleType="fitCenter"
+                android:src="@drawable/icon_voice_room_message" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/txt_chat"
+                android:textColor="#E6FFFFFF"
+                android:textSize="9sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/floatChatBadge"
@@ -701,18 +723,11 @@
             android:minHeight="16dp"
             android:paddingStart="3dp"
             android:paddingEnd="3dp"
-            android:text="15"
             android:textColor="#FFFFFFFF"
-            android:textSize="9sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:includeFontPadding="false"
-            android:text="@string/txt_chat"
-            android:textColor="#E6FFFFFF"
-            android:textSize="9sp" />
+            android:textSize="9sp"
+            android:visibility="gone"
+            tools:text="3"
+            tools:visibility="visible" />
     </FrameLayout>
 
     <!-- 进场条：对齐 CUCU LeftWelcomeEnterRoomPopup / room_welcome_noble_fl -->
@@ -729,17 +744,15 @@
             layout="@layout/enter_room_popup_comm_left_float" />
     </FrameLayout>
 
-    <!-- 全屏进场 SVGA（cucu_res assets 全量拷贝，非截图裁切） -->
+    <!-- 进场 SVGA 已下线；保留 gone 占位以免旧 binding 断裂 -->
     <com.opensource.svgaplayer.SVGAImageView
         android:id="@+id/enterRoomSvga"
-        android:layout_width="match_parent"
-        android:layout_height="120dp"
-        android:layout_gravity="center"
-        android:scaleType="fitCenter"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:visibility="gone"
-        app:autoPlay="true"
+        app:autoPlay="false"
         app:clearsAfterStop="true"
-        app:loopCount="1" />
+        app:loopCount="0" />
 
     <!-- 状态覆盖层：进入中 / 不可用 / 失败 -->
     <LinearLayout

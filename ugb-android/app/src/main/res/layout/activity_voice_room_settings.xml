@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 对照 CUCU activity_voice_room_set：灰底字段 + 底部渐变保存 -->
+<!-- 房主房间设置：头像/壁纸/名称/公告/容量/私密 + 蓝色保存 -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -17,19 +17,20 @@
 
     <ImageView
         android:id="@+id/backButton"
+        style="@style/Widget.Ugb.BackButton"
         android:layout_width="44dp"
         android:layout_height="44dp"
         android:layout_marginStart="3dp"
         android:contentDescription="@string/back"
-        android:padding="10dp"
-        android:src="@drawable/bar_icon_back_black"
+        android:src="@drawable/ic_about_back"
         app:layout_constraintBottom_toBottomOf="@id/titleBar"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/titleBar" />
+        app:layout_constraintTop_toTopOf="@id/titleBar"
+        app:tint="#FF181818" />
 
     <TextView
         android:id="@+id/titleBar"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="44dp"
         android:layout_marginTop="4dp"
         android:gravity="center"
@@ -74,6 +75,78 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:includeFontPadding="false"
+                android:text="@string/voice_settings_avatar"
+                android:textColor="#FF333333"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:includeFontPadding="false"
+                android:text="@string/voice_settings_avatar_helper"
+                android:textColor="#99333333"
+                android:textSize="12sp" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingEnd="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/coverPickerRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:includeFontPadding="false"
+                android:text="@string/voice_settings_wallpaper"
+                android:textColor="#FF333333"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:includeFontPadding="false"
+                android:text="@string/voice_settings_wallpaper_helper"
+                android:textColor="#99333333"
+                android:textSize="12sp" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingEnd="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/wallpaperPickerRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:includeFontPadding="false"
                 android:text="@string/voice_room_name"
                 android:textColor="#FF333333"
                 android:textSize="16sp"
@@ -83,21 +156,23 @@
                 android:id="@+id/titleInput"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:layout_marginTop="15dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_room_field"
+                android:hint="@string/voice_room_name_hint"
                 android:includeFontPadding="false"
                 android:inputType="text"
                 android:maxLength="15"
                 android:maxLines="1"
                 android:paddingHorizontal="15dp"
                 android:textColor="#FF393939"
+                android:textColorHint="#FFBBBBBB"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="30dp"
+                android:layout_marginTop="24dp"
                 android:includeFontPadding="false"
                 android:text="@string/voice_room_announcement"
                 android:textColor="#FF333333"
@@ -108,9 +183,10 @@
                 android:id="@+id/announcementInput"
                 android:layout_width="match_parent"
                 android:layout_height="150dp"
-                android:layout_marginTop="15dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_room_field"
                 android:gravity="top|start"
+                android:hint="@string/voice_room_announcement_hint"
                 android:includeFontPadding="false"
                 android:inputType="textMultiLine"
                 android:maxLength="500"
@@ -118,24 +194,34 @@
                 android:paddingTop="15dp"
                 android:paddingBottom="30dp"
                 android:textColor="#FF393939"
+                android:textColorHint="#FFBBBBBB"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="30dp"
+                android:layout_marginTop="24dp"
                 android:includeFontPadding="false"
                 android:text="@string/voice_settings_capacity"
                 android:textColor="#FF333333"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:includeFontPadding="false"
+                android:text="@string/voice_settings_capacity_helper"
+                android:textColor="#99333333"
+                android:textSize="12sp" />
+
             <EditText
                 android:id="@+id/capacityInput"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:layout_marginTop="15dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_room_field"
                 android:includeFontPadding="false"
                 android:inputType="number"
@@ -148,7 +234,7 @@
             <RelativeLayout
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:layout_marginTop="30dp"
+                android:layout_marginTop="24dp"
                 android:background="@drawable/bg_room_field"
                 android:paddingHorizontal="15dp">
 
@@ -181,18 +267,27 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="30dp"
+                    android:layout_marginTop="24dp"
                     android:includeFontPadding="false"
                     android:text="@string/voice_create_private_password"
                     android:textColor="#FF333333"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/voice_settings_password_helper"
+                    android:textColor="#99333333"
+                    android:textSize="12sp" />
+
                 <EditText
                     android:id="@+id/passwordInput"
                     android:layout_width="match_parent"
                     android:layout_height="60dp"
-                    android:layout_marginTop="15dp"
+                    android:layout_marginTop="12dp"
                     android:background="@drawable/bg_room_field"
                     android:hint="@string/voice_create_password_hint"
                     android:includeFontPadding="false"
@@ -213,7 +308,7 @@
         android:layout_height="50dp"
         android:layout_marginTop="12dp"
         android:layout_marginBottom="28dp"
-        android:background="@drawable/bg_next_step_btn"
+        android:background="@drawable/bg_voice_settings_save"
         android:gravity="center"
         android:includeFontPadding="false"
         android:text="@string/voice_settings_save"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print SMS stress mint meta (one field per line). No secrets beyond fixed code needed for mint."""
 env = {}
-for line in open("/opt/ugb-server/.env", encoding="utf-8"):
+for line in open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8"):
     line = line.strip()
     if not line or line.startswith("#") or "=" not in line:
         continue

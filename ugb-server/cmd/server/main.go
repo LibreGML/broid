@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/cards"
 	"github.com/yougeban/ugb-server/internal/chat"
 	"github.com/yougeban/ugb-server/internal/config"
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
 	"github.com/yougeban/ugb-server/internal/cs"
 	"github.com/yougeban/ugb-server/internal/drawguess"
 	"github.com/yougeban/ugb-server/internal/fate"
@@ -135,6 +137,26 @@ func main() {
 		}
 	}
 
+	callbackURL := strings.TrimSpace(cfg.COSImageAuditCallbackURL)
+	if callbackURL == "" && cfg.ImageAuditCallbackSecret != "" {
+		callbackURL = "https://minip.jsxzygb.com/ugb-api/api/ugb/integrations/cos/image-audit/callback/" + cfg.ImageAuditCallbackSecret
+	}
+	cosClient, cosErr := ugbcos.New(ugbcos.Config{
+		SecretID: cfg.TencentSecretID, SecretKey: cfg.TencentSecretKey,
+		Region: cfg.COSRegion, Bucket: cfg.COSBucketName, CDNBaseURL: cfg.CDNBaseURL,
+		Enabled: cfg.COSImageAuditEnabled, SubmitAudit: cfg.COSImageAuditSubmit,
+		CallbackURL: callbackURL,
+	})
+	if cosErr != nil {
+		logger.Error("create cos client", "error", cosErr)
+		os.Exit(1)
+	}
+	if cosClient.Ready() {
+		logger.Info("cos image audit ready", "bucket", cfg.COSBucketName, "region", cfg.COSRegion)
+	} else {
+		logger.Warn("cos image audit disabled or missing TENCENT_SECRET_*")
+	}
+
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.NewWithOptions(logger, mysql, redis, server.Options{
@@ -231,6 +253,21 @@ func main() {
 				upload.Register(router, mysql.GORM(), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
+				}, upload.Options{
+					Cos: cosClient,
+					AfterImage: func(ctx context.Context, mediaID, userID int64, biz, publicURL, objectKey, jobID, suggestion string) {
+						status := "PENDING"
+						if objectKey != "" {
+							status = "REVIEW"
+						} else if suggestion != "" {
+							status = "REVIEW"
+						}
+						mid := mediaID
+						_, _ = admin.EnqueueMediaAudit(ctx, mysql.GORM(), admin.EnqueueMediaAuditInput{
+							MediaID: &mid, UserID: userID, Biz: biz, URL: publicURL,
+							ObjectKey: objectKey, JobID: jobID, Status: status, Suggestion: suggestion,
+						})
+					},
 				})
 			},
 			func(router *gin.Engine) {
@@ -328,6 +365,8 @@ func main() {
 					TencentSecretKey:         cfg.TencentSecretKey,
 					ImageAuditCallbackSecret: cfg.ImageAuditCallbackSecret,
 					WechatPayEnabled:         cfg.WechatPayEnabled,
+					Cos:                      cosClient,
+					Notices:                  noticePublisher,
 					PingRedis: func(ctx context.Context) error {
 						return rdb.Ping(ctx).Err()
 					},

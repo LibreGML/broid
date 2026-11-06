@@ -131,9 +131,9 @@ IM：`TENCENT_IM_*`
 | 项 | 值 |
 |---|---|
 | 主机 | `root@124.220.198.219`（换机后改 `deploy.ps1`） |
-| 脚本 | 本地 `deploy/deploy.ps1` → 远端 `/opt/ugb_deploy.sh` |
-| 运行目录 | `/opt/ugb-server`（`.env` + compose + certs） |
-| 源码构建 | `/opt/ugb-server/releases/<release>/src`；每次独立staging、摘要与配置快照 |
+| 脚本 | 本地 `deploy/deploy.ps1` → 远端 `/opt/200gb-ssd/ugb-server/deploy/ugb_deploy.sh` |
+| 运行目录 | `/opt/200gb-ssd/ugb-server`（`.env` + compose + certs） |
+| 源码构建 | `/opt/200gb-ssd/ugb-server/releases/<release>/src`；每次独立staging、摘要与配置快照 |
 | 端口 | `127.0.0.1:8080` |
 | 公网 | `https://minip.jsxzygb.com/ugb-api/` |
 | 网络 | Docker `1panel-network` |
@@ -143,7 +143,7 @@ IM：`TENCENT_IM_*`
 
 1. 不重启/不改装 `yougeban-api`  
 2. 不改小程序既有 OpenResty 路由（只维护 `ugb-api.conf`）  
-3. 稳定入口 `bash /opt/ugb_deploy.sh --rollback [release]` 恢复上一发布镜像/compose/UGB代理；必须复验就绪，失败明确报告；`.current-release`/`.previous-release`与`.last-good-image`原子推进。
+3. 稳定入口 `bash /opt/200gb-ssd/ugb-server/deploy/ugb_deploy.sh --rollback [release]` 恢复上一发布镜像/compose/UGB代理；必须复验就绪，失败明确报告；`.current-release`/`.previous-release`与`.last-good-image`原子推进。
 4. 不在部署日志打印密钥  
 
 ### 7.3 换机最小集

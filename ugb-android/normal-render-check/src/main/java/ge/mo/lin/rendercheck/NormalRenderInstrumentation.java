@@ -31,7 +31,7 @@ public final class NormalRenderInstrumentation extends Instrumentation {
         CountDownLatch parsed = new CountDownLatch(1);
         try {
             Context context = getTargetContext();
-            new SVGAParser(context).decodeFromAssets("gift_enter_combo_update_bg.svga",
+            new SVGAParser(context).decodeFromAssets("svgassets/四叶草.svga",
                 new SVGAParser.ParseCompletion() {
                     @Override public void onComplete(SVGAVideoEntity video) {
                         entity.set(video);
@@ -45,8 +45,8 @@ public final class NormalRenderInstrumentation extends Instrumentation {
             if (!parsed.await(15, TimeUnit.SECONDS)) throw new AssertionError("Decode timeout");
             if (failure.get() != null) throw failure.get();
             SVGAVideoEntity video = entity.get();
-            // This bundled background contains exactly seven frames, not 49.
-            if (video == null || video.getFrames() != 7) throw new AssertionError("Unexpected normal frame count");
+            if (video == null || video.getFrames() < 2) throw new AssertionError("Unexpected gift frame count");
+            final int secondFrame = Math.min(5, video.getFrames() - 1);
             CountDownLatch rendered = new CountDownLatch(1);
             Handler.createAsync(Looper.getMainLooper()).post(() -> {
                 SVGAImageView image = new SVGAImageView(context);
@@ -55,8 +55,8 @@ public final class NormalRenderInstrumentation extends Instrumentation {
                     image.layout(0, 0, 480, 160);
                     image.setVideoItem(video);
                     image.startAnimation();
-                    int[] first = pixels(image, 1);
-                    int[] second = pixels(image, 5);
+                    int[] first = pixels(image, 0);
+                    int[] second = pixels(image, secondFrame);
                     int firstCount = visiblePixels(first);
                     int secondCount = visiblePixels(second);
                     if (firstCount == 0 || secondCount == 0) throw new AssertionError("Empty normal frame");

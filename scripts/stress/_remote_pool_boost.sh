@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ENV=/opt/ugb-server/.env
+ENV=/opt/200gb-ssd/ugb-server/.env
 touch "$ENV"
 set_kv() {
   local k="$1" v="$2"
@@ -25,7 +25,7 @@ sysctl -w net.core.somaxconn=65535 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.tcp_tw_reuse=1 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.ip_local_port_range="1024 65535" >/dev/null 2>&1 || true
 
-cd /opt/ugb-server
+cd /opt/200gb-ssd/ugb-server
 docker compose up -d --force-recreate --no-deps api api2 lb || docker compose up -d --force-recreate
 for i in $(seq 1 40); do
   if curl -fsS --max-time 2 http://127.0.0.1:8080/ready 2>/dev/null | grep -q '"ready"'; then

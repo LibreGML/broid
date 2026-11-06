@@ -74,9 +74,16 @@ func presentRoomDetail(ctx context.Context, tx membershipTx, room *legacy.PartyR
 	for _, row := range members {
 		preview = append(preview, previewUser(row.UserID, row.Nickname, row.AvatarID, row.AvatarPath, row.AvatarUploadPath))
 	}
+	var wallpaper *string
+	if extra, err := tx.RoomExtra(ctx, room.ID); err != nil {
+		return Room{}, err
+	} else if extra != nil && extra.WallpaperURL != nil && *extra.WallpaperURL != "" {
+		wallpaper = safeMediaURL(extra.WallpaperURL)
+	}
 	return Room{
 		ID: idString(room.ID), OwnerUserID: idString(room.OwnerUserID),
 		Title: room.Title, Category: room.Category, CoverURL: safeMediaURL(room.CoverURL),
+		WallpaperURL: wallpaper,
 		Announcement: room.Announcement, Status: room.Status, Visibility: room.Visibility,
 		Capacity: room.Capacity, SeatCount: room.SeatCount, RTCRoomKey: room.RTCRoomKey,
 		CreatedAt: room.CreatedAt, UpdatedAt: room.UpdatedAt, Revision: room.Revision,
@@ -96,7 +103,17 @@ type UpdateSettingsRequest struct {
 	Password     *string
 	Capacity     *int
 	CoverURL     *string
+	WallpaperURL *string
 }
+
+// roomExtraRow maps ugb_party_room_extra (wallpaper separate from Nest coverUrl).
+type roomExtraRow struct {
+	RoomID       int64     `gorm:"column:room_id;primaryKey"`
+	WallpaperURL *string   `gorm:"column:wallpaper_url"`
+	UpdatedAt    time.Time `gorm:"column:updated_at"`
+}
+
+func (roomExtraRow) TableName() string { return "ugb_party_room_extra" }
 
 // UpdateSettings applies the owner's room settings patch inside one locked
 // transaction: revision guard, field validation, bcrypt for password, audit
@@ -145,6 +162,22 @@ func (s *Service) UpdateSettings(ctx context.Context, roomID, userID int64, requ
 			}
 			fields["coverUrl"] = cover
 			changed = append(changed, "coverUrl")
+		}
+		wallpaperTouched := false
+		if request.WallpaperURL != nil {
+			wall := *request.WallpaperURL
+			if runeLen(wall) > 500 {
+				return invalidRoomConfig("壁纸地址不合法")
+			}
+			var wallPtr *string
+			if wall != "" {
+				wallPtr = &wall
+			}
+			if err := tx.UpsertRoomExtra(ctx, roomID, wallPtr, now); err != nil {
+				return err
+			}
+			wallpaperTouched = true
+			changed = append(changed, "wallpaperUrl")
 		}
 		if request.Capacity != nil {
 			capacity := *request.Capacity
@@ -210,9 +243,16 @@ func (s *Service) UpdateSettings(ctx context.Context, roomID, userID int64, requ
 		if len(changed) == 0 {
 			return errNoChanges
 		}
-		fields["updatedAt"] = now
-		if err := tx.UpdateRoomFields(ctx, roomID, fields); err != nil {
-			return err
+		if len(fields) > 0 {
+			fields["updatedAt"] = now
+			if err := tx.UpdateRoomFields(ctx, roomID, fields); err != nil {
+				return err
+			}
+		} else if wallpaperTouched {
+			// wallpaper-only: still bump PartyRoom.updatedAt for list/session refresh
+			if err := tx.UpdateRoomFields(ctx, roomID, map[string]any{"updatedAt": now}); err != nil {
+				return err
+			}
 		}
 		revision, err := tx.BumpRevision(ctx, roomID)
 		if err != nil {

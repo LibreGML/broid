@@ -40,6 +40,7 @@ const (
 	EventSigninReward = "SIGNIN_REWARD"
 	EventVipPurchase  = "VIP_PURCHASE"
 	EventMallOrder    = "MALL_ORDER"
+	EventMediaAuditBlock = "MEDIA_AUDIT_BLOCK"
 )
 
 // Category constants.

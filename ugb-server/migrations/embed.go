@@ -5,7 +5,13 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 96
+	LatestVersion uint = 102
+	// Schema 102: ugb_media object_key + public_url for audit-gate CDN display.
+	// Schema 101: ugb_media_audit COS CI fields (object_key/job_id/label/score/callback_raw).
+	// Schema 100: ugb_party_room_extra (wallpaper_url separate from PartyRoom.coverUrl).
+	// Schema 99: cookie/diamond/carousel replace cupid/pegasus/dream_castle (transparent-object SVGA).
+	// Schema 98: magpie/meteor/crystal attempt (superseded by 99; rows disabled).
+	// Schema 97: 12 local SVGA gift catalog (fullscreen FX); old gifts status=0.
 	// Schema 96: guandan 2v2 + matchmaking (ticket/party/room/queue lock, guandan game/player).
 	// Schema 95: ugb_trend feed indexes (status,id) + (status,city,id).
 	// Schema 94: reset ugb_admin_user admin login password.
@@ -21,7 +27,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 96
+	MaxRuntimeVersion   uint = 102
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

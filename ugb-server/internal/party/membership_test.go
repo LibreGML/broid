@@ -21,16 +21,17 @@ import (
 )
 
 type fakeMembershipTx struct {
-	room        *legacy.PartyRoom
-	members     map[int64]*legacy.PartyMember
-	seats       map[int64]*legacy.PartySeat
-	audits      []legacy.PartyAuditEvent
-	nextID      int64
-	auditNextID int64
-	failOn      string
-	dupOnCreate bool
-	dupWinner   *legacy.PartyMember
-	category    *legacy.PartyCategory
+	room          *legacy.PartyRoom
+	members       map[int64]*legacy.PartyMember
+	seats         map[int64]*legacy.PartySeat
+	audits        []legacy.PartyAuditEvent
+	nextID        int64
+	auditNextID   int64
+	failOn        string
+	dupOnCreate   bool
+	dupWinner     *legacy.PartyMember
+	category      *legacy.PartyCategory
+	wallpaperURL  *string
 }
 
 func newFakeTx(room *legacy.PartyRoom) *fakeMembershipTx {
@@ -481,6 +482,27 @@ func (f *fakeMembershipTx) PreviewMembers(_ context.Context, roomID int64, limit
 		rows = rows[:limit]
 	}
 	return rows, nil
+}
+
+func (f *fakeMembershipTx) RoomExtra(_ context.Context, _ int64) (*roomExtraRow, error) {
+	if f.wallpaperURL == nil {
+		return nil, nil
+	}
+	url := *f.wallpaperURL
+	return &roomExtraRow{RoomID: f.room.ID, WallpaperURL: &url}, nil
+}
+
+func (f *fakeMembershipTx) UpsertRoomExtra(_ context.Context, roomID int64, wallpaperURL *string, _ time.Time) error {
+	if f.room == nil || f.room.ID != roomID {
+		return errors.New("room vanished")
+	}
+	if wallpaperURL == nil {
+		f.wallpaperURL = nil
+		return nil
+	}
+	v := *wallpaperURL
+	f.wallpaperURL = &v
+	return nil
 }
 
 type fakeMembershipStore struct{ tx *fakeMembershipTx }

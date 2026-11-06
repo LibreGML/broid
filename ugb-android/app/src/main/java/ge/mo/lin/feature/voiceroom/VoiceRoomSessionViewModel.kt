@@ -7,6 +7,7 @@ import ge.mo.lin.common.data.GiftRepository
 import ge.mo.lin.common.data.PartyRoomRepository
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.GiftItem
+import ge.mo.lin.common.network.GiftSendResult
 import ge.mo.lin.common.network.PartyHandItem
 import ge.mo.lin.common.network.PartyRoom
 import ge.mo.lin.common.network.PartyRoomEvent
@@ -34,7 +35,7 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
     val state = mutableState.asStateFlow()
     private val mutableGifts = MutableStateFlow<List<GiftItem>>(emptyList())
     val gifts = mutableGifts.asStateFlow()
-    private val mutableEvents = MutableSharedFlow<VoiceRoomSessionEvent>(extraBufferCapacity = 1)
+    private val mutableEvents = MutableSharedFlow<VoiceRoomSessionEvent>(extraBufferCapacity = 8)
     val events = mutableEvents.asSharedFlow()
     private var started = false
     private var roomId = ""
@@ -212,7 +213,23 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
         gift: GiftItem,
         receiverMemberIds: List<String> = emptyList(),
         count: Int = 1,
-    ) = act("已送出 ${gift.name}${if (count > 1) "×$count" else ""}") {
+    ) = act("") {
+        // 成功只播全屏动效，不弹 Tip；失败由 act 统一提示
+        sendGiftInternal(gift, receiverMemberIds, count)
+    }
+
+    /** Panel-driven send: returns last ledger result for fullscreen SVGA. */
+    suspend fun sendGiftForPanel(
+        gift: GiftItem,
+        receiverMemberIds: List<String> = emptyList(),
+        count: Int = 1,
+    ): GiftSendResult = sendGiftInternal(gift, receiverMemberIds, count)
+
+    private suspend fun sendGiftInternal(
+        gift: GiftItem,
+        receiverMemberIds: List<String>,
+        count: Int,
+    ): GiftSendResult {
         val sendCount = count.coerceAtLeast(1)
         val targets = receiverMemberIds.filter { it.isNotBlank() }.distinct()
         if (targets.isEmpty()) {
@@ -221,28 +238,60 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
             if (ready != null) {
                 mutableState.value = ready.copy(balance = result.uBalance())
             }
-            return@act
+            emitGiftEffect(gift, result)
+            return result
         }
-        var lastBalance: Long? = null
+        var last: GiftSendResult? = null
+        var okCount = 0
+        var firstError: Throwable? = null
         val orderedTargets = targets.sorted()
         val parameters = org.json.JSONArray(listOf(roomId, gift.id, sendCount, orderedTargets)).toString()
         ge.mo.lin.common.security.AssetRequestIds.execute("GIFT_BATCH", parameters) { batchId ->
-        for (memberId in orderedTargets) {
-            val result = giftRepository.sendGift(
-                roomId = roomId,
-                giftId = gift.id,
-                count = sendCount,
-                receiverMemberId = memberId,
-                requestId = ge.mo.lin.common.security.AssetRequestIds.child(batchId, memberId),
-            )
-            lastBalance = result.uBalance()
+            for (memberId in orderedTargets) {
+                runCatching {
+                    giftRepository.sendGift(
+                        roomId = roomId,
+                        giftId = gift.id,
+                        count = sendCount,
+                        receiverMemberId = memberId,
+                        requestId = ge.mo.lin.common.security.AssetRequestIds.child(batchId, memberId),
+                    )
+                }.onSuccess { result ->
+                    last = result
+                    okCount++
+                    emitGiftEffect(gift, result)
+                }.onFailure { err ->
+                    if (firstError == null) firstError = err
+                }
+            }
         }
+        if (okCount == 0) {
+            throw firstError ?: IllegalStateException("送礼失败")
+        }
+        if (firstError != null) {
+            mutableEvents.tryEmit(
+                VoiceRoomSessionEvent.Message(
+                    "部分送礼失败：${ApiErrorMapper.message(firstError!!)}",
+                ),
+            )
         }
         val ready = mutableState.value as? VoiceRoomSessionUiState.Ready
-        val completedBalance = lastBalance
-        if (ready != null && completedBalance != null) {
-            mutableState.value = ready.copy(balance = completedBalance)
+        val completed = last
+        if (ready != null && completed != null) {
+            mutableState.value = ready.copy(balance = completed.uBalance())
         }
+        return completed ?: GiftSendResult(recordNo = "")
+    }
+
+    private fun emitGiftEffect(gift: GiftItem, result: GiftSendResult) {
+        mutableEvents.tryEmit(
+            VoiceRoomSessionEvent.GiftEffect(
+                giftCode = result.giftCode.ifBlank { gift.giftCode },
+                animationUrl = result.animationUrl.ifBlank { gift.animationUrl.orEmpty() },
+                giftName = result.giftName.ifBlank { gift.name },
+                recordNo = result.recordNo,
+            ),
+        )
     }
 
     /** 公屏文本弹幕：写审计流，轮询即回显（服务端校验长度/成员）。 */
@@ -287,7 +336,9 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
                         mutableEvents.tryEmit(VoiceRoomSessionEvent.Closed(successMessage))
                     } else {
                         refreshRoom()
-                        mutableEvents.tryEmit(VoiceRoomSessionEvent.Message(successMessage))
+                        if (successMessage.isNotBlank()) {
+                            mutableEvents.tryEmit(VoiceRoomSessionEvent.Message(successMessage))
+                        }
                     }
                 }
                 .onFailure { throwable ->
@@ -321,6 +372,12 @@ sealed interface VoiceRoomSessionUiState {
 sealed interface VoiceRoomSessionEvent {
     data class Message(val text: String) : VoiceRoomSessionEvent
     data class Closed(val text: String) : VoiceRoomSessionEvent
+    data class GiftEffect(
+        val giftCode: String,
+        val animationUrl: String,
+        val giftName: String,
+        val recordNo: String,
+    ) : VoiceRoomSessionEvent
 }
 
 private const val POLL_INTERVAL_MS = 5_000L

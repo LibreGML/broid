@@ -1,6 +1,6 @@
-﻿import os,re,subprocess
+import os,re,subprocess
 env={}
-for line in open("/opt/ugb-server/.env",encoding="utf-8"):
+for line in open("/opt/200gb-ssd/ugb-server/.env",encoding="utf-8"):
     line=line.strip()
     if not line or line.startswith("#") or "=" not in line: continue
     k,_,v=line.partition("="); env[k.strip()]=v.strip().strip('"').strip("'")

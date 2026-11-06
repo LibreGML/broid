@@ -131,6 +131,9 @@ interface ApiService {
         @Part("kind") kind: okhttp3.RequestBody?,
     ): ApiEnvelope<MediaUploadItem>
 
+    @GET("api/ugb/media/{id}/audit")
+    suspend fun mediaAudit(@Path("id") id: String): ApiEnvelope<MediaAuditStatus>
+
     @GET("api/ugb/trends/{id}")
     suspend fun trendDetail(@Path("id") id: String): ApiEnvelope<TrendDetail>
 
@@ -1009,6 +1012,7 @@ data class PartyRoom(
     val title: String,
     val category: String,
     val coverUrl: String? = null,
+    val wallpaperUrl: String? = null,
     val announcement: String? = null,
     val status: String = "OPEN",
     val visibility: String = "PUBLIC",
@@ -1067,6 +1071,7 @@ data class PartyRoomSettingsRequest(
     val password: String? = null,
     val capacity: Int? = null,
     val coverUrl: String? = null,
+    val wallpaperUrl: String? = null,
 )
 
 /** Mirrors the Go SeatListItem; occupant carries the public user summary. */
@@ -1112,6 +1117,12 @@ data class PartyRoomEvent(
     val action: String,
     val text: String,
     val createdAt: String? = null,
+    val giftId: String = "",
+    val giftCode: String = "",
+    val animationUrl: String = "",
+    val giftCount: Int = 0,
+    val giftName: String = "",
+    val recordNo: String = "",
 )
 
 @Serializable
@@ -1279,6 +1290,9 @@ data class GiftSendResult(
     val totalDiamond: Long = 0,
     val creditedU: Long = 0,
     val receiverUserId: String = "",
+    val giftId: String = "",
+    val giftCode: String = "",
+    val animationUrl: String = "",
 ) {
     fun uBalance(): Long = if (balanceU > 0) balanceU else balanceDiamond
     fun credited(): Long = if (creditedU > 0) creditedU else 0
@@ -2300,6 +2314,17 @@ data class MediaUploadItem(
     val id: String,
     val url: String = "",
     val mime: String = "",
+    val auditStatus: String = "",
+    val auditReason: String = "",
+)
+
+@Serializable
+data class MediaAuditStatus(
+    val mediaId: String = "",
+    val status: String = "",
+    val reason: String? = null,
+    val url: String = "",
+    val kind: String = "",
 )
 
 

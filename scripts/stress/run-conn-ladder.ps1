@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   vegeta + k6 万级长连接阶梯：1k → 5k → 10k（默认在生产机打 127.0.0.1:8080）。
@@ -25,14 +25,14 @@ $log = Join-Path $EvidenceDir 'conn-ladder-log.txt'
 "start $(Get-Date -Format o) base=$BaseUrl levels=$Levels" | Set-Content -LiteralPath $log -Encoding UTF8
 
 powershell -NoProfile -File (Join-Path $PSScriptRoot 'install-remote-tools.ps1') -Remote $Remote -SshKey $SshKey
-& ssh -i $SshKey $Remote 'mkdir -p /opt/ugb-stress/k6 /opt/ugb-stress/out'
-& scp -i $SshKey (Join-Path $PSScriptRoot 'k6\read-hold.js') "${Remote}:/opt/ugb-stress/k6/read-hold.js"
+& ssh -i $SshKey $Remote 'mkdir -p /opt/200gb-ssd/ugb-stress/k6 /opt/200gb-ssd/ugb-stress/out'
+& scp -i $SshKey (Join-Path $PSScriptRoot 'k6\read-hold.js') "${Remote}:/opt/200gb-ssd/ugb-stress/k6/read-hold.js"
 if ($LASTEXITCODE -ne 0) { throw 'upload k6 script failed' }
 
 if ($AccessToken) {
   $tmpTok = Join-Path $env:TEMP 'ugb-stress-token.txt'
   [IO.File]::WriteAllText($tmpTok, $AccessToken)
-  & scp -i $SshKey $tmpTok "${Remote}:/opt/ugb-stress/token.txt"
+  & scp -i $SshKey $tmpTok "${Remote}:/opt/200gb-ssd/ugb-stress/token.txt"
   Remove-Item $tmpTok -Force -ErrorAction SilentlyContinue
 }
 
@@ -62,11 +62,11 @@ foreach ($n in $levelList) {
 set -euo pipefail
 ulimit -n 65535 || true
 BASE='$baseTrim'
-OUT=/opt/ugb-stress/out/vegeta-$n.bin
-echo "GET `$BASE/ready" | /opt/ugb-stress/bin/vegeta attack \
+OUT=/opt/200gb-ssd/ugb-stress/out/vegeta-$n.bin
+echo "GET `$BASE/ready" | /opt/200gb-ssd/ugb-stress/bin/vegeta attack \
   -rate=$vegRate/1s -max-workers=$n -duration=45s -keepalive -timeout=15s -output=`$OUT
-/opt/ugb-stress/bin/vegeta report -type=text `$OUT | tee /opt/ugb-stress/out/vegeta-$n.txt
-/opt/ugb-stress/bin/vegeta report -type=json `$OUT > /opt/ugb-stress/out/vegeta-$n.json
+/opt/200gb-ssd/ugb-stress/bin/vegeta report -type=text `$OUT | tee /opt/200gb-ssd/ugb-stress/out/vegeta-$n.txt
+/opt/200gb-ssd/ugb-stress/bin/vegeta report -type=json `$OUT > /opt/200gb-ssd/ugb-stress/out/vegeta-$n.json
 "@
     $vegFile = Join-Path $env:TEMP "ugb-vegeta-$n.sh"
     [IO.File]::WriteAllText($vegFile, ($vegCmd -replace "`r`n", "`n"))
@@ -74,7 +74,7 @@ echo "GET `$BASE/ready" | /opt/ugb-stress/bin/vegeta attack \
     $vegOut = & ssh -i $SshKey $Remote "bash /tmp/ugb-vegeta-$n.sh"
     $vegOut | Tee-Object -FilePath (Join-Path $EvidenceDir "vegeta-$n.txt") | Out-Null
     $vegOut | Add-Content $log
-    & scp -i $SshKey "${Remote}:/opt/ugb-stress/out/vegeta-$n.json" (Join-Path $EvidenceDir "vegeta-$n.json")
+    & scp -i $SshKey "${Remote}:/opt/200gb-ssd/ugb-stress/out/vegeta-$n.json" (Join-Path $EvidenceDir "vegeta-$n.json")
 
     $jpath = Join-Path $EvidenceDir "vegeta-$n.json"
     if (Test-Path $jpath) {
@@ -97,7 +97,7 @@ echo "GET `$BASE/ready" | /opt/ugb-stress/bin/vegeta attack \
     $tokLine = 'export TOKEN=""'
     if ($AccessToken) {
       $pathArg = $AuthPath
-      $tokLine = 'export TOKEN=$(cat /opt/ugb-stress/token.txt)'
+      $tokLine = 'export TOKEN=$(cat /opt/200gb-ssd/ugb-stress/token.txt)'
     }
     $hold = 2
     if ($n -ge 5000) { $hold = 3 }
@@ -111,8 +111,8 @@ export K6_HTTP_PATH='$pathArg'
 export TARGET_VUS=$n
 export HOLD_SEC=$hold
 export HOLD_DURATION=45s
-/opt/ugb-stress/bin/k6 run --summary-export=/opt/ugb-stress/out/k6-$n.json \
-  /opt/ugb-stress/k6/read-hold.js 2>&1 | tee /opt/ugb-stress/out/k6-$n.txt
+/opt/200gb-ssd/ugb-stress/bin/k6 run --summary-export=/opt/200gb-ssd/ugb-stress/out/k6-$n.json \
+  /opt/200gb-ssd/ugb-stress/k6/read-hold.js 2>&1 | tee /opt/200gb-ssd/ugb-stress/out/k6-$n.txt
 "@
     $k6File = Join-Path $env:TEMP "ugb-k6-$n.sh"
     [IO.File]::WriteAllText($k6File, ($k6Cmd -replace "`r`n", "`n"))
@@ -121,7 +121,7 @@ export HOLD_DURATION=45s
     $exit = $LASTEXITCODE
     $k6Out | Tee-Object -FilePath (Join-Path $EvidenceDir "k6-$n.txt") | Out-Null
     $k6Out | Add-Content $log
-    & scp -i $SshKey "${Remote}:/opt/ugb-stress/out/k6-$n.json" (Join-Path $EvidenceDir "k6-$n.json")
+    & scp -i $SshKey "${Remote}:/opt/200gb-ssd/ugb-stress/out/k6-$n.json" (Join-Path $EvidenceDir "k6-$n.json")
     if ($exit -ne 0) {
       "CIRCUIT open: k6 exit=$exit n=$n" | Add-Content $log
       throw "Circuit breaker: k6 failed at n=$n (exit $exit)"

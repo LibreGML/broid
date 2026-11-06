@@ -1,9 +1,11 @@
-FROM docker.ning.moe/golang:1.26.9-alpine@sha256:3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade AS build
+# Go 1.26.10：CVE-2026-111943 + 1.26.9 HTTP/2 等安全修复（须重编全部二进制）。
+# Prefer registry-mirrors (Tencent) after bare-metal reinstall; digest pin to ning.moe is too slow cold.
+FROM golang:1.26.10-alpine AS build
 ARG SCHEMA_MIN
 ARG SCHEMA_MAX
 ARG SCHEMA_TARGET
 WORKDIR /src
-ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=https://goproxy.cn,direct
+ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=https://goproxy.cn,direct GOTOOLCHAIN=local
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
@@ -18,7 +20,7 @@ RUN sed -i 's#https://dl-cdn.alpinelinux.org/alpine#https://mirrors.tuna.tsinghu
  && go build -trimpath -ldflags="-s -w" -o /out/ugb-migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" -o /out/ugb-familypurge ./cmd/familypurge
 
-FROM docker.ning.moe/alpine:3.22.6@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8
+FROM alpine:3.22.6
 ARG SCHEMA_MIN
 ARG SCHEMA_MAX
 ARG SCHEMA_TARGET

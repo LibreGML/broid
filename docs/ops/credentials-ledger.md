@@ -22,9 +22,9 @@
 
 | 路径 | 是什么 | 用在哪 | 是否进仓 |
 |---|---|---|---|
-| `ugb-server/.env` | 主运行时环境变量 | 进程 / 容器 | **否**（本机 + `/opt/ugb-server/.env`） |
+| `ugb-server/.env` | 主运行时环境变量 | 进程 / 容器 | **否**（本机 + `/opt/200gb-ssd/ugb-server/.env`） |
 | `ugb-server/.env.example` | 键名模板 | 对照键名 | **是** |
-| `server-handoff/ugb-server-runtime/.env` | 换机用 env 快照 | 恢复 `/opt/ugb-server` | **否** |
+| `server-handoff/ugb-server-runtime/.env` | 换机用 env 快照 | 恢复 `/opt/200gb-ssd/ugb-server` | **否** |
 | `server-handoff/ugb-server-runtime/.env.example` | 换机模板 | 对照 | **是** |
 | `ugb-server/certs/wechat/*.pem` | 微信商户证书/私钥/公钥 | 支付 | **否**（本机 + 服务器挂载） |
 | `server-handoff/ugb-server-runtime/certs/wechat/*` | 同上换机副本 | 换机恢复 | **否** |
@@ -55,7 +55,7 @@
 | `%USERPROFILE%\.ssh\id_ed25519_1panel` | `deploy.ps1` 默认 SSH 私钥 |
 | 目标主机 | `root@124.220.198.219`（以 `deploy.ps1` 为准） |
 | 本机离线备份 | `C:\Users\17786\ugb-local-secrets-backup-20261102\`（仓外；含 `.env` / 证书 / jks） |
-| 生产服务器 | `/opt/ugb-server/.env`、`certs/wechat`、站点 ssl |
+| 生产服务器 | `/opt/200gb-ssd/ugb-server/.env`、`certs/wechat`、站点 ssl |
 
 **拍板**：业务密钥与证书 **本机离线备份 + 服务器**；Git 只留模板。SSH 私钥仍仅操作员本机。
 

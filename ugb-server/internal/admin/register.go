@@ -13,6 +13,9 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	pub.POST("/auth/login", h.login)
 	pub.POST("/content/audits/callback", h.contentAuditCallback)
 
+	// Tencent CI ReviewImage callback (path secret). Proxied under /ugb-api.
+	router.POST("/api/ugb/integrations/cos/image-audit/callback/:secret", h.cosImageAuditCallback)
+
 	authed := router.Group("/api/ugb/admin")
 	authed.Use(guard.middleware())
 

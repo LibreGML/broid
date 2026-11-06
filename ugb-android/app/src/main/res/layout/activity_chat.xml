@@ -94,10 +94,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp" />
 
-            <!-- Title is screen-centered; actions overlay left/right so nickname is never nudged. -->
+            <!-- Title screen-centered (质量杠 §5.6); side actions overlay. Nickname ellipsizes inside a
+                 maxWidth that never reaches call icons (clipChildren prevents paint-over). -->
             <FrameLayout
+                android:id="@+id/chatHeaderBar"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
+                android:clipChildren="true"
+                android:clipToPadding="true"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp">
 
@@ -106,10 +110,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
+                    android:clipChildren="true"
                     android:gravity="center_horizontal"
-                    android:maxWidth="200dp"
+                    android:maxWidth="160dp"
                     android:orientation="vertical"
-                    android:paddingHorizontal="8dp">
+                    android:paddingHorizontal="4dp">
 
                     <!-- CUCU 录屏顶栏：居中昵称 + 相对时间，无头像 -->
                     <ImageView
@@ -123,20 +128,21 @@
 
                     <TextView
                         android:id="@+id/peerName"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:singleLine="true"
                         android:textColor="#FF181818"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        tools:text="娇俏小猫咪" />
+                        tools:text="超长昵称超长昵称超长昵称" />
 
                     <LinearLayout
                         android:id="@+id/onlineStatusRow"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:gravity="center"
@@ -153,7 +159,9 @@
                             android:id="@+id/onlineStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
                             android:includeFontPadding="false"
+                            android:maxLines="1"
                             android:textColor="#FF999999"
                             android:textSize="11sp"
                             tools:text="6小时前" />
@@ -166,14 +174,17 @@
                     android:layout_height="40dp"
                     android:layout_gravity="start|center_vertical"
                     android:contentDescription="@string/back"
+                    android:elevation="2dp"
                     android:padding="8dp"
                     android:src="@drawable/bar_icon_back_black"
                     app:tint="@color/chat_header_accent" />
 
                 <LinearLayout
+                    android:id="@+id/chatHeaderActions"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:layout_gravity="end|center_vertical"
+                    android:elevation="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 

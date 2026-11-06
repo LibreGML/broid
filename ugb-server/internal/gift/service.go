@@ -33,7 +33,8 @@ var (
 	ErrInvalidRequest      = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "请求参数不合法"}
 	ErrNotRoomMember       = &Error{Status: http.StatusForbidden, Code: "GIFT_ROOM_MEMBER_REQUIRED", Message: "只有房间成员可以赠送礼物"}
 	ErrReceiverNotMember   = &Error{Status: http.StatusConflict, Code: "GIFT_RECEIVER_INVALID", Message: "收礼对象不在该房间"}
-	ErrInsufficientBalance = &Error{Status: http.StatusConflict, Code: "INSUFFICIENT_BALANCE", Message: "U币余额不足"}
+	ErrInsufficientBalance = &Error{Status: http.StatusConflict, Code: "INSUFFICIENT_BALANCE", Message: "U币余额不足，请先充值"}
+	ErrWelfareDailyLimit   = &Error{Status: http.StatusConflict, Code: "WELFARE_DAILY_LIMIT", Message: "福利U币每日限额10U，今日剩余不足完成本次消费，请充值U币或明日再试"}
 	ErrReceiverRequired    = &Error{Status: http.StatusBadRequest, Code: "GIFT_RECEIVER_REQUIRED", Message: "请指定收礼对象"}
 	ErrSelfGift            = &Error{Status: http.StatusBadRequest, Code: "GIFT_SELF_FORBIDDEN", Message: "不能给自己送礼物"}
 	ErrBlockedPeer         = &Error{Status: http.StatusForbidden, Code: "GIFT_BLOCKED", Message: "双方存在拉黑关系，无法赠送礼物"}
@@ -62,11 +63,19 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Message }
 
+func welfareDailyLimitError(need int64) *Error {
+	msg := fmt.Sprintf(
+		"福利U币每日限额%dU，今日剩余不足完成本次消费（需%dU），请充值U币或明日再试",
+		walletpkg.WelfareDailyCap, need,
+	)
+	return &Error{Status: http.StatusConflict, Code: "WELFARE_DAILY_LIMIT", Message: msg}
+}
+
 // Membership abstracts the party-domain checks the gift flow depends on.
 type Membership interface {
 	ActiveMemberID(ctx context.Context, roomID, userID int64) (int64, error)
 	RoomMemberActive(ctx context.Context, roomID, memberID int64) (bool, error)
-	AppendGiftAudit(ctx context.Context, roomID, senderMemberID int64, receiverMemberID *int64, giftName string, count int) error
+	AppendGiftAudit(ctx context.Context, roomID, senderMemberID int64, receiverMemberID *int64, giftName string, count int, giftID int64, giftCode, animationURL, recordNo string) error
 }
 
 // Store is the persistence seam; Transact hands out the same interface bound
@@ -459,6 +468,7 @@ type SendResult struct {
 	ReceiverUserID string `json:"receiverUserId,omitempty"`
 	GiftID         string `json:"giftId,omitempty"`
 	GiftCode       string `json:"giftCode,omitempty"`
+	AnimationURL   string `json:"animationUrl,omitempty"`
 }
 
 // Send settles one gift inside a single locked transaction: wallet row lock,
@@ -489,6 +499,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 	var senderMemberID int64
 	var giftCode string
 	var giftID int64
+	var animationURL string
 	var settledReceiverUID int64
 	settleErr := s.store.Transact(ctx, func(store Store) error {
 		mutated := false
@@ -584,6 +595,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 				}
 				giftCode = gift.GiftCode
 				giftID = gift.ID
+				animationURL = gift.AnimationURL
 				total := gift.PriceDiamond * int64(request.Count)
 				if total <= 0 {
 					return ErrGiftNotFound
@@ -597,6 +609,9 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 				if isGorm {
 					var err error
 					spend, err = walletpkg.Spend(ctx, gs.db, userID, total, walletpkg.DayKey(time.Now()), "GIFT_SEND", request.RequestID, &operationID)
+					if errors.Is(err, walletpkg.ErrWelfareDailyLimited) {
+						return welfareDailyLimitError(total)
+					}
 					if errors.Is(err, walletpkg.ErrInsufficient) {
 						return ErrInsufficientBalance
 					}
@@ -682,6 +697,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 					GiftName: gift.Name, GiftCount: request.Count,
 					TotalU: total, TotalDiamond: total, CreditedU: credited,
 					GiftID: strconv.FormatInt(gift.ID, 10), GiftCode: gift.GiftCode,
+					AnimationURL: gift.AnimationURL,
 					WelfareDebit: spend.WelfareDebit, PaidDebit: spend.PaidDebit,
 				}
 				if settledReceiverUID > 0 {
@@ -722,7 +738,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 	}
 	if !replayed {
 		if request.RoomID > 0 {
-			if err := s.membership.AppendGiftAudit(ctx, request.RoomID, senderMemberID, receiverMemberID, result.GiftName, result.GiftCount); err != nil {
+			if err := s.membership.AppendGiftAudit(ctx, request.RoomID, senderMemberID, receiverMemberID, result.GiftName, result.GiftCount, giftID, giftCode, animationURL, result.RecordNo); err != nil {
 				slog.Warn("gift audit append failed", "recordNo", result.RecordNo, "error", err)
 			}
 		}
@@ -748,7 +764,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 				"type": "ugb_gift", "giftId": strconv.FormatInt(giftID, 10), "giftCode": giftCode,
 				"giftName": result.GiftName, "giftCount": result.GiftCount,
 				"totalU": result.TotalU, "totalDiamond": result.TotalDiamond, "creditedU": result.CreditedU,
-				"recordNo": result.RecordNo, "iconKey": giftCode,
+				"recordNo": result.RecordNo, "iconKey": giftCode, "animationUrl": animationURL,
 			}
 			if s.chat != nil {
 				if err := s.chat.PersistGiftCard(ctx, userID, recvUID, card); err != nil {

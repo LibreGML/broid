@@ -2,6 +2,7 @@ package ge.mo.lin.ui.common
 
 import android.app.Dialog
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -21,9 +22,11 @@ import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import ge.mo.lin.R
 import ge.mo.lin.common.prefs.ChatThemePalette
 import ge.mo.lin.common.prefs.ChatThemeUi
+import kotlin.math.min
 
 /**
  * App-wide modern rounded dialog that replaces Material/system AlertDialog.
@@ -374,13 +377,18 @@ class UgbDialog private constructor(
                 root.findViewById<View>(R.id.dialogButtons).isVisible = false
             }
 
+            // 横屏禁止拉满宽：认输等确认框压到约 240dp，避免宽屏「一条长条」
+            val landscape = context.resources.configuration.orientation ==
+                Configuration.ORIENTATION_LANDSCAPE
+            val dens = context.resources.displayMetrics.density
+            val sidePad = ((if (landscape) 16f else 28f) * dens).toInt()
+            root.updatePadding(left = sidePad, right = sidePad)
+            val dialogWidth = preferredWidthPx(context)
+
             dialog.setContentView(root)
             dialog.window?.apply {
                 setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
-                setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                )
+                setLayout(dialogWidth, WindowManager.LayoutParams.WRAP_CONTENT)
                 setGravity(Gravity.CENTER)
                 attributes = attributes.apply {
                     dimAmount = 0.45f
@@ -452,6 +460,19 @@ class UgbDialog private constructor(
 
     companion object {
         fun builder(context: Context): Builder = Builder(context)
+
+        /** 竖屏约 340dp；横屏压到约 240dp，避免宽屏确认框拉成通栏长条。 */
+        fun preferredWidthPx(context: Context): Int {
+            val dm = context.resources.displayMetrics
+            val landscape = context.resources.configuration.orientation ==
+                Configuration.ORIENTATION_LANDSCAPE
+            val maxDp = if (landscape) 240f else 340f
+            val floorDp = if (landscape) 200f else 260f
+            val sidePadDp = if (landscape) 16f else 28f
+            val avail = dm.widthPixels - (2f * sidePadDp * dm.density).toInt()
+            val maxPx = (maxDp * dm.density).toInt()
+            return min(avail, maxPx).coerceAtLeast((floorDp * dm.density).toInt())
+        }
 
         fun alert(
             context: Context,

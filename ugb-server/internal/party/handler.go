@@ -674,6 +674,7 @@ func parseSettingsBody(c *gin.Context) (UpdateSettingsRequest, *serviceError) {
 		Password     *string `json:"password"`
 		Capacity     *int    `json:"capacity"`
 		CoverURL     *string `json:"coverUrl"`
+		WallpaperURL *string `json:"wallpaperUrl"`
 	}
 	if err := request.DecodeBytes(raw, &payload); err != nil || payload.BaseRevision == nil {
 		return UpdateSettingsRequest{}, errBodyInvalid
@@ -685,6 +686,7 @@ func parseSettingsBody(c *gin.Context) (UpdateSettingsRequest, *serviceError) {
 	request.Password = payload.Password
 	request.Capacity = payload.Capacity
 	request.CoverURL = payload.CoverURL
+	request.WallpaperURL = payload.WallpaperURL
 	return request, nil
 }
 

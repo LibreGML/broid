@@ -11,6 +11,8 @@ type Media struct {
 	OwnerUserID int64     `gorm:"column:owner_user_id"`
 	Kind        string    `gorm:"column:kind"`
 	Path        string    `gorm:"column:path"`
+	ObjectKey   string    `gorm:"column:object_key"`
+	PublicURL   string    `gorm:"column:public_url"`
 	Mime        string    `gorm:"column:mime"`
 	Size        int       `gorm:"column:size"`
 	Status      string    `gorm:"column:status"`

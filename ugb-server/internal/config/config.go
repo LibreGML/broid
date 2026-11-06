@@ -63,6 +63,12 @@ type Config struct {
 	TencentSecretKey         string
 	ImageAuditCallbackSecret string
 	AdminMFAEncryptionKey    string
+	COSRegion                string
+	COSBucketName            string
+	CDNBaseURL               string
+	COSImageAuditEnabled     bool
+	COSImageAuditSubmit      bool
+	COSImageAuditCallbackURL string
 }
 
 func Load() (Config, error) {
@@ -185,6 +191,20 @@ func loadEnvironment() (Config, error) {
 	cfg.TencentSecretKey = strings.TrimSpace(os.Getenv("TENCENT_SECRET_KEY"))
 	cfg.ImageAuditCallbackSecret = strings.TrimSpace(os.Getenv("IMAGE_AUDIT_CALLBACK_SECRET"))
 	cfg.AdminMFAEncryptionKey = strings.TrimSpace(os.Getenv("ADMIN_MFA_ENCRYPTION_KEY"))
+	cfg.COSRegion = value("COS_REGION", "ap-shanghai")
+	cfg.COSBucketName = value("COS_BUCKET_NAME", "yougeban-1474147434")
+	cfg.CDNBaseURL = strings.TrimRight(value("CDN_BASE_URL", "https://pic.jsxzygb.com"), "/")
+	cosAudit, err := boolValue("COS_IMAGE_AUDIT_ENABLED", true)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.COSImageAuditEnabled = cosAudit
+	cosSubmit, err := boolValue("COS_IMAGE_AUDIT_SUBMIT", true)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.COSImageAuditSubmit = cosSubmit
+	cfg.COSImageAuditCallbackURL = strings.TrimSpace(os.Getenv("COS_IMAGE_AUDIT_CALLBACK_URL"))
 	switch cfg.RASPMode {
 	case "off", "report", "limit":
 	default:

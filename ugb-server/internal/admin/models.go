@@ -31,17 +31,22 @@ type AdminAudit struct {
 func (AdminAudit) TableName() string { return "ugb_admin_audit" }
 
 type MediaAudit struct {
-	ID         int64      `gorm:"column:id;primaryKey"`
-	MediaID    *int64     `gorm:"column:media_id"`
-	UserID     int64      `gorm:"column:user_id"`
-	Biz        string     `gorm:"column:biz"`
-	URL        string     `gorm:"column:url"`
-	Status     string     `gorm:"column:status"`
-	Suggestion string     `gorm:"column:suggestion"`
-	DecidedBy  *int64     `gorm:"column:decided_by"`
-	DecidedAt  *time.Time `gorm:"column:decided_at"`
-	CreatedAt  time.Time  `gorm:"column:created_at"`
-	UpdatedAt  time.Time  `gorm:"column:updated_at"`
+	ID          int64      `gorm:"column:id;primaryKey" json:"id"`
+	MediaID     *int64     `gorm:"column:media_id" json:"mediaId"`
+	UserID      int64      `gorm:"column:user_id" json:"userId"`
+	Biz         string     `gorm:"column:biz" json:"biz"`
+	URL         string     `gorm:"column:url" json:"url"`
+	ObjectKey   string     `gorm:"column:object_key" json:"objectKey"`
+	JobID       string     `gorm:"column:job_id" json:"jobId"`
+	Label       string     `gorm:"column:label" json:"label"`
+	Score       *int       `gorm:"column:score" json:"score"`
+	CallbackRaw *string    `gorm:"column:callback_raw" json:"-"`
+	Status      string     `gorm:"column:status" json:"status"`
+	Suggestion  string     `gorm:"column:suggestion" json:"suggestion"`
+	DecidedBy   *int64     `gorm:"column:decided_by" json:"decidedBy"`
+	DecidedAt   *time.Time `gorm:"column:decided_at" json:"decidedAt"`
+	CreatedAt   time.Time  `gorm:"column:created_at" json:"createdAt"`
+	UpdatedAt   time.Time  `gorm:"column:updated_at" json:"updatedAt"`
 }
 
 func (MediaAudit) TableName() string { return "ugb_media_audit" }

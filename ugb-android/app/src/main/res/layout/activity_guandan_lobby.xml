@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 掼蛋匹配大厅：精致工整，无装饰性预览 -->
+<!-- 竖屏匹配大厅：天蓝主调、卡片分区、现代圆润 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_guandan_room"
+    android:background="@drawable/bg_guandan_lobby_page"
     android:orientation="vertical">
 
     <View
@@ -15,53 +15,71 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp">
+        android:layout_height="56dp"
+        android:paddingHorizontal="4dp">
 
         <ImageButton
             android:id="@+id/backButton"
             style="@style/Widget.Ugb.BackButton"
             android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="6dp"
-            app:tint="@color/ugb_back_tint_on_dark" />
+            app:tint="#FF2A3A48" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="@string/guandan_lobby_title"
-            android:textColor="#FFECEFF1"
+            android:textColor="#FF1E3A4F"
             android:textSize="18sp"
             android:textStyle="bold" />
     </FrameLayout>
 
     <ScrollView
+        android:id="@+id/lobbyScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:fillViewport="true"
-        android:overScrollMode="never">
+        android:overScrollMode="never"
+        android:paddingBottom="28dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="28dp">
+            android:paddingBottom="8dp">
 
-            <TextView
-                android:id="@+id/statusText"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_guandan_panel"
-                android:gravity="center"
-                android:lineSpacingExtra="3dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="14dp"
-                android:textColor="#FFECEFF1"
-                android:textSize="14sp"
-                tools:text="选择一种方式开始 2v2 掼蛋" />
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_guandan_lobby_hero"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="22dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="四人掼蛋 · 2v2"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/statusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="14sp"
+                    tools:text="选择一种方式开始对局" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/idlePanel"
@@ -70,90 +88,118 @@
                 android:layout_marginTop="8dp"
                 android:orientation="vertical">
 
-                <TextView
+                <LinearLayout
                     android:id="@+id/soloButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_mode_solo" />
+                    style="@style/Widget.Ugb.GuandanLobbyModeCard">
 
-                <TextView
-                    style="@style/Widget.Ugb.GuandanHint"
-                    android:text="@string/guandan_mode_solo_hint" />
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeTitle"
+                        android:text="@string/guandan_mode_solo" />
 
-                <TextView
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeHint"
+                        android:text="@string/guandan_mode_solo_hint" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/partyButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_mode_party" />
+                    style="@style/Widget.Ugb.GuandanLobbyModeCard">
 
-                <TextView
-                    style="@style/Widget.Ugb.GuandanHint"
-                    android:text="@string/guandan_mode_party_hint" />
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeTitle"
+                        android:text="@string/guandan_mode_party" />
 
-                <TextView
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeHint"
+                        android:text="@string/guandan_mode_party_hint" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/roomButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_mode_room" />
+                    style="@style/Widget.Ugb.GuandanLobbyModeCard">
+
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeTitle"
+                        android:text="@string/guandan_mode_room" />
+
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeHint"
+                        android:text="@string/guandan_mode_room_hint" />
+                </LinearLayout>
 
                 <TextView
-                    style="@style/Widget.Ugb.GuandanHint"
-                    android:text="@string/guandan_mode_room_hint" />
-
-                <View
                     android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="20dp"
-                    android:layout_marginBottom="4dp"
-                    android:background="#224D8570" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:layout_marginBottom="2dp"
+                    android:text="加入房间"
+                    android:textColor="#FF5A7A90"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <EditText
                         android:id="@+id/codeInput"
                         android:layout_width="0dp"
-                        android:layout_height="46dp"
+                        android:layout_height="52dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_guandan_btn_dark"
+                        android:background="@drawable/bg_guandan_lobby_input"
                         android:hint="@string/guandan_room_code_hint"
                         android:importantForAutofill="no"
                         android:inputType="number"
                         android:maxLength="6"
-                        android:paddingHorizontal="14dp"
-                        android:textColor="#FFECEFF1"
-                        android:textColorHint="#66A8C3B5"
-                        android:textSize="15sp" />
+                        android:paddingHorizontal="16dp"
+                        android:textColor="#FF2A3A48"
+                        android:textColorHint="#FFA0B8C8"
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/joinButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="46dp"
+                        android:layout_height="52dp"
                         android:layout_marginStart="10dp"
-                        android:background="@drawable/bg_guandan_btn_play"
+                        android:background="@drawable/bg_guandan_lobby_cta"
                         android:gravity="center"
-                        android:paddingHorizontal="22dp"
+                        android:minWidth="88dp"
+                        android:paddingHorizontal="20dp"
                         android:text="@string/guandan_room_join"
-                        android:textColor="#FF1A2744"
+                        android:textColor="#FFFFFFFF"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <TextView
+                <LinearLayout
                     android:id="@+id/practiceButton"
-                    style="@style/Widget.Ugb.GuandanAction"
+                    style="@style/Widget.Ugb.GuandanLobbyModeCard"
                     android:layout_marginTop="20dp"
-                    android:text="@string/guandan_practice" />
+                    android:layout_marginBottom="4dp"
+                    android:background="@drawable/bg_guandan_lobby_cta"
+                    android:elevation="0dp"
+                    android:outlineProvider="background"
+                    android:stateListAnimator="@null">
 
-                <TextView
-                    style="@style/Widget.Ugb.GuandanHint"
-                    android:text="@string/guandan_practice_hint" />
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeTitle"
+                        android:text="@string/guandan_practice"
+                        android:textColor="#FFFFFFFF" />
+
+                    <TextView
+                        style="@style/Widget.Ugb.GuandanLobbyModeHint"
+                        android:text="@string/guandan_practice_hint"
+                        android:textColor="#E6FFFFFF" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/activePanel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:orientation="vertical"
                 android:visibility="gone">
 
@@ -161,35 +207,61 @@
                     android:id="@+id/membersText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_guandan_panel"
+                    android:background="@drawable/bg_guandan_lobby_card"
                     android:lineSpacingExtra="6dp"
-                    android:padding="14dp"
-                    android:textColor="#FFECEFF1"
-                    android:textSize="14sp"
+                    android:padding="16dp"
+                    android:textColor="#FF1E3A4F"
+                    android:textSize="15sp"
                     tools:text="A1 我（房主）✓\nB1 空位" />
 
                 <TextView
                     android:id="@+id/inviteButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_invite_peer" />
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_guandan_lobby_card"
+                    android:gravity="center"
+                    android:text="@string/guandan_invite_peer"
+                    android:textColor="#FF1E6FA3"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/readyButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_ready" />
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_guandan_lobby_card"
+                    android:gravity="center"
+                    android:text="@string/guandan_ready"
+                    android:textColor="#FF1E6FA3"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/primaryButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:background="@drawable/bg_guandan_btn_play"
-                    android:textColor="#FF1A2744"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_guandan_lobby_cta"
+                    android:elevation="0dp"
+                    android:gravity="center"
+                    android:stateListAnimator="@null"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     tools:text="开始匹配" />
 
                 <TextView
                     android:id="@+id/leaveButton"
-                    style="@style/Widget.Ugb.GuandanAction"
-                    android:text="@string/guandan_leave" />
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="4dp"
+                    android:gravity="center"
+                    android:text="@string/guandan_leave"
+                    android:textColor="#FF8FA8B8"
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

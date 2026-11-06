@@ -18,7 +18,7 @@
 | 项 | 值 |
 |---|---|
 | module | `github.com/yougeban/ugb-server` |
-| Go | 1.26.9 |
+| Go | 1.26.10 |
 | HTTP | Gin（见 go.mod 依赖） |
 | 数据 | MySQL + Redis |
 | 迁移 | embed 在 `migrations/`；常量在 `migrations/embed.go` |

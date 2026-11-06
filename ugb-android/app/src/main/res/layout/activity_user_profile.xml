@@ -75,303 +75,318 @@
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/statusBarSpace" />
 
-                <FrameLayout
-                    android:id="@+id/avatarFrame"
-                    android:layout_width="100dp"
-                    android:layout_height="100dp"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="36dp"
+                <!-- 纵向堆叠：身份行 → 关注/粉丝 → 底距；杜绝统计芯片压到头像上 -->
+                <LinearLayout
+                    android:id="@+id/headerBody"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:orientation="vertical"
+                    app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/backButton">
 
-                    <ge.mo.lin.feature.mine.LiveAvatarRingView
-                        android:id="@+id/avatarLiveRing"
+                    <LinearLayout
+                        android:id="@+id/identityRow"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:visibility="gone" />
-
-                    <ImageView
-                        android:id="@+id/avatar"
-                        android:layout_width="84dp"
-                        android:layout_height="84dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/bg_mine_avatar"
-                        android:contentDescription="@string/mine_avatar_description"
-                        android:scaleType="centerCrop" />
-                </FrameLayout>
-
-                <TextView
-                    android:id="@+id/nickname"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginEnd="17dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:shadowColor="#80000000"
-                    android:shadowDx="0"
-                    android:shadowDy="1"
-                    android:shadowRadius="3"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/avatarFrame"
-                    app:layout_constraintTop_toTopOf="@id/avatarFrame"
-                    tools:text="西汀·歌" />
-
-                <LinearLayout
-                    android:id="@+id/idsRow"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginEnd="17dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/avatarFrame"
-                    app:layout_constraintTop_toBottomOf="@id/nickname">
-
-                    <TextView
-                        android:id="@+id/ipTv"
-                        android:layout_width="wrap_content"
-                        android:layout_height="18dp"
-                        android:background="@drawable/bg_mine_ip_badge"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:paddingStart="6dp"
-                        android:paddingEnd="6dp"
-                        android:textColor="#73FFFFFF"
-                        android:textSize="9sp"
-                        tools:text="IP:四川" />
-
-                    <TextView
-                        android:id="@+id/uidTv"
-                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:includeFontPadding="false"
-                        android:textColor="#73FFFFFF"
-                        android:textSize="9sp"
-                        tools:text="7664570396" />
+                        android:gravity="top"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp">
 
-                    <ImageView
-                        android:id="@+id/copyUid"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
-                        android:layout_marginStart="4dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/icon_copy" />
-                </LinearLayout>
+                        <FrameLayout
+                            android:id="@+id/avatarFrame"
+                            android:layout_width="100dp"
+                            android:layout_height="100dp">
 
-                <HorizontalScrollView
-                    android:id="@+id/genderRowScroll"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginEnd="17dp"
-                    android:overScrollMode="never"
-                    android:scrollbars="none"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/avatarFrame"
-                    app:layout_constraintTop_toBottomOf="@id/idsRow">
+                            <ge.mo.lin.feature.mine.LiveAvatarRingView
+                                android:id="@+id/avatarLiveRing"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:visibility="gone" />
+
+                            <ImageView
+                                android:id="@+id/avatar"
+                                android:layout_width="84dp"
+                                android:layout_height="84dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_mine_avatar"
+                                android:contentDescription="@string/mine_avatar_description"
+                                android:scaleType="centerCrop" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:id="@+id/metaCol"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:minHeight="100dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/nickname"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:minHeight="24dp"
+                                android:shadowColor="#80000000"
+                                android:shadowDx="0"
+                                android:shadowDy="1"
+                                android:shadowRadius="3"
+                                android:text="@string/profile_loading_nickname"
+                                android:textColor="#FFFFFFFF"
+                                android:textSize="20sp"
+                                android:textStyle="bold"
+                                tools:text="西汀·歌" />
+
+                            <LinearLayout
+                                android:id="@+id/idsRow"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:minHeight="18dp"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/ipTv"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="18dp"
+                                    android:background="@drawable/bg_mine_ip_badge"
+                                    android:gravity="center"
+                                    android:includeFontPadding="false"
+                                    android:maxLines="1"
+                                    android:paddingStart="6dp"
+                                    android:paddingEnd="6dp"
+                                    android:textColor="#73FFFFFF"
+                                    android:textSize="9sp"
+                                    android:visibility="gone"
+                                    tools:text="IP:四川"
+                                    tools:visibility="visible" />
+
+                                <TextView
+                                    android:id="@+id/uidTv"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="18dp"
+                                    android:background="@drawable/bg_mine_ip_badge"
+                                    android:gravity="center"
+                                    android:includeFontPadding="false"
+                                    android:paddingStart="6dp"
+                                    android:paddingEnd="6dp"
+                                    android:text="@string/profile_uid_loading"
+                                    android:textColor="#73FFFFFF"
+                                    android:textSize="9sp"
+                                    tools:text="7664570396" />
+
+                                <ImageView
+                                    android:id="@+id/copyUid"
+                                    android:layout_width="12dp"
+                                    android:layout_height="12dp"
+                                    android:layout_marginStart="4dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/icon_copy"
+                                    android:visibility="gone"
+                                    tools:visibility="visible" />
+                            </LinearLayout>
+
+                            <HorizontalScrollView
+                                android:id="@+id/genderRowScroll"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:overScrollMode="never"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:id="@+id/genderRow"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <LinearLayout
+                                        android:id="@+id/genderPill"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="18dp"
+                                        android:background="@drawable/shape_gender_age_bg"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal"
+                                        android:paddingStart="6dp"
+                                        android:paddingEnd="6dp"
+                                        android:visibility="gone"
+                                        tools:visibility="visible">
+
+                                        <ImageView
+                                            android:id="@+id/genderIcon"
+                                            android:layout_width="11dp"
+                                            android:layout_height="11dp"
+                                            android:contentDescription="@null"
+                                            android:src="@drawable/ic_gender_boy_blue" />
+
+                                        <TextView
+                                            android:id="@+id/genderAgeTv"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginStart="3dp"
+                                            android:includeFontPadding="false"
+                                            android:textColor="#FFFFFFFF"
+                                            android:textSize="10sp"
+                                            android:textStyle="bold"
+                                            tools:text="25" />
+                                    </LinearLayout>
+
+                                    <TextView
+                                        android:id="@+id/newbieBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="18dp"
+                                        android:layout_marginStart="6dp"
+                                        android:background="@drawable/bg_mine_mengxin"
+                                        android:gravity="center"
+                                        android:includeFontPadding="false"
+                                        android:paddingStart="8dp"
+                                        android:paddingEnd="8dp"
+                                        android:text="@string/mine_badge_mengxin"
+                                        android:textColor="#FFFFFFFF"
+                                        android:textSize="10sp"
+                                        android:textStyle="bold"
+                                        android:visibility="gone"
+                                        tools:visibility="visible" />
+
+                                    <TextView
+                                        android:id="@+id/vipBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="18dp"
+                                        android:layout_marginStart="6dp"
+                                        android:background="@drawable/bg_vip_badge_blue"
+                                        android:gravity="center"
+                                        android:includeFontPadding="false"
+                                        android:paddingStart="8dp"
+                                        android:paddingEnd="8dp"
+                                        android:textColor="#FFFFFFFF"
+                                        android:textSize="10sp"
+                                        android:textStyle="bold"
+                                        android:visibility="gone"
+                                        tools:text="蓝钻"
+                                        tools:visibility="visible" />
+
+                                    <TextView
+                                        android:id="@+id/voiceBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="18dp"
+                                        android:layout_marginStart="6dp"
+                                        android:background="@drawable/bg_profile_voice_badge"
+                                        android:gravity="center"
+                                        android:includeFontPadding="false"
+                                        android:paddingStart="8dp"
+                                        android:paddingEnd="8dp"
+                                        android:textColor="#FFFFFFFF"
+                                        android:textSize="10sp"
+                                        android:textStyle="bold"
+                                        android:visibility="gone"
+                                        tools:text="甜妹音"
+                                        tools:visibility="visible" />
+                                </LinearLayout>
+                            </HorizontalScrollView>
+
+                            <com.google.android.flexbox.FlexboxLayout
+                                android:id="@+id/personaBadges"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                app:alignItems="center"
+                                app:flexWrap="wrap" />
+                        </LinearLayout>
+                    </LinearLayout>
 
                     <LinearLayout
-                        android:id="@+id/genderRow"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/statsRow"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginTop="20dp"
+                        android:layout_marginEnd="16dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <LinearLayout
-                            android:id="@+id/genderPill"
-                            android:layout_width="wrap_content"
-                            android:layout_height="18dp"
-                            android:background="@drawable/shape_gender_age_bg"
+                            android:id="@+id/statFollowingCard"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_profile_stat_chip"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:visibility="gone"
-                            tools:visibility="visible">
-
-                            <ImageView
-                                android:id="@+id/genderIcon"
-                                android:layout_width="11dp"
-                                android:layout_height="11dp"
-                                android:contentDescription="@null"
-                                android:src="@drawable/ic_gender_boy_blue" />
+                            android:paddingHorizontal="14dp">
 
                             <TextView
-                                android:id="@+id/genderAgeTv"
+                                android:id="@+id/countFollowing"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="3dp"
                                 android:includeFontPadding="false"
+                                android:text="@string/profile_stat_placeholder"
                                 android:textColor="#FFFFFFFF"
-                                android:textSize="10sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold"
-                                tools:text="25" />
+                                tools:text="84" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:includeFontPadding="false"
+                                android:text="@string/mine_following_label"
+                                android:textColor="#CCFFFFFF"
+                                android:textSize="12sp" />
                         </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/newbieBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="18dp"
-                            android:layout_marginStart="6dp"
-                            android:background="@drawable/bg_mine_mengxin"
-                            android:gravity="center"
-                            android:includeFontPadding="false"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            android:text="@string/mine_badge_mengxin"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:visibility="gone"
-                            tools:visibility="visible" />
+                        <Space
+                            android:layout_width="10dp"
+                            android:layout_height="1dp" />
 
-                        <TextView
-                            android:id="@+id/vipBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="18dp"
-                            android:layout_marginStart="6dp"
-                            android:background="@drawable/bg_vip_badge_blue"
-                            android:gravity="center"
-                            android:includeFontPadding="false"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:visibility="gone"
-                            tools:text="蓝钻"
-                            tools:visibility="visible" />
+                        <LinearLayout
+                            android:id="@+id/statFollowersCard"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_profile_stat_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="14dp">
 
-                        <TextView
-                            android:id="@+id/voiceBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="18dp"
-                            android:layout_marginStart="6dp"
-                            android:background="@drawable/bg_profile_voice_badge"
-                            android:gravity="center"
-                            android:includeFontPadding="false"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:visibility="gone"
-                            tools:text="甜妹音"
-                            tools:visibility="visible" />
-                    </LinearLayout>
-                </HorizontalScrollView>
+                            <TextView
+                                android:id="@+id/countFollowers"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:text="@string/profile_stat_placeholder"
+                                android:textColor="#FFFFFFFF"
+                                android:textSize="16sp"
+                                android:textStyle="bold"
+                                tools:text="12" />
 
-                <!-- 交友标签：头像右侧、萌新/声线下方，不压头像 -->
-                <com.google.android.flexbox.FlexboxLayout
-                    android:id="@+id/personaBadges"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginEnd="17dp"
-                    app:alignItems="center"
-                    app:flexWrap="wrap"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/avatarFrame"
-                    app:layout_constraintTop_toBottomOf="@id/genderRowScroll" />
-
-                <!-- 撑开关注/粉丝与白面板的间距；占位在 headerBg 之内，圆角才能透出头部图 -->
-                <Space
-                    android:id="@+id/headerBottomSpace"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/statsRow" />
-
-                <LinearLayout
-                    android:id="@+id/statsRow"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginEnd="16dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/personaBadges">
-
-                    <LinearLayout
-                        android:id="@+id/statFollowingCard"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_profile_stat_chip"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="10dp">
-
-                        <TextView
-                            android:id="@+id/countFollowing"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:includeFontPadding="false"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            tools:text="84" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:includeFontPadding="false"
-                            android:text="@string/mine_following_label"
-                            android:textColor="#CCFFFFFF"
-                            android:textSize="12sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:includeFontPadding="false"
+                                android:text="@string/mine_followers_label"
+                                android:textColor="#CCFFFFFF"
+                                android:textSize="12sp" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <Space
-                        android:layout_width="10dp"
-                        android:layout_height="1dp" />
-
-                    <LinearLayout
-                        android:id="@+id/statFollowersCard"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_profile_stat_chip"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="10dp">
-
-                        <TextView
-                            android:id="@+id/countFollowers"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:includeFontPadding="false"
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            tools:text="12" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:includeFontPadding="false"
-                            android:text="@string/mine_followers_label"
-                            android:textColor="#CCFFFFFF"
-                            android:textSize="12sp" />
-                    </LinearLayout>
+                        android:id="@+id/headerBottomSpace"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp" />
                 </LinearLayout>
             </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -416,13 +431,14 @@
                         android:overScrollMode="never" />
                 </LinearLayout>
 
-                <!-- 资料卡片 -->
+                <!-- 资料卡片：加载期也保持同结构，骨架条占位，禁止空框塌缩 -->
                 <LinearLayout
                     android:id="@+id/profileCardBlock"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
                     android:background="@drawable/bg_profile_section_card"
+                    android:minHeight="112dp"
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
                     android:paddingTop="16dp"
@@ -437,6 +453,32 @@
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
+                    <LinearLayout
+                        android:id="@+id/profileCardSkeleton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="visible">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="12dp"
+                            android:background="@drawable/bg_profile_skeleton_ink" />
+
+                        <View
+                            android:layout_width="72dp"
+                            android:layout_height="12dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_profile_skeleton_ink" />
+
+                        <View
+                            android:layout_width="168dp"
+                            android:layout_height="12dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_profile_skeleton_ink" />
+                    </LinearLayout>
+
                     <TextView
                         android:id="@+id/signature"
                         android:layout_width="match_parent"
@@ -446,14 +488,17 @@
                         android:lineSpacingExtra="3dp"
                         android:textColor="#E61A1A1A"
                         android:textSize="14sp"
-                        tools:text="天花板是一本看不完的书。" />
+                        android:visibility="gone"
+                        tools:text="天花板是一本看不完的书。"
+                        tools:visibility="visible" />
 
                     <LinearLayout
                         android:id="@+id/interestTags"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:orientation="horizontal" />
+                        android:orientation="horizontal"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <!-- 个人动态 -->
@@ -479,13 +524,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never" />
+                        android:overScrollMode="never"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/profileTrendEmpty"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="12dp"
                         android:background="@drawable/bg_mine_trend_card"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -494,7 +540,7 @@
                         android:text="@string/mine_trend_empty"
                         android:textColor="#FF9CA3AF"
                         android:textSize="14sp"
-                        android:visibility="gone" />
+                        android:visibility="visible" />
                 </LinearLayout>
 
                 <!-- 礼物墙：收到的礼物 -->
@@ -522,7 +568,9 @@
                         android:includeFontPadding="false"
                         android:textColor="#FF8A8A8A"
                         android:textSize="12sp"
-                        tools:text="已点亮 3 · 收到 12 份" />
+                        android:visibility="gone"
+                        tools:text="已点亮 3 · 收到 12 份"
+                        tools:visibility="visible" />
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/giftWallList"
@@ -531,23 +579,25 @@
                         android:layout_marginTop="10dp"
                         android:nestedScrollingEnabled="false"
                         android:overScrollMode="never"
+                        android:visibility="gone"
                         tools:itemCount="4"
-                        tools:listitem="@layout/item_mine_gift_wall_cell" />
+                        tools:listitem="@layout/item_mine_gift_wall_cell"
+                        tools:visibility="visible" />
 
                     <TextView
                         android:id="@+id/giftWallEmpty"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="12dp"
                         android:background="@drawable/bg_profile_section_card"
                         android:gravity="center"
                         android:includeFontPadding="false"
-                        android:minHeight="72dp"
-                        android:padding="16dp"
+                        android:minHeight="88dp"
+                        android:padding="20dp"
                         android:text="@string/profile_gift_wall_empty"
                         android:textColor="#99181818"
                         android:textSize="13sp"
-                        android:visibility="gone" />
+                        android:visibility="visible" />
                 </LinearLayout>
 
                 <Space

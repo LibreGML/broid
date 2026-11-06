@@ -2,8 +2,8 @@ package party
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
@@ -44,12 +44,19 @@ func (s *Service) RoomMemberActive(ctx context.Context, roomID, memberID int64) 
 
 // AppendGiftAudit writes the GIFT_SENT public-screen audit line. Callers may
 // treat it as best-effort: the gift ledger stays the source of truth.
-func (s *Service) AppendGiftAudit(ctx context.Context, roomID, senderMemberID int64, receiverMemberID *int64, giftName string, count int) error {
+func (s *Service) AppendGiftAudit(ctx context.Context, roomID, senderMemberID int64, receiverMemberID *int64, giftName string, count int, giftID int64, giftCode, animationURL, recordNo string) error {
 	return s.membership.Transact(ctx, func(tx membershipTx) error {
-		metadata := fmt.Sprintf(`{"gift":%q,"count":%d}`, giftName, count)
+		payload := map[string]any{
+			"gift": giftName, "count": count, "giftId": giftID, "giftCode": giftCode,
+			"animationUrl": animationURL, "recordNo": recordNo,
+		}
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
 		event := legacy.PartyAuditEvent{
 			RoomID: roomID, OperatorMemberID: &senderMemberID, TargetMemberID: receiverMemberID,
-			Action: "GIFT_SENT", MetadataJSON: metadata, CreatedAt: time.Now().UTC(),
+			Action: "GIFT_SENT", MetadataJSON: string(raw), CreatedAt: time.Now().UTC(),
 		}
 		return tx.AppendAudit(ctx, event)
 	})

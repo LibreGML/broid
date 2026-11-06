@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -8,20 +9,42 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
 func (h handler) enqueueContentAudit(c *gin.Context) {
 	var body struct {
-		UserID int64  `json:"userId"`
-		Biz    string `json:"biz"`
-		URL    string `json:"url"`
+		UserID    int64  `json:"userId"`
+		Biz       string `json:"biz"`
+		URL       string `json:"url"`
+		ObjectKey string `json:"objectKey"`
+		MediaID   *int64 `json:"mediaId"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.UserID <= 0 || strings.TrimSpace(body.URL) == "" {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "userId 与 url 必填")
 		return
 	}
-	row, err := enqueueMediaAudit(c.Request.Context(), h.svc.db, body.UserID, body.Biz, body.URL, h.opts.TencentSecretID, h.opts.TencentSecretKey)
+	status := "PENDING"
+	suggestion := ""
+	jobID := ""
+	objectKey := strings.TrimSpace(body.ObjectKey)
+	if h.opts.Cos != nil && h.opts.Cos.Ready() && objectKey != "" {
+		status = "REVIEW"
+		suggestion = "cos_audit_submitted"
+		if id, err := h.opts.Cos.SubmitImageAudit(c.Request.Context(), objectKey); err != nil {
+			suggestion = "cos_submit_failed"
+		} else {
+			jobID = id
+		}
+	} else if strings.TrimSpace(h.opts.TencentSecretID) != "" && strings.TrimSpace(h.opts.TencentSecretKey) != "" {
+		status = "REVIEW"
+		suggestion = "cos_pending_upload"
+	}
+	row, err := EnqueueMediaAudit(c.Request.Context(), h.svc.db, EnqueueMediaAuditInput{
+		MediaID: body.MediaID, UserID: body.UserID, Biz: body.Biz, URL: body.URL,
+		ObjectKey: objectKey, JobID: jobID, Status: status, Suggestion: suggestion,
+	})
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "入队失败")
 		return
@@ -31,6 +54,7 @@ func (h handler) enqueueContentAudit(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
+// contentAuditCallback keeps the legacy custom JSON callback (auditId/status).
 func (h handler) contentAuditCallback(c *gin.Context) {
 	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
 	if secret == "" {
@@ -66,4 +90,45 @@ func (h handler) contentAuditCallback(c *gin.Context) {
 		return
 	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+// cosImageAuditCallback accepts Tencent CI ReviewImage webhooks (path secret).
+func (h handler) cosImageAuditCallback(c *gin.Context) {
+	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
+	if secret == "" {
+		response.Error(c, http.StatusServiceUnavailable, "NOT_CONFIGURED", "回调密钥未配置")
+		return
+	}
+	got := strings.TrimSpace(c.Param("secret"))
+	if got == "" || got != secret {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "回调地址无效")
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "读取失败")
+		return
+	}
+	bucket, region, cdn := "", "", ""
+	if h.opts.Cos != nil {
+		bucket, region, cdn = h.opts.Cos.Bucket(), h.opts.Cos.Region(), h.opts.Cos.CDNBaseURL()
+	}
+	parsed, err := ugbcos.ParseReviewImageCallback(c.GetHeader("X-Ci-Content-Version"), body, bucket, region, cdn)
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "报文无效")
+		return
+	}
+	if !parsed.Accepted {
+		response.Error(c, http.StatusForbidden, "FORBIDDEN", "回调校验失败")
+		return
+	}
+	if !parsed.Ignored {
+		if err := applyCosAuditNotice(c.Request.Context(), h.svc.db, parsed.Notice, AuditSideEffects{
+			Cos: h.opts.Cos, Notices: h.opts.Notices,
+		}); err != nil {
+			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "处理失败")
+			return
+		}
+	}
+	response.Data(c, http.StatusOK, gin.H{"accepted": true, "changed": false})
 }

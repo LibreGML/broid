@@ -2,10 +2,10 @@
 # Run from a verified release staging directory. Never copies application secrets.
 set -Eeuo pipefail
 umask 077
-RUN=${UGB_DEPLOY_RUN:-/opt/ugb-server}
+RUN=${UGB_DEPLOY_RUN:-/opt/200gb-ssd/ugb-server}
 PROXY=${UGB_DEPLOY_PROXY:-/opt/1panel/www/sites/minip.jsxzygb.com/proxy/ugb-api.conf}
 OPENRESTY=${UGB_DEPLOY_OPENRESTY:-1Panel-openresty-4mS7}
-ENTRYPOINT=${UGB_DEPLOY_ENTRYPOINT:-/opt/ugb_deploy.sh}
+ENTRYPOINT=${UGB_DEPLOY_ENTRYPOINT:-$RUN/deploy/ugb_deploy.sh}
 PUBLIC_READY=${UGB_DEPLOY_PUBLIC_READY:-https://minip.jsxzygb.com/ugb-api/ready}
 RELEASES="$RUN/releases"
 mkdir -p "$RELEASES"

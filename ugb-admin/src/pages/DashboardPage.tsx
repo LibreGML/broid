@@ -133,11 +133,11 @@ export default function DashboardPage() {
           }
         />
         <StatCard
-          label="福利池可用额度"
-          value={(pool.data?.available ?? 0).toLocaleString('zh-CN')}
+          label="福利池未发放"
+          value={(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
           icon={<ThunderboltOutlined />}
           tone="tertiary"
-          footer={`前1000已占用 ${(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000（实时） · 已发 ${(pool.data?.issued ?? 0).toLocaleString('zh-CN')}`}
+          footer={`已发 ${(pool.data?.issued ?? 0).toLocaleString('zh-CN')} · 前1000 ${(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000`}
         />
       </div>
 
@@ -182,8 +182,10 @@ export default function DashboardPage() {
                 <span className="kv__v num">{(pool.data?.issued ?? 0).toLocaleString('zh-CN')}</span>
               </div>
               <div className="kv__item">
-                <span className="kv__k">可用额度</span>
-                <span className="kv__v num">{(pool.data?.available ?? 0).toLocaleString('zh-CN')}</span>
+                <span className="kv__k">未发放</span>
+                <span className="kv__v num">
+                  {(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
+                </span>
               </div>
               <div className="kv__item">
                 <span className="kv__k">前1000已占用（实时）</span>
@@ -192,9 +194,9 @@ export default function DashboardPage() {
                 </span>
               </div>
               <div className="kv__item">
-                <span className="kv__k">满额后剩余</span>
+                <span className="kv__k">方案可用（前1000口径）</span>
                 <span className="kv__v num">
-                  {(pool.data?.remainingLocked ?? pool.data?.frozen ?? 0).toLocaleString('zh-CN')}
+                  {(pool.data?.planAvailable ?? 0).toLocaleString('zh-CN')}
                 </span>
               </div>
             </div>

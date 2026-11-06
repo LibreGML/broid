@@ -206,7 +206,7 @@ export const RESOURCES: ResourceDef[] = [
 {
     path: 'content/audits',
     title: '图片审核队列',
-    description: 'PENDING → PASS / BLOCK；人审结论覆盖机审建议',
+    description: 'COS 机审回调 + 人审；PENDING/REVIEW → PASS / BLOCK',
     endpoint: '/content/audits',
     statusOptions: [
       { label: '待审 PENDING', value: 'PENDING' },
@@ -214,14 +214,17 @@ export const RESOURCES: ResourceDef[] = [
       { label: '复审 REVIEW', value: 'REVIEW' },
       { label: '拦截 BLOCK', value: 'BLOCK' },
     ],
-    scrollX: 980,
+    scrollX: 1280,
     columns: [
       idCol,
       colThumb('url'),
-      colText('biz', '业务', { width: 120 }),
+      colText('biz', '业务', { width: 100 }),
       userCol,
       colStatus(),
-      colText('suggestion', '机审建议', { width: 160 }),
+      colText('label', '标签', { width: 100 }),
+      colText('score', '分数', { width: 72 }),
+      colText('objectKey', 'COS Key', { width: 220 }),
+      colText('suggestion', '机审建议', { width: 140 }),
       colDate(),
     ],
     actions: (r, ctx) => (
@@ -248,6 +251,25 @@ export const RESOURCES: ResourceDef[] = [
           }
         >
           拦截
+        </Button>
+        <Button
+          size="small"
+          type="text"
+          onClick={() =>
+            void ctx.run(
+              () =>
+                api.enqueueAudit({
+                  userId: Number(str(r, 'userId') || 0),
+                  biz: str(r, 'biz') || 'trend',
+                  url: str(r, 'url'),
+                  objectKey: str(r, 'objectKey') || undefined,
+                  mediaId: str(r, 'mediaId') ? Number(str(r, 'mediaId')) : undefined,
+                }),
+              '已重送审',
+            )
+          }
+        >
+          重送审
         </Button>
       </>
     ),

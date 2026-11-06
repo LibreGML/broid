@@ -26,7 +26,7 @@ foreach ($member in $members) {
     }
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh')) {
+foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh', 'ugb-paths.sh')) {
     # Git on Windows may check text out as CRLF. Linux shell payloads must
     # be normalized before checksumming, so remote verification stays exact.
     $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $file))
@@ -35,7 +35,7 @@ foreach ($file in @('Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-ma
 }
 $metadata = @("release=$release", "schema_target=$($versions.LatestVersion)", "schema_source_min=$($versions.MinMigrationVersion)", "schema_min=$($versions.MinRuntimeVersion)", "schema_max=$($versions.MaxRuntimeVersion)")
 [IO.File]::WriteAllText((Join-Path $stage 'metadata'), (($metadata -join "`n") + "`n"), $utf8)
-$payload = @('ugb-server.tgz', 'Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh', 'metadata')
+$payload = @('ugb-server.tgz', 'Dockerfile.ugb', 'docker-compose.yml', 'lb.conf', 'nginx-main.conf', 'ugb-api.conf', 'ugb_deploy.sh', 'ugb-paths.sh', 'metadata')
 $checksums = foreach ($file in $payload) {
     # Use the framework SHA256 implementation even in minimal PS5.1 hosts
     # where the optional Get-FileHash cmdlet is unavailable.
@@ -49,9 +49,15 @@ $checksums = foreach ($file in $payload) {
 [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS'), (($checksums -join "`n") + "`n"), $utf8)
 Write-Output "Release package: $stage"
 if ($PackageOnly) { return }
-$key = Join-Path $env:USERPROFILE '.ssh\id_ed25519_1panel'
+$sshDir = Join-Path $env:USERPROFILE '.ssh'
+$keyCandidates = @(
+    (Join-Path $sshDir 'shanghai_cvm_ugb.pem'),
+    (Join-Path $sshDir 'id_ed25519_1panel')
+)
+$key = $keyCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $key) { throw 'Missing SSH key: shanghai_cvm_ugb.pem or id_ed25519_1panel' }
 $target = 'root@124.220.198.219'
-$remote = "/opt/ugb-server/releases/$release/staging"
+$remote = "/opt/200gb-ssd/ugb-server/releases/$release/staging"
 & ssh -i $key $target "umask 077; mkdir -p '$remote'"
 if ($LASTEXITCODE -ne 0) { throw 'Remote staging creation failed' }
 foreach ($file in ($payload + @('SHA256SUMS'))) {

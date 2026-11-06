@@ -141,12 +141,21 @@ func (s gormStore) avatarMedia(ctx context.Context, userID int64) (*ugb.Media, e
 func (s gormStore) ownedAvatarMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
-		Where("id = ? AND owner_user_id = ? AND kind = ? AND status = ?", mediaID, userID, "avatar", "NORMAL").
+		Where("id = ? AND owner_user_id = ? AND kind = ?", mediaID, userID, "avatar").
 		Take(&media).Error
 	if err != nil {
 		return nil, err
 	}
-	return &media, nil
+	switch strings.ToUpper(media.Status) {
+	case "NORMAL":
+		return &media, nil
+	case "AUDITING":
+		return nil, errAvatarAuditing
+	case "QUARANTINE", "BLOCKED":
+		return nil, errAvatarBlocked
+	default:
+		return nil, gorm.ErrRecordNotFound
+	}
 }
 
 func (s gormStore) setAvatarMedia(ctx context.Context, userID, mediaID int64) error {
@@ -181,12 +190,21 @@ func (s gormStore) backgroundMedia(ctx context.Context, userID int64) (*ugb.Medi
 func (s gormStore) ownedBackgroundMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
-		Where("id = ? AND owner_user_id = ? AND kind = ? AND status = ?", mediaID, userID, "background", "NORMAL").
+		Where("id = ? AND owner_user_id = ? AND kind = ?", mediaID, userID, "background").
 		Take(&media).Error
 	if err != nil {
 		return nil, err
 	}
-	return &media, nil
+	switch strings.ToUpper(media.Status) {
+	case "NORMAL":
+		return &media, nil
+	case "AUDITING":
+		return nil, errBackgroundAuditing
+	case "QUARANTINE", "BLOCKED":
+		return nil, errBackgroundBlocked
+	default:
+		return nil, gorm.ErrRecordNotFound
+	}
 }
 
 func (s gormStore) setBackgroundMedia(ctx context.Context, userID, mediaID int64) error {
@@ -257,12 +275,21 @@ func (s gormStore) photos(ctx context.Context, userID int64) ([]photoRow, error)
 func (s gormStore) ownedPhotoMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
-		Where("id = ? AND owner_user_id = ? AND kind = ? AND status = ?", mediaID, userID, "photo", "NORMAL").
+		Where("id = ? AND owner_user_id = ? AND kind = ?", mediaID, userID, "photo").
 		Take(&media).Error
 	if err != nil {
 		return nil, err
 	}
-	return &media, nil
+	switch strings.ToUpper(media.Status) {
+	case "NORMAL":
+		return &media, nil
+	case "AUDITING":
+		return nil, errPhotoAuditing
+	case "QUARANTINE", "BLOCKED":
+		return nil, errPhotoBlocked
+	default:
+		return nil, gorm.ErrRecordNotFound
+	}
 }
 
 func (s gormStore) addPhoto(ctx context.Context, userID, mediaID int64) (int64, error) {
@@ -1249,7 +1276,11 @@ func (s *Service) view(ctx context.Context, row *legacy.User) (Profile, error) {
 	if media, err := s.store.avatarMedia(ctx, row.ID); err != nil {
 		return Profile{}, err
 	} else if media != nil {
-		avatarURL = strPtr(upload.PublicURL(media.Path))
+		if u := strings.TrimSpace(media.PublicURL); u != "" {
+			avatarURL = strPtr(u)
+		} else {
+			avatarURL = strPtr(upload.PublicURL(media.Path))
+		}
 	}
 	// 主页大背景：独立字段，未上传时客户端用默认图，绝不回落头像。
 	var backgroundURL *string

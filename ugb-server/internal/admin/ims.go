@@ -2,28 +2,219 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
 	"gorm.io/gorm"
+
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
+	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
 )
 
-// enqueueMediaAudit inserts a PENDING ugb_media_audit row. When Tencent IMS
-// credentials are configured, status is marked REVIEW with suggestion
-// ims_pending_integration until full HTTP moderation is wired.
-func enqueueMediaAudit(ctx context.Context, db *gorm.DB, userID int64, biz, url string, tencentID, tencentKey string) (MediaAudit, error) {
+// EnqueueMediaAuditInput creates or refreshes a machine-audit queue row.
+type EnqueueMediaAuditInput struct {
+	MediaID    *int64
+	UserID     int64
+	Biz        string
+	URL        string
+	ObjectKey  string
+	JobID      string
+	Status     string
+	Suggestion string
+}
+
+// AuditSideEffects carries optional COS delete + inbox notify hooks.
+type AuditSideEffects struct {
+	Cos     *ugbcos.Client
+	Notices *notice.Publisher
+}
+
+// EnqueueMediaAudit inserts a ugb_media_audit row for human/machine review.
+func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInput) (MediaAudit, error) {
 	now := time.Now().UTC()
-	status := "PENDING"
-	suggestion := ""
-	if strings.TrimSpace(tencentID) != "" && strings.TrimSpace(tencentKey) != "" {
-		// Stub: real Tencent ImageModeration can replace this branch.
-		status = "REVIEW"
-		suggestion = "ims_pending_integration"
+	status := strings.ToUpper(strings.TrimSpace(in.Status))
+	if status == "" {
+		status = "PENDING"
 	}
+	suggestion := strings.TrimSpace(in.Suggestion)
 	row := MediaAudit{
-		UserID: userID, Biz: strings.TrimSpace(biz), URL: strings.TrimSpace(url),
-		Status: status, Suggestion: suggestion, CreatedAt: now, UpdatedAt: now,
+		MediaID: in.MediaID, UserID: in.UserID, Biz: strings.TrimSpace(in.Biz),
+		URL: strings.TrimSpace(in.URL), ObjectKey: strings.TrimSpace(in.ObjectKey),
+		JobID: strings.TrimSpace(in.JobID), Status: status, Suggestion: suggestion,
+		CreatedAt: now, UpdatedAt: now,
 	}
 	err := db.WithContext(ctx).Create(&row).Error
 	return row, err
+}
+
+// applyCosAuditNotice updates the latest open audit for object_key and applies media side effects.
+func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.AuditNotice, fx AuditSideEffects) error {
+	status := ugbcos.StatusFromResult(noticePayload.Result, noticePayload.State)
+	suggestion := strings.TrimSpace(noticePayload.Label)
+	if suggestion == "" {
+		suggestion = "cos_result_" + strings.TrimSpace(strings.ToLower(status))
+	}
+	now := time.Now().UTC()
+	raw := noticePayload.Raw
+	updates := map[string]any{
+		"status": status, "suggestion": suggestion, "label": noticePayload.Label,
+		"updated_at": now, "callback_raw": raw,
+	}
+	if noticePayload.JobID != "" {
+		updates["job_id"] = noticePayload.JobID
+	}
+	if noticePayload.Score != nil {
+		updates["score"] = *noticePayload.Score
+	}
+	if status == "PASS" || status == "BLOCK" {
+		updates["decided_at"] = now
+	}
+
+	var row MediaAudit
+	err := db.WithContext(ctx).
+		Where("object_key = ? AND status IN ?", noticePayload.ObjectKey, []string{"PENDING", "REVIEW"}).
+		Order("id DESC").Limit(1).Find(&row).Error
+	if err != nil {
+		return err
+	}
+	if row.ID == 0 {
+		biz := ugbcos.BizFromObjectKey(noticePayload.ObjectKey)
+		row = MediaAudit{
+			UserID: 0, Biz: biz, URL: "", ObjectKey: noticePayload.ObjectKey, JobID: noticePayload.JobID,
+			Label: noticePayload.Label, Score: noticePayload.Score, CallbackRaw: &raw,
+			Status: status, Suggestion: suggestion, CreatedAt: now, UpdatedAt: now,
+		}
+		if status == "PASS" || status == "BLOCK" {
+			row.DecidedAt = &now
+		}
+		// Try attach media_id via object_key on ugb_media.
+		var media ugb.Media
+		if db.WithContext(ctx).Where("object_key = ?", noticePayload.ObjectKey).Take(&media).Error == nil {
+			mid := media.ID
+			row.MediaID = &mid
+			row.UserID = media.OwnerUserID
+			if row.Biz == "" {
+				row.Biz = media.Kind
+			}
+		}
+		if err := db.WithContext(ctx).Create(&row).Error; err != nil {
+			return err
+		}
+	} else {
+		if err := db.WithContext(ctx).Model(&MediaAudit{}).Where("id = ?", row.ID).Updates(updates).Error; err != nil {
+			return err
+		}
+		_ = db.WithContext(ctx).First(&row, row.ID).Error
+	}
+	return ApplyMediaAuditDecision(ctx, db, row, status, noticePayload.Label, fx)
+}
+
+// ApplyMediaAuditDecision promotes or quarantines media and notifies the owner on BLOCK.
+func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, status, label string, fx AuditSideEffects) error {
+	status = strings.ToUpper(strings.TrimSpace(status))
+	if row.MediaID == nil || *row.MediaID <= 0 {
+		return nil
+	}
+	mediaID := *row.MediaID
+	var media ugb.Media
+	if err := db.WithContext(ctx).First(&media, mediaID).Error; err != nil {
+		return nil
+	}
+	now := time.Now().UTC()
+	switch status {
+	case "PASS":
+		updates := map[string]any{"status": "NORMAL", "updated_at": now}
+		if strings.TrimSpace(media.ObjectKey) != "" && fx.Cos != nil && fx.Cos.Ready() {
+			cdn := fx.Cos.PublicURL(media.ObjectKey)
+			updates["public_url"] = cdn
+		} else if strings.TrimSpace(media.ObjectKey) != "" {
+			// Cos client may be nil in tests; still mark path-ready.
+		}
+		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).Updates(updates).Error
+	case "BLOCK":
+		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).
+			Updates(map[string]any{"status": "QUARANTINE", "updated_at": now}).Error
+		if fx.Cos != nil && fx.Cos.Ready() && strings.TrimSpace(media.ObjectKey) != "" {
+			_ = fx.Cos.DeleteObject(ctx, media.ObjectKey)
+		}
+		detachMediaAttachments(ctx, db, &media)
+		scrubTrendsForMedia(ctx, db, &media)
+		notifyMediaBlocked(ctx, fx.Notices, &media, row.Biz, label)
+	}
+	return nil
+}
+
+func detachMediaAttachments(ctx context.Context, db *gorm.DB, media *ugb.Media) {
+	if media == nil {
+		return
+	}
+	switch media.Kind {
+	case upload.KindAvatar:
+		_ = db.WithContext(ctx).Exec("DELETE FROM ugb_user_avatar WHERE media_id = ?", media.ID).Error
+	case upload.KindBackground:
+		_ = db.WithContext(ctx).Exec("DELETE FROM ugb_user_background WHERE media_id = ?", media.ID).Error
+	case upload.KindPhoto:
+		_ = db.WithContext(ctx).Exec("DELETE FROM ugb_user_photo WHERE media_id = ?", media.ID).Error
+	}
+}
+
+func scrubTrendsForMedia(ctx context.Context, db *gorm.DB, media *ugb.Media) {
+	if media == nil || media.Kind != upload.KindTrend {
+		return
+	}
+	apiURL := upload.PublicURL(media.Path)
+	cdnURL := strings.TrimSpace(media.PublicURL)
+	var trends []ugb.Trend
+	_ = db.WithContext(ctx).Where("status = ? AND media_json IS NOT NULL AND media_json <> ''", "NORMAL").
+		Order("id DESC").Limit(200).Find(&trends).Error
+	for _, t := range trends {
+		if t.MediaJSON == nil {
+			continue
+		}
+		var urls []string
+		if json.Unmarshal([]byte(*t.MediaJSON), &urls) != nil {
+			continue
+		}
+		changed := false
+		kept := make([]string, 0, len(urls))
+		for _, u := range urls {
+			if u == apiURL || (cdnURL != "" && u == cdnURL) ||
+				(media.ObjectKey != "" && strings.Contains(u, media.ObjectKey)) {
+				changed = true
+				continue
+			}
+			kept = append(kept, u)
+		}
+		if !changed {
+			continue
+		}
+		raw, _ := json.Marshal(kept)
+		s := string(raw)
+		_ = db.WithContext(ctx).Model(&ugb.Trend{}).Where("id = ?", t.ID).
+			Update("media_json", s).Error
+	}
+}
+
+func notifyMediaBlocked(ctx context.Context, pub *notice.Publisher, media *ugb.Media, biz, label string) {
+	if pub == nil || media == nil || media.OwnerUserID <= 0 {
+		return
+	}
+	if biz == "" {
+		biz = media.Kind
+	}
+	body := ugbcos.BlockNoticeBody(biz, label)
+	pub.Notify(ctx, notice.Event{
+		UserID:    media.OwnerUserID,
+		Category:  ugb.CategorySystem,
+		EventType: ugb.EventMediaAuditBlock,
+		Title:     "内容审核",
+		Content:   body,
+		RefType:   "media",
+		RefID:     strconv.FormatInt(media.ID, 10),
+		DedupeSec: 60,
+	})
 }

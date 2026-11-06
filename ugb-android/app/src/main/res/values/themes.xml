@@ -32,6 +32,24 @@
         <item name="android:windowAnimationStyle">@style/Animation.Ugb.Fade</item>
     </style>
 
+    <!-- 掼蛋横屏：强制全屏，侧边导航栏由 Activity 再 sticky 隐藏；窗体底色贴近牌桌避免露缝 -->
+    <style name="Theme.Ugbandroid.Guandan" parent="Theme.Ugbandroid">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">#FF1A4A7A</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarDividerColor" tools:targetApi="p">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+    </style>
+
     <style name="Animation.Ugb.Activity" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/ugb_activity_open_enter</item>
         <item name="android:activityOpenExitAnimation">@anim/ugb_activity_open_exit</item>

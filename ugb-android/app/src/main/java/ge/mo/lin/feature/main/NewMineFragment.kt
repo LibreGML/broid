@@ -33,6 +33,7 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseFragment
 import ge.mo.lin.common.config.ApiConfig
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.EditProfileRequest
 import ge.mo.lin.common.network.GiftWallAtlasItem
@@ -57,11 +58,6 @@ import ge.mo.lin.common.widget.AcrylicBlurView
 import ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity
 import ge.mo.lin.common.ui.UgbTip
 import coil.transform.CircleCropTransformation
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
 
 class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
     private val viewModel: MineViewModel by lazy {
@@ -516,12 +512,28 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
             return
         }
         badge.visibility = View.VISIBLE
-        badge.text = if (unread > 99) "99+" else unread.toString()
+        val label = if (unread > 99) "99+" else unread.toString()
+        badge.text = label
         badge.setBackgroundResource(R.drawable.bg_msg_unread_badge)
-        badge.textSize = 11f
-        badge.minWidth = dp(22)
-        badge.minHeight = dp(22)
-        badge.setPadding(dp(5), dp(1), dp(5), dp(1))
+        badge.textSize = 9f
+        badge.includeFontPadding = false
+        badge.gravity = android.view.Gravity.CENTER
+        badge.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        // 正圆固定边长 + 零 padding，数字落在几何中心
+        val side = dp(16)
+        val lp = badge.layoutParams
+        if (label.length <= 1) {
+            lp.width = side
+            lp.height = side
+            badge.setPadding(0, 0, 0, 0)
+        } else {
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            lp.height = side
+            badge.minWidth = side
+            val padH = dp(4)
+            badge.setPadding(padH, 0, padH, 0)
+        }
+        badge.layoutParams = lp
     }
 
     private fun renderProfileCompleteness(state: MineUiState) {
@@ -650,25 +662,25 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
     private fun uploadBackground(uri: Uri) {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
-                val bytes = requireContext().contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error(getString(R.string.edit_avatar_unreadable))
-                val cache = File(requireContext().cacheDir, "mine_bg_${System.currentTimeMillis()}.jpg")
-                cache.writeBytes(bytes)
-                val part = MultipartBody.Part.createFormData(
-                    "file",
-                    cache.name,
-                    cache.asRequestBody("image/jpeg".toMediaType()),
+                UgbTip.show(requireContext(), "背景审核中…")
+                val mediaId = MediaAuditWait.uploadAndAwait(
+                    contentResolver = requireContext().contentResolver,
+                    cacheDir = requireContext().cacheDir,
+                    api = api,
+                    uri = uri,
+                    kind = "background",
+                    filePrefix = "mine_bg",
+                    unreadableMessage = getString(R.string.edit_avatar_unreadable),
                 )
-                val kindBody = "background".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kindBody)
-                api.updateMe(EditProfileRequest(backgroundMediaId = uploaded.data.id))
+                api.updateMe(EditProfileRequest(backgroundMediaId = mediaId))
             }.onSuccess {
                 ensureActive()
                 UgbTip.show(binding.root, getString(R.string.edit_background_saved))
                 viewModel.refresh()
             }.onFailure {
                 ensureActive()
-                UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                MediaAuditWait.tipFailure(requireContext(), it)
+                viewModel.refresh()
             }
         }
     }
@@ -745,7 +757,7 @@ private class MineGiftWallAdapter : RecyclerView.Adapter<MineGiftWallAdapter.Hol
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
         val key = item.giftCode.ifBlank { item.name }
-        holder.icon.setImageResource(GiftIcons.localRes(key))
+        GiftIcons.bind(holder.icon, key)
         holder.name.text = item.name.ifBlank { "礼物" }
         if (item.lit && item.count > 0) {
             holder.icon.colorFilter = null

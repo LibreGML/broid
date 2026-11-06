@@ -23,7 +23,8 @@ class UploadProgressView @JvmOverloads constructor(context: Context, attrs: Attr
         if (next == UploadState.DONE && state != next) completedAt = SystemClock.uptimeMillis()
         state = next
         contentDescription = when (state) {
-            UploadState.FAILED -> "上传失败，点击重试"
+            UploadState.FAILED, UploadState.AUDIT_FAILED -> "上传或审核失败，点击重试"
+            UploadState.AUDITING -> "审核中"
             UploadState.DONE -> "上传完成"
             else -> "上传进度${(progress * 100).toInt()}%"
         }
@@ -51,23 +52,40 @@ class UploadProgressView @JvmOverloads constructor(context: Context, attrs: Attr
             return
         }
         paint.style = Paint.Style.FILL
-        paint.color = if (state == UploadState.FAILED) 0x994A1425.toInt() else 0x990D1020.toInt()
-        canvas.drawRect(0f, 0f, width.toFloat(), height * (1f - progress), paint)
+        paint.color = when (state) {
+            UploadState.FAILED, UploadState.AUDIT_FAILED -> 0x994A1425.toInt()
+            UploadState.AUDITING -> 0x990D1020.toInt()
+            else -> 0x990D1020.toInt()
+        }
+        val cover = when (state) {
+            UploadState.AUDITING -> height.toFloat()
+            UploadState.DONE -> 0f
+            else -> height * (1f - progress)
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), cover, paint)
         paint.color = 0xFFFFFFFF.toInt()
-        if (state == UploadState.FAILED) {
-            paint.textSize = 11f * resources.displayMetrics.scaledDensity
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText("点击重试", width / 2f, height / 2f + 4 * density, paint)
-        } else {
-            val r = 15f * density
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * density
-            paint.alpha = 65
-            canvas.drawCircle(width / 2f, height / 2f, r, paint)
-            paint.alpha = 255
-            canvas.drawArc(width / 2f-r, height / 2f-r, width / 2f+r, height / 2f+r, -90f, 360f * progress, false, paint)
+        when (state) {
+            UploadState.FAILED, UploadState.AUDIT_FAILED -> {
+                paint.textSize = 11f * resources.displayMetrics.scaledDensity
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText(if (state == UploadState.AUDIT_FAILED) "审核失败" else "点击重试", width / 2f, height / 2f + 4 * density, paint)
+            }
+            UploadState.AUDITING -> {
+                paint.textSize = 11f * resources.displayMetrics.scaledDensity
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText("审核中", width / 2f, height / 2f + 4 * density, paint)
+            }
+            else -> {
+                val r = 15f * density
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * density
+                paint.alpha = 65
+                canvas.drawCircle(width / 2f, height / 2f, r, paint)
+                paint.alpha = 255
+                canvas.drawArc(width / 2f-r, height / 2f-r, width / 2f+r, height / 2f+r, -90f, 360f * progress, false, paint)
+            }
         }
     }
     override fun onDetachedFromWindow() { clearAnimation(); super.onDetachedFromWindow() }
 }
-internal enum class UploadState { QUEUED, UPLOADING, FAILED, DONE }
-internal data class UploadVisual(val progress: Float = 0f, val state: UploadState = UploadState.QUEUED)
+enum class UploadState { QUEUED, UPLOADING, FAILED, AUDITING, AUDIT_FAILED, DONE }
+data class UploadVisual(val progress: Float = 0f, val state: UploadState = UploadState.QUEUED)

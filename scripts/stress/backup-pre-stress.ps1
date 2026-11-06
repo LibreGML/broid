@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   压测前快照闸门：ready/metrics、release/schema、远程 ugb_* mysqldump。
@@ -26,7 +26,7 @@ try {
   '{"status":"unavailable"}' | Set-Content -LiteralPath (Join-Path $outDir 'metrics-before.json') -Encoding UTF8
 }
 
-$remoteMeta = & ssh -i $SshKey $Remote "set -e; RUN=/opt/ugb-server; echo current_release=`$(cat `$RUN/.current-release 2>/dev/null || true); echo schema_version=`$(cat `$RUN/.schema-version 2>/dev/null || true); echo last_good_image=`$(cat `$RUN/.last-good-image 2>/dev/null || true)"
+$remoteMeta = & ssh -i $SshKey $Remote "set -e; RUN=/opt/200gb-ssd/ugb-server; echo current_release=`$(cat `$RUN/.current-release 2>/dev/null || true); echo schema_version=`$(cat `$RUN/.schema-version 2>/dev/null || true); echo last_good_image=`$(cat `$RUN/.last-good-image 2>/dev/null || true)"
 $remoteMeta | Set-Content -LiteralPath (Join-Path $outDir 'runtime-meta.txt') -Encoding UTF8
 
 # Upload a Python helper to avoid PowerShell quote mangling of remote heredocs.
@@ -36,7 +36,7 @@ import gzip, os, re, subprocess, sys
 stamp = sys.argv[1]
 out = f"/tmp/ugb-stress-{stamp}.sql.gz"
 env = {}
-for line in open("/opt/ugb-server/.env", encoding="utf-8"):
+for line in open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8"):
     line = line.strip()
     if not line or line.startswith("#") or "=" not in line:
         continue

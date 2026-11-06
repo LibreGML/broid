@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="login_probe_background">#F7F7F7</color>
-    <color name="login_link">#63D4E5</color>
+    <color name="login_link">@color/login_accent</color>
     <color name="login_input_background">#F0F0F0</color>
     <color name="login_hint">#999999</color>
 

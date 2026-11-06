@@ -205,6 +205,7 @@ class DeveloperIntroDialog(
         ViewCompat.requestApplyInsets(binding.devCenterStage)
 
         clipCardAndAvatar()
+        clipCtaRipple()
         // BlurMaskFilter 光标外晕需要软件层
         binding.devBio.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         binding.devScrim.setOnClickListener { dismissAnimated() }
@@ -244,6 +245,19 @@ class DeveloperIntroDialog(
             }
         }
         avatar.clipToOutline = true
+    }
+
+    /** CTA 圆角 outline：按压涟漪不得画出长方形。 */
+    private fun clipCtaRipple() {
+        val dens = host.resources.displayMetrics.density
+        val radius = 15f * dens
+        val cta = binding.devCta
+        cta.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+        }
+        cta.clipToOutline = true
     }
 
     /** 每次打开都打接口；Coil 跳过内存/磁盘缓存，头像一变卡片立刻跟上。 */
@@ -346,36 +360,50 @@ class DeveloperIntroDialog(
 
     private fun openChat() {
         if (chatOpening) return
+        // 葛墨林本人点「去和TA聊天」：不打接口、不进会话，温柔提示自爱。
+        if (UgbDeveloper.isSelf(NetworkModule.sessions.userId)) {
+            UgbTip.show(host, R.string.dev_intro_chat_self_tip)
+            return
+        }
         chatOpening = true
         binding.devCta.isEnabled = false
         binding.devCtaText.setText(R.string.dev_intro_cta_connecting)
         val owner = host as? LifecycleOwner
         if (owner == null) {
-            chatOpening = false
-            binding.devCta.isEnabled = true
-            binding.devCtaText.setText(R.string.dev_intro_blog_cta)
+            resetChatCta()
             return
         }
         owner.lifecycleScope.launch {
             runCatching {
                 NetworkModule.api.directConversation(DirectConversationRequest(UgbDeveloper.USER_ID))
             }.onSuccess { result ->
+                val cid = result.data.conversationId.trim()
+                if (cid.isEmpty()) {
+                    resetChatCta()
+                    UgbTip.show(host, R.string.dev_intro_chat_failed, UgbTip.LENGTH_LONG)
+                    return@onSuccess
+                }
                 dismissAnimated {
                     host.startActivity(
                         Intent(host, ChatActivity::class.java)
-                            .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, result.data.conversationId)
+                            .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, cid)
                             .putExtra(ChatActivity.EXTRA_PEER_ID, UgbDeveloper.USER_ID)
                             .putExtra(ChatActivity.EXTRA_PEER_NAME, peerName)
                             .putExtra(ChatActivity.EXTRA_PEER_AVATAR, peerAvatar),
                     )
                 }
             }.onFailure { err ->
-                chatOpening = false
-                binding.devCta.isEnabled = true
-                binding.devCtaText.setText(R.string.dev_intro_blog_cta)
+                resetChatCta()
                 UgbTip.show(host, ApiErrorMapper.message(err), UgbTip.LENGTH_LONG)
             }
         }
+    }
+
+    private fun resetChatCta() {
+        chatOpening = false
+        if (!::binding.isInitialized) return
+        binding.devCta.isEnabled = true
+        binding.devCtaText.setText(R.string.dev_intro_blog_cta)
     }
 
     fun dismissAnimated(after: (() -> Unit)? = null) {

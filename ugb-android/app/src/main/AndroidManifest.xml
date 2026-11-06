@@ -144,14 +144,17 @@
         <activity
             android:name=".feature.game.guandan.GuandanLobbyActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboardHidden|screenLayout"
+            android:theme="@style/Theme.Ugbandroid"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".feature.game.guandan.GuandanTableActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:theme="@style/Theme.Ugbandroid.Guandan"
+            android:windowLayoutInDisplayCutoutMode="shortEdges" />
         <activity
             android:name=".feature.game.fight.FightActivity"
             android:exported="false"

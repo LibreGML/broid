@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 清理 DISABLED 账号：动态/圈子/语聊房/关联 ugb_ 数据；每人只留一间 OPEN 语聊房；最后物理删 User。
 set -euo pipefail
-ENV_FILE=/opt/ugb-server/.env
+ENV_FILE=/opt/200gb-ssd/ugb-server/.env
 DSN=$(awk -F= '/^UGB_MYSQL_DSN=/{sub(/^UGB_MYSQL_DSN=/,""); print; exit}' "$ENV_FILE" | tr -d '\r' | sed 's/^"//;s/"$//')
 userpass="${DSN%%@*}"
 user="${userpass%%:*}"

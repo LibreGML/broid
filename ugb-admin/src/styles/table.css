@@ -578,17 +578,23 @@
 }
 
 .dt__money-edit {
-  cursor: cell;
+  cursor: pointer;
   display: inline-block;
   min-width: 4.5em;
   padding: 2px 8px;
   margin-inline: -8px;
   border-radius: var(--md-shape-xs);
   transition: background-color var(--md-dur-short2) var(--md-ease-standard);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .dt__money-edit:hover {
   background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+
+.dt__money-edit--desk {
+  cursor: pointer;
 }
 
 .dt__money-edit-input.ant-input-number {

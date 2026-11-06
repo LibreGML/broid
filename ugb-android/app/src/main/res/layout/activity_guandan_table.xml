@@ -103,9 +103,30 @@
         android:text="@string/guandan_hosting_on"
         android:textColor="#FFFFFFFF"
         android:textSize="10sp"
-        android:visibility="gone"
         app:layout_constraintEnd_toStartOf="@id/resignButton"
         app:layout_constraintTop_toBottomOf="@id/statusBarSpace" />
+
+    <!-- 轮到谁：右上角，不占桌心 -->
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/bg_guandan_status"
+        android:elevation="6dp"
+        android:gravity="center"
+        android:maxWidth="220dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="3dp"
+        android:textColor="#FFECEFF1"
+        android:textSize="10sp"
+        android:visibility="gone"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/resignButton"
+        tools:text="轮到你出牌 · 28 秒"
+        tools:visibility="visible" />
 
     <!-- 分区更靠边缘：桌心更大 -->
     <androidx.constraintlayout.widget.Guideline
@@ -143,20 +164,21 @@
         android:orientation="horizontal"
         app:layout_constraintGuide_percent="0.32" />
 
-    <!-- 提示条顶：下移，与队友出牌留空；己方出牌从 guideMyPlayTop 起算 -->
+    <!-- 队友出牌区底；必须高于 guideMyPlayTop，避免「不出」与队友出牌叠在桌心 -->
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/guideStatusTop"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.44" />
+        app:layout_constraintGuide_percent="0.42" />
 
+    <!-- 己方出牌区顶：严格在队友区之下 -->
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/guideMyPlayTop"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.58" />
+        app:layout_constraintGuide_percent="0.48" />
 
     <!-- 对家：距顶边再留 20dp（原 2 + 20） -->
     <LinearLayout
@@ -164,6 +186,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="22dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constraintEnd_toEndOf="parent"
@@ -171,8 +195,10 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:background="@drawable/bg_guandan_avatar_frame"
             android:padding="1dp">
 
@@ -192,6 +218,23 @@
                 android:contentDescription="@string/guandan_bot_badge"
                 android:src="@drawable/ic_guandan_bot"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/topHandCount"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/bg_guandan_hand_count"
+                android:elevation="3dp"
+                android:gravity="center"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:translationX="5dp"
+                android:translationY="-4dp"
+                android:visibility="gone"
+                tools:text="27"
+                tools:visibility="visible" />
         </FrameLayout>
 
         <TextView
@@ -230,7 +273,9 @@
         android:id="@+id/leftSeatBox"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="22dp"
+        android:layout_marginStart="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="@id/guideSeatMid"
@@ -238,8 +283,10 @@
         app:layout_constraintTop_toTopOf="@id/guideSeatMid">
 
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:background="@drawable/bg_guandan_avatar_frame"
             android:padding="1dp">
 
@@ -259,6 +306,23 @@
                 android:contentDescription="@string/guandan_bot_badge"
                 android:src="@drawable/ic_guandan_bot"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/leftHandCount"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/bg_guandan_hand_count"
+                android:elevation="3dp"
+                android:gravity="center"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:translationX="5dp"
+                android:translationY="-4dp"
+                android:visibility="gone"
+                tools:text="27"
+                tools:visibility="visible" />
         </FrameLayout>
 
         <TextView
@@ -297,7 +361,9 @@
         android:id="@+id/rightSeatBox"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="22dp"
+        android:layout_marginEnd="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="@id/guideSeatMid"
@@ -305,8 +371,10 @@
         app:layout_constraintTop_toTopOf="@id/guideSeatMid">
 
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:background="@drawable/bg_guandan_avatar_frame"
             android:padding="1dp">
 
@@ -326,6 +394,23 @@
                 android:contentDescription="@string/guandan_bot_badge"
                 android:src="@drawable/ic_guandan_bot"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/rightHandCount"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/bg_guandan_hand_count"
+                android:elevation="3dp"
+                android:gravity="center"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:translationX="5dp"
+                android:translationY="-4dp"
+                android:visibility="gone"
+                tools:text="27"
+                tools:visibility="visible" />
         </FrameLayout>
 
         <TextView
@@ -358,33 +443,12 @@
         app:layout_constraintStart_toEndOf="@id/guidePlayRight"
         app:layout_constraintTop_toTopOf="@id/rightSeatBox" />
 
-    <!-- 提示条：整体在状态带上沿；副文案与主条留小间距 -->
-    <TextView
-        android:id="@+id/statusText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:background="@drawable/bg_guandan_status"
-        android:elevation="2dp"
-        android:gravity="center"
-        android:maxWidth="300dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="4dp"
-        android:textColor="#FFECEFF1"
-        android:textSize="11sp"
-        app:layout_constrainedWidth="true"
-        app:layout_constraintBottom_toTopOf="@id/guideMyPlayTop"
-        app:layout_constraintEnd_toStartOf="@id/guidePlayRight"
-        app:layout_constraintStart_toEndOf="@id/guidePlayLeft"
-        app:layout_constraintTop_toBottomOf="@id/guideStatusTop"
-        app:layout_constraintVertical_bias="0"
-        tools:text="轮到你出牌" />
-
+    <!-- 桌心仅保留短副文案（进贡等）；出牌回合提示已在右上角 statusText -->
     <TextView
         android:id="@+id/centerText"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:elevation="2dp"
         android:gravity="center"
         android:textColor="#88FFFFFF"
@@ -393,23 +457,25 @@
         app:layout_constraintBottom_toTopOf="@id/guideMyPlayTop"
         app:layout_constraintEnd_toStartOf="@id/guidePlayRight"
         app:layout_constraintStart_toEndOf="@id/guidePlayLeft"
-        app:layout_constraintTop_toBottomOf="@id/statusText"
-        app:layout_constraintVertical_bias="0"
-        app:layout_goneMarginTop="0dp" />
+        app:layout_constraintTop_toBottomOf="@id/guideStatusTop"
+        app:layout_constraintVertical_bias="0" />
 
-    <!-- 己方出牌：锚 guideMyPlayTop，不跟 bottomPanel 对拉（防中间条被压扁顶进提示） -->
+    <!-- 己方出牌/不出：贴 bottomPanel 上方，远离队友出牌区 -->
     <LinearLayout
         android:id="@+id/myPlay"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="4dp"
         android:clipChildren="false"
-        android:elevation="8dp"
+        android:elevation="16dp"
         android:gravity="center_horizontal"
         android:orientation="vertical"
+        app:layout_constraintBottom_toTopOf="@id/bottomPanel"
         app:layout_constraintEnd_toStartOf="@id/guideRightSeatStart"
         app:layout_constraintStart_toEndOf="@id/guideLeftSeatEnd"
-        app:layout_constraintTop_toBottomOf="@id/guideMyPlayTop" />
+        app:layout_constraintTop_toBottomOf="@id/guideMyPlayTop"
+        app:layout_constraintVertical_bias="1" />
 
     <LinearLayout
         android:id="@+id/bottomPanel"
@@ -427,8 +493,8 @@
         <FrameLayout
             android:id="@+id/actionArea"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:layout_marginBottom="8dp"
+            android:layout_height="28dp"
+            android:layout_marginBottom="4dp"
             android:elevation="4dp">
 
             <LinearLayout
@@ -513,11 +579,14 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <!-- 高度含放大牌面 + paddingTop（选牌/发牌抬高区）；禁止裁剪；elevation 高于操作条、低于 myPlay -->
         <FrameLayout
+            android:id="@+id/handSlot"
             android:layout_width="match_parent"
-            android:layout_height="110dp"
-            android:clipChildren="true"
-            android:clipToPadding="false">
+            android:layout_height="164dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:elevation="12dp">
 
             <LinearLayout
                 android:id="@+id/mySeatBox"
@@ -531,8 +600,8 @@
                 android:orientation="vertical">
 
                 <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:background="@drawable/bg_guandan_avatar_frame"
                     android:padding="1dp">
 
@@ -575,10 +644,10 @@
                 android:layout_marginStart="42dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:elevation="8dp"
+                android:elevation="2dp"
                 android:fillViewport="true"
                 android:overScrollMode="never"
-                android:paddingTop="12dp"
+                android:paddingTop="44dp"
                 android:scrollbars="none">
 
                 <ge.mo.lin.feature.game.guandan.GuandanHandLayout
@@ -600,19 +669,22 @@
         android:id="@+id/bottomBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
         android:orientation="horizontal"
         android:paddingHorizontal="12dp"
+        android:paddingBottom="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <TextView
             android:id="@+id/readyButton"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:layout_weight="1"
             android:background="@drawable/bg_guandan_btn_play"
             android:gravity="center"
+            android:minWidth="140dp"
+            android:paddingHorizontal="28dp"
             android:text="@string/guandan_ready"
             android:textColor="#FF1A2744"
             android:textStyle="bold"
@@ -620,11 +692,12 @@
 
         <TextView
             android:id="@+id/lobbyButton"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:layout_weight="1"
             android:background="@drawable/bg_guandan_btn_play"
             android:gravity="center"
+            android:minWidth="160dp"
+            android:paddingHorizontal="28dp"
             android:text="@string/guandan_back_lobby"
             android:textColor="#FF1A2744"
             android:textStyle="bold"

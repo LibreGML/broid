@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   压测后恢复 ugb_* dump，清理 STRESS Redis key，冒烟 /ready。
@@ -33,7 +33,7 @@ import gzip, os, re, subprocess, sys
 stamp = sys.argv[1]
 src = f"/tmp/ugb-restore-{stamp}.sql.gz"
 env = {}
-for line in open("/opt/ugb-server/.env", encoding="utf-8"):
+for line in open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8"):
     line = line.strip()
     if not line or line.startswith("#") or "=" not in line:
         continue

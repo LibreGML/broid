@@ -26,9 +26,10 @@ import ge.mo.lin.R
  */
 object GiftPanelLayout {
     private const val COLS = 4
-    // 含底 padding，避免底行选中描边被下方赠送栏盖住
-    private const val ROW_DP = 114f
-    private const val MAX_DP = 260f
+    /** 12 礼物固定 3 行 x 4 列；行高含选中描边余量。 */
+    private const val FIXED_ROWS = 3
+    private const val ROW_DP = 108f
+    private const val MAX_DP = 340f
 
     private const val GAME_COLS = 3
     private const val GAME_ROW_DP = 128f
@@ -41,10 +42,12 @@ object GiftPanelLayout {
         val rowH = (ROW_DP * density).toInt()
         val maxH = (MAX_DP * density).toInt()
         val strokePad = (4 * density).toInt()
+        // 目录固定 12 礼：始终按 3x4 定高，避免少礼时面板塌缩
         val rows = when {
             giftCount <= 0 -> 1
+            giftCount >= COLS * FIXED_ROWS -> FIXED_ROWS
             else -> (giftCount + COLS - 1) / COLS
-        }
+        }.coerceAtMost(FIXED_ROWS)
         // 末行额外 strokePad，避免选中描边贴底被裁
         val h = (rows * rowH + strokePad).coerceAtMost(maxH + strokePad).coerceAtLeast(rowH)
         val lp = host.layoutParams ?: return
@@ -54,7 +57,7 @@ object GiftPanelLayout {
         }
         host.findViewById<RecyclerView>(R.id.giftGrid)?.let { rv ->
             lockRecycler(rv)
-            applyGiftGridBottomPad(rv, giftCount, strokePad)
+            applyGiftGridBottomPad(rv, giftCount.coerceAtLeast(1), strokePad)
         }
     }
 

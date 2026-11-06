@@ -537,7 +537,13 @@ func (h handler) financeWelfarePool(c *gin.Context) {
 	if syncErr != nil {
 		liveSlots, _ = walletpkg.CountOccupiedRegisterSlots(ctx, h.svc.db)
 	}
-	available := walletpkg.AvailableByPlan(liveSlots)
+	// 未发放 = 总额 − 已发放（与 OPS 调账守恒：加福利 issued↑，减福利 issued↓）。
+	unissued := row.Total - row.Issued
+	if unissued < 0 {
+		unissued = 0
+	}
+	// 方案口径：仅按前1000占座推演，不含人工调账（对照用，不作为主数字）。
+	planAvailable := walletpkg.AvailableByPlan(liveSlots)
 	response.Data(c, http.StatusOK, gin.H{
 		"id":                row.ID,
 		"total":             row.Total,
@@ -549,7 +555,9 @@ func (h handler) financeWelfarePool(c *gin.Context) {
 		"specialExtraTotal": walletpkg.SpecialWelfareExtra * 2,
 		"updatedAt":         row.UpdatedAt,
 		"circulating":       circulating,
-		"available":         available,
+		"unissued":          unissued,
+		"available":         unissued, // 主口径：未发放；调账后会变
+		"planAvailable":     planAvailable,
 		"remainingLocked":   walletpkg.WelfarePoolFrozen,
 		"invariantOk":       circulating == row.Issued,
 		"slotsLive":         true,
@@ -582,8 +590,18 @@ func (h handler) vipMembers(c *gin.Context) {
 
 func (h handler) listMediaAudits(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	q := h.svc.db.WithContext(c.Request.Context()).Model(&MediaAudit{})
+	if status := strings.ToUpper(strings.TrimSpace(c.Query("status"))); status != "" {
+		q = q.Where("status = ?", status)
+	}
+	if uid, ok := queryUserID(c); ok {
+		q = q.Where("user_id = ?", uid)
+	}
+	if biz := strings.TrimSpace(c.Query("biz")); biz != "" {
+		q = q.Where("biz = ?", biz)
+	}
 	var rows []MediaAudit
-	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	err := q.Order("id DESC").Limit(limit).Find(&rows).Error
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
@@ -607,12 +625,25 @@ func (h handler) decideMediaAudit(c *gin.Context) {
 	}
 	actor := CurrentAdmin(c)
 	now := time.Now().UTC()
+	var row MediaAudit
+	if err := h.svc.db.WithContext(c.Request.Context()).First(&row, auditID).Error; err != nil || row.ID == 0 {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "记录不存在")
+		return
+	}
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&MediaAudit{}).Where("id = ?", auditID).
-		Updates(map[string]any{"status": status, "decided_by": actor.ID, "decided_at": now})
+		Updates(map[string]any{"status": status, "decided_by": actor.ID, "decided_at": now, "updated_at": now})
 	if res.Error != nil || res.RowsAffected == 0 {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "记录不存在")
 		return
 	}
+	_ = h.svc.db.WithContext(c.Request.Context()).First(&row, auditID)
+	label := row.Label
+	if label == "" {
+		label = row.Suggestion
+	}
+	_ = ApplyMediaAuditDecision(c.Request.Context(), h.svc.db, row, status, label, AuditSideEffects{
+		Cos: h.opts.Cos, Notices: h.opts.Notices,
+	})
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "MEDIA_AUDIT_DECIDE", fmt.Sprintf("audit:%d", auditID), status, clientIP(c))
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }

@@ -7,10 +7,13 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -18,6 +21,8 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -55,6 +60,7 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     private var liveRoomId: String? = null
     private var liveRoomTitle: String? = null
     private var trendFadeReveal: ScrollFadeReveal? = null
+    private var skeletonPulse: ObjectAnimator? = null
     private val photoAlbumAdapter = ProfilePhotoAlbumAdapter()
     private val giftWallAdapter = ProfileGiftWallAdapter()
     private val deletingTrendIds = mutableSetOf<String>()
@@ -102,8 +108,12 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
                 cm.setPrimaryClip(ClipData.newPlainText("ugb_uid", uid))
             }
         }
-        binding.countFollowing.setOnClickListener { FansAttentionActivity.open(this, showFollowing = true) }
-        binding.countFollowers.setOnClickListener { FansAttentionActivity.open(this, showFollowing = false) }
+        binding.statFollowingCard.setOnClickListener {
+            FansAttentionActivity.open(this, showFollowing = true)
+        }
+        binding.statFollowersCard.setOnClickListener {
+            FansAttentionActivity.open(this, showFollowing = false)
+        }
         binding.followButton.setOnClickListener { toggleFollow() }
         binding.chatButton.setOnClickListener { openChat() }
 
@@ -119,6 +129,7 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         binding.giftWallList.isNestedScrollingEnabled = false
 
         applyActionTheme()
+        showLoadingPlaceholders()
         load()
     }
 
@@ -128,9 +139,50 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     }
 
     override fun onDestroy() {
+        stopSkeletonPulse()
         trendFadeReveal?.detach()
         trendFadeReveal = null
         super.onDestroy()
+    }
+
+    /** 网络未返回前保持与有数据相同的页面骨架，避免关注/粉丝顶到头像上、白区空塌。 */
+    private fun showLoadingPlaceholders() = with(binding) {
+        nickname.text = getString(R.string.profile_loading_nickname)
+        nickname.alpha = 0.72f
+        uidTv.text = getString(R.string.profile_uid_loading)
+        uidTv.isVisible = true
+        copyUid.isVisible = false
+        ipTv.isVisible = false
+        countFollowing.text = getString(R.string.profile_stat_placeholder)
+        countFollowers.text = getString(R.string.profile_stat_placeholder)
+        profileCardSkeleton.isVisible = true
+        signature.isVisible = false
+        interestTags.isVisible = false
+        interestTags.removeAllViews()
+        photoAlbumBlock.isVisible = false
+        profileTrendList.isVisible = false
+        profileTrendEmpty.isVisible = true
+        giftWallList.isVisible = false
+        giftWallStats.isVisible = false
+        giftWallEmpty.isVisible = true
+        startSkeletonPulse()
+    }
+
+    private fun startSkeletonPulse() {
+        stopSkeletonPulse()
+        val target = binding.profileCardSkeleton
+        skeletonPulse = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, 0.45f, 1f).apply {
+            duration = 1200L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            start()
+        }
+    }
+
+    private fun stopSkeletonPulse() {
+        skeletonPulse?.cancel()
+        skeletonPulse = null
+        binding.profileCardSkeleton.alpha = 1f
     }
 
     /** 关注 / 聊天 / 直播环：跟随设置「聊天设置」主题。 */
@@ -304,8 +356,10 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     }
 
     private fun render(profile: PublicProfile) = with(binding) {
+        stopSkeletonPulse()
         isFollowing = profile.isFollowing
         blockedByMe = profile.blockedByMe
+        nickname.alpha = 1f
         nickname.text = profile.nickname.ifBlank { getString(R.string.mine_tab_title) }
         ge.mo.lin.common.ui.CircularAvatar.load(avatar, profile.avatarUrl)
         val bg = MediaUrl.resolve(profile.backgroundUrl)
@@ -320,9 +374,15 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
             headerBg.setImageResource(R.drawable.bg_mine_top)
         }
         val ip = profile.region?.takeIf(String::isNotBlank) ?: profile.city?.takeIf(String::isNotBlank)
-        ipTv.visibility = if (ip.isNullOrBlank()) View.GONE else View.VISIBLE
+        ipTv.isVisible = !ip.isNullOrBlank()
         ipTv.text = ip?.let { getString(R.string.mine_ip_fmt, it) }.orEmpty()
-        uidTv.text = profile.publicId ?: profile.id
+        val uid = profile.publicId ?: profile.id
+        uidTv.text = uid
+        uidTv.isVisible = uid.isNotBlank()
+        copyUid.isVisible = uid.isNotBlank()
+        uidTv.updateLayoutParams<LinearLayout.LayoutParams> {
+            marginStart = if (ipTv.isVisible) (8f * resources.displayMetrics.density).toInt() else 0
+        }
         val age = profile.birthYear
             ?.takeIf { it in 1900..Calendar.getInstance().get(Calendar.YEAR) }
             ?.let { Calendar.getInstance().get(Calendar.YEAR) - it }
@@ -345,12 +405,14 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         renderPersonaBadges(profile.personaTags)
         countFollowing.text = profile.followingCount.toString()
         countFollowers.text = profile.followersCount.toString()
+        profileCardSkeleton.isVisible = false
         signature.text = profile.bio?.takeIf { it.isNotBlank() }
             ?: getString(R.string.mine_signature_empty)
-        signature.visibility = View.VISIBLE
+        signature.isVisible = true
         photoAlbumAdapter.submit(profile.photos)
-        photoAlbumBlock.visibility = if (profile.photos.isNotEmpty()) View.VISIBLE else View.GONE
+        photoAlbumBlock.isVisible = profile.photos.isNotEmpty()
         renderInterestTags(profile.interests)
+        interestTags.isVisible = interestTags.childCount > 0
         applyActionTheme()
         val self = profile.id == sessions.userId
         followButton.visibility = if (self) View.GONE else View.VISIBLE
@@ -572,7 +634,7 @@ private class ProfileGiftWallAdapter : RecyclerView.Adapter<ProfileGiftWallAdapt
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
         val key = item.giftCode.ifBlank { item.name }
-        holder.icon.setImageResource(GiftIcons.localRes(key))
+        GiftIcons.bind(holder.icon, key)
         holder.icon.colorFilter = null
         holder.icon.alpha = 1f
         holder.name.text = item.name.ifBlank { "礼物" }

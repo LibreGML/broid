@@ -168,6 +168,20 @@ func (s *Service) prepareOutboundLocked(ctx context.Context, conversationID, sen
 			if errors.Is(err, upload.ErrMediaReference) {
 				return OutboundPrepared{}, &Error{Status: 404, Code: "MEDIA_NOT_FOUND", Message: "媒体不存在"}
 			}
+			if errors.Is(err, upload.ErrMediaAuditPending) {
+				return OutboundPrepared{}, &Error{
+					Status:  http.StatusBadRequest,
+					Code:    "MEDIA_AUDIT_PENDING",
+					Message: "图片仍在审核中，请稍候再发送",
+				}
+			}
+			if errors.Is(err, upload.ErrMediaAuditBlocked) {
+				return OutboundPrepared{}, &Error{
+					Status:  http.StatusBadRequest,
+					Code:    "MEDIA_AUDIT_BLOCKED",
+					Message: "图片未通过审核，请更换后重试",
+				}
+			}
 			if err != nil {
 				return OutboundPrepared{}, err
 			}

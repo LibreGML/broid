@@ -33,7 +33,7 @@
 
 | 变量名 | 用途 | 处置 |
 |---|---|---|
-| `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` | 腾讯云 CAM（IMS） | 迁入 `/opt/ugb-server/.env` |
+| `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` | 腾讯云 CAM（IMS） | 迁入 `/opt/200gb-ssd/ugb-server/.env` |
 | `IMAGE_AUDIT_CALLBACK_SECRET` | 审核回调验签 | 同上 |
 | `ADMIN_JWT_ACCESS_SECRET` / `ADMIN_AUTH_ENABLED` / `ADMIN_MFA_ENCRYPTION_KEY` | 员工鉴权范式 | 复用命名，新建 ugb 员工表 |
 | `TENCENT_IM_*` / `UGB_WECHAT_PAY_*` / `TENCENT_MAP_KEY` | 已在 Go | 保持 |

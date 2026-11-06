@@ -26,6 +26,7 @@ import ge.mo.lin.feature.game.dual.DualGamePoller
 import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
+import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.launch
 
 class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listener {
@@ -176,7 +177,7 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
         dialog.setCancelable(true)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout((resources.displayMetrics.widthPixels * 0.82f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(UgbDialog.preferredWidthPx(this@MinesActivity), ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.CENTER)
             setDimAmount(0.45f)
         }

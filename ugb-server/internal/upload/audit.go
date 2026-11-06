@@ -1,0 +1,115 @@
+package upload
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	ugbcos "github.com/yougeban/ugb-server/internal/cos"
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+)
+
+// AuditStatusWire is GET /api/ugb/media/:id/audit.
+type AuditStatusWire struct {
+	MediaID string `json:"mediaId"`
+	Status  string `json:"status"` // REVIEW | PASS | BLOCK
+	Reason  string `json:"reason,omitempty"`
+	URL     string `json:"url"`
+	Kind    string `json:"kind"`
+}
+
+func (h *handler) mediaAuditStatus(c *gin.Context) {
+	userID, ok := h.currentUser(c)
+	if !ok {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "媒体 id 无效")
+		return
+	}
+	var media ugb.Media
+	if err := h.db.WithContext(c.Request.Context()).Where("id = ? AND owner_user_id = ?", id, userID).Take(&media).Error; err != nil {
+		response.Error(c, http.StatusNotFound, "NOT_FOUND", "媒体不存在")
+		return
+	}
+	status, reason := mediaAuditWire(c, h, &media)
+	response.Data(c, http.StatusOK, AuditStatusWire{
+		MediaID: strconv.FormatInt(media.ID, 10),
+		Status:  status,
+		Reason:  reason,
+		URL:     displayURL(&media),
+		Kind:    media.Kind,
+	})
+}
+
+func mediaAuditWire(c *gin.Context, h *handler, media *ugb.Media) (status, reason string) {
+	switch strings.ToUpper(media.Status) {
+	case "NORMAL":
+		return "PASS", ""
+	case "QUARANTINE", "BLOCKED":
+		reason = latestAuditReason(c, h, media.ID)
+		return "BLOCK", reason
+	case "AUDITING":
+		reason = latestAuditReason(c, h, media.ID)
+		// If audit row already BLOCK but media not yet updated, surface BLOCK.
+		var row struct {
+			Status string
+			Label  string
+		}
+		_ = h.db.WithContext(c.Request.Context()).Table("ugb_media_audit").
+			Select("status, label").Where("media_id = ?", media.ID).Order("id DESC").Limit(1).Scan(&row)
+		switch strings.ToUpper(row.Status) {
+		case "BLOCK":
+			return "BLOCK", ugbcos.ReasonZH(firstNonEmpty(row.Label, reason))
+		case "PASS":
+			return "PASS", ""
+		default:
+			return "REVIEW", ugbcos.ReasonZH(reason)
+		}
+	default:
+		return "REVIEW", ""
+	}
+}
+
+func latestAuditReason(c *gin.Context, h *handler, mediaID int64) string {
+	var label string
+	_ = h.db.WithContext(c.Request.Context()).Table("ugb_media_audit").
+		Select("label").Where("media_id = ?", mediaID).Order("id DESC").Limit(1).Scan(&label)
+	if label == "" {
+		_ = h.db.WithContext(c.Request.Context()).Table("ugb_media_audit").
+			Select("suggestion").Where("media_id = ?", mediaID).Order("id DESC").Limit(1).Scan(&label)
+	}
+	return ugbcos.ReasonZH(label)
+}
+
+func displayURL(media *ugb.Media) string {
+	if media == nil {
+		return ""
+	}
+	if strings.ToUpper(media.Status) == "NORMAL" && strings.TrimSpace(media.PublicURL) != "" {
+		return media.PublicURL
+	}
+	return PublicURL(media.Path)
+}
+
+func firstNonEmpty(a, b string) string {
+	if strings.TrimSpace(a) != "" {
+		return a
+	}
+	return b
+}
+
+// GatedImageKind is true for images that must PASS before attach/publish/send.
+func GatedImageKind(kind string) bool {
+	switch kind {
+	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindChatImage:
+		return true
+	default:
+		return false
+	}
+}

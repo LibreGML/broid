@@ -53,6 +53,12 @@
                         android:padding="12dp"
                         android:src="@drawable/ic_chat_video_play"
                         android:visibility="gone" />
+
+                    <ge.mo.lin.feature.trend.UploadProgressView
+                        android:id="@+id/mediaAuditOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <include layout="@layout/item_chat_gomoku_invite" />

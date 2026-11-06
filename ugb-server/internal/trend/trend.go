@@ -6,6 +6,7 @@ package trend
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"regexp"
@@ -29,6 +30,8 @@ var (
 	errTrendAbsent    = &serviceError{status: http.StatusNotFound, errorCode: "TREND_NOT_FOUND", message: "动态不存在或已删除"}
 	errForbidden      = &serviceError{status: http.StatusForbidden, errorCode: "TREND_FORBIDDEN", message: "只能操作自己的动态"}
 	errComment        = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "评论内容不能为空且不超过 200 字"}
+	errMediaPending   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_PENDING", message: "图片仍在审核中，请稍候再发布"}
+	errMediaBlocked   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_BLOCKED", message: "图片未通过审核，请更换后重试"}
 
 	trendPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	trendManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -680,6 +683,12 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 			videos, audios := 0, 0
 			for _, raw := range references {
 				media, err := upload.Reference(ctx, gs.db, userID, raw, []string{upload.KindTrend, upload.KindTrendVoice}, false)
+				if errors.Is(err, upload.ErrMediaAuditPending) {
+					return TrendItem{}, errMediaPending
+				}
+				if errors.Is(err, upload.ErrMediaAuditBlocked) {
+					return TrendItem{}, errMediaBlocked
+				}
 				if err != nil {
 					return TrendItem{}, errTrendText
 				}

@@ -499,6 +499,8 @@
     <string name="dev_intro_skill_web">Web 前端</string>
     <string name="dev_intro_blog_cta">去和TA聊天</string>
     <string name="dev_intro_cta_connecting">正在建立连接…</string>
+    <string name="dev_intro_chat_self_tip">宝宝要爱自己哦~</string>
+    <string name="dev_intro_chat_failed">暂时无法建立聊天，请稍后再试</string>
     <string name="dev_intro_blog_url">libregml.github.io</string>
     <string name="dev_intro_dismiss">关闭</string>
     <string name="settings_title">设置</string>
@@ -734,6 +736,10 @@
     <string name="chat_flash_card_badge">阅后即焚</string>
     <string name="chat_flash_card_subtitle_peer">看完即焚 · 仅可查看一次</string>
     <string name="chat_flash_card_subtitle_mine">已发送 · 等待对方查看</string>
+    <string name="chat_flash_card_subtitle_auditing">安全审核中…</string>
+    <string name="chat_flash_card_subtitle_audit_failed">审核未通过，请换图重发</string>
+    <string name="chat_image_auditing">审核中</string>
+    <string name="chat_image_audit_failed">审核失败</string>
     <string name="chat_flash_card_subtitle_destroyed">内容已销毁，无法再次查看</string>
     <string name="chat_flash_card_action">点击查看闪照</string>
     <string name="chat_flash_card_action_mine">等待对方查看</string>
@@ -1010,6 +1016,9 @@
     <string name="profile_gift_wall_empty">还没有收到礼物</string>
     <string name="profile_gift_stats">已点亮 %1$d · 收到 %2$d 份</string>
     <string name="mine_profile_card_title">资料卡片</string>
+    <string name="profile_loading_nickname">加载中…</string>
+    <string name="profile_stat_placeholder">—</string>
+    <string name="profile_uid_loading">ID 加载中</string>
     <string name="mine_anchor_auth_title">主播认证</string>
     <string name="mine_anchor_charm">魅力主播</string>
     <string name="mine_anchor_official">官方认证</string>
@@ -1209,6 +1218,7 @@
     <string name="room_enter_banner_fmt">%1$s 进入了房间</string>
 
     <string name="room_send">发送</string>
+    <string name="room_favorite_done">已收藏</string>
     <string name="room_favorite_deferred">收藏功能即将开放</string>
     <string name="room_favorite_on">已收藏房间</string>
     <string name="room_favorite_off">已取消收藏</string>
@@ -1320,6 +1330,14 @@
     <string name="voice_settings_not_owner">只有房主可以修改房间设置</string>
     <string name="voice_settings_capacity_invalid">房间容量不合法</string>
     <string name="voice_settings_entry">房间设置</string>
+    <string name="voice_settings_avatar">房间头像</string>
+    <string name="voice_settings_avatar_helper">用于列表与进房卡片展示</string>
+    <string name="voice_settings_wallpaper">房间壁纸</string>
+    <string name="voice_settings_wallpaper_helper">语聊房内全屏背景，可与头像不同</string>
+    <string name="voice_settings_wallpaper_upload">上传自定义壁纸</string>
+    <string name="voice_settings_wallpaper_uploading">壁纸上传中…</string>
+    <string name="voice_settings_wallpaper_upload_ok">壁纸已上传</string>
+    <string name="voice_settings_cover_required">请选择房间头像</string>
     <string name="notice_empty">暂无公告</string>
     <string name="voice_create_intro">创建属于你的语音房</string>
     <string name="voice_room_name">房间名称</string>
@@ -1417,9 +1435,13 @@
     <string name="guandan_hint">提示</string>
     <string name="guandan_hint_none">没有能大过上家的牌</string>
     <string name="guandan_hosting_on">托管</string>
+    <string name="guandan_hosting_active">托管中</string>
     <string name="guandan_hosting_bar">托管中 · 点击取消</string>
     <string name="guandan_hosting_started">已托管，机器人帮你出牌</string>
     <string name="guandan_hosting_cancelled">已取消托管</string>
+    <string name="guandan_hosting_turn">托管出牌 · %1$d 秒</string>
+    <string name="guandan_hand_count">%1$d</string>
+    <string name="guandan_hand_count_desc">剩余 %1$d 张</string>
     <string name="guandan_hosting_warn">（再超时一次将自动托管）</string>
     <string name="guandan_bot_badge">托管中</string>
     <string name="guandan_sort_rank">理牌·点数</string>

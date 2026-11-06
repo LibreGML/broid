@@ -13,10 +13,10 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
-| 本次 | 掼蛋提示/理牌/托管 + 滑选/校验/牌型理牌/震动/服务端推进/长轮询（代码 DONE，未部署、未出包） |
-| 未完成 | 掼蛋单排/组队/房号完整对局压测；SOLO 队列压测；标枪可选队列；商城货架；RTC 验收；§BLOCKED |
-| 下一步 | SOLO 压测；练习局观察口诀出牌 |
-| 坑 | 旧「掼蛋」=`internal/cards` 1v1 不可加座；短信仍 `dev`；`Widget.Ugb.Guandan*` 需显式 parent 才能 AAPT |
+| 本次 | 资料编辑推荐头像 BottomSheet 头像组水平居中 |
+| 未完成 | Nest java 镜像未备份；掼蛋压测；商城；RTC；§BLOCKED |
+| 下一步 | 掼蛋压测；真机发违规图验聊天气泡 BLOCK tip |
+| 坑 | `/opt/200gb-cvm`；SSH `shanghai_cvm_ugb.pem`；PASS 前不下发 CDN |
 
 ---
 
@@ -25,11 +25,11 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261104-140535-1368923e` |
-| schema | 代码/生产均为 **96** |
+| 后端 release | `20261106-152711-19100f94`（Go **1.26.10** · `/opt/200gb-cvm/ugb-server` · 软链 `200gb-ssd`） |
+| schema | 代码/生产均为 **102** · users=21 |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
-| 管理端 | `/ugb-admin/` static `20261102-145049` |
+| 管理端 | `/ugb-admin/` static `20261106-143203` |
 | 正式包 | GitHub `LibreGML/broid` · tag `v1.0.1-20261102-1855` · ~79MB |
 | 部署 | `scripts/deploy/deploy-server.ps1` · 主机见灾备（文档禁抄密钥） |
 
@@ -40,12 +40,13 @@
 | 面 | 状态 |
 |---|---|
 | 五 Tab | 交友/广场/消息/我的 **DONE**；首页语聊推荐 **PARTIAL**（RTC 待验） |
-| 登录 | 密码 DONE；短信 **PARTIAL**（`UGB_SMS_PROVIDER=dev`） |
+| 登录 | 密码 DONE；短信 **PARTIAL**（`UGB_SMS_PROVIDER=dev`）；UI 蓝紫主题本地已合入 |
 | IM / 语聊 / 广场 / 关系 / 玩法 / 钱包VIP | 主体 **DONE**；CallKit PARTIAL |
+| 图片安审 | **DONE**：COS + CI；**审后可见**（动态图/头像/相册/背景）+ 驳回站内信 |
 | 商城 / APP 支付 | 占位 DONE；货架与支付资质 **PARTIAL / BLOCKED** |
 | Feature 包 | `login friend trend main message mine voiceroom game mall gift web`（family 已下线） |
 
-运行时（无密钥）：`UGB_ENV=production` · 微信支付开 · TIM 生产核实 `false` · wire 默认 `legacy_u_<id>`。
+运行时（无密钥）：`UGB_ENV=production` · 微信支付开 · TIM 生产核实 `false` · wire 默认 `legacy_u_<id>` · COS `yougeban-1474147434` / `pic.jsxzygb.com`。
 
 ---
 
@@ -70,23 +71,22 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-04 · 掼蛋提示/理牌/托管（代码 DONE · 待部署+真机验收）
-- 客户端：操作区居中「不出/提示/出牌」；本地提示 `GuandanHint`（与 combo.go 2 万例对拍一致）；发牌动画后按点数分组压紧一屏放下
-- 服务端：`POST guandan/{id}/hosting` 一键托管；连续 2 次超时自动托管；`seats[].hosted/bot` → 头像 bot 角标；Go 单测 PASS
-- 第二批：手牌横滑多选；选牌实时校验（牌型名/非法置灰）；理牌点数/牌型切换；倒计时本地刷新+≤5s 震动；服务端 `Service.Run` 定时推进超时/托管；`GET ?wait=` 长轮询（15s）
+### 1. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
+- `item_avatar_preset` 格宽 match_parent + gravity center；网格左右等宽 padding
+- 证据 `evidence/2026-11-06/avatar-preset-center/`
 
-### 2. 2026-11-04 · 练习机器人八大口诀（PASS）
-- 对子先行 / 逢五出二·逢六出三 / 七八出夯 / 九单十对；有鬼打单、没鬼打夯
-- 枪打头一顺、炸五不炸四、打七不打八；轻易不主顺；生产 `20261104-140535-1368923e` ready 200
+### 2. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
+- `guideMyPlayTop` 下移到队友区之下，己方出牌/不出贴手牌上方
+- 取消王牌竖叠全宽红条；四座统一蓝底牌型角标贴牌面
+- 证据 `evidence/2026-11-06/guandan-play-hint/`
 
-### 3. 2026-11-04 · hi8 规约对齐 + 机器人口诀（PASS）
-- 双下同点进贡：头游下家给头游；机器人不压对家、不单甩逢人配、报单不出单
-- 生产 `20261104-135908-2befba85` ready 200
+### 3. 2026-11-06 · 私聊/闪照图片审后发送（PASS · ready）
+- release `20261106-152711-19100f94`：`chat_image` 上传即 `AUDITING`；outbound 硬门禁
+- App：发图/闪照本地气泡 + 审核蒙层/卡片态，PASS 才发送；失败 UgbTip
+- 证据 `evidence/2026-11-06/chat-image-audit/`
 
-### 4. 2026-11-04 · 机器人补齐顺子/三连对/钢板（PASS）
-- `EnumeratePlays` 按淮安规约生成 5 连顺、3 连对、2 连三；先手评分优先结构牌
-- 生产 `20261104-134741-ae730443` ready 200
+### 4. 2026-11-06 · 我的页换背景共用审结 tip（PASS）
+- `NewMineFragment` 与资料编辑同 `MediaAuditWait`
 
-### 5. 2026-11-04 · 手牌再放大 + 机器人三带二（PASS）
-- 横屏手牌 48×68；先出优先三带二/对子/三张，枚举不再被单张挤掉
-- 生产 `20261104-134058-5a5ad4ee` ready 200；`guandan-hand-bot/final/`
+### 5. 2026-11-06 · 头像/背景审核失败立刻 UgbTip（PASS）
+- 证据 `evidence/2026-11-06/avatar-bg-audit-tip/`

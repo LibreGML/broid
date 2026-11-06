@@ -30,6 +30,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.CurrentUser
 import ge.mo.lin.common.network.EditProfileRequest
@@ -44,11 +45,6 @@ import ge.mo.lin.common.widget.AcrylicBlurView
 import ge.mo.lin.databinding.ActivityEditUserInfoBinding
 import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
 import java.util.Locale
 import android.content.res.ColorStateList
 import android.view.Gravity
@@ -325,7 +321,13 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
         val grid = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(context, 4)
             overScrollMode = View.OVER_SCROLL_NEVER
-            setPadding(dp(4), 0, dp(4), dp(8))
+            // 左右等宽 padding，配合 item match_parent+gravity center → 头像组水平居中
+            setPadding(dp(16), 0, dp(16), dp(8))
+            clipToPadding = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
         }
         container.addView(grid)
         sheetAction(container, getString(R.string.edit_sheet_cancel), style = SheetActionStyle.Cancel, theme) {
@@ -351,7 +353,7 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
         }
     }
 
-    /** 相册选图 → 上传（kind=avatar）→ PATCH avatarMediaId，真实生效。 */
+    /** 相册选图 → 上传（kind=avatar）→ 审过 → PATCH avatarMediaId。 */
     private fun applyGalleryAvatar(uri: Uri) {
         // 先本地预览，避免「成功但看起来没变」。
         binding.avatarImage.load(uri) {
@@ -360,19 +362,19 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
         }
         lifecycleScope.launch {
             runCatching {
-                val mediaId = uploadMedia(uri, "avatar")
+                toast("头像审核中…")
+                val mediaId = uploadAndAwaitAudit(uri, "avatar")
                 api.updateMe(EditProfileRequest(avatarMediaId = mediaId))
             }.onSuccess { result ->
                 profile = result
                 renderProfile()
                 toast(getString(R.string.edit_avatar_saved))
-                // 再拉一次 /me，确保拿到服务端最终 avatarUrl。
                 load()
                 runCatching {
                     TimChatClient.syncSelfInfo(result.nickname, result.avatarUrl)
                 }
             }.onFailure {
-                toast(ApiErrorMapper.message(it))
+                tipAuditFailure(it)
                 load()
             }
         }
@@ -387,13 +389,14 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
         }
         lifecycleScope.launch {
             runCatching {
-                val mediaId = uploadMedia(uri, "background")
+                toast("背景审核中…")
+                val mediaId = uploadAndAwaitAudit(uri, "background")
                 api.updateMe(EditProfileRequest(backgroundMediaId = mediaId))
             }.onSuccess {
                 toast(getString(R.string.edit_background_saved))
                 load()
             }.onFailure {
-                toast(ApiErrorMapper.message(it))
+                tipAuditFailure(it)
                 load()
             }
         }
@@ -404,12 +407,13 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
     private fun uploadProfilePhoto(uri: Uri) {
         lifecycleScope.launch {
             runCatching {
-                val mediaId = uploadMedia(uri, "photo")
+                toast("照片审核中…")
+                val mediaId = uploadAndAwaitAudit(uri, "photo")
                 api.addMyPhoto(PhotoAddRequest(mediaId))
             }.onSuccess {
                 toast(getString(R.string.edit_saved))
                 reloadPhotos()
-            }.onFailure { toast(ApiErrorMapper.message(it)) }
+            }.onFailure { tipAuditFailure(it) }
         }
     }
 
@@ -615,19 +619,18 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
             .onFailure { toast(ApiErrorMapper.message(it)) }
     }
 
-    /** 读 URI → 缓存文件 → multipart 上传，返回媒体 id。 */
-    private suspend fun uploadMedia(uri: Uri, kind: String): String {
-        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error(getString(R.string.edit_avatar_unreadable))
-        val cache = File(cacheDir, "edit_${System.currentTimeMillis()}.jpg")
-        cache.writeBytes(bytes)
-        val part = MultipartBody.Part.createFormData(
-            "file", cache.name, cache.asRequestBody("image/jpeg".toMediaType()),
+    private suspend fun uploadAndAwaitAudit(uri: Uri, kind: String): String =
+        MediaAuditWait.uploadAndAwait(
+            contentResolver = contentResolver,
+            cacheDir = cacheDir,
+            api = api,
+            uri = uri,
+            kind = kind,
+            filePrefix = "edit",
+            unreadableMessage = getString(R.string.edit_avatar_unreadable),
         )
-        val kindBody = kind.toRequestBody("text/plain".toMediaType())
-        val uploaded = api.uploadMedia(part, kindBody)
-        return uploaded.data.id
-    }
+
+    private fun tipAuditFailure(t: Throwable) = MediaAuditWait.tipFailure(this, t)
 
     private enum class SheetActionStyle { Primary, Normal, Cancel }
 

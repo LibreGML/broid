@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-DSN=$(grep '^UGB_MYSQL_DSN=' /opt/ugb-server/.env | cut -d= -f2-)
+DSN=$(grep '^UGB_MYSQL_DSN=' /opt/200gb-ssd/ugb-server/.env | cut -d= -f2-)
 USER=$(printf '%s' "$DSN" | sed -n 's#^\([^:]*\):.*#\1#p')
 PASS=$(printf '%s' "$DSN" | sed -n 's#^[^:]*:\([^@]*\)@.*#\1#p')
 DB=$(printf '%s' "$DSN" | sed -n 's#.*/\([^?]*\).*#\1#p')

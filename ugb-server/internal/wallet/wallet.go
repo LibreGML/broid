@@ -23,11 +23,12 @@ const (
 )
 
 var (
-	ErrInsufficient    = errors.New("insufficient u-coin balance")
-	ErrInvalidAmount   = errors.New("invalid amount")
-	ErrInvalidPool     = errors.New("invalid pool")
-	ErrWalletInvariant = errors.New("wallet invariant violated")
-	ErrWalletNotFound  = errors.New("wallet row missing")
+	ErrInsufficient         = errors.New("insufficient u-coin balance")
+	ErrWelfareDailyLimited  = errors.New("welfare daily spend cap reached")
+	ErrInvalidAmount        = errors.New("invalid amount")
+	ErrInvalidPool          = errors.New("invalid pool")
+	ErrWalletInvariant      = errors.New("wallet invariant violated")
+	ErrWalletNotFound       = errors.New("wallet row missing")
 )
 
 // welfareCreditNeedsReserve: credits that pull from the pool (not REGISTER_BONUS /
@@ -234,7 +235,9 @@ func Spend(ctx context.Context, db *gorm.DB, userID, amount int64, dayKey, bizTy
 	}
 	paidTake := amount - welfareTake
 	if row.BalancePaid < paidTake {
-		return zero, ErrInsufficient
+		// Distinguish true empty wallet vs welfare daily cap blocking an otherwise
+		// sufficient welfare balance (common for welfare-only accounts).
+		return zero, DiagnoseSpendFailure(row.BalanceWelfare, row.BalancePaid, todayLeft, amount)
 	}
 
 	res := db.WithContext(ctx).Exec(
@@ -548,4 +551,17 @@ func PlanSpend(welfare, paid, todayLeft, amount int64) (welfareTake, paidTake in
 		return 0, 0, false
 	}
 	return welfareTake, paidTake, true
+}
+
+// DiagnoseSpendFailure classifies why PlanSpend would fail.
+// If welfare+paid covers amount but the daily welfare cap blocks the split,
+// returns ErrWelfareDailyLimited; otherwise ErrInsufficient.
+func DiagnoseSpendFailure(welfare, paid, todayLeft, amount int64) error {
+	if _, _, ok := PlanSpend(welfare, paid, todayLeft, amount); ok {
+		return nil
+	}
+	if amount > 0 && welfare+paid >= amount {
+		return ErrWelfareDailyLimited
+	}
+	return ErrInsufficient
 }

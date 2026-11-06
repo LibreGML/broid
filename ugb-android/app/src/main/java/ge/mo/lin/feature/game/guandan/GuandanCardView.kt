@@ -42,6 +42,7 @@ class GuandanCardView @JvmOverloads constructor(
 
     var selectedCard: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
             translationY = 0f
             invalidate()
@@ -51,7 +52,8 @@ class GuandanCardView @JvmOverloads constructor(
         if (sizeMode != SizeMode.HAND) return 0
         val landscape = resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        return ((if (landscape) 8f else 12f) * dens).toInt()
+        // 与远程一致：固定 dp 抬起（不乘 UiScale），滑动更轻
+        return ((if (landscape) 10f else 12f) * dens).toInt()
     }
 
     fun setSizeMode(mode: SizeMode) {
@@ -72,12 +74,9 @@ class GuandanCardView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val landscape = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val (w, h) = when (sizeMode) {
-            // 手牌再略放大，角标/中花更清晰；桌牌保持紧凑
-            SizeMode.HAND -> if (landscape) 48f to 68f else 54f to 80f
-            SizeMode.TABLE -> if (landscape) 32f to 46f else 38f to 56f
+            SizeMode.HAND -> GuandanUiScale.handCardDp(context)
+            SizeMode.TABLE -> GuandanUiScale.tableCardDp(context)
         }
         setMeasuredDimension((w * dens).toInt(), (h * dens).toInt())
     }

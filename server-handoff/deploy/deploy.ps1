@@ -38,7 +38,7 @@ Write-Output "Release package: $stage"
 if ($PackageOnly) { return }
 $key = Join-Path $env:USERPROFILE '.ssh\id_ed25519_1panel'
 $target = 'root@124.220.198.219'
-$remote = "/opt/ugb-server/releases/$release/staging"
+$remote = "/opt/200gb-ssd/ugb-server/releases/$release/staging"
 & ssh -i $key $target "umask 077; mkdir -p '$remote'"
 if ($LASTEXITCODE -ne 0) { throw 'Remote staging creation failed' }
 foreach ($file in ($payload + @('SHA256SUMS'))) {

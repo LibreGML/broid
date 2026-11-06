@@ -19,9 +19,15 @@ var (
 	errProfileInvalid = &serviceError{400, "BAD_REQUEST", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
 	errProfileSensitive = &serviceError{400, "BAD_REQUEST", "SENSITIVE_WORD", "包含违禁词，请修改后重试"}
 	errAvatarInvalid  = &serviceError{400, "BAD_REQUEST", "USER_AVATAR_PRESET_INVALID", "头像不存在或已下架，请从平台预设头像中重新选择"}
+	errAvatarAuditing = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_PENDING", "头像仍在审核中，请稍候再保存"}
+	errAvatarBlocked  = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_BLOCKED", "头像未通过审核，请更换后重试"}
 	errPhotoInvalid      = &serviceError{400, "BAD_REQUEST", "USER_PHOTO_INVALID", "照片不存在或不可用，请重新上传"}
+	errPhotoAuditing     = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_PENDING", "照片仍在审核中，请稍候再添加"}
+	errPhotoBlocked      = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_BLOCKED", "照片未通过审核，请更换后重试"}
 	errPhotoLimit        = &serviceError{400, "BAD_REQUEST", "USER_PHOTO_LIMIT", "形象照片最多上传6张，请先删除后再上传"}
 	errBackgroundInvalid = &serviceError{400, "BAD_REQUEST", "USER_BACKGROUND_INVALID", "主页背景不存在或不可用，请重新上传"}
+	errBackgroundAuditing = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_PENDING", "主页背景仍在审核中，请稍候再保存"}
+	errBackgroundBlocked  = &serviceError{400, "BAD_REQUEST", "MEDIA_AUDIT_BLOCKED", "主页背景未通过审核，请更换后重试"}
 	errInvalidID      = &serviceError{400, "BAD_REQUEST", "", "实体 ID 格式不正确"}
 	errUserMissing    = &serviceError{401, "UNAUTHORIZED", "AUTH_USER_NOT_FOUND", "登录用户不存在，请重新登录"}
 	errDisabled       = &serviceError{401, "UNAUTHORIZED", "AUTH_ACCOUNT_DISABLED", "账号当前不可登录"}

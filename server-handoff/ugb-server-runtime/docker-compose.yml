@@ -1,21 +1,79 @@
 name: ugb
+# UGB_HOME is the vdb runtime root (/opt/200gb-ssd/ugb-server).
 services:
+  # Service keys stay short for compose; container_name is the DNS used by lb.conf
+  # (must NOT be bare "api" in upstream — Nest also answers that name on 1panel-network).
   api:
     image: ${UGB_IMAGE}
-    container_name: ugb-server
+    container_name: ugb-api
     env_file: [.env]
     restart: unless-stopped
     init: true
-    ports: ["127.0.0.1:8080:8080"]
+    expose: ["8080"]
     networks: [onepanel]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]
+    ulimits:
+      nofile: { soft: 65535, hard: 65535 }
+      nproc: { soft: 65535, hard: 65535 }
     volumes:
       - ugb-media:/data/ugb-media
-      - ./certs/wechat:/certs/wechat:ro
+      - ${UGB_HOME:-/opt/200gb-ssd/ugb-server}/certs/wechat:/certs/wechat:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  api2:
+    image: ${UGB_IMAGE}
+    container_name: ugb-api-2
+    env_file: [.env]
+    restart: unless-stopped
+    init: true
+    expose: ["8080"]
+    networks: [onepanel]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    ulimits:
+      nofile: { soft: 65535, hard: 65535 }
+      nproc: { soft: 65535, hard: 65535 }
+    volumes:
+      - ugb-media:/data/ugb-media
+      - ${UGB_HOME:-/opt/200gb-ssd/ugb-server}/certs/wechat:/certs/wechat:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  lb:
+    image: nginx:1.27-alpine
+    container_name: ugb-server
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    networks: [onepanel]
+    depends_on:
+      api:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+    ulimits:
+      nofile: { soft: 65535, hard: 65535 }
+      nproc: { soft: 65535, hard: 65535 }
+    volumes:
+      - ${UGB_HOME:-/opt/200gb-ssd/ugb-server}/nginx-main.conf:/etc/nginx/nginx.conf:ro
+      - ${UGB_HOME:-/opt/200gb-ssd/ugb-server}/lb.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/ready"]
       interval: 10s
       timeout: 3s
       retries: 6
@@ -35,4 +93,10 @@ networks:
     external: true
     name: 1panel-network
 volumes:
+  # Media lives on /dev/vdb → /opt/200gb-ssd (root disk is small).
   ugb-media:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/200gb-ssd/docker-volumes/ugb_ugb-media/_data

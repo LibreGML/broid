@@ -94,7 +94,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginBottom="20dp"
-        android:background="@drawable/shape_theme_r30"
+        android:background="@drawable/shape_login_primary_btn"
         android:clickable="true"
         android:focusable="true"
         android:minHeight="48dp"

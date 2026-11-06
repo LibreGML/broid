@@ -36,6 +36,7 @@ import ge.mo.lin.feature.game.dual.DualGamePoller
 import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
+import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -509,7 +510,7 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
         dialog.setCancelable(true)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout((resources.displayMetrics.widthPixels * 0.82f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(UgbDialog.preferredWidthPx(this@DrawGuessActivity), ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.CENTER)
             setDimAmount(0.45f)
         }

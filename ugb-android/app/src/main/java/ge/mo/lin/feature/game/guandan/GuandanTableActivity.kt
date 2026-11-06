@@ -11,6 +11,7 @@ import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -89,14 +90,29 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
         enterImmersive()
         applyLandscapeInsets()
-        binding.bottomPanel.elevation = 24f * resources.displayMetrics.density
-        binding.handScroll.elevation = 20f * resources.displayMetrics.density
+        // 手牌 elevation 必须低于 myPlay，否则候选牌会盖住己方出牌与牌型角标
+        binding.bottomPanel.elevation = 4f * resources.displayMetrics.density
+        binding.handScroll.elevation = 2f * resources.displayMetrics.density
+        binding.handSlot.elevation = 12f * resources.displayMetrics.density
+        binding.actionArea.elevation = 4f * resources.displayMetrics.density
+        binding.myPlay.elevation = 18f * resources.displayMetrics.density
+        // 选牌抬高 / 发牌飞入不得被父级裁切，也不得被操作条盖住
+        binding.bottomPanel.clipChildren = false
+        binding.handSlot.clipChildren = false
+        binding.handSlot.clipToPadding = false
+        binding.handScroll.clipChildren = false
+        binding.handScroll.clipToPadding = false
+        binding.handContainer.clipChildren = false
+        binding.handContainer.clipToPadding = false
         binding.backButton.setOnClickListener { finish() }
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.playButton.setOnClickListener { playSelected() }
         binding.passButton.setOnClickListener { passTurn() }
         binding.hintButton.setOnClickListener { showHint() }
-        binding.hostButton.setOnClickListener { setHosting(true) }
+        binding.hostButton.setOnClickListener {
+            val hosted = game?.myHosted == true
+            setHosting(!hosted)
+        }
         binding.hostingBar.setOnClickListener { setHosting(false) }
         sortByType = getPreferences(MODE_PRIVATE).getBoolean(PREF_SORT_BY_TYPE, false)
         updateSortButton()
@@ -113,7 +129,8 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
             override fun isCardSelected(id: String) = id in selected
             override fun onCardsSelected(changes: Map<String, Boolean>) {
                 changes.forEach { (id, on) -> if (on) selected.add(id) else selected.remove(id) }
-                syncSelection()
+                // 与远程同构：bottomMargin 瞬时抬起，无 Animator
+                syncSelection(changedIds = changes.keys)
             }
         }
         binding.readyButton.setOnClickListener { act { api.guandanReady(gameId).data } }
@@ -177,12 +194,57 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         super.onDestroy()
     }
 
-    /** 全面屏手游：隐藏状态栏/导航栏，下滑仅短暂露出。 */
+    override fun onResume() {
+        super.onResume()
+        enterImmersive()
+        binding.root.post { enterImmersive() }
+    }
+
+    /** 全面屏：内容铺满含刘海；隐藏状态栏与侧边导航，背景左右无黑边。 */
     private fun enterImmersive() {
+        val decor = window.decorView
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, binding.root).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.also {
+                it.layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        WindowInsetsControllerCompat(window, decor).apply {
+            hide(
+                WindowInsetsCompat.Type.statusBars() or
+                    WindowInsetsCompat.Type.navigationBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        @Suppress("DEPRECATION")
+        val flags = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+            )
+        @Suppress("DEPRECATION")
+        decor.systemUiVisibility = flags
+        @Suppress("DEPRECATION")
+        binding.root.systemUiVisibility = flags
+        @Suppress("DEPRECATION")
+        decor.setOnSystemUiVisibilityChangeListener { visibility ->
+            if (visibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION == 0) {
+                decor.post { enterImmersive() }
+            }
         }
     }
 
@@ -260,12 +322,11 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
     }
 
-    /** 一键托管 / 取消托管：服务端机器人代打，别人看到我头像上的 bot 角标。 */
+    /** 一键托管 / 取消托管：仅右上角按钮切换文案，不弹桌心 Tip。 */
     private fun setHosting(on: Boolean) {
         act {
             val next = api.guandanHosting(gameId, GuandanHostingRequest(on)).data
             selected.clear()
-            UgbTip.show(binding.root, if (on) R.string.guandan_hosting_started else R.string.guandan_hosting_cancelled)
             next
         }
     }
@@ -318,9 +379,9 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         val trick = g.trick.orEmpty()
         val passLabel = getString(R.string.guandan_pass_label)
         val playAt = { seat: Int -> trick.getOrNull(seat) }
-        renderSeat(b.rightSeat, b.rightAvatar, seatAt(1), g, teammate = false)
-        renderSeat(b.topSeat, b.topAvatar, seatAt(2), g, teammate = true)
-        renderSeat(b.leftSeat, b.leftAvatar, seatAt(3), g, teammate = false)
+        renderSeat(b.rightSeat, b.rightAvatar, b.rightHandCount, seatAt(1), g, teammate = false)
+        renderSeat(b.topSeat, b.topAvatar, b.topHandCount, seatAt(2), g, teammate = true)
+        renderSeat(b.leftSeat, b.leftAvatar, b.leftHandCount, seatAt(3), g, teammate = false)
         renderSeatAvatar(b.myAvatar, seatAt(0))
         // 托管 / 机器人：头像右下角 bot 角标，四个座位都能看到
         renderBotBadge(b.rightBot, seatAt(1))
@@ -343,7 +404,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         updateControls(g)
     }
 
-    /** 操作区：轮到我才出现居中的「不出 / 提示 / 出牌」；托管中换成取消托管条。 */
+    /** 操作区：轮到我才出现「不出 / 提示 / 出牌」；托管只改右上角按钮，不占桌心。 */
     private fun updateControls(g: GuandanGame) {
         val b = binding
         val playing = g.status == "PLAYING"
@@ -354,8 +415,9 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         b.hintButton.isEnabled = myAction
         b.passButton.isEnabled = myAction && g.canPass
         b.passButton.alpha = if (g.canPass) 1f else 0.4f
-        b.hostingBar.isVisible = g.myHosted && !ended
-        b.hostButton.isVisible = !ended && !g.myHosted
+        b.hostingBar.isVisible = false
+        b.hostButton.isVisible = !ended
+        b.hostButton.setText(if (g.myHosted) R.string.guandan_hosting_active else R.string.guandan_hosting_on)
         b.handContainer.touchEnabled = !dealing && !g.myHosted
         updateSelectionCheck()
         val me = g.seats.firstOrNull { it.isMe }
@@ -402,10 +464,11 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         badge.isVisible = seat != null && (seat.hosted || seat.bot)
     }
 
-    /** 座位：圆形头像 +「队友/对手」；真人用 APP 头像，练习机器人用默认鸡仔。 */
+    /** 座位：圆形头像 + 右上角张数角标 +「队友/对手」；牌面永不公开。 */
     private fun renderSeat(
         seatView: TextView,
         avatarView: ImageView,
+        handCountView: TextView,
         seat: GuandanSeat?,
         g: GuandanGame,
         teammate: Boolean,
@@ -416,6 +479,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
             seatView.setBackgroundResource(R.drawable.bg_guandan_seat_role)
             seatView.setTextColor(0xFFFFB74D.toInt())
             renderSeatAvatar(avatarView, null)
+            handCountView.isVisible = false
             return
         }
         val turn = g.status == "PLAYING" && g.turnSeat == seat.seat
@@ -431,6 +495,21 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         )
         seatView.setTextColor(if (turn) 0xFF1A2744.toInt() else 0xFFFFB74D.toInt())
         renderSeatAvatar(avatarView, seat)
+        renderHandCount(handCountView, seat, g)
+    }
+
+    /** 头像右上角圆形角标：只显示剩余张数。 */
+    private fun renderHandCount(view: TextView, seat: GuandanSeat, g: GuandanGame) {
+        val playing = g.status == "PLAYING" || g.status == "SETTLING"
+        val count = seat.handCount
+        val show = playing && seat.finishRank == 0 && count > 0
+        view.isVisible = show
+        if (!show) return
+        view.text = getString(R.string.guandan_hand_count, count)
+        view.contentDescription = getString(R.string.guandan_hand_count_desc, count)
+        view.setBackgroundResource(
+            if (count <= 10) R.drawable.bg_guandan_hand_count_warn else R.drawable.bg_guandan_hand_count,
+        )
     }
 
     private fun renderSeatAvatar(avatarView: ImageView, seat: GuandanSeat?) {
@@ -502,7 +581,7 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         return when (g.status) {
             "READY" -> getString(R.string.guandan_wait_ready, left)
             "PLAYING" -> when {
-                g.myTurn && g.myHosted -> getString(R.string.guandan_hosting_started)
+                g.myTurn && g.myHosted -> getString(R.string.guandan_hosting_turn, left)
                 g.myTurn && g.lastPlay == null -> getString(R.string.guandan_your_turn_lead, left) + timeoutWarn(g)
                 g.myTurn -> getString(R.string.guandan_your_turn, left) + timeoutWarn(g)
                 else -> getString(R.string.guandan_other_turn, nameOf(g, g.turnSeat), left)
@@ -558,10 +637,13 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         dealJob = lifecycleScope.launch {
             val steps = handSteps(shuffled.size, 1)
             val dens = resources.displayMetrics.density
+            // 飞入幅度不超过 paddingTop，整张牌始终在可见区内
+            val padTop = binding.handScroll.paddingTop.toFloat().coerceAtLeast(1f)
+            val fly = -minOf(22f * dens, padTop * 0.85f)
             shuffled.forEachIndexed { i, card ->
                 val v = newCardView(card, level, i, if (i == 0) 0 else steps.first)
                 v.alpha = 0f
-                v.translationY = -40f * dens
+                v.translationY = fly
                 container.addView(v)
                 v.animate().alpha(1f).translationY(0f).setDuration(160L).start()
                 delay(DEAL_STEP_MS)
@@ -612,28 +694,35 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         syncSelection()
     }
 
-    /** 组内步长 / 组间步长（px）。 */
+    /** 组内步长 / 组间步长（px）。空余再多也不拉开，保持边缘扇叠。 */
     private fun handSteps(cards: Int, groups: Int): Pair<Int, Int> {
         val dens = resources.displayMetrics.density
         val cardW = cardWidthPx()
         val avail = binding.handScroll.width - binding.handContainer.paddingStart - binding.handContainer.paddingEnd
-        val maxInner = (cardW * 0.62f).toInt()
-        val minInner = (15f * dens).toInt()
-        if (cards <= 1) return maxInner to maxInner
+        // 组内露出约 30% 牌面；组间约 45%（ visibly 叠边，不留蓝缝）
+        val preferInner = (cardW * 0.30f).toInt().coerceAtLeast((12f * dens).toInt())
+        val preferBetween = (cardW * 0.45f).toInt().coerceAtLeast(preferInner + (6f * dens).toInt())
+        val minInner = (10f * dens).toInt()
+        if (cards <= 1) return preferInner to preferInner
         val innerSlots = (cards - groups).coerceAtLeast(0)
         val betweenSlots = (groups - 1).coerceAtLeast(0)
-        // between = inner * 1.5
-        val units = innerSlots + betweenSlots * 1.5f
-        val fit = if (avail > cardW && units > 0f) ((avail - cardW) / units).toInt() else maxInner
-        val inner = fit.coerceIn(minInner, maxInner)
-        val between = if (fit < minInner) inner + (4f * dens).toInt() else (inner * 1.5f).toInt()
+        // between ≈ inner * (preferBetween/preferInner)
+        val ratio = if (preferInner > 0) preferBetween.toFloat() / preferInner else 1.5f
+        val units = innerSlots + betweenSlots * ratio
+        val fit = if (avail > cardW && units > 0f) ((avail - cardW) / units).toInt() else preferInner
+        // 只压缩、不撑开：空间够用就保持 prefer 扇叠
+        val inner = fit.coerceAtMost(preferInner).coerceAtLeast(minInner)
+        val between = if (fit < minInner) {
+            inner + (4f * dens).toInt()
+        } else {
+            (inner * ratio).toInt().coerceAtMost(preferBetween)
+        }
         return inner to between
     }
 
     private fun cardWidthPx(): Int {
-        val landscape = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        return ((if (landscape) 48f else 54f) * resources.displayMetrics.density).toInt()
+        val (w, _) = GuandanUiScale.handCardDp(this)
+        return (w * resources.displayMetrics.density).toInt()
     }
 
     private fun newCardView(card: GuandanCard, level: Int, index: Int, stepPx: Int): GuandanCardView {
@@ -659,18 +748,22 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         }
     }
 
-    private fun syncSelection() {
+    /** 与远程 lan/main 同构：选中用 bottomMargin 抬起 + 金边，无 Animator。 */
+    private fun syncSelection(changedIds: Set<String>? = null) {
         val container = binding.handContainer
         val dens = resources.displayMetrics.density
         var needLayout = false
         for (i in 0 until container.childCount) {
             val v = container.getChildAt(i) as? GuandanCardView ?: continue
             val id = v.tag as? String
+            if (changedIds != null && (id == null || id !in changedIds)) continue
             val on = id != null && id in selected
-            v.selectedCard = on
+            if (v.selectedCard != on) v.selectedCard = on
             // 选中只抬高一截 + 金边；保持原扇叠 z，禁止 elevation 顶到最前
             v.elevation = (3f + i * 0.2f) * dens
             v.translationZ = 0f
+            v.translationY = 0f
+            v.animate().cancel()
             val lp = v.layoutParams as? android.widget.LinearLayout.LayoutParams ?: continue
             val raise = if (on) v.selectionRaisePx() else 0
             if (lp.bottomMargin != raise) {
@@ -683,21 +776,32 @@ class GuandanTableActivity : BaseActivity<ActivityGuandanTableBinding>() {
         updateSelectionCheck()
     }
 
-    /** 全面屏：不占状态栏高度；仅刘海左右安全区；底边留少量手牌边距。 */
+    /**
+     * 全面屏：root 左右不加刘海 padding，牌桌背景与系统栏区域连成一体；
+     * 仅给顶栏控件加少量 start 边距，避免按钮顶进挖孔。
+     */
     private fun applyLandscapeInsets() {
         val root = binding.root
         val status = binding.statusBarSpace
         val panel = binding.bottomPanel
+        val dens = resources.displayMetrics.density
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            // 1px 锚点：CL 的 0dp=MATCH_CONSTRAINT 会在单侧约束下铺满父布局
             val h = 1
             if (status.layoutParams.height != h) {
                 status.layoutParams = status.layoutParams.also { it.height = h }
                 status.requestLayout()
             }
-            root.setPadding(cutout.left, 0, cutout.right, 0)
-            val dens = resources.displayMetrics.density
+            // 背景铺满：禁止 root 左右 padding（否则左侧会空出一条「非牌桌」缝）
+            root.setPadding(0, 0, 0, 0)
+            val safeStart = maxOf(cutout.left, cutout.top)
+            val wantStart = (10 * dens).toInt() + (safeStart * 2 / 3)
+            (binding.levelText.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                if (lp.marginStart != wantStart) {
+                    lp.marginStart = wantStart
+                    binding.levelText.layoutParams = lp
+                }
+            }
             panel.setPadding(
                 panel.paddingLeft,
                 panel.paddingTop,

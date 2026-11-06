@@ -11,10 +11,16 @@ import (
 // RoomEvent is one public-screen system message rendered from the audit
 // trail. Payload is display-only; identifiers stay decimal strings.
 type RoomEvent struct {
-	ID        string    `json:"id"`
-	Action    string    `json:"action"`
-	Text      string    `json:"text"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID           string    `json:"id"`
+	Action       string    `json:"action"`
+	Text         string    `json:"text"`
+	CreatedAt    time.Time `json:"createdAt"`
+	GiftID       string    `json:"giftId,omitempty"`
+	GiftCode     string    `json:"giftCode,omitempty"`
+	AnimationURL string    `json:"animationUrl,omitempty"`
+	GiftCount    int       `json:"giftCount,omitempty"`
+	GiftName     string    `json:"giftName,omitempty"`
+	RecordNo     string    `json:"recordNo,omitempty"`
 }
 
 // EventList is the polling response of the room public screen.
@@ -60,9 +66,13 @@ func (s *Service) EventList(ctx context.Context, roomID, afterID int64, limit in
 			if text == "" {
 				continue
 			}
-			items = append(items, RoomEvent{
+			item := RoomEvent{
 				ID: idString(row.ID), Action: row.Action, Text: text, CreatedAt: row.CreatedAt,
-			})
+			}
+			if row.Action == "GIFT_SENT" {
+				fillGiftEventFields(&item, row.MetadataJSON)
+			}
+			items = append(items, item)
 		}
 		list = EventList{Items: items, Revision: room.Revision}
 		return nil
@@ -158,5 +168,27 @@ func eventText(row EventRow) string {
 		return fmt.Sprintf("%s 送出了一份礼物", actor)
 	default:
 		return ""
+	}
+}
+
+func fillGiftEventFields(item *RoomEvent, metadataJSON string) {
+	var metadata struct {
+		Gift         string `json:"gift"`
+		Count        int    `json:"count"`
+		GiftID       int64  `json:"giftId"`
+		GiftCode     string `json:"giftCode"`
+		AnimationURL string `json:"animationUrl"`
+		RecordNo     string `json:"recordNo"`
+	}
+	if err := json.Unmarshal([]byte(metadataJSON), &metadata); err != nil {
+		return
+	}
+	item.GiftName = metadata.Gift
+	item.GiftCount = metadata.Count
+	item.GiftCode = metadata.GiftCode
+	item.AnimationURL = metadata.AnimationURL
+	item.RecordNo = metadata.RecordNo
+	if metadata.GiftID > 0 {
+		item.GiftID = strconv.FormatInt(metadata.GiftID, 10)
 	}
 }

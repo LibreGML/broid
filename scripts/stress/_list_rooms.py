@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os, re, subprocess, sys
 env = {}
-for line in open("/opt/ugb-server/.env", encoding="utf-8"):
+for line in open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8"):
     line = line.strip()
     if not line or line.startswith("#") or "=" not in line:
         continue

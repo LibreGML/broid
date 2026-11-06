@@ -38,7 +38,10 @@ import coil.transform.RoundedCornersTransformation
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.widget.AcrylicBlurView
+import ge.mo.lin.feature.gift.GiftEffectPlayer
 import ge.mo.lin.feature.gift.GiftIcons
+import ge.mo.lin.feature.gift.GiftPanelController
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.ChatDeliveredRequest
 import ge.mo.lin.common.network.ChatMessage
@@ -50,6 +53,8 @@ import ge.mo.lin.common.network.TrendItem
 import ge.mo.lin.common.realtime.TimCallClient
 import ge.mo.lin.common.realtime.TimChatClient
 import ge.mo.lin.databinding.ActivityChatBinding
+import ge.mo.lin.feature.trend.UploadProgressView
+import ge.mo.lin.feature.trend.UploadState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -97,6 +102,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private var deletionTailGapPx = 0
     private var deletionGapDragPx = 0
     private data class ViewportAnchor(val key: String, val offset: Int)
+    private val giftEffectPlayer by lazy { GiftEffectPlayer(this) }
+    private val giftPanelController by lazy {
+        GiftPanelController(this, this, blurTarget = binding.chatBlurCapture)
+    }
+    private val seenGiftRecordNos = LinkedHashSet<String>()
     /** Unread-at-bottom count while the user is reading history. */
     private var pendingNewCount: Int = 0
     private var userStickers: List<ge.mo.lin.common.network.ChatStickerItem> = emptyList()
@@ -352,6 +362,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         binding.searchButton.setOnClickListener { openChatSearch() }
         binding.peerName.text = intent.getStringExtra(EXTRA_PEER_NAME)
             .orEmpty().ifBlank { getString(R.string.chat_title) }
+        binding.chatHeaderBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            constrainPeerTitleWidth()
+        }
+        binding.chatHeaderActions.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            constrainPeerTitleWidth()
+        }
         binding.groupAnnouncementBar.visibility = View.GONE
 
         binding.messageList.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
@@ -436,6 +452,31 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     binding.peerName.text?.toString().orEmpty(),
                 ),
         )
+    }
+
+    /**
+     * 顶栏昵称仍相对整栏居中（§5.6），但 maxWidth 夹在左右控件内侧，
+     * 超长以省略号收尾，避免盖住通话/搜索图标。
+     */
+    private fun constrainPeerTitleWidth() {
+        val bar = binding.chatHeaderBar
+        val actions = binding.chatHeaderActions
+        if (bar.width <= 0) return
+        val leftOcc = binding.backButton.right.coerceAtLeast(binding.backButton.width)
+        val rightOcc = if (actions.width > 0 && actions.left > 0) {
+            (bar.width - actions.left).coerceAtLeast(actions.width)
+        } else {
+            actions.width.coerceAtLeast((40 * resources.displayMetrics.density).toInt())
+        }
+        val side = maxOf(leftOcc, rightOcc)
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        val minW = (72 * resources.displayMetrics.density).toInt()
+        val max = (bar.width - 2 * side - gap).coerceAtLeast(minW)
+        if (binding.peerName.maxWidth == max) return
+        // 只约束 TextView：超长省略；父级仍 wrap + gravity center，标题相对整栏居中。
+        binding.peerName.maxWidth = max
+        binding.onlineStatus.maxWidth = max
+        binding.peerName.requestLayout()
     }
 
     private fun consumeFocusMessageExtra(source: Intent?) {
@@ -1625,6 +1666,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         refreshJob?.cancel()
         sandEffects.toList().forEach { it.dispose() }
         sandEffects.clear()
+        giftEffectPlayer.release()
         TimChatClient.clearListener()
         ChatListAdapter.releasePlayer()
         stopVoiceHoldWave()
@@ -1961,32 +2003,168 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun sendImageMessage(uri: android.net.Uri, flash: Boolean = false) {
         lifecycleScope.launch {
             runCatching { sendImageMessageSuspend(uri, flash) }
-                .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+                .onFailure {
+                    if (it !is MediaAuditWait.FailedException) {
+                        UgbTip.error(this@ChatActivity, ApiErrorMapper.message(it))
+                    }
+                }
         }
     }
 
+    private fun chatImageContentJson(
+        preview: String,
+        flash: Boolean,
+        auditStatus: String,
+        auditReason: String = "",
+    ): String = org.json.JSONObject().apply {
+        put("url", preview)
+        put("localPreview", preview)
+        put("flash", flash)
+        put("auditStatus", auditStatus)
+        if (auditReason.isNotBlank()) put("auditReason", auditReason)
+        if (flash) put("flashStatus", "PENDING")
+    }.toString()
+
+    private fun utcNowIso(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            .format(java.util.Date())
+
     private suspend fun sendImageMessageSuspend(uri: android.net.Uri, flash: Boolean = false) {
+        val clientId = newClientMsgId()
+        val preview = uri.toString()
+        val draftRequest = ChatOutboundRequest(
+            type = if (flash) "FLASH_IMAGE" else "IMAGE",
+            text = if (flash) "[闪照]" else "[图片]",
+            url = preview,
+            clientMsgId = clientId,
+            targetUserId = peerId,
+            flash = flash,
+        )
+        val localMessage = ChatMessage(
+            id = "local:$clientId",
+            senderId = sessions.userId,
+            type = draftRequest.type,
+            content = draftRequest.text,
+            contentJson = chatImageContentJson(preview, flash, "REVIEW"),
+            clientMessageId = clientId,
+            createdAt = utcNowIso(),
+            deliveryStatus = "LOCAL_SENDING",
+        )
+        chatMotionState.pending[clientId] = ChatMotionViewModel.Pending(
+            draftRequest,
+            localMessage,
+            sessions.snapshot(),
+        )
+        adapter.animateNext(clientId)
+        appendMessage(localMessage)
+
         val file = copyUriToCache(uri, "chat_img_${System.currentTimeMillis()}.jpg")
         try {
             val body = file.asRequestBody("image/jpeg".toMediaType())
             val part = MultipartBody.Part.createFormData("file", file.name, body)
             val kind = "chat_image".toRequestBody("text/plain".toMediaType())
             val uploaded = api.uploadMedia(part, kind).data
-            val url = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
+            val previewUrl = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
                 ?: uploaded.url?.takeIf { it.isNotBlank() }
-                ?: error("图片地址为空")
-            sendViaTim(
-                ChatOutboundRequest(
-                    type = if (flash) "FLASH_IMAGE" else "IMAGE",
-                    text = if (flash) "[闪照]" else "[图片]",
-                    url = url,
-                    clientMsgId = newClientMsgId(),
-                    targetUserId = peerId,
-                    flash = flash,
-                ),
+                ?: preview
+            updatePendingImageAudit(clientId, previewUrl, flash, "REVIEW")
+
+            val passUrl = when {
+                uploaded.auditStatus.equals("PASS", true) -> previewUrl
+                uploaded.auditStatus.equals("BLOCK", true) -> {
+                    failPendingImageAudit(
+                        clientId,
+                        previewUrl,
+                        flash,
+                        MediaAuditWait.blockMessage("chat_image", uploaded.auditReason, flash),
+                    )
+                    return
+                }
+                else -> {
+                    val audited = MediaAuditWait.await(api, uploaded.id)
+                    when (audited.status) {
+                        "PASS" -> ge.mo.lin.common.config.MediaUrl.resolve(audited.url)
+                            ?: audited.url.takeIf { it.isNotBlank() }
+                            ?: previewUrl
+                        "BLOCK" -> {
+                            failPendingImageAudit(
+                                clientId,
+                                previewUrl,
+                                flash,
+                                MediaAuditWait.blockMessage("chat_image", audited.reason, flash),
+                            )
+                            return
+                        }
+                        else -> {
+                            failPendingImageAudit(
+                                clientId,
+                                previewUrl,
+                                flash,
+                                "审核较慢，请稍后在消息中查看结果后再试",
+                            )
+                            return
+                        }
+                    }
+                }
+            }
+
+            val finalRequest = draftRequest.copy(url = passUrl)
+            val pending = chatMotionState.pending[clientId] ?: return
+            pending.request = finalRequest
+            pending.message = pending.message.copy(
+                contentJson = chatImageContentJson(passUrl, flash, "PASS"),
+                deliveryStatus = "LOCAL_SENDING",
+            )
+            refreshOptimisticRows()
+            val ok = sendViaTim(finalRequest, optimistic = true)
+            if (!ok && chatMotionState.pending.containsKey(clientId)) {
+                failPendingImageAudit(clientId, passUrl, flash, "发送失败，请点击重试")
+            }
+        } catch (t: Throwable) {
+            failPendingImageAudit(
+                clientId,
+                preview,
+                flash,
+                if (t is MediaAuditWait.FailedException) {
+                    t.message.orEmpty()
+                } else {
+                    ApiErrorMapper.message(t)
+                },
             )
         } finally {
             file.delete()
+        }
+    }
+
+    private fun updatePendingImageAudit(
+        clientId: String,
+        previewUrl: String,
+        flash: Boolean,
+        auditStatus: String,
+    ) {
+        val pending = chatMotionState.pending[clientId] ?: return
+        pending.message = pending.message.copy(
+            contentJson = chatImageContentJson(previewUrl, flash, auditStatus),
+            deliveryStatus = "LOCAL_SENDING",
+        )
+        refreshOptimisticRows()
+    }
+
+    private fun failPendingImageAudit(
+        clientId: String,
+        previewUrl: String,
+        flash: Boolean,
+        tip: String,
+    ) {
+        val pending = chatMotionState.pending[clientId] ?: return
+        pending.message = pending.message.copy(
+            contentJson = chatImageContentJson(previewUrl, flash, "BLOCK", tip),
+            deliveryStatus = "LOCAL_FAILED",
+        )
+        refreshOptimisticRows()
+        if (tip.isNotBlank()) {
+            UgbTip.error(this, tip)
         }
     }
 
@@ -2155,8 +2333,34 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 val thumbPart = MultipartBody.Part.createFormData("file", localThumb.name, thumbBody)
                 val thumbKind = "chat_image".toRequestBody("text/plain".toMediaType())
                 val thumbUploaded = api.uploadMedia(thumbPart, thumbKind).data
-                thumbUrl = ge.mo.lin.common.config.MediaUrl.resolve(thumbUploaded.url)
-                    ?: thumbUploaded.url.orEmpty()
+                thumbUrl = when {
+                    thumbUploaded.auditStatus.equals("PASS", true) ->
+                        ge.mo.lin.common.config.MediaUrl.resolve(thumbUploaded.url)
+                            ?: thumbUploaded.url.orEmpty()
+                    thumbUploaded.auditStatus.equals("BLOCK", true) -> {
+                        UgbTip.error(
+                            this@ChatActivity,
+                            MediaAuditWait.blockMessage("chat_image", thumbUploaded.auditReason),
+                        )
+                        error(MediaAuditWait.blockMessage("chat_image", thumbUploaded.auditReason))
+                    }
+                    else -> {
+                        val audited = MediaAuditWait.await(api, thumbUploaded.id)
+                        when (audited.status) {
+                            "PASS" -> ge.mo.lin.common.config.MediaUrl.resolve(audited.url)
+                                ?: audited.url
+                            "BLOCK" -> {
+                                val msg = MediaAuditWait.blockMessage("chat_image", audited.reason)
+                                UgbTip.error(this@ChatActivity, msg)
+                                error(msg)
+                            }
+                            else -> {
+                                UgbTip.error(this@ChatActivity, "封面审核较慢，请稍后重试")
+                                error("封面审核较慢，请稍后重试")
+                            }
+                        }
+                    }
+                }
             }
             sendViaTim(
                 ChatOutboundRequest(
@@ -2433,6 +2637,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
+    private var giftHistorySeeded = false
+
     private suspend fun refreshMessagesFromServer(scroll: Boolean) {
         if (conversationId.isBlank() || deletingMessages.isNotEmpty()) return
         val requestedAtVersion = chatRowsVersion
@@ -2441,6 +2647,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 if (deletingMessages.isNotEmpty() || requestedAtVersion != chatRowsVersion) return@onSuccess
                 val msgs = page.data.items
                 val currentMsgs = latestChatRows.filterIsInstance<ChatRow.Message>().map { it.message }
+                val knownIds = currentMsgs.map { it.id }.toHashSet()
+                if (!giftHistorySeeded) {
+                    msgs.forEach { seedGiftRecord(it) }
+                    giftHistorySeeded = true
+                } else {
+                    msgs.filter { it.id !in knownIds }.forEach { maybePlayGiftFromMessage(it) }
+                }
                 val sameIds = msgs.map { it.id } == currentMsgs.map { it.id }
                 val sameRead = msgs.map { it.readAt } == currentMsgs.map { it.readAt }
                 val grew = msgs.size > currentMsgs.size ||
@@ -2465,6 +2678,16 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     }
                 }
             }
+    }
+
+    private fun seedGiftRecord(message: ChatMessage) {
+        val isGift = message.type.equals("GIFT", ignoreCase = true) ||
+            message.type.equals("ugb_gift", ignoreCase = true)
+        if (!isGift) return
+        val json = runCatching { org.json.JSONObject(message.contentJson) }.getOrNull()
+        val recordNo = json?.optString("recordNo").orEmpty()
+            .ifBlank { message.clientMessageId.removePrefix("gift-") }
+        if (recordNo.isNotBlank()) seenGiftRecordNos.add(recordNo)
     }
 
     private var voiceMode = false
@@ -2830,83 +3053,32 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun openGomokuFromMessage(content: String) = openMiniGameFromMessage(content)
 
     private fun openGiftPanel() {
-        // 先拉齐数据与高度，再 show，避免 BottomSheet 先撑满再收缩的中央跳变
-        lifecycleScope.launch {
-            val repo = ge.mo.lin.common.data.GiftRepository()
-            val balance = runCatching { repo.wallet() }.getOrNull()
-            val gifts = runCatching { repo.giftList() }.getOrDefault(emptyList())
-
-            val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(
-                this@ChatActivity,
-                R.style.Theme_Ugb_GiftSheet,
-            )
-            val panel = layoutInflater.inflate(R.layout.view_gift_panel, null)
-            panel.findViewById<View>(R.id.giftSeatRow).visibility = View.GONE
-            panel.clipToOutline = true
-            panel.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) {
-                    val r = 24f * resources.displayMetrics.density
-                    // 仅上圆角，底部贴齐手势条
-                    outline.setRoundRect(0, 0, view.width, view.height + r.toInt(), r)
-                }
-            }
-            panel.findViewById<AcrylicBlurView>(R.id.giftPanelBlur)?.setupWith(
-                target = binding.chatBlurCapture,
-                overlay = AcrylicBlurView.DEFAULT_OVERLAY,
-                radiusDp = 52f,
-                downsample = 4f,
-            )
-            val balanceText = panel.findViewById<TextView>(R.id.giftBalanceText)
-            val emptyHint = panel.findViewById<TextView>(R.id.giftEmptyHint)
-            val contentHost = panel.findViewById<View>(R.id.giftContentHost)
-            val contentColumn = panel.findViewById<View>(R.id.giftPanelContent)
-            val grid = panel.findViewById<RecyclerView>(R.id.giftGrid)
-            grid.layoutManager = GiftPanelLayout.fixedGrid(this@ChatActivity, 4)
-            GiftPanelLayout.lockRecycler(grid)
-            val adapter = SimpleGiftAdapter()
-            grid.adapter = adapter
-            balanceText.text = (balance?.uBalance() ?: 0L).toString()
-            adapter.submit(gifts)
-            emptyHint.isVisible = gifts.isEmpty()
-            emptyHint.text = getString(R.string.gift_empty)
-            grid.isVisible = gifts.isNotEmpty()
-            GiftPanelLayout.sizeGrid(contentHost, gifts.size)
-            GiftPanelLayout.applyContentNavPadding(contentColumn, GiftPanelLayout.navInset(this@ChatActivity))
-            panel.findViewById<TextView>(R.id.giftChargeText).setOnClickListener {
-                sheet.dismiss()
-                startActivity(android.content.Intent(this@ChatActivity, RechargeActivity::class.java))
-            }
-            panel.findViewById<TextView>(R.id.giftSendButton).protectSensitiveTouch()
-            panel.findViewById<TextView>(R.id.giftSendButton).setOnClickListener {
-                val gift = adapter.selected()
-                if (gift == null) {
-                    UgbTip.show(panel, R.string.gift_pick_required)
-                    return@setOnClickListener
-                }
-                lifecycleScope.launch {
-                    runCatching {
-                        repo.sendGift(
-                            roomId = "0",
-                            giftId = gift.id,
-                            count = 1,
-                            receiverUserId = peerId.takeIf { it.isNotBlank() },
-                        )
-                    }.onSuccess { result ->
-                        balanceText.text = result.uBalance().toString()
-                        UgbTip.show(binding.root, R.string.chat_gift_received_peer)
-                        sheet.dismiss()
+        giftPanelController.open(
+            GiftPanelController.Config(
+                roomId = "0",
+                receiverUserId = peerId.takeIf { it.isNotBlank() },
+                onSent = { gift, result ->
+                    playGiftEffect(
+                        giftCode = result.giftCode.ifBlank { gift.giftCode },
+                        animationUrl = result.animationUrl.ifBlank { gift.animationUrl },
+                        giftName = result.giftName.ifBlank { gift.name },
+                        recordNo = result.recordNo,
+                    )
+                    lifecycleScope.launch {
                         // 服务端 PersistGiftCard + TIM 回环；短延迟后拉历史出卡片，避免假插双份。
                         delay(400)
                         refreshMessagesFromServer(scroll = true)
                         delay(1_200)
-                        val hasGift = this@ChatActivity.latestChatRows
+                        val hasGift = latestChatRows
                             .filterIsInstance<ChatRow.Message>()
                             .any { row ->
-                                row.message.type.equals("GIFT", true) &&
-                                    (
-                                        row.message.clientMessageId == "gift-${result.recordNo}" ||
-                                            row.message.contentJson.contains(result.recordNo)
-                                        )
+                                val type = row.message.type
+                                val isGiftType = type.equals("GIFT", true) ||
+                                    type.equals("ugb_gift", true)
+                                isGiftType && (
+                                    row.message.clientMessageId == "gift-${result.recordNo}" ||
+                                        row.message.contentJson.contains(result.recordNo)
+                                    )
                             }
                         if (!hasGift && peerImUserId.isNotBlank()) {
                             val payload = org.json.JSONObject()
@@ -2920,6 +3092,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 .put("creditedU", result.credited())
                                 .put("recordNo", result.recordNo)
                                 .put("iconKey", gift.giftCode.ifBlank { gift.name })
+                                .put("animationUrl", result.animationUrl.ifBlank { gift.animationUrl.orEmpty() })
                             runCatching {
                                 TimChatClient.sendCustomC2C(
                                     peerImUserId,
@@ -2931,81 +3104,46 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                             delay(500)
                             refreshMessagesFromServer(scroll = true)
                         }
-                    }.onFailure {
-                        UgbTip.show(panel, ApiErrorMapper.message(it))
                     }
-                }
-            }
-            GiftPanelLayout.attach(sheet, panel, this@ChatActivity)
-            sheet.show()
-        }
+                },
+            ),
+        )
     }
 
-    private class SimpleGiftAdapter : RecyclerView.Adapter<SimpleGiftAdapter.Holder>() {
-        private val items = mutableListOf<ge.mo.lin.common.network.GiftItem>()
-        private var selectedId: String? = null
-
-        fun submit(gifts: List<ge.mo.lin.common.network.GiftItem>) {
-            items.clear()
-            items.addAll(gifts)
-            if (selectedId == null || items.none { it.id == selectedId }) {
-                selectedId = items.firstOrNull()?.id
-            }
-            notifyDataSetChanged()
-        }
-
-        fun selected() = items.firstOrNull { it.id == selectedId }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.view_gift_item, parent, false)
-            return Holder(view)
-        }
-
-        override fun getItemCount() = items.size
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val gift = items[position]
-            holder.bind(gift, gift.id == selectedId) {
-                val old = selectedId
-                selectedId = gift.id
-                val oldIndex = items.indexOfFirst { it.id == old }
-                if (oldIndex >= 0) notifyItemChanged(oldIndex)
-                notifyItemChanged(position)
+    private fun playGiftEffect(
+        giftCode: String?,
+        animationUrl: String?,
+        giftName: String?,
+        recordNo: String?,
+    ) {
+        val key = recordNo?.trim().orEmpty()
+        if (key.isNotEmpty()) {
+            if (!seenGiftRecordNos.add(key)) return
+            while (seenGiftRecordNos.size > 64) {
+                seenGiftRecordNos.remove(seenGiftRecordNos.first())
             }
         }
+        giftEffectPlayer.play(
+            giftCode = giftCode,
+            animationUrl = animationUrl,
+            giftName = giftName,
+            recordNo = recordNo,
+        )
+    }
 
-        class Holder(view: View) : RecyclerView.ViewHolder(view) {
-            private val icon: ImageView = view.findViewById(R.id.giftIcon)
-            private val name: TextView = view.findViewById(R.id.giftName)
-            private val price: TextView = view.findViewById(R.id.giftPrice)
-
-            fun bind(
-                gift: ge.mo.lin.common.network.GiftItem,
-                selected: Boolean,
-                onClick: () -> Unit,
-            ) {
-                itemView.isSelected = selected
-                name.text = gift.name
-                price.text = itemView.context.getString(R.string.gift_price_format, gift.priceDiamond)
-                val localIcon = GiftIcons.localRes(gift)
-                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                if (GiftIcons.preferLocal(gift)) {
-                    icon.setImageResource(localIcon)
-                } else {
-                    val remote = ge.mo.lin.common.config.MediaUrl.resolve(gift.iconUrl)
-                    if (!remote.isNullOrBlank()) {
-                        icon.load(remote) {
-                            crossfade(true)
-                            placeholder(localIcon)
-                            error(localIcon)
-                        }
-                    } else {
-                        icon.setImageResource(localIcon)
-                    }
-                }
-                itemView.setOnClickListener { onClick() }
-            }
-        }
+    private fun maybePlayGiftFromMessage(message: ChatMessage) {
+        val isGift = message.type.equals("GIFT", ignoreCase = true) ||
+            message.type.equals("ugb_gift", ignoreCase = true)
+        if (!isGift) return
+        val json = runCatching { org.json.JSONObject(message.contentJson) }.getOrNull()
+        val recordNo = json?.optString("recordNo").orEmpty()
+            .ifBlank { message.clientMessageId.removePrefix("gift-") }
+        playGiftEffect(
+            giftCode = json?.optString("giftCode"),
+            animationUrl = json?.optString("animationUrl"),
+            giftName = json?.optString("giftName"),
+            recordNo = recordNo,
+        )
     }
 
     private fun setupEmojiPanel() {
@@ -4172,6 +4310,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             private val messageImage: ImageView? = view.findViewById(R.id.messageImage)
             private val videoThumbLoading: View? = view.findViewById(R.id.videoThumbLoading)
             private val videoPlayBadge: View? = view.findViewById(R.id.videoPlayBadge)
+            private val mediaAuditOverlay: UploadProgressView? = view.findViewById(R.id.mediaAuditOverlay)
             private val gomokuInviteCard: View? = view.findViewById(R.id.gomokuInviteCard)
             private val flashInviteCard: View? = view.findViewById(R.id.flashInviteCard)
             private val giftCard: View? = view.findViewById(R.id.giftCard)
@@ -4375,6 +4514,31 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     messageImage?.setOnTouchListener(null)
                     videoThumbLoading?.visibility = View.GONE
                     videoPlayBadge?.visibility = View.GONE
+                    mediaAuditOverlay?.visibility = View.GONE
+                }
+
+                fun bindMediaAuditOverlay(msg: ChatMessage) {
+                    val overlay = mediaAuditOverlay ?: return
+                    val audit = runCatching {
+                        org.json.JSONObject(msg.contentJson).optString("auditStatus")
+                    }.getOrDefault("").uppercase()
+                    val localSending = msg.deliveryStatus == "LOCAL_SENDING"
+                    val localFailed = msg.deliveryStatus == "LOCAL_FAILED"
+                    when {
+                        localFailed && (audit == "BLOCK" || audit == "TIMEOUT" || audit == "REVIEW") -> {
+                            overlay.visibility = View.VISIBLE
+                            overlay.bind(1f, UploadState.AUDIT_FAILED)
+                        }
+                        localSending && (audit == "REVIEW" || audit.isBlank()) -> {
+                            overlay.visibility = View.VISIBLE
+                            overlay.bind(1f, UploadState.AUDITING)
+                        }
+                        localSending -> {
+                            overlay.visibility = View.VISIBLE
+                            overlay.bind(0.85f, UploadState.UPLOADING)
+                        }
+                        else -> overlay.visibility = View.GONE
+                    }
                 }
                 if (isGift && giftCard != null) {
                     gomokuInviteCard?.visibility = View.GONE
@@ -4432,9 +4596,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         mine = mine,
                         multiSelect = multiSelect,
                         messageId = message.id,
+                        clientMessageId = message.clientMessageId,
                         onMessageClickInMulti = onMessageClickInMulti,
                         onFlashImage = { onFlashImage(message) },
                         onLongPress = longPress,
+                        deliveryStatus = message.deliveryStatus,
+                        auditStatus = runCatching {
+                            org.json.JSONObject(message.contentJson).optString("auditStatus")
+                        }.getOrDefault(""),
                     )
                 } else if (videoUrl != null && messageMediaFrame != null && messageImage != null) {
                     giftCard?.visibility = View.GONE
@@ -4444,6 +4613,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     resetTextBackground()
                     voiceBubble?.visibility = View.GONE
                     voiceWave?.setPlaying(false)
+                    mediaAuditOverlay?.visibility = View.GONE
                     messageMediaFrame.visibility = View.VISIBLE
                     messageImage.contentDescription = "chat_video"
                     messageImage.setImageDrawable(null)
@@ -4513,6 +4683,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         error(R.drawable.bg_chat_image_placeholder)
                         fallback(R.drawable.bg_chat_image_placeholder)
                     }
+                    bindMediaAuditOverlay(message)
                     bindTapGestures(
                         messageMediaFrame,
                         multiSelect,
@@ -4520,7 +4691,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         onMessageClickInMulti,
                         onMessageDoubleTap,
                         onLong = { longPress(messageMediaFrame) },
-                    ) { onNormalImage(imageUrl) }
+                    ) {
+                        if (message.deliveryStatus.startsWith("LOCAL_")) {
+                            if (message.deliveryStatus == "LOCAL_FAILED") onRetry(message.clientMessageId)
+                        } else {
+                            onNormalImage(imageUrl)
+                        }
+                    }
                 } else if (isVoice && voiceBubble != null && voiceDuration != null) {
                     giftCard?.visibility = View.GONE
                     gomokuInviteCard?.visibility = View.GONE
@@ -4807,9 +4984,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 val iconKey = json?.optString("iconKey").orEmpty()
                     .ifBlank { json?.optString("giftCode").orEmpty() }
                     .ifBlank { name }
-                card.findViewById<ImageView>(R.id.giftCardIcon)?.setImageResource(
-                    GiftIcons.localRes(iconKey),
-                )
+                card.findViewById<ImageView>(R.id.giftCardIcon)?.let { icon ->
+                    GiftIcons.bind(icon, iconKey)
+                }
                 card.findViewById<TextView>(R.id.giftCardTitle)?.text =
                     itemView.context.getString(
                         if (mine) R.string.chat_gift_card_title_mine else R.string.chat_gift_card_title_peer,
@@ -4847,9 +5024,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 mine: Boolean,
                 multiSelect: Boolean,
                 messageId: String,
+                clientMessageId: String = "",
                 onMessageClickInMulti: (String) -> Unit,
                 onFlashImage: () -> Unit,
                 onLongPress: (View) -> Boolean,
+                deliveryStatus: String = "",
+                auditStatus: String = "",
             ) {
                 flattenCard(card)
                 fitInviteCardWidth(card)
@@ -4863,7 +5043,44 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 title?.text = itemView.context.getString(R.string.chat_flash_card_title)
                 badge?.text = itemView.context.getString(R.string.chat_flash_card_badge)
                 action?.let { flattenCard(it) }
+                val audit = auditStatus.uppercase()
+                val auditing = deliveryStatus == "LOCAL_SENDING" &&
+                    (audit == "REVIEW" || audit.isBlank())
+                val auditFailed = deliveryStatus == "LOCAL_FAILED" &&
+                    (audit == "BLOCK" || audit == "TIMEOUT" || audit == "REVIEW")
                 when {
+                    auditFailed -> {
+                        card.setBackgroundResource(R.drawable.bg_flash_invite_card_destroyed)
+                        iconBg?.setBackgroundResource(R.drawable.bg_flash_invite_icon_destroyed)
+                        icon?.text = "⛔"
+                        badge?.setBackgroundResource(R.drawable.bg_flash_invite_badge_destroyed)
+                        badge?.setTextColor(0xFFB89AA8.toInt())
+                        subtitle?.text = itemView.context.getString(R.string.chat_flash_card_subtitle_audit_failed)
+                        subtitle?.setTextColor(0xFFB89AA8.toInt())
+                        title?.setTextColor(0xFFA88896.toInt())
+                        action?.visibility = View.VISIBLE
+                        action?.text = itemView.context.getString(R.string.chat_image_audit_failed)
+                        action?.setTextColor(0xFFB89AA8.toInt())
+                        action?.setBackgroundResource(R.drawable.bg_flash_invite_cta)
+                        action?.alpha = 0.72f
+                        divider?.setBackgroundColor(0x33D8C4CC)
+                    }
+                    auditing -> {
+                        card.setBackgroundResource(R.drawable.bg_flash_invite_card)
+                        iconBg?.setBackgroundResource(R.drawable.bg_flash_invite_icon)
+                        icon?.text = "⏳"
+                        badge?.setBackgroundResource(R.drawable.bg_flash_invite_badge)
+                        badge?.setTextColor(0xFF8A4A6A.toInt())
+                        subtitle?.text = itemView.context.getString(R.string.chat_flash_card_subtitle_auditing)
+                        subtitle?.setTextColor(0xFFC48AA3.toInt())
+                        title?.setTextColor(0xFF8A4A6A.toInt())
+                        action?.visibility = View.VISIBLE
+                        action?.text = itemView.context.getString(R.string.chat_image_auditing)
+                        action?.setTextColor(0xFF8A4A6A.toInt())
+                        action?.setBackgroundResource(R.drawable.bg_flash_invite_cta)
+                        action?.alpha = 0.9f
+                        divider?.setBackgroundColor(0x40FFB8D4)
+                    }
                     destroyed -> {
                         card.setBackgroundResource(R.drawable.bg_flash_invite_card_destroyed)
                         iconBg?.setBackgroundResource(R.drawable.bg_flash_invite_icon_destroyed)
@@ -4916,8 +5133,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 val openFlash: (View) -> Unit = {
                     if (multiSelect) {
                         onMessageClickInMulti(messageId)
-                    } else if (!destroyed) {
+                    } else if (!destroyed && !auditing && !auditFailed) {
                         onFlashImage()
+                    } else if (auditFailed && clientMessageId.isNotBlank()) {
+                        onRetry(clientMessageId)
                     }
                 }
                 card.setOnClickListener(openFlash)
@@ -4976,8 +5195,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 if (message.type.equals("IMAGE", ignoreCase = true)) {
                     val json = runCatching { org.json.JSONObject(message.contentJson) }.getOrNull()
                     if (json?.optBoolean("flash") == true) return null
+                    val localPreview = json?.optString("localPreview").orEmpty()
+                    if (localPreview.startsWith("content:") || localPreview.startsWith("file:")) {
+                        return localPreview
+                    }
                     val fromJson = urlFromContentJson(message.contentJson)
                     if (!fromJson.isNullOrBlank()) {
+                        if (fromJson.startsWith("content:") || fromJson.startsWith("file:")) return fromJson
                         return ge.mo.lin.common.config.MediaUrl.resolve(fromJson) ?: fromJson
                     }
                 }

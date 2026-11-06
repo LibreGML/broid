@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -31,6 +32,26 @@ func TestPlanSpendProductSection4(t *testing.T) {
 				t.Fatalf("got welfare=%d paid=%d want %d/%d", w, p, tc.wantW, tc.wantP)
 			}
 		})
+	}
+}
+
+func TestDiagnoseSpendFailure(t *testing.T) {
+	// Welfare-only with enough book balance but daily cap blocks.
+	err := DiagnoseSpendFailure(1000, 0, 0, 19)
+	if !errors.Is(err, ErrWelfareDailyLimited) {
+		t.Fatalf("daily cap err=%v", err)
+	}
+	err = DiagnoseSpendFailure(5, 0, 5, 19)
+	if !errors.Is(err, ErrInsufficient) {
+		t.Fatalf("true empty err=%v", err)
+	}
+	err = DiagnoseSpendFailure(1000, 100, 0, 19)
+	if err != nil {
+		t.Fatalf("paid covers should plan ok via Diagnose after PlanSpend; got %v", err)
+	}
+	// paid covers → PlanSpend ok → Diagnose returns nil
+	if DiagnoseSpendFailure(0, 50, 0, 19) != nil {
+		t.Fatal("expected nil when paid covers")
 	}
 }
 

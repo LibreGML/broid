@@ -19,7 +19,13 @@ function Get-RepoRoot {
 
 $root = Get-RepoRoot
 $admin = Join-Path $root 'ugb-admin'
-$key = Join-Path $env:USERPROFILE '.ssh\id_ed25519_1panel'
+$sshDir = Join-Path $env:USERPROFILE '.ssh'
+$keyCandidates = @(
+    (Join-Path $sshDir 'shanghai_cvm_ugb.pem'),
+    (Join-Path $sshDir 'id_ed25519_1panel')
+)
+$key = $keyCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $key) { throw 'Missing SSH key: shanghai_cvm_ugb.pem or id_ed25519_1panel' }
 $target = 'root@124.220.198.219'
 $proxySrc = Join-Path $root 'server-handoff\site-minip\proxy\ugb-admin.conf'
 $proxyDst = '/opt/1panel/www/sites/minip.jsxzygb.com/proxy/ugb-admin.conf'
@@ -49,11 +55,13 @@ $sh = @"
 set -euo pipefail
 RELEASE='$stamp'
 SITE_INDEX='$siteIndex'
-mkdir -p /opt/ugb-admin/releases/`$RELEASE/ugb-admin "`$SITE_INDEX"
-tar -xzf /tmp/ugb-admin-dist.tgz -C /opt/ugb-admin/releases/`$RELEASE/ugb-admin
-ln -sfn /opt/ugb-admin/releases/`$RELEASE /opt/ugb-admin/current
+ADMIN_HOME=/opt/200gb-ssd/ugb-admin
+mkdir -p "`$ADMIN_HOME"
+mkdir -p "`$ADMIN_HOME/releases/`$RELEASE/ugb-admin "`$SITE_INDEX"
+tar -xzf /tmp/ugb-admin-dist.tgz -C "`$ADMIN_HOME/releases/`$RELEASE/ugb-admin"
+ln -sfn "`$ADMIN_HOME/releases/`$RELEASE" "`$ADMIN_HOME/current"
 rm -rf "`$SITE_INDEX/ugb-admin"
-cp -a /opt/ugb-admin/current/ugb-admin "`$SITE_INDEX/ugb-admin"
+cp -a "`$ADMIN_HOME/current/ugb-admin" "`$SITE_INDEX/ugb-admin"
 install -m 644 /tmp/ugb-admin.conf '$proxyDst'
 OR=`$(docker ps --format '{{.Names}}' | grep -m1 '1Panel-openresty' || true)
 if [[ -n "`$OR" ]]; then
@@ -61,9 +69,9 @@ if [[ -n "`$OR" ]]; then
   docker exec "`$OR" nginx -s reload
 fi
 rm -f /tmp/ugb-admin-dist.tgz /tmp/ugb-admin.conf
-CODE=`$(curl -sS -o /dev/null -w '%{http_code}' https://minip.jsxzygb.com/ugb-admin/ || true)
+CODE=`$(curl -sS -o /dev/null -w "%{http_code}" https://minip.jsxzygb.com/ugb-admin/ || true)
 echo "HTTP_`$CODE"
-[[ "`$CODE" == "200" || "`$CODE" == "304" ]]
+case "`$CODE" in 200|304) exit 0 ;; *) exit 1 ;; esac
 "@
 [IO.File]::WriteAllText($remoteSh, ($sh -replace "`r`n", "`n" -replace "`r", "`n"), (New-Object System.Text.UTF8Encoding $false))
 

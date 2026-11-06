@@ -15,7 +15,7 @@ ugb-server/deploy/*
 
 ## NEW HOST MIN STEPS
 1. Install Docker MySQL Redis OpenResty
-2. Copy ugb-server-runtime -> /opt/ugb-server (edit DSN/Redis)
+2. Copy ugb-server-runtime -> /opt/200gb-ssd/ugb-server (edit DSN/Redis)
 3. Copy opt scripts -> /opt/
 4. Install proxy conf; reload nginx
 5. Point deploy.ps1 to new host + SSH key

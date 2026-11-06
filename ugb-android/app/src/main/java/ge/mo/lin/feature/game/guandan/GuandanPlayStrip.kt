@@ -11,7 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import ge.mo.lin.common.network.GuandanPlay
 
-/** 参考图风格：桌牌轻扇叠、金色「不出」、牌型角标贴在牌条右下。 */
+/** 桌牌轻扇叠、金色「不出」、牌型角标统一贴在牌面中央（四座同款，无特殊红条）。 */
 object GuandanPlayStrip {
     fun bind(
         container: LinearLayout,
@@ -28,7 +28,7 @@ object GuandanPlayStrip {
         }
         container.visibility = View.VISIBLE
         val ctx = container.context
-        val dens = ctx.resources.displayMetrics.density
+        val dens = ctx.resources.displayMetrics.density * GuandanUiScale.scale(ctx)
         val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (play.pass) {
             container.addView(passText(ctx, passLabel, dens, landscape))
@@ -46,25 +46,26 @@ object GuandanPlayStrip {
             !combo!!.type.equals("SINGLE", ignoreCase = true) &&
             (combo.size > 1 || cards.size > 1)
 
-        // 天王炸等：竖向轻叠（贴近参考）
-        val allJokers = cards.all { it.suit == "J" }
-        if (landscape && allJokers && cards.size >= 2) {
-            container.addView(verticalStack(ctx, cards, level, dens, label.takeIf { showLabel }))
-            return
+        // 侧座向桌心收（START/END），避免多牌居中后向头像方向溢出遮挡
+        val rowGravity = when (alignGravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) {
+            Gravity.START -> Gravity.BOTTOM or Gravity.START
+            Gravity.END -> Gravity.BOTTOM or Gravity.END
+            else -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
-
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            gravity = rowGravity
             clipChildren = false
             clipToPadding = false
         }
-        // 横屏桌牌：正间距展开，避免邻牌描边/花色视觉糊成一团
+        // 多牌边缘叠收：露出角标即可，缩短条宽避免侧座顶到头像
         val gapDp = when {
-            landscape && cards.size <= 4 -> 6f
-            landscape && cards.size <= 8 -> 4f
-            landscape -> -2f
-            else -> -12f
+            cards.size <= 1 -> 0f
+            landscape && cards.size <= 3 -> -12f
+            landscape && cards.size <= 5 -> -18f
+            landscape && cards.size <= 8 -> -20f
+            landscape -> -22f
+            else -> -14f
         }
         cards.forEachIndexed { index, card ->
             val view = GuandanCardView(ctx).apply {
@@ -98,71 +99,27 @@ object GuandanPlayStrip {
             wrap.addView(row)
         }
         if (showLabel) {
-            wrap.addView(
-                TextView(ctx).apply {
-                    text = label
-                    setTextColor(0xFFFFFFFF.toInt())
-                    textSize = 10f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setBackgroundColor(0xCC1E88E5.toInt())
-                    setPadding((6 * dens).toInt(), (2 * dens).toInt(), (6 * dens).toInt(), (2 * dens).toInt())
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.END or Gravity.BOTTOM,
-                    ).also {
-                        it.setMargins(0, 0, (2 * dens).toInt(), (2 * dens).toInt())
-                    }
-                    elevation = 12f * dens
-                },
-            )
+            wrap.addView(typeBadge(ctx, label, dens))
         }
         container.addView(wrap)
     }
 
-    private fun verticalStack(
-        ctx: Context,
-        cards: List<ge.mo.lin.common.network.GuandanCard>,
-        level: Int,
-        dens: Float,
-        badge: String?,
-    ): View {
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            clipChildren = false
-        }
-        cards.forEachIndexed { index, card ->
-            col.addView(
-                GuandanCardView(ctx).apply {
-                    setSizeMode(GuandanCardView.SizeMode.TABLE)
-                    bind(card, level)
-                    val lp = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    )
-                    // 竖叠仍露出上张角标，避免糊成一条
-                    if (index > 0) lp.topMargin = (-28 * dens).toInt()
-                    layoutParams = lp
-                    elevation = (6 + index) * dens
-                },
+    /** 四座统一：蓝底白字小角标，居中盖在牌面上（含对大王等，不再竖叠红条）。 */
+    private fun typeBadge(ctx: Context, label: String, dens: Float): TextView =
+        TextView(ctx).apply {
+            text = label
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setBackgroundColor(0xCC1E88E5.toInt())
+            setPadding((6 * dens).toInt(), (2 * dens).toInt(), (6 * dens).toInt(), (2 * dens).toInt())
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
             )
+            elevation = 18f * dens
         }
-        if (!badge.isNullOrBlank()) {
-            col.addView(
-                TextView(ctx).apply {
-                    text = badge
-                    setTextColor(0xFFFFEBEE.toInt())
-                    textSize = 11f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setBackgroundColor(0xCCE53935.toInt())
-                    setPadding((8 * dens).toInt(), (3 * dens).toInt(), (8 * dens).toInt(), (3 * dens).toInt())
-                    gravity = Gravity.CENTER
-                },
-            )
-        }
-        return col
-    }
 
     private fun passText(ctx: Context, label: String, dens: Float, landscape: Boolean): TextView =
         TextView(ctx).apply {

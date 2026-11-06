@@ -94,8 +94,13 @@ export const api = {
   // ---------- 内容安全 ----------
   decideAudit: (id: string, status: 'PASS' | 'BLOCK') =>
     apiPost(`/content/audits/${id}/decide`, { status }),
-  enqueueAudit: (body: { userId: number; biz: string; url: string }) =>
-    apiPost('/content/audits/enqueue', body),
+  enqueueAudit: (body: {
+    userId: number
+    biz: string
+    url: string
+    objectKey?: string
+    mediaId?: number
+  }) => apiPost('/content/audits/enqueue', body),
   deleteTrend: (id: string) => apiPost(`/content/trends/${id}/delete`),
   deleteComment: (id: string) => apiPost(`/content/comments/${id}/delete`),
   rejectAvatar: (id: string) => apiPost(`/content/avatars/${id}/reject`),

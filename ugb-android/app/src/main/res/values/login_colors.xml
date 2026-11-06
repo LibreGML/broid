@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 登录主题：对齐聊天「天蓝」色板，按钮渐变落到偏蓝浅紫 -->
+    <color name="login_accent">#FF2B9FE8</color>
+    <color name="login_accent_soft">#FFE8F5FC</color>
+    <color name="login_accent_focus">#FF7EC4EB</color>
+    <color name="login_accent_lavender">#FF7B8FD9</color>
+    <color name="login_btn_start">#FF4DB4F2</color>
+    <color name="login_btn_end">#FF7B8FD9</color>
+    <color name="login_otp_idle_fill">#FFF3F8FC</color>
+    <color name="login_otp_idle_stroke">#FFD5E8F5</color>
+    <color name="login_otp_active_fill">#FFF0F8FD</color>
+    <color name="login_otp_active_stroke">#FF5BB4EB</color>
+    <color name="login_otp_cursor">#FF4AA3DC</color>
+    <color name="login_otp_digit">#FF2A3A48</color>
+</resources>

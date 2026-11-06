@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape>
+            <gradient
+                android:angle="0"
+                android:endColor="#B39BB8E8"
+                android:startColor="#B3A8D4F5" />
+            <corners android:radius="@dimen/dimen_30_dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:angle="0"
+                android:endColor="@color/login_btn_end"
+                android:startColor="@color/login_btn_start" />
+            <corners android:radius="@dimen/dimen_30_dp" />
+        </shape>
+    </item>
+</selector>

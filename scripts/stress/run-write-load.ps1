@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   业务写路径满载：backup → 多账号 k6 write → restore（L3）。
@@ -49,9 +49,9 @@ $poolSize = @(Get-Content $TokenPoolFile | Where-Object { $_.Trim().Length -gt 2
 if ($poolSize -lt 1) { throw 'empty token pool' }
 
 powershell -NoProfile -File (Join-Path $PSScriptRoot 'install-remote-tools.ps1') -Remote $Remote -SshKey $SshKey
-& ssh -i $SshKey $Remote 'mkdir -p /opt/ugb-stress/k6 /opt/ugb-stress/out'
-& scp -i $SshKey (Join-Path $PSScriptRoot 'k6\write-load.js') "${Remote}:/opt/ugb-stress/k6/write-load.js"
-& scp -i $SshKey $TokenPoolFile "${Remote}:/opt/ugb-stress/token-pool.txt"
+& ssh -i $SshKey $Remote 'mkdir -p /opt/200gb-ssd/ugb-stress/k6 /opt/200gb-ssd/ugb-stress/out'
+& scp -i $SshKey (Join-Path $PSScriptRoot 'k6\write-load.js') "${Remote}:/opt/200gb-ssd/ugb-stress/k6/write-load.js"
+& scp -i $SshKey $TokenPoolFile "${Remote}:/opt/200gb-ssd/ugb-stress/token-pool.txt"
 
 # Cap VUs to pool size so each VU maps 1:1 or few:1 without unique-key stampede.
 $effectiveVUs = [Math]::Min($VUs, [Math]::Max(1, $poolSize))
@@ -65,9 +65,9 @@ export TREND_IDS='$TrendIds'
 export ROOM_IDS='$RoomIds'
 export TARGET_VUS=$effectiveVUs
 export DURATION='$Duration'
-export TOKEN_FILE=/opt/ugb-stress/token-pool.txt
-/opt/ugb-stress/bin/k6 run --summary-export=/opt/ugb-stress/out/write-k6.json \
-  /opt/ugb-stress/k6/write-load.js 2>&1 | tee /opt/ugb-stress/out/write-k6.txt
+export TOKEN_FILE=/opt/200gb-ssd/ugb-stress/token-pool.txt
+/opt/200gb-ssd/ugb-stress/bin/k6 run --summary-export=/opt/200gb-ssd/ugb-stress/out/write-k6.json \
+  /opt/200gb-ssd/ugb-stress/k6/write-load.js 2>&1 | tee /opt/200gb-ssd/ugb-stress/out/write-k6.txt
 "@
 $k6File = Join-Path $env:TEMP 'ugb-write-k6.sh'
 [IO.File]::WriteAllText($k6File, ($k6Cmd -replace "`r`n", "`n"))
@@ -78,7 +78,7 @@ $k6Out = & ssh -i $SshKey $Remote 'bash /tmp/ugb-write-k6.sh'
 $k6Exit = $LASTEXITCODE
 $k6Out | Tee-Object -FilePath (Join-Path $EvidenceDir 'write-k6.txt') | Out-Null
 $k6Out | Add-Content $log
-& scp -i $SshKey "${Remote}:/opt/ugb-stress/out/write-k6.json" (Join-Path $EvidenceDir 'write-k6.json')
+& scp -i $SshKey "${Remote}:/opt/200gb-ssd/ugb-stress/out/write-k6.json" (Join-Path $EvidenceDir 'write-k6.json')
 
 $ready = Invoke-WebRequest -Uri ($PublicBaseUrl.TrimEnd('/') + '/ready') -UseBasicParsing -TimeoutSec 20
 $ready.Content | Set-Content (Join-Path $EvidenceDir 'ready-mid.json') -Encoding UTF8

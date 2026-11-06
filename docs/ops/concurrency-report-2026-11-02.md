@@ -71,7 +71,7 @@ MySQL 主机（同机 1Panel，2026-11-02 18:06）：
 |---|---|
 | `scripts/stress/run-conn-ladder.ps1` | vegeta + k6：**1k→5k→10k** 长连接阶梯（默认 loopback） |
 | `scripts/stress/run-write-load.ps1` | 写满载：backup → 多账号 k6 → restore |
-| `scripts/stress/install-remote-tools.ps1` | 远端 `/opt/ugb-stress/bin/{vegeta,k6}`（本机上传优先） |
+| `scripts/stress/install-remote-tools.ps1` | 远端 `/opt/200gb-ssd/ugb-stress/bin/{vegeta,k6}`（本机上传优先） |
 | `scripts/stress/mint-stress-token[-pool].ps1` | 压测池短信登录（现网 `UGB_SMS_PROVIDER=dev`） |
 | `scripts/stress/backup-pre-stress.ps1` / `restore-post-stress.ps1` | L3 闸门 |
 | `scripts/stress/run-ladder.ps1` | 公网 Runspace 冒烟（burst 封顶 200；S2=`/api/ugb/trends?limit=20`） |

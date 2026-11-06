@@ -74,6 +74,8 @@ type membershipTx interface {
 	// Room settings (T5.6): owner-scoped patch and detail read.
 	UpdateRoomFields(ctx context.Context, roomID int64, fields map[string]any) error
 	PreviewMembers(ctx context.Context, roomID int64, limit int) ([]previewUserRow, error)
+	RoomExtra(ctx context.Context, roomID int64) (*roomExtraRow, error)
+	UpsertRoomExtra(ctx context.Context, roomID int64, wallpaperURL *string, now time.Time) error
 }
 
 // EventRow is one audit event enriched with display names for the room feed.
@@ -485,6 +487,23 @@ func (t gormMembershipTx) PreviewMembers(ctx context.Context, roomID int64, limi
 		Order("m.joinedAt ASC").Order("m.id ASC").
 		Limit(limit).Scan(&rows).Error
 	return rows, err
+}
+
+func (t gormMembershipTx) RoomExtra(ctx context.Context, roomID int64) (*roomExtraRow, error) {
+	var row roomExtraRow
+	err := t.db.WithContext(ctx).Where("room_id = ?", roomID).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+func (t gormMembershipTx) UpsertRoomExtra(ctx context.Context, roomID int64, wallpaperURL *string, now time.Time) error {
+	row := roomExtraRow{RoomID: roomID, WallpaperURL: wallpaperURL, UpdatedAt: now}
+	return t.db.WithContext(ctx).Save(&row).Error
 }
 
 func verifyRoomPassword(hash *string, password string) error {

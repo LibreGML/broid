@@ -11,7 +11,7 @@ import kotlin.math.abs
 
 /**
  * 手牌容器：点一下切换单张；按住横向滑过一串牌 = 批量选中（起点未选）或批量取消（起点已选）。
- * 牌叠得很紧时，靠手指 x 命中最上层（右侧）那张。
+ * 与远程 lan/main 同构：MOVE 算区间差集后回调，抬起用 bottomMargin（不做 Animator）。
  */
 class GuandanHandLayout @JvmOverloads constructor(
     context: Context,
@@ -32,6 +32,8 @@ class GuandanHandLayout @JvmOverloads constructor(
     private var dragging = false
     private var target = true
     private var original: Map<String, Boolean> = emptyMap()
+    private var lastLo = -1
+    private var lastHi = -1
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = touchEnabled && childCount > 0
 
@@ -45,9 +47,10 @@ class GuandanHandLayout @JvmOverloads constructor(
                 if (anchor < 0) return false
                 downX = ev.x
                 dragging = false
+                lastLo = -1
+                lastHi = -1
                 original = (0 until childCount).mapNotNull { idOf(it) }.associateWith { l.isCardSelected(it) }
                 target = !(original[idOf(anchor)] ?: false)
-                // 手牌放得下时禁止外层横滑抢事件；放不下仍允许滚动
                 val scroller = parent as? View
                 if (scroller != null && width <= scroller.width) parent.requestDisallowInterceptTouchEvent(true)
                 return true
@@ -55,16 +58,33 @@ class GuandanHandLayout @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 if (anchor < 0) return false
                 if (!dragging && abs(ev.x - downX) < slop) return true
-                dragging = true
+                if (!dragging) {
+                    dragging = true
+                    lastLo = anchor
+                    lastHi = anchor
+                    // 手势开始后禁止横滑抢事件（大牌宽时更必要）
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    idOf(anchor)?.let { id ->
+                        if (l.isCardSelected(id) != target) l.onCardsSelected(mapOf(id to target))
+                    }
+                }
                 val cur = indexAt(ev.x).takeIf { it >= 0 } ?: return true
                 val lo = minOf(anchor, cur)
                 val hi = maxOf(anchor, cur)
-                val changes = HashMap<String, Boolean>()
-                for (i in 0 until childCount) {
-                    val id = idOf(i) ?: continue
-                    val want = if (i in lo..hi) target else (original[id] ?: false)
-                    if (l.isCardSelected(id) != want) changes[id] = want
+                if (lo == lastLo && hi == lastHi) return true
+                val changes = HashMap<String, Boolean>(8)
+                if (lo < lastLo) {
+                    for (i in lo until lastLo) addChange(changes, i, target)
+                } else if (lo > lastLo && lastLo >= 0) {
+                    for (i in lastLo until lo) addChange(changes, i, original[idOf(i)] ?: false)
                 }
+                if (hi > lastHi) {
+                    for (i in (lastHi + 1)..hi) addChange(changes, i, target)
+                } else if (hi < lastHi && lastHi >= 0) {
+                    for (i in (hi + 1)..lastHi) addChange(changes, i, original[idOf(i)] ?: false)
+                }
+                lastLo = lo
+                lastHi = hi
                 if (changes.isNotEmpty()) l.onCardsSelected(changes)
                 return true
             }
@@ -73,17 +93,30 @@ class GuandanHandLayout @JvmOverloads constructor(
                     idOf(anchor)?.let { l.onCardsSelected(mapOf(it to target)) }
                 }
                 anchor = -1
+                dragging = false
+                lastLo = -1
+                lastHi = -1
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 anchor = -1
+                dragging = false
+                lastLo = -1
+                lastHi = -1
                 return true
             }
         }
         return false
     }
 
-    private fun idOf(index: Int): String? = getChildAt(index)?.tag as? String
+    private fun addChange(out: MutableMap<String, Boolean>, index: Int, want: Boolean) {
+        val id = idOf(index) ?: return
+        val l = listener ?: return
+        if (l.isCardSelected(id) != want) out[id] = want
+    }
+
+    private fun idOf(index: Int): String? =
+        if (index in 0 until childCount) getChildAt(index)?.tag as? String else null
 
     /** 从最上层（右侧）往下找第一张覆盖 x 的牌；超出两端时夹到首/末张。 */
     private fun indexAt(x: Float): Int {

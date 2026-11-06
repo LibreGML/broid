@@ -1,15 +1,18 @@
 package ge.mo.lin.feature.gift
 
+import android.widget.ImageView
 import ge.mo.lin.R
 import ge.mo.lin.common.network.GiftItem
 
-/** 本地礼物图标：透明底 PNG，禁止方底/圆底底板。 */
+/** Local gift icons from assets/svgassets PNG files; drawable fallbacks for legacy wall codes. */
 object GiftIcons {
+
     fun localRes(nameOrCode: String): Int {
         val key = nameOrCode.lowercase()
         return when {
+            key.contains("lv") || key.contains("lv包") || key.contains("包") && key.contains("lv") ->
+                R.drawable.gift_icon_holder
             key.contains("castle") || key.contains("城堡") -> R.drawable.ugb_gift_castle
-            // 皇冠价仅服务端 ugb_gift.price_diamond（当前 99999）；客户端只展示 API，禁止本地改价。
             key.contains("crown") || key.contains("皇冠") -> R.drawable.ugb_gift_crown
             key.contains("balloon") || key.contains("气球") -> R.drawable.ugb_gift_balloon
             key.contains("rocket") || key.contains("火箭") -> R.drawable.ugb_gift_rocket
@@ -28,7 +31,24 @@ object GiftIcons {
         return localRes(key)
     }
 
-    /** 有本地精修图时优先本地，避免远端方底图盖掉透明素材。 */
     fun preferLocal(gift: GiftItem): Boolean =
-        localRes(gift) != R.drawable.gift_icon_holder
+        GiftAssetResolver.resolve(gift) != null || localRes(gift) != R.drawable.gift_icon_holder
+
+    fun bind(imageView: ImageView, gift: GiftItem) {
+        val path = GiftAssetResolver.iconAssetPath(gift)
+        if (path != null) {
+            loadAssetPng(imageView, path)
+        } else {
+            imageView.setImageResource(localRes(gift))
+        }
+    }
+
+    fun bind(imageView: ImageView, codeOrName: String) {
+        val path = GiftAssetResolver.iconAssetPath(codeOrName)
+        if (path != null) {
+            loadAssetPng(imageView, path)
+        } else {
+            imageView.setImageResource(localRes(codeOrName))
+        }
+    }
 }
