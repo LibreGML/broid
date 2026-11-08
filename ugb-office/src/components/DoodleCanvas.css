@@ -1,0 +1,123 @@
+.doodle {
+  position: relative;
+  margin-top: 34px;
+  padding: 0 4px 8px;
+  perspective: 1400px;
+}
+
+.doodle-hint {
+  position: absolute;
+  right: clamp(8px, 4vw, 48px);
+  top: -18px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.doodle-hint span {
+  font-family: var(--font-script);
+  font-size: 34px;
+  color: #111;
+  transform: rotate(-8deg);
+}
+
+.doodle-hint::after {
+  content: "···";
+  letter-spacing: 0.2em;
+  color: #bbb;
+  font-size: 18px;
+  margin-left: 8px;
+  transform: rotate(12deg);
+}
+
+.doodle-stage {
+  position: relative;
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 176, 110, 0.18), transparent 55%),
+    #fff;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 30px 80px rgba(255, 140, 70, 0.18),
+    0 18px 40px rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  transform: rotateX(18deg) rotateZ(-1.2deg) scale(0.98);
+  transform-origin: center top;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.doodle:hover .doodle-stage {
+  transform: rotateX(8deg) rotateZ(0deg) scale(1);
+}
+
+.doodle-stage canvas {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.doodle-toolbar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+}
+
+.doodle-toolbar button,
+.doodle-color {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #222;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.doodle-toolbar button.is-active {
+  background: #ffe08a;
+  color: #111;
+}
+
+.doodle-color {
+  overflow: hidden;
+  padding: 0;
+}
+
+.doodle-color input {
+  width: 46px;
+  height: 46px;
+  border: none;
+  transform: translate(-6px, -6px);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .doodle-stage {
+    transform: rotateX(10deg) scale(1);
+  }
+  .doodle-toolbar {
+    max-width: calc(100% - 20px);
+    overflow-x: auto;
+  }
+  .doodle-hint span {
+    font-size: 24px;
+  }
+}

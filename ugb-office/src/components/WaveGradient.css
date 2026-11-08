@@ -1,0 +1,62 @@
+.wave-gradient {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.wave-gradient-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* No CSS scale — fill the box exactly (scale was clipping edges) */
+  transform: none;
+  filter: saturate(1.08) contrast(1.04);
+}
+
+.wave-gradient-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.wave-gradient-fade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 28%;
+  background: linear-gradient(
+    180deg,
+    rgba(250, 249, 245, 0) 0%,
+    rgba(250, 249, 245, 0.55) 55%,
+    #faf9f5 100%
+  );
+  pointer-events: none;
+}
+
+.wave-gradient-canvas.is-css-fallback {
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 42%, rgba(255, 182, 144, 0.92), transparent 58%),
+    radial-gradient(ellipse 65% 50% at 82% 28%, rgba(177, 197, 255, 0.95), transparent 55%),
+    radial-gradient(ellipse 55% 45% at 48% 68%, rgba(255, 219, 202, 0.85), transparent 50%),
+    radial-gradient(ellipse 40% 40% at 60% 15%, rgba(210, 200, 255, 0.55), transparent 50%),
+    #f4f3ee;
+  animation: wave-fallback 14s ease-in-out infinite alternate;
+}
+
+@keyframes wave-fallback {
+  from {
+    filter: hue-rotate(-6deg) saturate(1.05);
+    transform: scale(1.02) translate3d(-1%, 0.5%, 0);
+  }
+  to {
+    filter: hue-rotate(14deg) saturate(1.12);
+    transform: scale(1.06) translate3d(1.5%, -0.5%, 0);
+  }
+}

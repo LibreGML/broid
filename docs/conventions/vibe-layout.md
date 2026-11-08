@@ -54,6 +54,7 @@ Test/
 ├── ugb-android/              # 客户端 + README
 ├── ugb-server/               # 服务端 + README + deploy/
 ├── ugb-admin/                # Web 管理后台（Vite/React）
+├── ugb-office/               # 游个伴产品官网（Vite/React · Motion/Lenis）
 ├── ugb-ios/                  # iOS 复刻（规范/进度/MCP；禁污染仓根 PROGRESS）
 ├── server-handoff/           # 换机密钥 · 压测 stamp · 反代快照
 ├── evidence/                 # 真机/压测证据（内容默认忽略）

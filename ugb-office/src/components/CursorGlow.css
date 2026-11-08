@@ -1,0 +1,72 @@
+.ugb-cursor-none,
+.ugb-cursor-none * {
+  cursor: none !important;
+}
+
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9996;
+  background: radial-gradient(
+    circle,
+    rgba(212, 175, 122, 0.14),
+    rgba(94, 234, 212, 0.05) 42%,
+    transparent 70%
+  );
+  /* screen blend is expensive over full-page WebGL — soft alpha only */
+  transition: opacity 0.2s ease;
+  contain: layout style paint;
+}
+
+.cursor-blob {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  margin: -2px 0 0 -2px;
+  pointer-events: none;
+  z-index: 9999;
+  transition: opacity 0.15s ease;
+}
+
+.cursor-blob-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+}
+
+.cursor-blob-svg path {
+  fill: var(--gold-bright);
+  stroke: rgba(6, 8, 13, 0.85);
+  stroke-width: 8;
+  paint-order: stroke fill;
+}
+
+.cursor-blob.is-hover .cursor-blob-svg path {
+  fill: var(--cyan);
+}
+
+.cursor-blob.is-press .cursor-blob-svg path {
+  fill: var(--ink);
+  stroke: var(--gold);
+}
+
+@media (pointer: coarse), (max-width: 860px) {
+  .cursor-glow,
+  .cursor-blob {
+    display: none;
+  }
+  .ugb-cursor-none,
+  .ugb-cursor-none * {
+    cursor: auto !important;
+  }
+}

@@ -1,0 +1,44 @@
+:root {
+  /* Cinematic ink + champagne — avoid purple defaults */
+  --bg-0: #06080d;
+  --bg-1: #0c1018;
+  --bg-2: #141a24;
+  --bg-warm: #1a1612;
+  --ink: #f4f0e8;
+  --ink-dim: rgba(244, 240, 232, 0.62);
+  --ink-mute: rgba(244, 240, 232, 0.38);
+  --gold: #d4af7a;
+  --gold-bright: #f0d9a8;
+  --cyan: #5eead4;
+  --line: rgba(244, 240, 232, 0.08);
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-strong: rgba(255, 255, 255, 0.08);
+  --shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  --radius-l: 28px;
+  --radius-m: 16px;
+  --radius-s: 10px;
+  --font-display: "Syne", "DM Sans", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 280ms;
+  --shell: min(1120px, calc(100% - 48px));
+  --nav-h: 72px;
+
+  /* Legacy aliases for residual components */
+  --bg: var(--bg-0);
+  --text-1: var(--ink);
+  --text-2: var(--ink-dim);
+  --text-3: var(--ink-mute);
+  --font-ui: var(--font-body);
+  --accent: var(--gold);
+  --surface: var(--bg-2);
+  --border: var(--line);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --shell: min(1120px, calc(100% - 28px));
+    --nav-h: 64px;
+  }
+}

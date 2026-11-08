@@ -1,0 +1,58 @@
+.click-burst-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  overflow: visible;
+}
+
+.click-burst {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  transform-origin: center center;
+  filter: drop-shadow(0 0 6px rgba(212, 175, 122, 0.55));
+}
+
+.click-burst-core {
+  fill: #f0d9a8;
+  animation: click-burst-core var(--dur, 0.45s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.click-burst-line {
+  animation: click-burst-line var(--dur, 0.45s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes click-burst-core {
+  0% {
+    opacity: 1;
+    r: 3;
+  }
+  100% {
+    opacity: 0;
+    r: 10;
+  }
+}
+
+@keyframes click-burst-line {
+  0% {
+    transform: translate(0, 0);
+    stroke-width: 2.4px;
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.85;
+    stroke-width: 2px;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty));
+    stroke-width: 0;
+    opacity: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .click-burst-layer {
+    display: none;
+  }
+}

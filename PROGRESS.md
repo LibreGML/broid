@@ -13,9 +13,9 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
-| 本次 | 资料编辑推荐头像 BottomSheet 头像组水平居中 |
-| 未完成 | Nest java 镜像未备份；掼蛋压测；商城；RTC；§BLOCKED |
-| 下一步 | 掼蛋压测；真机发违规图验聊天气泡 BLOCK tip |
+| 本次 | `ugb-office` 单页官网落地（PASS · preview `:4183`） |
+| 未完成 | Nest java 镜像未备份；掼蛋压测；商城；RTC；§BLOCKED；官网生产发布 |
+| 下一步 | 官网生产部署；掼蛋压测；真机发违规图验聊天气泡 BLOCK tip |
 | 坑 | `/opt/200gb-cvm`；SSH `shanghai_cvm_ugb.pem`；PASS 前不下发 CDN |
 
 ---
@@ -71,22 +71,21 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
+### 1. 2026-11-08 · ugb-office 单页官网（PASS · `:4183`）
+- 新仓 `ugb-office`：墨金暗色 + R3F 背景 + 粒子球；无导航，仅首页
+- 真机 PNG 轮播 + 四条功能详解 + FAQ/联系；粒子性能优化保留
+
+### 2. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
 - `item_avatar_preset` 格宽 match_parent + gravity center；网格左右等宽 padding
 - 证据 `evidence/2026-11-06/avatar-preset-center/`
 
-### 2. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
-- `guideMyPlayTop` 下移到队友区之下，己方出牌/不出贴手牌上方
-- 取消王牌竖叠全宽红条；四座统一蓝底牌型角标贴牌面
+### 3. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
+- `guideMyPlayTop` 下移到队友区之下；四座统一蓝底牌型角标
 - 证据 `evidence/2026-11-06/guandan-play-hint/`
 
-### 3. 2026-11-06 · 私聊/闪照图片审后发送（PASS · ready）
+### 4. 2026-11-06 · 私聊/闪照图片审后发送（PASS · ready）
 - release `20261106-152711-19100f94`：`chat_image` 上传即 `AUDITING`；outbound 硬门禁
-- App：发图/闪照本地气泡 + 审核蒙层/卡片态，PASS 才发送；失败 UgbTip
 - 证据 `evidence/2026-11-06/chat-image-audit/`
 
-### 4. 2026-11-06 · 我的页换背景共用审结 tip（PASS）
+### 5. 2026-11-06 · 我的页换背景共用审结 tip（PASS）
 - `NewMineFragment` 与资料编辑同 `MediaAuditWait`
-
-### 5. 2026-11-06 · 头像/背景审核失败立刻 UgbTip（PASS）
-- 证据 `evidence/2026-11-06/avatar-bg-audit-tip/`

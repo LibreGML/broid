@@ -1,0 +1,65 @@
+.hero-orb {
+  /* Scale with viewport height — never dominate the hero */
+  --orb-size: clamp(160px, 34vh, 300px);
+  position: relative;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  aspect-ratio: 1 / 1;
+  margin-inline: auto;
+  cursor: crosshair;
+  touch-action: none;
+  isolation: isolate;
+  flex: none;
+}
+
+.hero-orb canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  border-radius: 50%;
+}
+
+.hero-orb-glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  pointer-events: none;
+  /* Soft falloff via gradient — avoid live CSS blur (GPU tax) */
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.32) 0%,
+    rgba(14, 165, 233, 0.14) 28%,
+    rgba(14, 165, 233, 0.05) 48%,
+    transparent 70%
+  );
+  transition:
+    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.75;
+  z-index: -1;
+  will-change: transform, opacity;
+}
+
+.hero-orb-glow.is-hot {
+  opacity: 1;
+  transform: scale(1.12);
+  background: radial-gradient(
+    circle,
+    rgba(125, 211, 252, 0.36) 0%,
+    rgba(56, 189, 248, 0.14) 48%,
+    transparent 74%
+  );
+}
+
+/* Short phones */
+@media (max-height: 720px) {
+  .hero-orb {
+    --orb-size: clamp(140px, 30vh, 240px);
+  }
+}
+
+@media (max-height: 560px) {
+  .hero-orb {
+    --orb-size: clamp(120px, 28vh, 200px);
+  }
+}

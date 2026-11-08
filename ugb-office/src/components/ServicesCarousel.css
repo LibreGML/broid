@@ -1,0 +1,118 @@
+.services-section {
+  position: relative;
+  padding: 72px 0 20px;
+  overflow: hidden;
+}
+
+.services-head {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.services-glow {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: 520px;
+  height: 320px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 106, 53, 0.22), transparent 68%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.services-stage {
+  perspective: 1600px;
+  perspective-origin: 50% 50%;
+  overflow: hidden;
+  padding: 40px 0 56px;
+  cursor: grab;
+}
+
+.services-stage:active {
+  cursor: grabbing;
+}
+
+.services-track {
+  display: flex;
+  gap: 28px;
+  width: max-content;
+  padding-left: calc(50vw - 150px);
+  padding-right: calc(50vw - 150px);
+  transform-style: preserve-3d;
+}
+
+.service-card-3d {
+  width: 300px;
+  flex: none;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  border-radius: 28px;
+}
+
+.service-card-inner {
+  min-height: 320px;
+  padding: 28px 24px;
+  border-radius: 28px;
+  background: linear-gradient(165deg, #222, #101010);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.service-brackets {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.service-brackets span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--accent);
+  border-style: solid;
+}
+.service-brackets span:nth-child(1) {
+  left: 0;
+  top: 0;
+  border-width: 2px 0 0 2px;
+}
+.service-brackets span:nth-child(2) {
+  right: 0;
+  top: 0;
+  border-width: 2px 2px 0 0;
+}
+.service-brackets span:nth-child(3) {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 2px 2px;
+}
+.service-brackets span:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+
+.service-brackets i {
+  font-style: normal;
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.service-card-inner h3 {
+  color: #fff;
+  font-size: 28px;
+  margin-bottom: 14px;
+}
+
+.service-card-inner p {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14.5px;
+  line-height: 1.7;
+  font-family: var(--font-body);
+}
+

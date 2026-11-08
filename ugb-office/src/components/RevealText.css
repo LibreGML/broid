@@ -1,0 +1,33 @@
+.reveal-text {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.reveal-text-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.reveal-text-visual {
+  display: inline;
+  max-width: 100%;
+}
+
+.reveal-glyph {
+  display: inline-block;
+  max-width: 100%;
+  will-change: transform, opacity, filter;
+  /* never `pre` — Chinese word-mode tokens have no spaces and would
+     become one unbreakable strip that expands document scrollWidth */
+  white-space: normal;
+}
+
+.reveal-glyph.is-space {
+  white-space: pre;
+}

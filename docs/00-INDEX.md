@@ -83,6 +83,7 @@
 | U 币 / 会员视觉 | `docs/specs/u-coin-membership-redesign.md` | `feature/mine` · wallet/vip UI |
 | 商城 | **`docs/12`** + `docs/specs/mall.md` | `feature/mall` · `internal/mall` |
 | **Web 管理后台** | `docs/specs/web-admin-console.md` · `ugb-admin/README.md` | `ugb-admin/src/` · `/api/ugb/admin/*` · `scripts/deploy/deploy-admin.ps1` |
+| **产品官网** | `ugb-office/README.md` | `ugb-office/src/`（Vite/React · Motion/Lenis；本地 `npm run dev`） |
 | 玩法（总表） | `docs/specs/games.md` | `feature/game` · `internal/{gomoku,littlego,mines,drawguess,fight,minigame,cards}` |
 | **掼蛋真·2v2 + 匹配（交接）** | **`docs/specs/guandan-2v2.md`** · ADR `0007` | 新建 `internal/matchmaking` · `internal/guandan`；旧 `cards` 冻结 |
 | 标枪对决 | `games.md` + `internal/fight` | `feature/game/fight`；可挂 SOLO 匹配队列 |
@@ -259,6 +260,7 @@
 | `ugb-android/` | 客户端 |
 | `ugb-server/` | API |
 | `ugb-admin/` | Web 管理后台（Vite/React） |
+| `ugb-office/` | 游个伴产品官网（Vite/React · Motion/Lenis） |
 | `ugb-ios/` | **iOS 复刻**（规范/进度/MCP/skills；见 §B8） |
 | `scripts/` | 可执行入口 |
 | `memory/` | 决定 / 坑 / 词 |
@@ -373,6 +375,15 @@
 | 部署 | `scripts/deploy/deploy-admin.ps1` |
 | 现网 | `https://minip.jsxzygb.com/ugb-admin/` |
 | 细表 | `docs/FILE-LOCATOR.md` §5 |
+
+### F3b · Office（`ugb-office/`）
+
+| 项 | 路径 |
+|---|---|
+| 源码 | `ugb-office/src/`（`pages/` · `components/` · `data/`） |
+| 说明 | `ugb-office/README.md` |
+| 本地 | `npm run dev` / `npm run build` · 预览端口自选 |
+| 证据 | `evidence/<date>/ugb-office/` |
 
 ### F4 · iOS（`ugb-ios/`）
 
