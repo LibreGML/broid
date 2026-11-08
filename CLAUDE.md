@@ -8,8 +8,8 @@
 
 ## 加载顺序（强制）
 
-1. `docs/00-INDEX.md`（唯一任务导航 · §B 意图 · **§F 源码速查**）  
-2. `PROGRESS.md` 交接区（产品/代码现状）  
+1. `docs/00-INDEX.md`（唯一任务导航 · §0 秒跳 · §B 意图 · **§F 源码** · **§F6 生产机**；精定位 `docs/FILE-LOCATOR.md`） 
+2. `PROGRESS.md` 交接区（产品/代码现状）
 3. **零干预总章程** → `docs/workflow/ai-full-automation.md`（自决/自部署，禁止请示）  
 4. 写代码 → `docs/conventions/ai-quality-bar.md`（含 §5.5 标准返回）  
 5. 目录疑惑 → `docs/conventions/vibe-layout.md` · `project-map.md`  

@@ -2,8 +2,8 @@
 
 > **用途**: 按**关键词 / 文件名 / 域**一秒跳到真实路径；补齐 INDEX §F 的细粒度  
 > **权威任务路由仍是**: `docs/00-INDEX.md`（本文件**不是**第二份全局导航，是 §F 精度层）  
-> **最后更新**: 2026-11-02  
-> **状态**: 最新 · 对照现仓实测  
+> **最后更新**: 2026-11-08  
+> **状态**: 最新 · 对照现仓 + 生产机实测  
 > **可信度**: 高
 
 ---
@@ -13,13 +13,15 @@
 ```
 1. 先打开 docs/00-INDEX.md §B（意图）→ 得到文档/脚本/域
 2. 再打开本文 §1 关键词表 或 §2–§7 细表 → 得到精确相对路径
-3. 排障现象 → docs/ops/code-map.md；仍不够 → 本文 Activity/接口表
-4. iOS 复刻 → ugb-ios/FILE_INDEX.md（与仓根进度隔离）
-5. 禁止 Glob 扫已删目录（AGENTS NEVER）；禁止臆造路径
-6. 字段/HTTP 真相 → ugb-android/.../ApiService.kt + ugb-server/internal/<域>
+3. 生产机目录/域名 → INDEX §F6 + 本文 §7.4
+4. 排障现象 → docs/ops/code-map.md；仍不够 → 本文 Activity/接口表
+5. iOS 复刻 → ugb-ios/FILE_INDEX.md（与仓根进度隔离）
+6. 禁止 Glob 扫已删目录（AGENTS NEVER）；禁止臆造路径
+7. 字段/HTTP 真相 → ugb-android/.../ApiService.kt + ugb-server/internal/<域>
 ```
 
-**路径约定**: 下文路径均相对仓根 `Test/`（即含 `ugb-android/` 的那一层）。
+**路径约定**: 无特别标注时，路径相对仓根 `Test/`（含 `ugb-android/` 的那一层）。  
+**生产机绝对路径**以 ` /opt/200gb-cvm/...` 为准（见 §7.4）。
 
 ---
 
@@ -42,8 +44,14 @@
 | 压测脚本 | `scripts/stress/` |
 | HTTP 接口表（Android） | `ugb-android/app/src/main/java/ge/mo/lin/common/network/ApiService.kt` |
 | API Base | `.../common/config/ApiConfig.kt`（及 BuildConfig） |
-| 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **95**） |
+| 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **102**） |
 | Ready | `https://minip.jsxzygb.com/ugb-api/ready` · `scripts/diagnose/ready-check.ps1` |
+| **产品官网源码** | `ugb-office/` · 文案/下载链 `ugb-office/src/data/site.ts` |
+| **官网部署** | `scripts/deploy/deploy-office.ps1` → `https://minip.jsxzygb.com/` |
+| **APK 下载（非 GitHub）** | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
+| **生产机 App 目录总表** | `docs/00-INDEX.md` §F6 · 本文 §7.4 |
+| 站点反代灾备 | `server-handoff/site-minip/proxy/` |
+| 管理端部署 | `scripts/deploy/deploy-admin.ps1` |
 | **iOS 复刻规范** | `ugb-ios/REPLICA_SPEC.md` |
 | iOS 进度（隔离） | `ugb-ios/PROGRESS.md`（**禁止**写仓根 PROGRESS） |
 | iOS API 附录 | `ugb-ios/APPENDIX_API.md` |
@@ -75,6 +83,7 @@ Test/
 ├── ugb-android/   ← Android 客户端 ge.mo.lin
 ├── ugb-server/    ← Go API
 ├── ugb-admin/     ← Web 管理后台
+├── ugb-office/    ← 产品官网（域名根）
 ├── ugb-ios/       ← iOS 复刻（只写此树；规范/进度/MCP/skills）
 ├── server-handoff/ · tools/
 └── .agents/ · .cursor/ · .claude/ · .codex/
@@ -257,6 +266,24 @@ Test/
 
 ---
 
+## 5b. ugb-office（产品官网）
+
+| 文件/目录 | 职责 |
+|---|---|
+| `ugb-office/README.md` | 入口说明 |
+| `ugb-office/src/main.tsx` · `App.tsx` | 启动 / 路由（单页） |
+| **`ugb-office/src/data/site.ts`** | 品牌文案 · **`brand.downloadUrl`** |
+| `ugb-office/src/components/` | Hero / DeviceShowcase / ContactFooter / Orb… |
+| `ugb-office/src/pages/` | 首页组装 |
+| `ugb-office/src/styles/` | 全局样式 |
+| `scripts/deploy/deploy-office.ps1` | 构建并发布到域名根 |
+| `server-handoff/site-minip/proxy/ugb.conf` | 根路径 SPA |
+| `server-handoff/site-minip/proxy/ugb-apk-download.conf` | `/download/` APK |
+| 现网 | `https://minip.jsxzygb.com/` |
+| APK | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
+
+---
+
 ## 6. ugb-ios（复刻工程 · 只写此树）
 
 | 文件/目录 | 职责 |
@@ -293,35 +320,63 @@ Test/
 | `docs/workflow/*` | 零干预·闭环·自部署 |
 | `docs/ops/*` | 排障·code-map·容灾·凭证·并发报告 |
 | `docs/specs/*` | 12 个功能规格 |
-| `docs/adr/*` | ADR 0001–0006 |
+| `docs/adr/*` | ADR 0001–0007 |
 | `docs/05` `07` `08` `12` `13` `13a` `14` | 领域长文 |
 | `docs/reference-index.md` | → `reference/` |
+| **docs 全文件清单** | `docs/00-INDEX.md` §C2–§C6 |
 
 ### 7.2 scripts/
 
 | 目录 | 用途 |
 |---|---|
-| `scripts/bootstrap/` | 环境 |
-| `scripts/build/` | verify-android / verify-server / build-all |
+| `scripts/bootstrap/` | `prepare-env.ps1` |
+| `scripts/build/` | 编译验证（若存在） |
 | `scripts/android/` | 闭环（build-install · verify-loop · capture · ui-dump · env-check · diag） |
-| `scripts/deploy/` | deploy-server · deploy-admin |
+| `scripts/deploy/` | **deploy-server · deploy-admin · deploy-office** |
 | `scripts/diagnose/` | diagnose · ready · metrics |
 | `scripts/stress/` | 长连接 / 写满载 |
-| `scripts/ops/` | 对账等 |
+| `scripts/ops/` | `reconcile-wallet.ps1` · `credit-paid-u.ps1` |
 | `scripts/security/` | 安全冒烟 |
 | `scripts/device/` | 旧真机辅助 |
-| `scripts/admin/` | 管理端辅助 |
+| **脚本全表** | `docs/00-INDEX.md` §D3 |
 | 台账 | `scripts/README.md` |
 
-### 7.3 证据 / 灾备
+### 7.3 证据 / 灾备（仓内）
 
 | 要找 | 路径 |
 |---|---|
 | 真机证据 | `evidence/<yyyy-MM-dd>/<需求>/` |
 | 并发证据 | `evidence/2026-11-02/concurrency/` |
 | 压测 stamp | `server-handoff/stress/<stamp>/` |
-| 换机 | `server-handoff/MANIFEST.txt` · `docs/ops/disaster-recovery.md` |
+| 换机清单 | `server-handoff/MANIFEST.txt` · `FILELIST.txt` |
+| 运行时灾备 | `server-handoff/ugb-server-runtime/` |
+| 站点 conf 灾备 | `server-handoff/site-minip/` |
+| 容灾步骤 | `docs/ops/disaster-recovery.md` |
 | iOS 证据 | `ugb-ios/evidence/`（执行时创建） |
+
+### 7.4 生产机绝对路径（App 相关）
+
+主机：`124.220.198.219` · 域名：`minip.jsxzygb.com`  
+盘根：`/opt/200gb-cvm`（`/opt/200gb-ssd`、`/opt/1panel` 为软链）。完整表：`docs/00-INDEX.md` §F6。
+
+| 关键词 | 绝对路径 |
+|---|---|
+| API 运行根 | `/opt/200gb-ssd/ugb-server/`（`.env` · `certs/wechat/` · `releases/` · compose） |
+| 当前 release 文件 | `/opt/200gb-ssd/ugb-server/.current-release` |
+| schema 文件 | `/opt/200gb-ssd/ugb-server/.schema-version`（现网 **102**） |
+| 本机媒体 | `/opt/200gb-ssd/docker-volumes/ugb_ugb-media/_data/` |
+| MySQL data | `/opt/200gb-cvm/1panel/apps/mysql/mysql/data/`（库 `yougeban`） |
+| Redis data | `/opt/200gb-cvm/1panel/apps/redis/redis/data/`（App DB `1`） |
+| 官网发布仓 | `/opt/200gb-ssd/ugb-office/` |
+| 管理端发布仓 | `/opt/200gb-ssd/ugb-admin/` |
+| 站点对外根 | `/opt/200gb-cvm/1panel/www/sites/minip.jsxzygb.com/index/` |
+| APK 目录 | `.../index/download/` |
+| proxy conf | `.../minip.jsxzygb.com/proxy/{ugb,ugb-api,ugb-admin,ugb-apk-download}.conf` |
+| SSL | `.../minip.jsxzygb.com/ssl/` |
+| vhost | `/opt/200gb-cvm/1panel/www/conf.d/minip.jsxzygb.com.conf` |
+| OpenResty 容器 `/www` | = 宿主机 `/opt/200gb-cvm/1panel/www` |
+
+公网路由：`/` 官网 · `/ugb-admin/` 管理端 · `/download/` APK · `/ugb-api/` → `127.0.0.1:8080`（`ugb-server` lb → `ugb-api`/`ugb-api-2`）。
 
 ---
 
@@ -343,4 +398,5 @@ Test/
 
 1. 增删模块/Activity/internal 包 → **同步本文 §3/§4** 与 `00-INDEX` §F。  
 2. 纯文档优化**不**写仓根 `PROGRESS.md`。  
-3. iOS 独有文件只登 `ugb-ios/FILE_INDEX.md` + 本文 §6 + INDEX 一行指针。
+3. iOS 独有文件只登 `ugb-ios/FILE_INDEX.md` + 本文 §6 + INDEX 一行指针。  
+4. 官网 / 部署脚本 / 生产机路径变更 → 同步本文 §1 · §5b · §7.4 与 `00-INDEX` §F3b/§F6。

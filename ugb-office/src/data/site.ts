@@ -4,8 +4,7 @@ export const brand = {
   company: "游个伴",
   tagline: "为有趣而相遇",
   email: "hello@yougeban.com",
-  downloadUrl:
-    "https://github.com/LibreGML/broid/releases/tag/v1.0.1-20261102-1855",
+  downloadUrl: "https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk",
   downloadLabel: "下载 Android",
 };
 
@@ -290,7 +289,7 @@ export const faqs = [
   },
   {
     q: "怎么下载？",
-    a: "Android 安装包。点「下载 Android」按发布页安装。",
+    a: "点「下载 Android」即可获取最新正式包，安装后打开使用。",
   },
   {
     q: "安全吗？",

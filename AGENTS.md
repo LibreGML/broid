@@ -6,7 +6,7 @@
 > **最后更新**: 2026-11-02  
 > **状态**: 最新
 
-**第 0 步：`@docs/00-INDEX.md`（最终版导航 · 含 §F 源码速查）→ `PROGRESS.md` 交接区 → 按 INDEX §B / §F 跳转。**
+**第 0 步：`@docs/00-INDEX.md`（最终版导航 · §0 秒跳 · §B · §F 源码 · **§F6 生产机**）→ `PROGRESS.md` 交接区 → 按 INDEX §B / §F / §F6 跳转；精定位 `@docs/FILE-LOCATOR.md`。**
 
 ## 0. INDEX
 
@@ -39,8 +39,9 @@
 | `ugb-android/` | 客户端；`ugb-android/README.md` |
 | `ugb-server/` | API；`ugb-server/README.md` · `deploy/` |
 | `ugb-admin/` | Web 管理后台；`ugb-admin/README.md` |
-| `docs/00-INDEX.md` | **唯一任务导航**（§B 意图 · §F 源码速查 · §B8 iOS） |
-| `docs/FILE-LOCATOR.md` | **文件精定位**（关键词 / Activity 全表 / internal 全表；非第二导航） |
+| `docs/00-INDEX.md` | **唯一任务导航**（§B 意图 · §F 源码 · **§F6 生产机** · §B8 iOS） |
+| `docs/FILE-LOCATOR.md` | **文件精定位**（关键词 / Activity / internal / office / 生产机 §7.4；非第二导航） |
+| `ugb-office/` | 产品官网；部署 `scripts/deploy/deploy-office.ps1` → 域名根 |
 | `ugb-ios/` | iOS 复刻树（规范/进度隔离；见 INDEX §B8） |
 | `docs/conventions/vibe-layout.md` | 目录宪法（最终版） |
 | `docs/conventions/ai-quality-bar.md` | **代码/架构/性能/UI 质量杠** |
@@ -77,7 +78,8 @@
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
 | Metrics | `GET https://minip.jsxzygb.com/ugb-api/metrics` |
 | 万级/写压测 | `scripts\stress\run-conn-ladder.ps1` · `run-write-load.ps1` |
-| LatestVersion | `ugb-server/migrations/embed.go`（读到 **96**；生产仍 95 直至部署） |
+| LatestVersion | `ugb-server/migrations/embed.go`（现网 **102**；以 `embed.go` + 生产 `.schema-version` 为准） |
+| 官网 / APK | `scripts/deploy/deploy-office.ps1` · `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
 
 ## 5. NEVER
 

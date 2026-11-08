@@ -2,10 +2,10 @@
 
 > **用途**: 迷路时的路径速查；**任务路由以 INDEX 为准**  
 > **适用对象**: 不知改哪个目录时  
-> **最后更新**: 2026-11-02  
+> **最后更新**: 2026-11-08  
 > **状态**: 最新  
 > **可信度**: 高  
-> **权威**: 导航 → `docs/00-INDEX.md`；目录 → `docs/conventions/vibe-layout.md`
+> **权威**: 导航 → `docs/00-INDEX.md`；目录 → `docs/conventions/vibe-layout.md`；精定位 → `docs/FILE-LOCATOR.md`
 
 ## 0. INDEX
 
@@ -28,11 +28,13 @@
 | IM / 通话 / 语聊 | `docs/05` + ADR 0006 | `common/realtime` + vendored |
 | 商城 | **`docs/12`** | `feature/mall` + `internal/mall` |
 | 玩法 | `docs/specs/games.md` | `feature/game/**` · `internal/{gomoku,littlego,...}` |
-| 管理后台 | `specs/web-admin-console.md` | `ugb-admin/src/` |
+| 管理后台 | `specs/web-admin-console.md` | `ugb-admin/src/` · `deploy-admin.ps1` |
+| **产品官网** | `ugb-office/README.md` · INDEX §F3b | `ugb-office/src/` · `deploy-office.ps1` |
 | 高并发 / 压测 | `specs/high-concurrency.md` · 并发报告 | `scripts/stress/` · `docs/ops/concurrency-report-2026-11-02.md` |
 | 部署 / 换机 | `docs/ops/disaster-recovery.md` | `ugb-server/deploy/` · `server-handoff/` |
+| **生产机目录** | INDEX **§F6** · FILE-LOCATOR §7.4 | `/opt/200gb-cvm/...` |
 | 安全 | `ai-manual` + `docs/13` / `13a` | 依波次 |
-| **找不到具体文件** | `docs/FILE-LOCATOR.md` | 关键词 / Activity / internal |
+| **找不到具体文件** | `docs/FILE-LOCATOR.md` | 关键词 / Activity / internal / 生产机 |
 | iOS 复刻 | `ugb-ios/REPLICA_SPEC.md` · `FILE_INDEX.md` | 仅 `ugb-ios/` |
 
 ## 2. 树摘要
@@ -42,7 +44,7 @@
 ```
 AGENTS.md · CLAUDE.md · PROGRESS.md · README.md
 docs/（含 00-INDEX · FILE-LOCATOR）· memory/ · reference/ · scripts/ · evidence/
-ugb-android/ · ugb-server/ · ugb-admin/ · ugb-ios/ · server-handoff/
+ugb-android/ · ugb-server/ · ugb-admin/ · ugb-office/ · ugb-ios/ · server-handoff/
 tools/（本机压测二进制，gitignore）
 .agents/ · .cursor/ · .claude/ · .codex/
 ```
@@ -61,7 +63,7 @@ tools/（本机压测二进制，gitignore）
 | Vendored | `tuicallkit` · `tuilivekit` · `atomic_x` |
 | API | `https://minip.jsxzygb.com/ugb-api` |
 | SDK | min 24 · compile/target 见 `app/build.gradle.kts`（AGP 现用 compile 37 档） |
-| 正式包 | `:app:assembleRelease` → GitHub `LibreGML/broid` Releases |
+| 正式包 | `:app:assembleRelease` → 托管 `minip.jsxzygb.com/download/`（非 GitHub） |
 
 ## 4. 服务端
 
@@ -70,20 +72,23 @@ tools/（本机压测二进制，gitignore）
 | 入口 | `ugb-server/cmd/server` |
 | 业务 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,notice,home,admin,cs,...}` |
 | 玩法 | `internal/{gomoku,littlego,mines,drawguess,fight,minigame,fate}` |
-| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（**95**） |
+| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（现网 **102**） |
 | 配置上限 | MySQL MaxOpen ≤24；Redis pool ≤128（生产常用 16 / 64） |
 | 部署 | `ugb-server/deploy/`（含 `nginx-main.conf` · `lb.conf` keepalive 2048） |
-| 现网形态 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
+| 现网形态 | `ugb-api` + `ugb-api-2` + lb `ugb-server` · 运行根 `/opt/200gb-ssd/ugb-server/` |
+| 正式 APK | 服务器 `/download/GemorinIM-android-latest.apk`（非 GitHub） |
 
-## 5. 管理端 / 压测 / 换机 / iOS
+## 5. 管理端 / 官网 / 压测 / 换机 / iOS
 
 | 项 | 路径 |
 |---|---|
-| Admin | `ugb-admin/` · 现网 `/ugb-admin/` |
+| Admin | `ugb-admin/` · 现网 `/ugb-admin/` · `deploy-admin.ps1` |
+| **官网** | `ugb-office/` · 现网 `/` · `deploy-office.ps1` · 文案 `src/data/site.ts` |
 | 压测脚本 | `scripts/stress/` |
 | 并发报告 | `docs/ops/concurrency-report-2026-11-02.md` |
 | 压测台账 | `server-handoff/stress/<stamp>/` |
 | 换机 | `docs/ops/disaster-recovery.md` · `credentials-ledger.md` · `server-handoff/MANIFEST.txt` |
+| **生产机目录** | INDEX §F6 · FILE-LOCATOR §7.4 |
 | iOS | `ugb-ios/` · INDEX §B8 · `docs/FILE-LOCATOR.md` §6 |
 
 ## 6. 精定位
