@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 力度条：深底圆角槽 + 绿→黄→红渐变进度（对齐网页版 #power-bar / #power-fill） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@android:id/background"
+        android:gravity="center_vertical"
+        android:height="14dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="7dp" />
+            <solid android:color="#FF191410" />
+            <stroke
+                android:width="1dp"
+                android:color="#FF3D3222" />
+        </shape>
+    </item>
+    <item
+        android:id="@android:id/progress"
+        android:gravity="center_vertical"
+        android:height="14dp">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="7dp" />
+                <gradient
+                    android:angle="0"
+                    android:centerColor="#FFE8D44D"
+                    android:centerX="0.55"
+                    android:endColor="#FFE05252"
+                    android:startColor="#FF57C65B" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

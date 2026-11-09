@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 台球主按钮（击球）：金色渐变（网页版 .menu-btn.primary） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="10dp" />
+    <gradient
+        android:angle="270"
+        android:endColor="#FFB8903A"
+        android:startColor="#FFE0B65E" />
+    <stroke
+        android:width="1dp"
+        android:color="#FFE8C878" />
+</shape>
