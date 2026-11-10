@@ -27,6 +27,15 @@ type GameView struct {
 	WinnerUserID   *string `json:"winnerUserId"`
 	MySeat         int     `json:"mySeat"`
 	CanShoot       bool    `json:"canShoot"`
+	Phase          string  `json:"phase"`
+	LiveSeq        int64   `json:"liveSeq"`
+	AimDx          float64 `json:"aimDx"`
+	AimDy          float64 `json:"aimDy"`
+	AimOffsetDeg   float64 `json:"aimOffsetDeg"`
+	Power          float64 `json:"power"`
+	SpinX          float64 `json:"spinX"`
+	SpinY          float64 `json:"spinY"`
+	ShooterUserID  string  `json:"shooterUserId"`
 	StateJSON      string  `json:"stateJson"`
 	UpdatedAt      string  `json:"updatedAt"`
 }
@@ -47,6 +56,14 @@ func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 			tableJSON = string(b)
 		}
 	}
+	phase := st.Phase
+	if phase == "" {
+		phase = phaseIdle
+	}
+	shooter := ""
+	if st.ShooterUserID > 0 {
+		shooter = strconv.FormatInt(st.ShooterUserID, 10)
+	}
 	return GameView{
 		ID:             strconv.FormatInt(g.ID, 10),
 		ConversationID: strconv.FormatInt(g.ConversationID, 10),
@@ -56,7 +73,16 @@ func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 		Status:         g.Status,
 		WinnerUserID:   winner,
 		MySeat:         mySeat,
-		CanShoot:       g.Status == "PLAYING" && g.TurnUserID == me,
+		CanShoot:       g.Status == "PLAYING" && g.TurnUserID == me && st.Phase != phaseRolling,
+		Phase:          phase,
+		LiveSeq:        st.LiveSeq,
+		AimDx:          st.AimDx,
+		AimDy:          st.AimDy,
+		AimOffsetDeg:   st.AimOffsetDeg,
+		Power:          st.Power,
+		SpinX:          st.SpinX,
+		SpinY:          st.SpinY,
+		ShooterUserID:  shooter,
 		StateJSON:      tableJSON,
 		UpdatedAt:      g.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
@@ -138,20 +164,159 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+func (s *Service) ensurePlaying(game *ugb.PoolGame, me int64) error {
+	if game.Status == "WAITING" {
+		if me == game.HostUserID {
+			game.Status = "PLAYING"
+			return nil
+		}
+		return minigame.Failure(409, "GAME_NOT_READY", "对方尚未进入对局")
+	}
+	if game.Status != "PLAYING" {
+		return minigame.Failure(409, "GAME_ENDED", "对局已结束")
+	}
+	return nil
+}
+
+func (s *Service) aimLocked(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64) (*GameView, error) {
+	game, err := s.loadParticipant(ctx, me, gameID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensurePlaying(game, me); err != nil {
+		return nil, err
+	}
+	if game.TurnUserID != me {
+		return nil, minigame.Failure(409, "NOT_YOUR_TURN", "还没轮到你")
+	}
+	prev := parseState(game.StateJSON)
+	if prev.Phase == phaseRolling {
+		return nil, minigame.Failure(409, "BALLS_MOVING", "球还在运动")
+	}
+	st := prev
+	st.Schema = stateSchema
+	st.Phase = phaseAiming
+	st.LiveSeq = prev.LiveSeq + 1
+	st.AimDx = aimDx
+	st.AimDy = aimDy
+	st.AimOffsetDeg = aimOffset
+	st.Power = power
+	st.SpinX = spinX
+	st.SpinY = spinY
+	st.ShooterUserID = me
+	updates := map[string]any{
+		"status":     "PLAYING",
+		"state_json": marshalState(st),
+		"updated_at": minigame.NextRevision(game.UpdatedAt),
+		"version":    gorm.Expr("version + 1"),
+	}
+	if err := s.db.WithContext(ctx).Model(game).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	game.Status = "PLAYING"
+	game.StateJSON = marshalState(st)
+	v := viewOf(game, me, st)
+	return &v, nil
+}
+
+func (s *Service) strikeLocked(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
+	game, err := s.loadParticipant(ctx, me, gameID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensurePlaying(game, me); err != nil {
+		return nil, err
+	}
+	if game.TurnUserID != me {
+		return nil, minigame.Failure(409, "NOT_YOUR_TURN", "还没轮到你")
+	}
+	prev := parseState(game.StateJSON)
+	if prev.Phase == phaseRolling {
+		return nil, minigame.Failure(409, "BALLS_MOVING", "球还在运动")
+	}
+	table, err := parseClientTable(stateRaw)
+	if err != nil {
+		return nil, minigame.Failure(400, "INVALID_MOVE", "台面状态不合法")
+	}
+	st := gameState{
+		Schema:        stateSchema,
+		Phase:         phaseRolling,
+		LiveSeq:       prev.LiveSeq + 1,
+		AimDx:         aimDx,
+		AimDy:         aimDy,
+		AimOffsetDeg:  aimOffset,
+		Power:         power,
+		SpinX:         spinX,
+		SpinY:         spinY,
+		ShooterUserID: me,
+		Table:         table,
+	}
+	updates := map[string]any{
+		"status":     "PLAYING",
+		"state_json": marshalState(st),
+		"updated_at": minigame.NextRevision(game.UpdatedAt),
+		"version":    gorm.Expr("version + 1"),
+	}
+	if err := s.db.WithContext(ctx).Model(game).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	game.Status = "PLAYING"
+	game.StateJSON = marshalState(st)
+	v := viewOf(game, me, st)
+	return &v, nil
+}
+
+// frameLocked：滚动中上传球位帧；不改回合，仅 liveSeq++ 与 table。
+func (s *Service) frameLocked(ctx context.Context, me, gameID int64, stateRaw string) (*GameView, error) {
+	game, err := s.loadParticipant(ctx, me, gameID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensurePlaying(game, me); err != nil {
+		return nil, err
+	}
+	if game.TurnUserID != me {
+		return nil, minigame.Failure(409, "NOT_YOUR_TURN", "还没轮到你")
+	}
+	prev := parseState(game.StateJSON)
+	if prev.Phase != phaseRolling {
+		return nil, minigame.Failure(409, "NOT_ROLLING", "当前不在滚动阶段")
+	}
+	if prev.ShooterUserID != 0 && prev.ShooterUserID != me {
+		return nil, minigame.Failure(409, "NOT_SHOOTER", "只有出杆方能上传帧")
+	}
+	table, err := parseClientTable(stateRaw)
+	if err != nil {
+		return nil, minigame.Failure(400, "INVALID_MOVE", "台面状态不合法")
+	}
+	st := prev
+	st.Schema = stateSchema
+	st.Phase = phaseRolling
+	st.LiveSeq = prev.LiveSeq + 1
+	st.ShooterUserID = me
+	st.Table = table
+	updates := map[string]any{
+		"status":     "PLAYING",
+		"state_json": marshalState(st),
+		"updated_at": minigame.NextRevision(game.UpdatedAt),
+		"version":    gorm.Expr("version + 1"),
+	}
+	if err := s.db.WithContext(ctx).Model(game).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	game.Status = "PLAYING"
+	game.StateJSON = marshalState(st)
+	v := viewOf(game, me, st)
+	return &v, nil
+}
+
 func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
 		return nil, err
 	}
-	if game.Status == "WAITING" {
-		if me == game.HostUserID {
-			game.Status = "PLAYING"
-		} else {
-			return nil, minigame.Failure(409, "GAME_NOT_READY", "对方尚未进入对局")
-		}
-	}
-	if game.Status != "PLAYING" {
-		return nil, minigame.Failure(409, "GAME_ENDED", "对局已结束")
+	if err := s.ensurePlaying(game, me); err != nil {
+		return nil, err
 	}
 	if game.TurnUserID != me {
 		return nil, minigame.Failure(409, "NOT_YOUR_TURN", "还没轮到你")
@@ -173,10 +338,24 @@ func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, powe
 		nextTurn = game.HostUserID
 	}
 
+	prev := parseState(game.StateJSON)
+	st := gameState{
+		Schema:        stateSchema,
+		Phase:         phaseSettled,
+		LiveSeq:       prev.LiveSeq + 1,
+		AimDx:         prev.AimDx,
+		AimDy:         prev.AimDy,
+		AimOffsetDeg:  aimDeg,
+		Power:         power,
+		SpinX:         spinX,
+		SpinY:         spinY,
+		ShooterUserID: me,
+		Table:         table,
+	}
 	updates := map[string]any{
 		"status":       "PLAYING",
 		"turn_user_id": nextTurn,
-		"state_json":   marshalState(gameState{Schema: stateSchema, Table: table}),
+		"state_json":   marshalState(st),
 		"updated_at":   minigame.NextRevision(game.UpdatedAt),
 		"version":      gorm.Expr("version + 1"),
 	}
@@ -202,7 +381,6 @@ func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, powe
 	if err := s.db.WithContext(ctx).Model(game).Updates(updates).Error; err != nil {
 		return nil, err
 	}
-	st := gameState{Schema: stateSchema, Table: table}
 	game.StateJSON = marshalState(st)
 	v := viewOf(game, me, st)
 	return &v, nil
@@ -320,10 +498,10 @@ func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
-func (s *Service) Shot(ctx context.Context, me, gameID int64, aimDeg, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
-	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
+func (s *Service) withView(ctx context.Context, me, gameID int64, write bool, fn func(*Service) (*GameView, error)) (*GameView, error) {
+	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, write, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
-		view, err := scoped.shotLocked(ctx, me, gameID, aimDeg, power, spinX, spinY, stateRaw)
+		view, err := fn(scoped)
 		if err != nil || view == nil {
 			return view, err
 		}
@@ -333,6 +511,30 @@ func (s *Service) Shot(ctx context.Context, me, gameID int64, aimDeg, power, spi
 		}
 		view.UpdatedAt = updated.UTC().Format(time.RFC3339Nano)
 		return view, nil
+	})
+}
+
+func (s *Service) Aim(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64) (*GameView, error) {
+	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
+		return scoped.aimLocked(ctx, me, gameID, aimDx, aimDy, aimOffset, power, spinX, spinY)
+	})
+}
+
+func (s *Service) Strike(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
+	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
+		return scoped.strikeLocked(ctx, me, gameID, aimDx, aimDy, aimOffset, power, spinX, spinY, stateRaw)
+	})
+}
+
+func (s *Service) Frame(ctx context.Context, me, gameID int64, stateRaw string) (*GameView, error) {
+	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
+		return scoped.frameLocked(ctx, me, gameID, stateRaw)
+	})
+}
+
+func (s *Service) Shot(ctx context.Context, me, gameID int64, aimDeg, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
+	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
+		return scoped.shotLocked(ctx, me, gameID, aimDeg, power, spinX, spinY, stateRaw)
 	})
 }
 

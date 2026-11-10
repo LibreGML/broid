@@ -24,6 +24,9 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/invite", h.invite)
 	group.GET("/:id", h.get)
 	group.POST("/:id/accept", h.accept)
+	group.POST("/:id/aim", h.aim)
+	group.POST("/:id/strike", h.strike)
+	group.POST("/:id/frame", h.frame)
 	group.POST("/:id/shot", h.shot)
 	group.POST("/:id/resign", h.resign)
 	group.POST("/:id/rematch", h.rematch)
@@ -80,6 +83,77 @@ func (h handler) accept(c *gin.Context) {
 		return
 	}
 	game, err := h.service.Accept(c.Request.Context(), me, id)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) aim(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		AimDx        float64 `json:"aimDx"`
+		AimDy        float64 `json:"aimDy"`
+		AimOffsetDeg float64 `json:"aimOffsetDeg"`
+		Power        float64 `json:"power"`
+		SpinX        float64 `json:"spinX"`
+		SpinY        float64 `json:"spinY"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	game, err := h.service.Aim(c.Request.Context(), me, id, body.AimDx, body.AimDy, body.AimOffsetDeg, body.Power, body.SpinX, body.SpinY)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) strike(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		AimDx        float64 `json:"aimDx"`
+		AimDy        float64 `json:"aimDy"`
+		AimOffsetDeg float64 `json:"aimOffsetDeg"`
+		Power        float64 `json:"power"`
+		SpinX        float64 `json:"spinX"`
+		SpinY        float64 `json:"spinY"`
+		StateJSON    string  `json:"stateJson"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	game, err := h.service.Strike(c.Request.Context(), me, id, body.AimDx, body.AimDy, body.AimOffsetDeg, body.Power, body.SpinX, body.SpinY, body.StateJSON)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) frame(c *gin.Context) {
+	me, id, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		StateJSON string `json:"stateJson"`
+	}
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
+		return
+	}
+	game, err := h.service.Frame(c.Request.Context(), me, id, body.StateJSON)
 	if err != nil {
 		h.writeErr(c, err)
 		return

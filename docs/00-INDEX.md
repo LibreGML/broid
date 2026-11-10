@@ -2,7 +2,7 @@
 
 > **用途**: 按意图跳到正确文档/脚本/源码/生产目录；全仓**禁止**另起第二份全局导航  
 > **适用对象**: 任何 AI / 运维 / 接手开发  
-> **最后更新**: 2026-11-08  
+> **最后更新**: 2026-11-10  
 > **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **生产机路径** + **FILE-LOCATOR**）  
 > **可信度**: 高
 
@@ -177,8 +177,10 @@
 | 构建验证技能 | `.agents/skills/verify/SKILL.md` |
 | 诊断技能 | `.agents/skills/diagnose/SKILL.md` |
 | **生产运维 / 线上出事** | **`.agents/skills/ugb-ops/SKILL.md`** · 索引 `.agents/OPS_SKILLS_INDEX.md` |
-| `/verify` `/loop` `/handoff` | `.claude/commands/` |
-| Cursor 规则 | `.cursor/rules/000-core.mdc` |
+| `/verify` `/loop` `/handoff` | `.agents/claude/commands/`（仓根 `.claude` → symlink） |
+| Cursor 规则 | `.agents/cursor/rules/000-core.mdc`（仓根 `.cursor` → symlink） |
+| Codex 配置 | `.agents/codex/config.toml`（仓根 `.codex` → symlink） |
+| **工具目录总览** | `.agents/README.md` |
 
 ### B8 · iOS 复刻（`ugb-ios/` · 与仓根进度隔离）
 
@@ -304,7 +306,8 @@
 | `server-handoff/` | 换机灾备 · 站点 conf · 压测 stamp（§F5） |
 | `reference/` | 平台摘录（经 `docs/reference-index.md`） |
 | `tools/` | 本机压测二进制缓存（gitignore） |
-| `.agents/` `.cursor/` `.claude/` `.codex/` | 工具薄包装（只 `@`） |
+| `.agents/` | 技能正文 + `cursor/` `claude/` `codex/` 工具配置（权威落点；见 `.agents/README.md`） |
+| `.cursor` `.claude` `.codex` | **symlink** → `.agents/<同名>/`（供工具默认路径发现；勿再放实体） |
 
 **已删除、勿恢复：** `cucu_*` · `yougeban` · `TUIKit_Android` · `info` · `wepay`
 
@@ -361,7 +364,7 @@
 1. 新增有价值文档或脚本 → **必须**登记 §B 或 §C / §D / §F。  
 2. 删除文件 → **先**改本索引再删。  
 3. **禁止**第二份「全局导航 / 总手册」与本文件或 `AGENTS.md` 并行；`FILE-LOCATOR.md` 仅作 §F 精度层。  
-4. 工具目录（`.cursor` / `.claude` / `.codex`）只 `@` 引用，禁止复制正文。  
+4. 工具配置只改 `.agents/cursor|claude|codex/`；仓根 `.cursor`/`.claude`/`.codex` 仅为 symlink；只 `@` 引用，禁止复制正文。  
 5. 纯文档优化**不**写入仓根 `PROGRESS.md`。  
 6. 源码包/模块/Activity/`internal` 增减 → 同步 §F **与** `docs/FILE-LOCATOR.md`。  
 7. `ugb-ios/` 内文件增减 → 同步 `ugb-ios/FILE_INDEX.md` + FILE-LOCATOR §6 + 本文件 §B8/§F4。  
@@ -449,7 +452,7 @@
 | 项 | 路径 |
 |---|---|
 | 规范 | `REPLICA_SPEC.md` |
-| 自动化 / MCP | `AUTOMATION.md` · `MCP_XCODE.md` · `.cursor/mcp.json` |
+| 自动化 / MCP | `AUTOMATION.md` · `MCP_XCODE.md` · `ugb-ios/.cursor/mcp.json` |
 | 进度 / API / 资源 | `PROGRESS.md` · `APPENDIX_API.md` · `RESOURCE_MAP.md` |
 | skills | `SKILLS_INDEX.md` · `.agents/skills/` |
 | 目录索引 | `FILE_INDEX.md` |

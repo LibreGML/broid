@@ -6,48 +6,66 @@ import (
 	"strings"
 )
 
-const stateSchema = 1
+const stateSchema = 2
 
 var errInvalidState = errors.New("invalid pool state")
 
+// Live phases for realtime cue/ball sync (opaque physics stays on clients).
+const (
+	phaseIdle    = "IDLE"
+	phaseAiming  = "AIMING"
+	phaseRolling = "ROLLING"
+	phaseSettled = "SETTLED"
+)
 
-// ClientSettledState is the table snapshot uploaded after a local physics settle.
-// Server stores it opaquely (no collision simulation).
+// ClientSettledState is the table snapshot (pre-strike or post-settle).
 type ClientSettledState struct {
-	Schema       int             `json:"schema"`
-	CurrentSeat  int             `json:"currentSeat"`
-	Finished     bool            `json:"finished"`
-	WinnerSeat   int             `json:"winnerSeat"`
-	IsBreak      bool            `json:"isBreak"`
-	BallInHand   bool            `json:"ballInHand"`
-	CuePlaced    bool            `json:"cuePlaced"`
-	HasBroken    bool            `json:"hasBroken"`
-	GroupA       string          `json:"groupA,omitempty"`
-	GroupB       string          `json:"groupB,omitempty"`
-	FoulPlayer   int             `json:"foulPlayer"`
-	FoulReason   string          `json:"foulReason,omitempty"`
-	FoulUntilMs  int64           `json:"foulUntilMs"`
-	Balls        json.RawMessage `json:"balls"`
-	LastAimDeg   float64         `json:"lastAimDeg,omitempty"`
-	LastPower    float64         `json:"lastPower,omitempty"`
-	LastSpinX    float64         `json:"lastSpinX,omitempty"`
-	LastSpinY    float64         `json:"lastSpinY,omitempty"`
-	LastShooter  int64           `json:"lastShooterUserId,omitempty"`
+	Schema      int             `json:"schema"`
+	CurrentSeat int             `json:"currentSeat"`
+	Finished    bool            `json:"finished"`
+	WinnerSeat  int             `json:"winnerSeat"`
+	IsBreak     bool            `json:"isBreak"`
+	BallInHand  bool            `json:"ballInHand"`
+	CuePlaced   bool            `json:"cuePlaced"`
+	HasBroken   bool            `json:"hasBroken"`
+	GroupA      string          `json:"groupA,omitempty"`
+	GroupB      string          `json:"groupB,omitempty"`
+	FoulPlayer  int             `json:"foulPlayer"`
+	FoulReason  string          `json:"foulReason,omitempty"`
+	FoulUntilMs int64           `json:"foulUntilMs"`
+	Balls       json.RawMessage `json:"balls"`
+	LastAimDeg  float64         `json:"lastAimDeg,omitempty"`
+	LastPower   float64         `json:"lastPower,omitempty"`
+	LastSpinX   float64         `json:"lastSpinX,omitempty"`
+	LastSpinY   float64         `json:"lastSpinY,omitempty"`
+	LastShooter int64           `json:"lastShooterUserId,omitempty"`
 }
 
 type gameState struct {
-	Schema int                 `json:"schema"`
-	Table  *ClientSettledState `json:"table,omitempty"`
+	Schema        int                 `json:"schema"`
+	Phase         string              `json:"phase,omitempty"`
+	LiveSeq       int64               `json:"liveSeq,omitempty"`
+	AimDx         float64             `json:"aimDx,omitempty"`
+	AimDy         float64             `json:"aimDy,omitempty"`
+	AimOffsetDeg  float64             `json:"aimOffsetDeg,omitempty"`
+	Power         float64             `json:"power,omitempty"`
+	SpinX         float64             `json:"spinX,omitempty"`
+	SpinY         float64             `json:"spinY,omitempty"`
+	ShooterUserID int64               `json:"shooterUserId,omitempty"`
+	Table         *ClientSettledState `json:"table,omitempty"`
 }
 
 func emptyState() gameState {
-	return gameState{Schema: stateSchema}
+	return gameState{Schema: stateSchema, Phase: phaseIdle}
 }
 
 func marshalState(st gameState) string {
+	if st.Schema == 0 {
+		st.Schema = stateSchema
+	}
 	b, err := json.Marshal(st)
 	if err != nil {
-		return `{"schema":1}`
+		return `{"schema":2,"phase":"IDLE"}`
 	}
 	return string(b)
 }
@@ -60,6 +78,13 @@ func parseState(raw string) gameState {
 	var st gameState
 	if err := json.Unmarshal([]byte(raw), &st); err != nil || st.Schema == 0 {
 		return emptyState()
+	}
+	if st.Phase == "" {
+		if st.Table != nil {
+			st.Phase = phaseSettled
+		} else {
+			st.Phase = phaseIdle
+		}
 	}
 	return st
 }
@@ -74,7 +99,7 @@ func parseClientTable(raw string) (*ClientSettledState, error) {
 		return nil, err
 	}
 	if table.Schema == 0 {
-		table.Schema = stateSchema
+		table.Schema = 1
 	}
 	if table.CurrentSeat != 0 && table.CurrentSeat != 1 {
 		return nil, errInvalidState

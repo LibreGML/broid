@@ -94,6 +94,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".feature.mine.ChatSettingActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity
@@ -186,6 +187,7 @@
             android:name=".MainActivity"
             android:exported="false"
             android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:theme="@style/Theme.Ugbandroid.Main"
             android:windowSoftInputMode="adjustResize">
         </activity>
@@ -203,8 +205,11 @@
         <activity
             android:name=".feature.game.pool.PoolGameActivity"
             android:exported="false"
+            android:taskAffinity="ge.mo.lin.game.pool"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowLayoutInDisplayCutoutMode="shortEdges" />
     </application>
 
 </manifest>

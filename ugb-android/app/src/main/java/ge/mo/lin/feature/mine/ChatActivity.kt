@@ -1,6 +1,7 @@
 package ge.mo.lin.feature.mine
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import ge.mo.lin.common.security.protectSensitiveTouch
 import android.os.Bundle
@@ -415,6 +416,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeFocusMessageExtra(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onResume() {
@@ -3029,17 +3034,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 UgbTip.show(binding.root, R.string.chat_game_invite_send_failed)
             }
             sheet?.dismiss()
-            startActivity(
-                ge.mo.lin.feature.game.dual.DualGameLauncher.intent(
-                    this@ChatActivity,
-                    type = type,
-                    gameId = gameId,
-                    conversationId = conversationId,
-                    peerId = peerId,
-                    peerName = binding.peerName.text?.toString().orEmpty(),
-                    peerAvatar = peerAvatarUrl,
-                ),
-            )
+            startDualGameActivity(type, gameId)
         }
     }
 
@@ -3051,17 +3046,29 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY -> return launchGuandanLobby(partyId = parsed.gameId)
             else -> Unit
         }
-        startActivity(
-            ge.mo.lin.feature.game.dual.DualGameLauncher.intent(
-                this,
-                type = parsed.type,
-                gameId = parsed.gameId,
-                conversationId = conversationId,
-                peerId = peerId,
-                peerName = binding.peerName.text?.toString().orEmpty(),
-                peerAvatar = peerAvatarUrl,
-            ),
+        startDualGameActivity(parsed.type, parsed.gameId)
+    }
+
+    /**
+     * 台球/标枪横屏局：独立 task 启动，Chat 留在原竖屏任务栈，
+     * 避免系统因方向切换拆掉聊天页；退出由对局页 REORDER_TO_FRONT 回 Chat。
+     */
+    private fun startDualGameActivity(type: ge.mo.lin.feature.game.dual.MiniGameType, gameId: String) {
+        val intent = ge.mo.lin.feature.game.dual.DualGameLauncher.intent(
+            this,
+            type = type,
+            gameId = gameId,
+            conversationId = conversationId,
+            peerId = peerId,
+            peerName = binding.peerName.text?.toString().orEmpty(),
+            peerAvatar = peerAvatarUrl,
         )
+        val isolateTask = type == ge.mo.lin.feature.game.dual.MiniGameType.POOL ||
+            type == ge.mo.lin.feature.game.dual.MiniGameType.FIGHT
+        if (isolateTask) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
     }
 
     private fun openGomokuFromMessage(content: String) = openMiniGameFromMessage(content)

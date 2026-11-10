@@ -46,7 +46,7 @@ AGENTS.md · CLAUDE.md · PROGRESS.md · README.md
 docs/（含 00-INDEX · FILE-LOCATOR）· memory/ · reference/ · scripts/ · evidence/
 ugb-android/ · ugb-server/ · ugb-admin/ · ugb-office/ · ugb-ios/ · server-handoff/
 tools/（本机压测二进制，gitignore）
-.agents/ · .cursor/ · .claude/ · .codex/
+.agents/（skills · cursor · claude · codex）· 仓根 .cursor/.claude/.codex → symlink
 ```
 
 勿恢复：`cucu_*` / `yougeban` / `TUIKit_Android` / `info` / `wepay`。
