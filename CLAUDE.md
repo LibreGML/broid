@@ -23,7 +23,7 @@
 | 项 | 路径 |
 |---|---|
 | MCP | `.mcp.json`（可空） |
-| 权限 | `.agents/claude/settings.json`（仓根 `.claude` → symlink）；个人 `.claude/settings.local.json`（gitignore） |
+| 权限 | `.agents/claude/settings.json`；个人 `.agents/claude/settings.local.json`（gitignore） |
 | 路径规则 | `.agents/claude/rules/*.md`（需 `paths:`） |
 | 命令 | `.agents/claude/commands/`（`/verify` `/loop` `/handoff`） |
 | 工具总览 | `.agents/README.md` |

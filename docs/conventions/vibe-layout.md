@@ -33,7 +33,7 @@
 |---|---|---|
 | 1 | **单一事实源** | 规则→`AGENTS.md`；导航→`00-INDEX`；产品进度→`PROGRESS`（禁记纯文档） |
 | 2 | **按意图分层** | 产品 → 规格 → 实现 → 脚本 → 证据；禁止同一内容抄三份 |
-| 3 | **工具薄包装** | `.agents/`（含 `cursor`/`claude`/`codex`）**只 `@`**，禁复制 `AGENTS` 正文；仓根三目录仅为 symlink |
+| 3 | **工具薄包装** | `.agents/`（含 `cursor`/`claude`/`codex`）**只 `@`**，禁复制 `AGENTS` 正文；禁仓根再建三目录 |
 | 4 | **证据可审计** | 客户端可见变更 → `evidence/`；大文件默认 gitignore |
 | 5 | **密钥仓内灾备** | 约定路径入库；**文档只写路径不写明文** |
 
@@ -60,14 +60,11 @@ Test/
 ├── server-handoff/           # 换机密钥 · 压测 stamp · 反代快照
 ├── evidence/                 # 真机/压测证据（内容默认忽略）
 ├── tools/                    # 本机压测二进制缓存（gitignore）
-├── .agents/                  # 工具与技能唯一落点（见 .agents/README.md）
-│   ├── skills/               # 技能正文（权威）
-│   ├── cursor/               # Cursor rules / skills 指针 / mcp
-│   ├── claude/               # commands / agents / hooks / rules
-│   └── codex/                # config / skills 指针
-├── .cursor -> .agents/cursor # symlink（工具发现用）
-├── .claude -> .agents/claude
-└── .codex  -> .agents/codex
+└── .agents/                  # 工具与技能唯一落点（见 .agents/README.md）
+    ├── skills/               # 技能正文（权威）
+    ├── cursor/               # Cursor rules / skills 指针 / mcp
+    ├── claude/               # commands / agents / hooks / rules
+    └── codex/                # config / skills 指针
 ```
 
 **根目录禁止：**
@@ -137,10 +134,9 @@ Test/
 | 路径 | 放什么 | 禁止 |
 |---|---|---|
 | `.agents/skills/*/SKILL.md` | 技能**正文** | 与 AGENTS 矛盾的第二套铁律 |
-| `.agents/cursor|claude|codex/skills` | 指向 `.agents/skills` 的短指针 | 复制全文；在仓根再建实体目录 |
+| `.agents/cursor|claude|codex/skills` | 指向 `.agents/skills` 的短指针 | 复制全文；在仓根再建 `.cursor`/`.claude`/`.codex` |
 | `.agents/cursor/rules/*.mdc` | `@AGENTS.md` + 极短约束 | 长篇手册 |
 | `.agents/claude/agents/*.md` | 只读探索角色 | **代主线程**生产部署（部署只主 Agent） |
-| 仓根 `.cursor`/`.claude`/`.codex` | **仅 symlink** → `.agents/<同名>/` | 改成实体目录或第二份副本 |
 
 ---
 

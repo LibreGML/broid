@@ -86,7 +86,7 @@ Test/
 ├── ugb-office/    ← 产品官网（域名根）
 ├── ugb-ios/       ← iOS 复刻（只写此树；规范/进度/MCP/skills）
 ├── server-handoff/ · tools/
-└── .agents/（skills · cursor · claude · codex）· 仓根三目录 → symlink
+└── .agents/（skills · cursor · claude · codex）
 ```
 
 **勿恢复**: `cucu_*` · `yougeban` · `TUIKit_Android` · `info` · `wepay`
@@ -390,9 +390,9 @@ Test/
 | **生产运维总入口** | `.agents/skills/ugb-ops/SKILL.md` |
 | 运维 skills 索引 | `.agents/OPS_SKILLS_INDEX.md`（SRE/Nginx/MySQL/Redis/Go…） |
 | 工具目录总览 | `.agents/README.md` |
-| Cursor 核心规则 | `.agents/cursor/rules/000-core.mdc`（`.cursor` → symlink） |
-| Claude 命令 | `.agents/claude/commands/`（`.claude` → symlink） |
-| Codex 配置 | `.agents/codex/config.toml`（`.codex` → symlink） |
+| Cursor 核心规则 | `.agents/cursor/rules/000-core.mdc` |
+| Claude 命令 | `.agents/claude/commands/` |
+| Codex 配置 | `.agents/codex/config.toml` |
 | 仓根 MCP 占位 | `.mcp.json`（业务 MCP 以 `ugb-ios/.cursor/mcp.json` 为准） |
 
 ---
