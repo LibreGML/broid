@@ -12,10 +12,10 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 玩法重构开工（掼蛋真·2v2 + 匹配；标枪并行） |
-| 本次 | 后端 `20261108-142029-5b0a728c` + 官网上线域名根 + APK `/download/`（非 GitHub） |
-| 未完成 | Nest java 镜像未备份；掼蛋压测；商城；RTC；§BLOCKED |
-| 下一步 | 掼蛋压测；真机发违规图验聊天气泡 BLOCK tip |
+| 阶段 | 私聊一起玩换台球 + 1v1 联机（代码在 `feature/pool-game`，待部署） |
+| 本次 | 入口迁私聊；migration **103** `ugb_pool_game` + `/api/ugb/pool/*`；客户端 `OnlinePoolGameRepository`（未 deploy / 未真机） |
+| 未完成 | 生产 deploy schema 103；真机双人对局验收；Nest java 镜像；掼蛋压测；§BLOCKED |
+| 下一步 | 合并 PR 后 deploy-server + ready；真机私聊邀台球联机 |
 | 坑 | `/opt/200gb-cvm`；SSH `shanghai_cvm_ugb.pem`；PASS 前不下发 CDN |
 
 ---
@@ -26,7 +26,7 @@
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
 | 后端 release | `20261108-142029-5b0a728c`（Go **1.26.10** · `/opt/200gb-cvm/ugb-server` · 软链 `200gb-ssd` · ready） |
-| schema | 代码/生产均为 **102** |
+| schema | 代码 **103**（台球表）；生产仍 **102**（本会话未部署） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
 | 管理端 | `/ugb-admin/` static `20261106-143203` |
@@ -72,23 +72,24 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-08 · 官网域名上线 + 服务器托管 APK（PASS · ready）
+### 1. 2026-11-10 · 台球迁入私聊一起玩 + 双人联机（CODE · 未部署）
+- 我的页临时入口移除；一起玩标枪槽位改为台球（`ugb_pool:`）；旧 `ugb_fight:` 仍可进 Fight
+- 服务端 migration **103** `ugb_pool_game` + invite/accept/get/shot/resign/rematch（客户端本地结算后上传 `stateJson`）
+- `OnlinePoolGameRepository` + `PoolGameActivity` 联机接线；`go build ./...` / `:app:compileDebugKotlin` 通过
+
+### 2. 2026-11-08 · 官网域名上线 + 服务器托管 APK（PASS · ready）
 - 后端 release `20261108-142029-5b0a728c` · schema 102 · `/ugb-api/ready` ok
 - `ugb-office` 发布站点根；下载改 `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（非 GitHub）
 - 正式包 `assembleRelease` → `GemorinIM-android-1.0-20261108-1438.apk`（~88MB）
 
-### 2. 2026-11-08 · ugb-office 单页官网（PASS · `:4183`）
+### 3. 2026-11-08 · ugb-office 单页官网（PASS · `:4183`）
 - 新仓 `ugb-office`：墨金暗色 + R3F 背景 + 粒子球；无导航，仅首页
 - 真机 PNG 轮播 + 四条功能详解 + FAQ/联系；粒子性能优化保留
 
-### 3. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
+### 4. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
 - `item_avatar_preset` 格宽 match_parent + gravity center；网格左右等宽 padding
 - 证据 `evidence/2026-11-06/avatar-preset-center/`
 
-### 4. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
+### 5. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
 - `guideMyPlayTop` 下移到队友区之下；四座统一蓝底牌型角标
 - 证据 `evidence/2026-11-06/guandan-play-hint/`
-
-### 5. 2026-11-06 · 私聊/闪照图片审后发送（PASS · ready）
-- release `20261106-152711-19100f94`：`chat_image` 上传即 `AUDITING`；outbound 硬门禁
-- 证据 `evidence/2026-11-06/chat-image-audit/`

@@ -112,24 +112,6 @@
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
-                <!-- 临时调试入口：直接进台球（横屏）。正式入口定下来后删掉这一段和 poolEntry 的监听。 -->
-                <TextView
-                    android:id="@+id/poolEntry"
-                    android:layout_width="wrap_content"
-                    android:layout_height="28dp"
-                    android:layout_marginEnd="12dp"
-                    android:background="@drawable/bg_mine_top_pill"
-                    android:clickable="true"
-                    android:contentDescription="@string/pool_entry_label"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="@string/pool_debug_entry"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/editEntry"

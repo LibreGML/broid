@@ -13,6 +13,7 @@ const (
 	Gomoku    Type = "gomoku"
 	Cards     Type = "cards"
 	Fight     Type = "fight"
+	Pool      Type = "pool"
 	DrawGuess Type = "drawguess"
 	Mines     Type = "mines"
 	LittleGo  Type = "littlego"
@@ -27,7 +28,7 @@ type Parsed struct {
 	GameID int64
 }
 
-var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|drawguess|mines|littlego|guandan|guandanparty):(\d+)\s*$`)
+var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|pool|drawguess|mines|littlego|guandan|guandanparty):(\d+)\s*$`)
 
 func InviteText(t Type, gameID int64) string {
 	switch t {
@@ -37,6 +38,8 @@ func InviteText(t Type, gameID int64) string {
 		return fmt.Sprintf("掼蛋邀请\nugb_cards:%d\n点开即可进入对局", gameID)
 	case Fight:
 		return fmt.Sprintf("标枪对决邀请\nugb_fight:%d\n点开即可进入对局", gameID)
+	case Pool:
+		return fmt.Sprintf("台球邀请\nugb_pool:%d\n点开即可进入对局", gameID)
 	case DrawGuess:
 		return fmt.Sprintf("你画我猜邀请\nugb_drawguess:%d\n点开即可进入对局", gameID)
 	case Mines:
@@ -60,6 +63,8 @@ func PreviewLabel(t Type) string {
 		return "[掼蛋邀请]"
 	case Fight:
 		return "[标枪对决邀请]"
+	case Pool:
+		return "[台球邀请]"
 	case DrawGuess:
 		return "[你画我猜邀请]"
 	case Mines:
@@ -81,7 +86,7 @@ func Parse(content string) (Parsed, bool) {
 		// also accept marker anywhere on a line
 		for _, line := range strings.Split(content, "\n") {
 			line = strings.TrimSpace(line)
-			for _, t := range []Type{Gomoku, Cards, Fight, DrawGuess, Mines, LittleGo, GuandanParty, Guandan} {
+			for _, t := range []Type{Gomoku, Cards, Fight, Pool, DrawGuess, Mines, LittleGo, GuandanParty, Guandan} {
 				prefix := "ugb_" + string(t) + ":"
 				if strings.HasPrefix(line, prefix) {
 					id, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(line, prefix)), 10, 64)
@@ -115,6 +120,7 @@ func PreviewOfText(text string) (string, bool) {
 		{"打牌邀请", "[掼蛋邀请]"}, // 历史文案兼容
 		{"标枪对决邀请", "[标枪对决邀请]"},
 		{"双人格斗邀请", "[标枪对决邀请]"}, // 历史文案兼容
+		{"台球邀请", "[台球邀请]"},
 		{"你画我猜邀请", "[你画我猜邀请]"},
 		{"双人扫雷邀请", "[双人扫雷邀请]"},
 		{"小围棋邀请", "[小围棋邀请]"},

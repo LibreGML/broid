@@ -192,10 +192,6 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
             ge.mo.lin.feature.mine.AboutPlanetAssets.prefetch()
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
-        // 临时调试入口：一键进台球（横屏）。正式入口定了以后连同布局里的 poolEntry 一起删。
-        binding.poolEntry.setOnClickListener {
-            startActivity(ge.mo.lin.feature.game.pool.PoolGameActivity.intent(requireContext()))
-        }
         binding.lvVipCard.setOnClickListener {
             ge.mo.lin.feature.web.WebViewActivity.start(
                 requireContext(),

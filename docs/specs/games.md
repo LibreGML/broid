@@ -22,7 +22,8 @@
 | 小围棋 | 同上 | DONE |
 | 双人扫雷 | 同上 | DONE |
 | **掼蛋** | 私聊一起玩 → **匹配大厅**（单人 / 组队 / 私人房） | **CODE DONE · 待部署+真机**（真·2v2；见 `docs/specs/guandan-2v2.md` §11）；旧 1v1 冻结 |
-| **标枪对决** | 私聊一起玩 | DONE 引擎；通用匹配队列**未接**（`gameType:"FIGHT"` 返回 `GAME_TYPE_UNSUPPORTED`） |
+| **标枪对决** | 历史邀请仍可进局 | DONE 引擎；一起玩面板槽位已换台球 |
+| **台球** | 私聊一起玩 | CODE：1v1 邀约 + 结算态同步（migration 103）；待部署 |
 | 你画我猜 | 同上 | DONE |
 
 ## 2. 邀请协议
@@ -31,7 +32,7 @@
 
 | marker | 数字含义 | 点开行为 |
 |---|---|---|
-| `ugb_gomoku:` `ugb_littlego:` `ugb_mines:` `ugb_fight:` `ugb_drawguess:` | 对局 ID | 进双人对局页 |
+| `ugb_gomoku:` `ugb_littlego:` `ugb_mines:` `ugb_fight:` `ugb_pool:` `ugb_drawguess:` | 对局 ID | 进双人对局页 |
 | `ugb_guandan:` | **6 位房号**（非对局 ID） | 进掼蛋大厅并自动入座 |
 | `ugb_guandanparty:` | partyId | 进掼蛋大厅并加入队伍（即准备） |
 | `ugb_cards:`（废弃） | 旧 1v1 对局 ID | 进掼蛋大厅 + 迁移提示；服务端 invite/accept/rematch 返回 410 `GAME_MIGRATED` |
@@ -44,7 +45,7 @@
 |---|---|
 | Android | `ugb-android/.../feature/game/**` |
 | 邀请 | `feature/game/dual/` |
-| Go 旧双人 | `internal/{gomoku,littlego,mines,cards,fight,drawguess,minigame}` |
+| Go 旧双人 | `internal/{gomoku,littlego,mines,cards,fight,pool,drawguess,minigame}` |
 | Android 掼蛋 | `feature/game/guandan/`（大厅 + 四座桌） |
 | Go 新匹配/掼蛋 | `internal/matchmaking` · `internal/guandan`（`engine/` 为纯规则；migration 96） |
 

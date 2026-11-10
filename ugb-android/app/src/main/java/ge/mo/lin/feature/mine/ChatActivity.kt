@@ -2735,7 +2735,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         val games = listOf(
             GameEntry("gomoku", R.drawable.ic_game_gomoku, getString(R.string.chat_game_gomoku), getString(R.string.chat_game_gomoku_hint)),
             GameEntry("cards", R.drawable.ic_game_cards, getString(R.string.chat_game_cards), getString(R.string.chat_game_cards_hint)),
-            GameEntry("fight", R.drawable.ic_game_fight, getString(R.string.chat_game_fight), getString(R.string.chat_game_fight_hint)),
+            GameEntry("pool", R.drawable.ic_game_pool, getString(R.string.chat_game_pool), getString(R.string.chat_game_pool_hint)),
             GameEntry("drawguess", R.drawable.ic_game_drawguess, getString(R.string.chat_game_drawguess), getString(R.string.chat_game_drawguess_hint)),
             GameEntry("mines", R.drawable.ic_game_mines, getString(R.string.chat_game_mines), getString(R.string.chat_game_mines_hint)),
             GameEntry("littlego", R.drawable.ic_game_littlego, getString(R.string.chat_game_littlego), getString(R.string.chat_game_littlego_hint)),
@@ -2877,7 +2877,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
         @android.webkit.JavascriptInterface
         fun inviteFight() {
-            runOnUiThread { if (isTrusted()) launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.FIGHT, sheet) }
+            // 兼容旧 H5：一起玩标枪槽已换成台球
+            runOnUiThread { if (isTrusted()) launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.POOL, sheet) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun invitePool() {
+            runOnUiThread { if (isTrusted()) launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.POOL, sheet) }
         }
 
         @android.webkit.JavascriptInterface
@@ -2916,7 +2922,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 return true
             }
             "invite-fight" -> {
-                launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.FIGHT, sheet)
+                launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.POOL, sheet)
+                return true
+            }
+            "invite-pool" -> {
+                launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.POOL, sheet)
                 return true
             }
             "invite-drawguess" -> {
@@ -2973,6 +2983,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     }
                     ge.mo.lin.feature.game.dual.MiniGameType.FIGHT -> {
                         val env = api.inviteFight(inviteReq)
+                        env.data.game.id to env.data.inviteText
+                    }
+                    ge.mo.lin.feature.game.dual.MiniGameType.POOL -> {
+                        val env = api.invitePool(inviteReq)
                         env.data.game.id to env.data.inviteText
                     }
                     ge.mo.lin.feature.game.dual.MiniGameType.DRAWGUESS -> {

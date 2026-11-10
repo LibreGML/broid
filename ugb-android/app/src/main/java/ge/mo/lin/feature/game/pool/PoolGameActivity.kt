@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
@@ -21,58 +22,104 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import coil.load
+import coil.transform.CircleCropTransformation
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
+import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.network.ApiErrorMapper
+import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.network.PoolGame
+import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityPoolGameBinding
+import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.dualGameEnded
+import ge.mo.lin.feature.game.dual.dualOutcomeText
+import ge.mo.lin.ui.common.UgbDialog
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
  * 台球小游戏（横屏）：球桌居中铺满中间，顶部是记分板，底部一条控制栏。
  *
- * 分工：[PoolGameView] 只负责台面渲染 / 触摸瞄准 / 物理与规则；
- * 记分板、自由球提示、胜负横幅、两条滑块都在本页的 XML 里，
- * 数据通过 [PoolGameView.hudState] 一次性拉取，避免把文字画进画布。
+ * 有 [EXTRA_GAME_ID] 时走私聊 1v1 联机（[OnlinePoolGameRepository]）；否则本地单机。
  */
 class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
     override val fitsSystemWindowInsets = false
     override val edgeToEdgeLightBars = false
 
-    /** 界面只通过仓库读写台球状态；联机版换实现即可，不动本页 UI。 */
+    private val api = NetworkModule.api
+    private val session = NetworkModule.sessions
+    private val poller = DualGamePoller(lifecycleScope, opponentIntervalMs = 480L)
+
     private lateinit var gameRepository: PoolGameRepository
+    private var onlineRepo: OnlinePoolGameRepository? = null
+    private var online = false
+    private var gameId = ""
+    private var peerName = "对手"
+    private var peerAvatar = ""
+    private var myName = "我"
+    private var myAvatar = ""
+    private var remoteGame: PoolGame? = null
+    private var mySeat = PLAYER_A
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityPoolGameBinding.inflate(inflater)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
-        // 一局可能连着打，屏幕别黑
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // 游戏页沉浸：系统栏隐藏，划一下边缘还能临时唤出
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, binding.root).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        // 横屏时挖孔在侧边，给记分板和按钮行让出安全区
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             view.setPadding(cut.left, cut.top, cut.right, cut.bottom)
             insets
         }
 
+        gameId = intent.getStringExtra(EXTRA_GAME_ID).orEmpty()
+        peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty().ifBlank { "对手" }
+        peerAvatar = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty()
+        myName = session.nickname.takeIf { it.isNotBlank() } ?: getString(R.string.pool_player_a)
+        online = gameId.isNotBlank()
+
         val gameView = binding.poolView
-        gameRepository = LocalPoolGameRepository(gameView)
+        if (online) {
+            val repo = OnlinePoolGameRepository(
+                view = gameView,
+                api = api,
+                scope = lifecycleScope,
+                onRemoteGame = { g -> runOnUiThread { bindRemoteMeta(g); refreshHud() } },
+                onError = { e -> runOnUiThread { UgbTip.show(binding.root, ApiErrorMapper.message(e)) } },
+            )
+            repo.bindGameId(gameId)
+            onlineRepo = repo
+            gameRepository = repo
+            // 联机初始力度写到 View（仓库在 canShoot=false 时会拦 setPower）
+            gameView.setPower(DEFAULT_POWER_PERCENT / 100f)
+        } else {
+            gameRepository = LocalPoolGameRepository(gameView)
+        }
+
         binding.backButton.setOnClickListener { finish() }
 
         binding.resetButton.setOnClickListener {
-            // 球还在动时点击无效，不闪退；静止/已进袋时母球回开球点、目标球重摆
-            gameRepository.resetIfStopped()
+            if (online) {
+                confirmResign()
+            } else {
+                gameRepository.resetIfStopped()
+            }
+        }
+        if (online) {
+            binding.resetButton.text = getString(R.string.dual_game_resign)
         }
 
-        // 击球：先瞄准 → 再调力度 → 点这里才真正打出去（滑完松手不会击球）
         binding.shootButton.setOnClickListener { gameRepository.shoot() }
 
-        // 力度滑块：只改 power，不碰瞄准角度
         binding.powerBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 gameRepository.setPowerPercent(progress)
@@ -87,11 +134,10 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         gameRepository.setPowerPercent(DEFAULT_POWER_PERCENT)
         binding.powerLabel.text = getString(R.string.pool_power_label, DEFAULT_POWER_PERCENT)
 
-        // 瞄准滑块：0..90 映射到 -45°..+45°，只改 aimAngle，不碰力度
         binding.aimBar.max = AIM_SLIDER_MAX
         binding.aimBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return // 程序同步滑块时不要再回头改 View，避免来回抖
+                if (!fromUser) return
                 val degrees = progress - AIM_SLIDER_CENTER
                 gameRepository.setAimDegrees(degrees.toFloat())
                 binding.aimLabel.text = getString(R.string.pool_aim_label, degrees)
@@ -102,38 +148,127 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
 
-        // 齿轮：每次精确 1°，改的也是同一个角度
         binding.gearPlus.setOnClickListener { gameRepository.rotateAim(AIM_STEP_DEGREES) }
         binding.gearMinus.setOnClickListener { gameRepository.rotateAim(-AIM_STEP_DEGREES) }
-
-        // 加塞：白球按钮弹出 9 点圆盘，选中即写回 PoolGameView；关闭不清空击点
         binding.spinButton.setOnClickListener { showSpinPad() }
 
-        // View 端角度变化（划屏粗瞄 / 齿轮 / 重新开球）同步回滑块与标签
         gameRepository.setOnAimChanged { degrees -> runOnUiThread { syncAimUi(degrees) } }
         syncAimUi(gameRepository.aimDegrees())
 
-        // 记分板：渲染线程只在状态变了才回调一次，这里转到主线程刷 UI
         gameRepository.setOnStateChanged { runOnUiThread { refreshHud() } }
         refreshHud()
 
-        // 结束时点横幅直接开新局
         binding.bannerText.setOnClickListener {
-            if (gameRepository.resetIfStopped()) refreshHud()
+            if (online) {
+                if (dualGameEnded(remoteGame?.status.orEmpty())) rematch()
+            } else if (gameRepository.resetIfStopped()) {
+                refreshHud()
+            }
+        }
+
+        if (online) {
+            lifecycleScope.launch {
+                myAvatar = runCatching { api.currentUser().avatarUrl }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { MediaUrl.resolve(it) ?: it }
+                    .orEmpty()
+                enterGame()
+            }
+            poller.fastMode = true
+            poller.start { refreshRemote() }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        // 从后台回来球桌可能已经重排，记分板跟着刷一次
         refreshHud()
     }
 
-    /**
-     * 最小加塞圆盘：Dialog 里放 [SpinPadView]，点 9 个位置之一写回击点，
-     * 双击复位。关闭 Dialog 只收起 UI，不清空 [PoolGameView] 里的击点。
-     */
+    override fun onDestroy() {
+        poller.stop()
+        onlineRepo?.release()
+        if (::binding.isInitialized) {
+            binding.root.removeCallbacks(foulRefresh)
+            if (::gameRepository.isInitialized) {
+                gameRepository.setOnStateChanged(null)
+                gameRepository.setOnAimChanged(null)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private suspend fun enterGame() {
+        runCatching { api.acceptPool(gameId) }
+            .onSuccess { applyRemote(it.data) }
+            .onFailure {
+                runCatching { api.poolGame(gameId) }
+                    .onSuccess { applyRemote(it.data) }
+                    .onFailure { e -> UgbTip.show(binding.root, ApiErrorMapper.message(e)) }
+            }
+    }
+
+    private suspend fun refreshRemote() {
+        runCatching { api.poolGame(gameId) }
+            .onSuccess { applyRemote(it.data) }
+    }
+
+    private fun applyRemote(g: PoolGame) {
+        onlineRepo?.applyRemote(g)
+        bindRemoteMeta(g)
+        refreshHud()
+    }
+
+    private fun bindRemoteMeta(g: PoolGame) {
+        remoteGame = g
+        gameId = g.id.ifBlank { gameId }
+        mySeat = g.mySeat.coerceIn(PLAYER_A, PLAYER_B)
+        poller.myTurn = g.status == "PLAYING" && g.canShoot
+        val ended = dualGameEnded(g.status)
+        setControlsEnabled(g.canShoot && g.status == "PLAYING" && !ended)
+        if (ended) {
+            binding.resetButton.visibility = View.INVISIBLE
+        } else {
+            binding.resetButton.visibility = View.VISIBLE
+        }
+    }
+
+    private fun setControlsEnabled(enabled: Boolean) {
+        binding.shootButton.isEnabled = enabled
+        binding.powerBar.isEnabled = enabled
+        binding.aimBar.isEnabled = enabled
+        binding.gearPlus.isEnabled = enabled
+        binding.gearMinus.isEnabled = enabled
+        binding.spinButton.isEnabled = enabled
+    }
+
+    private fun confirmResign() {
+        UgbDialog.Builder(this)
+            .setTitle(R.string.dual_game_resign)
+            .setMessage(R.string.dual_game_resign_confirm)
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.dual_game_resign) {
+                lifecycleScope.launch {
+                    runCatching {
+                        api.poolResign(gameId, revision = remoteGame?.updatedAt?.takeIf { it.isNotBlank() })
+                    }.onSuccess { applyRemote(it.data) }
+                        .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+                }
+            }
+            .show()
+    }
+
+    private fun rematch() {
+        lifecycleScope.launch {
+            runCatching {
+                api.poolRematch(gameId, revision = remoteGame?.updatedAt?.takeIf { it.isNotBlank() })
+            }.onSuccess { applyRemote(it.data) }
+                .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+        }
+    }
+
     private fun showSpinPad() {
+        if (online && remoteGame?.canShoot != true) return
         val pad = SpinPadView(this)
         val spin = gameRepository.spin()
         pad.setInitialSpin(spin[0], spin[1])
@@ -183,7 +318,6 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
-    /** 把 View 里的角度写回滑块和标签；滑块程序化赋值不会反过来改 View。 */
     private fun syncAimUi(degrees: Float) {
         val clamped = degrees.coerceIn(-AIM_SLIDER_CENTER.toFloat(), AIM_SLIDER_CENTER.toFloat())
         val shown = clamped.roundToInt()
@@ -194,24 +328,22 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         binding.aimLabel.text = getString(R.string.pool_aim_label, shown)
     }
 
-    /** 记分板 + 轮次提示 + 结束横幅，全部按 [PoolGameView.hudState] 的一次快照重画。 */
     private fun refreshHud() {
         val state = gameRepository.snapshot()
-        val finished = state.finished
+        val finished = state.finished || (online && dualGameEnded(remoteGame?.status.orEmpty()))
 
-        binding.panelA.setBackgroundResource(
-            panelBackground(state, PLAYER_A, finished)
-        )
-        binding.panelB.setBackgroundResource(
-            panelBackground(state, PLAYER_B, finished)
-        )
+        binding.panelA.setBackgroundResource(panelBackground(state, PLAYER_A, finished))
+        binding.panelB.setBackgroundResource(panelBackground(state, PLAYER_B, finished))
+
+        val infoA = playerInfo(PLAYER_A, state.groupA)
+        val infoB = playerInfo(PLAYER_B, state.groupB)
         bindPlayer(
             avatar = binding.avatarA,
             nickname = binding.nameA,
             groupIcon = binding.groupIconA,
             groupText = binding.groupA,
             tag = binding.tagA,
-            info = PlayerInfoMock.forPlayer(PLAYER_A, state.groupA),
+            info = infoA,
             showTag = !finished && state.ballInHand && state.current == PLAYER_A,
         )
         bindPlayer(
@@ -220,7 +352,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             groupIcon = binding.groupIconB,
             groupText = binding.groupB,
             tag = binding.tagB,
-            info = PlayerInfoMock.forPlayer(PLAYER_B, state.groupB),
+            info = infoB,
             showTag = !finished && state.ballInHand && state.current == PLAYER_B,
         )
         binding.trayA.setBalls(state.numbersA, state.pottedA)
@@ -232,6 +364,16 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             else R.string.pool_turn_arrow_right
         )
         binding.gameMsg.text = when {
+            online && remoteGame?.status == "WAITING" -> getString(R.string.dual_game_waiting_peer)
+            finished && online -> dualOutcomeText(
+                this,
+                remoteGame?.status.orEmpty(),
+                remoteGame?.winnerUserId,
+                session.userId,
+                R.string.dual_game_you_win,
+                R.string.dual_game_you_lose,
+                R.string.dual_game_draw,
+            )
             finished -> ""
             state.ballInHand -> getString(R.string.pool_ball_in_hand, currentName)
             state.foulActive -> getString(R.string.pool_foul_msg, playerName(state.foulPlayer))
@@ -241,18 +383,24 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
         if (finished) {
             binding.bannerText.isVisible = true
-            binding.bannerText.text = if (state.winner == PLAYER_A ||
-                state.winner == PLAYER_B
-            ) {
-                getString(R.string.pool_winner, playerName(state.winner))
-            } else {
-                getString(R.string.pool_game_over)
+            binding.bannerText.text = when {
+                online -> dualOutcomeText(
+                    this,
+                    remoteGame?.status.orEmpty(),
+                    remoteGame?.winnerUserId,
+                    session.userId,
+                    R.string.dual_game_you_win,
+                    R.string.dual_game_you_lose,
+                    R.string.dual_game_draw,
+                )
+                state.winner == PLAYER_A || state.winner == PLAYER_B ->
+                    getString(R.string.pool_winner, playerName(state.winner))
+                else -> getString(R.string.pool_game_over)
             }
         } else {
             binding.bannerText.isVisible = false
         }
 
-        // 犯规提示只留一小会儿（规则层 1.5s），到点自动收回成"轮到谁"
         if (state.foulActive && !finished) {
             binding.root.removeCallbacks(foulRefresh)
             binding.root.postDelayed(foulRefresh, FOUL_HINT_MS)
@@ -260,6 +408,24 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
     }
 
     private val foulRefresh = Runnable { refreshHud() }
+
+    private fun playerInfo(seat: Int, group: BallGroup?): PlayerInfo {
+        if (!online) return PlayerInfoMock.forPlayer(seat, group)
+        val iAmHost = mySeat == PLAYER_A
+        return if (seat == PLAYER_A) {
+            PlayerInfo(
+                avatarUrl = if (iAmHost) myAvatar else peerAvatar,
+                nickname = if (iAmHost) myName else peerName,
+                ballGroup = group,
+            )
+        } else {
+            PlayerInfo(
+                avatarUrl = if (iAmHost) peerAvatar else myAvatar,
+                nickname = if (iAmHost) peerName else myName,
+                ballGroup = group,
+            )
+        }
+    }
 
     private fun panelBackground(state: PoolGameUiState, player: Int, finished: Boolean): Int {
         val foul = state.foulActive && state.foulPlayer == player
@@ -270,10 +436,6 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         }
     }
 
-    /**
-     * 顶部玩家面板：头像 + 昵称 + 球组小图标/文字 + 自由球小标签。
-     * 头像当前统一显示占位图；接入用户系统后按 [PlayerInfo.avatarUrl] 加载真实头像。
-     */
     private fun bindPlayer(
         avatar: ImageView,
         nickname: TextView,
@@ -283,7 +445,17 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         info: PlayerInfo,
         showTag: Boolean,
     ) {
-        avatar.setImageResource(R.drawable.ic_pool_avatar_placeholder)
+        val resolved = info.avatarUrl?.takeIf { it.isNotBlank() }?.let { MediaUrl.resolve(it) ?: it }
+        if (resolved.isNullOrBlank()) {
+            avatar.setImageResource(R.drawable.ic_pool_avatar_placeholder)
+        } else {
+            avatar.load(resolved) {
+                transformations(CircleCropTransformation())
+                placeholder(R.drawable.ic_pool_avatar_placeholder)
+                error(R.drawable.ic_pool_avatar_placeholder)
+                fallback(R.drawable.ic_pool_avatar_placeholder)
+            }
+        }
         nickname.text = info.nickname
         groupIcon.setImageResource(
             when (info.ballGroup) {
@@ -302,36 +474,41 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         null -> getString(R.string.pool_group_undecided)
     }
 
-    private fun playerName(player: Int): String = getString(
-        if (player == PLAYER_A) R.string.pool_player_a else R.string.pool_player_b
-    )
-
-    override fun onDestroy() {
-        if (::binding.isInitialized) {
-            binding.root.removeCallbacks(foulRefresh)
-            // 渲染线程可能还在跑，销毁后不要再回调进来刷已经不存在的界面
-            if (::gameRepository.isInitialized) {
-                gameRepository.setOnStateChanged(null)
-                gameRepository.setOnAimChanged(null)
-            }
+    private fun playerName(player: Int): String {
+        if (online) {
+            val info = playerInfo(player, null)
+            return info.nickname
         }
-        super.onDestroy()
+        return getString(if (player == PLAYER_A) R.string.pool_player_a else R.string.pool_player_b)
     }
 
     companion object {
-        /** 默认力度百分比（与布局里 SeekBar 的 progress 保持一致）。 */
         private const val DEFAULT_POWER_PERCENT = 50
-
-        /** 瞄准滑块的最大值：0..90 对应 -45°..+45°。 */
         private const val AIM_SLIDER_MAX = 90
         private const val AIM_SLIDER_CENTER = 45
-
-        /** 齿轮每点一次的旋转角度。 */
         private const val AIM_STEP_DEGREES = 1f
-
-        /** 犯规提示停留时长，和规则层 [PoolGameRules] 的闪烁窗口对齐。 */
         private const val FOUL_HINT_MS = 1600L
 
+        const val EXTRA_GAME_ID = "game_id"
+        const val EXTRA_CONVERSATION_ID = "conversation_id"
+        const val EXTRA_PEER_ID = "peer_id"
+        const val EXTRA_PEER_NAME = "peer_name"
+        const val EXTRA_PEER_AVATAR = "peer_avatar"
+
         fun intent(context: Context): Intent = Intent(context, PoolGameActivity::class.java)
+
+        fun intent(
+            context: Context,
+            gameId: String,
+            conversationId: String,
+            peerId: String,
+            peerName: String,
+            peerAvatar: String,
+        ): Intent = Intent(context, PoolGameActivity::class.java)
+            .putExtra(EXTRA_GAME_ID, gameId)
+            .putExtra(EXTRA_CONVERSATION_ID, conversationId)
+            .putExtra(EXTRA_PEER_ID, peerId)
+            .putExtra(EXTRA_PEER_NAME, peerName)
+            .putExtra(EXTRA_PEER_AVATAR, peerAvatar)
     }
 }

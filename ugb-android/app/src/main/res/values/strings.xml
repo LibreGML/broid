@@ -835,6 +835,8 @@
     <string name="chat_game_cards">掼蛋</string>
     <string name="chat_game_cards_hint">2v2 匹配大厅</string>
     <string name="chat_game_fight">标枪对决</string>
+    <string name="chat_game_pool">台球</string>
+    <string name="chat_game_pool_hint">瞄准调力 · 加塞出杆</string>
     <string name="chat_game_fight_hint">后拉调力 · 松手投掷</string>
     <string name="chat_game_drawguess">你画我猜</string>
     <string name="chat_game_drawguess_hint">你画我猜</string>

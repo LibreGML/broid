@@ -290,4 +290,29 @@ class PoolGameRules {
     fun takeBallInHand() {
         ballInHand = false
     }
+
+    /** 联机：用对端结算快照覆盖规则层（不做裁决，只恢复字段）。 */
+    fun restoreFromSync(
+        current: Int,
+        groupA: BallGroup?,
+        groupB: BallGroup?,
+        ballInHand: Boolean,
+        isBreak: Boolean,
+        finished: Boolean,
+        winner: Int,
+        lastFoulPlayer: Int,
+        lastFoulReason: String,
+        foulUntilMillis: Long,
+    ) {
+        this.current = current.coerceIn(PLAYER_A, PLAYER_B)
+        this.groupA = groupA
+        this.groupB = groupB
+        this.ballInHand = ballInHand
+        this.isBreak = isBreak
+        this.finished = finished
+        this.winner = winner
+        this.lastFoulPlayer = lastFoulPlayer
+        this.lastFoulReason = lastFoulReason
+        this.foulUntilMillis = foulUntilMillis
+    }
 }

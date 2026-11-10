@@ -46,7 +46,7 @@ func RevisionMiddleware() gin.HandlerFunc {
 // operation, including polling-driven timeout advancement and nested actions.
 func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, actor int64, checkRevision bool, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
-	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game":
+	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":
 	default:
 		return nil, errors.New("unsupported game table")
 	}

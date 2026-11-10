@@ -8,6 +8,7 @@ import ge.mo.lin.feature.game.fight.FightActivity
 import ge.mo.lin.feature.game.guandan.GuandanLobbyActivity
 import ge.mo.lin.feature.game.littlego.LittleGoActivity
 import ge.mo.lin.feature.game.mines.MinesActivity
+import ge.mo.lin.feature.game.pool.PoolGameActivity
 
 object DualGameLauncher {
     fun intent(
@@ -33,6 +34,9 @@ object DualGameLauncher {
                 context, conversationId = conversationId, peerId = peerId, partyId = gameId,
             )
             MiniGameType.FIGHT -> FightActivity.intent(
+                context, gameId, conversationId, peerId, peerName, peerAvatar,
+            )
+            MiniGameType.POOL -> PoolGameActivity.intent(
                 context, gameId, conversationId, peerId, peerName, peerAvatar,
             )
             MiniGameType.DRAWGUESS -> DrawGuessActivity.intent(

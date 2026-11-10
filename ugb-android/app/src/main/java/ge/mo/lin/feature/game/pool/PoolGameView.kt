@@ -509,6 +509,98 @@ class PoolGameView @JvmOverloads constructor(
     /** 球是否还在动（Activity 用来给按钮做可用态）。 */
     fun isBallMoving(): Boolean = synchronized(stateLock) { anyBallMoving() }
 
+    /** 联机：对方回合禁用台面触摸（滑块仍由 Activity 自行禁用）。 */
+    @Volatile
+    var inputEnabled: Boolean = true
+
+    /** 一杆本地物理完全停下并完成规则裁决后回调（渲染线程触发）。 */
+    var onShotSettled: (() -> Unit)? = null
+
+    /**
+     * 导出结算后的台面快照（坐标归一化到台面 0..1，便于双端不同分辨率）。
+     * 必须在球静止时调用。
+     */
+    fun exportSyncStateJson(): String = synchronized(stateLock) {
+        val tw = tableWidth.coerceAtLeast(1f)
+        val th = tableHeight.coerceAtLeast(1f)
+        val balls = ArrayList<org.json.JSONObject>(ballCache.size)
+        for (b in ballCache) {
+            balls.add(
+                org.json.JSONObject()
+                    .put("n", b.number)
+                    .put("nx", ((b.x - tableLeft) / tw).toDouble())
+                    .put("ny", ((b.y - tableTop) / th).toDouble())
+                    .put("pocketed", b.pocketed)
+                    .put("cue", b.isCue),
+            )
+        }
+        org.json.JSONObject()
+            .put("schema", 1)
+            .put("currentSeat", rules.current)
+            .put("finished", rules.finished)
+            .put("winnerSeat", rules.winner)
+            .put("isBreak", rules.isBreak)
+            .put("ballInHand", rules.ballInHand)
+            .put("cuePlaced", cuePlaced)
+            .put("hasBroken", hasBroken)
+            .put("groupA", rules.groupA?.name ?: org.json.JSONObject.NULL)
+            .put("groupB", rules.groupB?.name ?: org.json.JSONObject.NULL)
+            .put("foulPlayer", rules.lastFoulPlayer)
+            .put("foulReason", rules.lastFoulReason)
+            .put("foulUntilMs", rules.foulUntilMillis)
+            .put("balls", org.json.JSONArray(balls))
+            .toString()
+    }
+
+    /** 应用对端结算快照；球必须已静止。 */
+    fun applySyncStateJson(raw: String): Boolean = synchronized(stateLock) {
+        if (raw.isBlank() || tableWidth <= 0f || tableHeight <= 0f) return@synchronized false
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return@synchronized false
+        val arr = root.optJSONArray("balls") ?: return@synchronized false
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val n = o.optInt("n", -1)
+            val ball = ballCache.firstOrNull { it.number == n } ?: continue
+            ball.pocketed = o.optBoolean("pocketed", false)
+            ball.stop()
+            if (!ball.pocketed) {
+                val nx = o.optDouble("nx", 0.5).toFloat().coerceIn(0.02f, 0.98f)
+                val ny = o.optDouble("ny", 0.5).toFloat().coerceIn(0.02f, 0.98f)
+                ball.x = tableLeft + nx * tableWidth
+                ball.y = tableTop + ny * tableHeight
+                ball.prevX = ball.x
+                ball.prevY = ball.y
+            }
+        }
+        fun groupOf(key: String): BallGroup? = when (root.optString(key, "")) {
+            "SOLID" -> BallGroup.SOLID
+            "STRIPE" -> BallGroup.STRIPE
+            else -> null
+        }
+        rules.restoreFromSync(
+            current = root.optInt("currentSeat", PLAYER_A),
+            groupA = groupOf("groupA"),
+            groupB = groupOf("groupB"),
+            ballInHand = root.optBoolean("ballInHand", false),
+            isBreak = root.optBoolean("isBreak", false),
+            finished = root.optBoolean("finished", false),
+            winner = root.optInt("winnerSeat", -1),
+            lastFoulPlayer = root.optInt("foulPlayer", -1),
+            lastFoulReason = root.optString("foulReason", ""),
+            foulUntilMillis = root.optLong("foulUntilMs", 0L),
+        )
+        cuePlaced = root.optBoolean("cuePlaced", false)
+        hasBroken = root.optBoolean("hasBroken", false)
+        shotInProgress = false
+        shot.clear()
+        aiming = false
+        placingCue = false
+        pocketedCount = objectBalls.count { it.pocketed }
+        needsRedraw = true
+        hudDirty = true
+        true
+    }
+
     /** 设置力度（0~1），由底部 SeekBar 调用。 */
     fun setPower(value: Float) {
         power = value.coerceIn(0f, 1f)
@@ -1485,7 +1577,7 @@ class PoolGameView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         synchronized(stateLock) {
             val cue = cueBall ?: return false
-            if (rules.finished) return false
+            if (!inputEnabled || rules.finished) return false
 
             // ── 自由球：先按住母球拖到想放的位置，松手后再瞄准击球 ──
             if (rules.ballInHand && !cuePlaced) {
@@ -2714,6 +2806,7 @@ class PoolGameView @JvmOverloads constructor(
             if (verdict.respotEight) respotEightBall()
             if (rules.ballInHand && !rules.finished) placeCueForBallInHand()
             hudDirty = true
+            onShotSettled?.invoke()
         }
     }
 
