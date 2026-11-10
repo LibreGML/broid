@@ -5,7 +5,8 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 102
+	LatestVersion uint = 103
+	// Schema 103: ugb_pool_game private-chat 1v1 billiards (invite/accept/shot state sync).
 	// Schema 102: ugb_media object_key + public_url for audit-gate CDN display.
 	// Schema 101: ugb_media_audit COS CI fields (object_key/job_id/label/score/callback_raw).
 	// Schema 100: ugb_party_room_extra (wallpaper_url separate from PartyRoom.coverUrl).
@@ -27,7 +28,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 102
+	MaxRuntimeVersion   uint = 103
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

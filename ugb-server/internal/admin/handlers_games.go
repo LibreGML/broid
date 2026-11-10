@@ -21,8 +21,8 @@ func (h handler) listGameSessions(c *gin.Context) {
 		UpdatedAt time.Time `json:"updatedAt"`
 	}
 	items := make([]sess, 0, limit*6)
-	tables := []string{"ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game"}
-	kinds := []string{"gomoku", "littlego", "mines", "cards", "fight", "drawguess"}
+	tables := []string{"ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game"}
+	kinds := []string{"gomoku", "littlego", "mines", "cards", "fight", "drawguess", "pool"}
 	for i, tbl := range tables {
 		var rows []struct {
 			ID        int64     `gorm:"column:id"`
@@ -78,6 +78,8 @@ func gameTable(kind string) string {
 		return "ugb_fight_game"
 	case "drawguess":
 		return "ugb_drawguess_game"
+	case "pool":
+		return "ugb_pool_game"
 	default:
 		return ""
 	}
