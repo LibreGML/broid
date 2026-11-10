@@ -698,6 +698,28 @@ interface ApiService {
     @POST("api/ugb/fight/{id}/rematch")
     suspend fun fightRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<FightGame>
 
+    @POST("api/ugb/pool/invite")
+    suspend fun invitePool(@Body request: GomokuInviteRequest): ApiEnvelope<PoolInviteResult>
+
+    @GET("api/ugb/pool/{id}")
+    suspend fun poolGame(@Path("id") id: String): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/accept")
+    suspend fun acceptPool(@Path("id") id: String): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/shot")
+    suspend fun poolShot(
+        @Path("id") id: String,
+        @Body request: PoolShotRequest,
+        @Header("X-Game-Revision") revision: String? = null,
+    ): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/resign")
+    suspend fun poolResign(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/rematch")
+    suspend fun poolRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<PoolGame>
+
     @POST("api/ugb/drawguess/invite")
     suspend fun inviteDrawGuess(@Body request: GomokuInviteRequest): ApiEnvelope<DrawGuessInviteResult>
 
@@ -1730,6 +1752,36 @@ data class FightThrowRequest(
 @Serializable
 data class FightInviteResult(
     val game: FightGame = FightGame(),
+    val inviteText: String = "",
+)
+
+@Serializable
+data class PoolGame(
+    val id: String = "",
+    val conversationId: String = "",
+    val hostUserId: String = "",
+    val guestUserId: String = "",
+    val turnUserId: String = "",
+    val status: String = "",
+    val winnerUserId: String? = null,
+    val mySeat: Int = 0,
+    val canShoot: Boolean = false,
+    val stateJson: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class PoolShotRequest(
+    val aimDeg: Double = 0.0,
+    val power: Double = 0.0,
+    val spinX: Double = 0.0,
+    val spinY: Double = 0.0,
+    val stateJson: String = "",
+)
+
+@Serializable
+data class PoolInviteResult(
+    val game: PoolGame = PoolGame(),
     val inviteText: String = "",
 )
 

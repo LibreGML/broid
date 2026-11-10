@@ -36,6 +36,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/notice"
 	"github.com/yougeban/ugb-server/internal/party"
 	"github.com/yougeban/ugb-server/internal/pay"
+	"github.com/yougeban/ugb-server/internal/pool"
 	"github.com/yougeban/ugb-server/internal/relation"
 	"github.com/yougeban/ugb-server/internal/risk"
 	"github.com/yougeban/ugb-server/internal/schema_guard"
@@ -309,6 +310,10 @@ func main() {
 					return identity.ID, identity.ID > 0
 				})
 				fight.Register(router, fight.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+					identity := auth.CurrentUser(c)
+					return identity.ID, identity.ID > 0
+				})
+				pool.Register(router, pool.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})

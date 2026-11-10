@@ -41,6 +41,15 @@ enum class MiniGameType(
         iconRes = R.drawable.ic_game_fight,
         previewLabel = "[标枪对决邀请]",
     ),
+    /** 私聊一起玩：台球 1v1（替换面板上的标枪槽位；旧 ugb_fight 邀请仍可解析）。 */
+    POOL(
+        id = "pool",
+        marker = "ugb_pool:",
+        titleRes = R.string.chat_game_pool,
+        subtitleRes = R.string.chat_game_pool_hint,
+        iconRes = R.drawable.ic_game_pool,
+        previewLabel = "[台球邀请]",
+    ),
     DRAWGUESS(
         id = "drawguess",
         marker = "ugb_drawguess:",
@@ -112,6 +121,7 @@ enum class MiniGameType(
                     GOMOKU -> listOf("五子棋邀请")
                     CARDS -> listOf("掼蛋邀请", "打牌邀请")
                     FIGHT -> listOf("标枪对决邀请", "双人格斗邀请")
+                    POOL -> listOf("台球邀请")
                     DRAWGUESS -> listOf("你画我猜邀请")
                     MINES -> listOf("双人扫雷邀请")
                     LITTLEGO -> listOf("小围棋邀请")

@@ -835,6 +835,8 @@
     <string name="chat_game_cards">掼蛋</string>
     <string name="chat_game_cards_hint">2v2 匹配大厅</string>
     <string name="chat_game_fight">标枪对决</string>
+    <string name="chat_game_pool">台球</string>
+    <string name="chat_game_pool_hint">瞄准调力 · 加塞出杆</string>
     <string name="chat_game_fight_hint">后拉调力 · 松手投掷</string>
     <string name="chat_game_drawguess">你画我猜</string>
     <string name="chat_game_drawguess_hint">你画我猜</string>
@@ -1452,4 +1454,48 @@
     <string name="guandan_card_showcase">手牌预览 · 出牌区显示真实扑克</string>
     <string name="guandan_practice">练习局（调试）</string>
     <string name="guandan_practice_hint">一人开桌，另三席为机器人自动出牌</string>
+    <!-- 台球小游戏（feature/game/pool） -->
+    <string name="pool_entry_label">台球游戏 · 临时入口</string>
+    <string name="pool_debug_entry">台球</string>
+    <string name="pool_reset_cue_ball">重新开球</string>
+    <string name="pool_shoot">击球</string>
+    <string name="pool_spin">加塞</string>
+    <string name="pool_spin_hint">点选击球点 · 双击复位</string>
+    <string name="pool_power_label_default">力度 50%</string>
+    <string name="pool_power_label">力度 %1$d%%</string>
+    <string name="pool_aim_left">瞄准逆时针转 1 度</string>
+    <string name="pool_aim_right">瞄准顺时针转 1 度</string>
+    <string name="pool_aim_label_default">瞄准 0°</string>
+    <string name="pool_aim_label">瞄准 %1$d°</string>
+    <string name="pool_back">返回</string>
+    <!-- 记分板（横屏 HUD） -->
+    <string name="pool_player_a">玩家 1</string>
+    <string name="pool_player_b">玩家 2</string>
+    <string name="pool_player_avatar">玩家头像</string>
+    <string name="pool_group_icon">球组图标</string>
+    <string name="pool_free_ball_tag">自由球</string>
+    <!-- 组队界面（Mock，等接真实联机） -->
+    <string name="pool_team_title">组队房间</string>
+    <string name="pool_team_room_label">房间号</string>
+    <string name="pool_team_invite">邀请</string>
+    <string name="pool_team_ready">准备</string>
+    <string name="pool_team_start">开始</string>
+    <string name="pool_team_seat_ready">已准备</string>
+    <string name="pool_team_seat_not_ready">未准备</string>
+    <string name="pool_team_seat_empty">等待加入</string>
+    <string name="pool_team_invite_toast">邀请已发送（Mock，未接网络）</string>
+    <string name="pool_team_ready_toast">准备状态已更新（Mock，未接网络）</string>
+    <string name="pool_team_start_toast">开始游戏（Mock，未接网络）</string>
+    <string name="pool_team_start_wait">还有玩家未准备（Mock，未接网络）</string>
+    <string name="pool_group_undecided">未定组</string>
+    <string name="pool_group_solid">全色球 1-7</string>
+    <string name="pool_group_stripe">花色球 9-15</string>
+    <string name="pool_break_ready">准备开球</string>
+    <string name="pool_turn_arrow_left">◀</string>
+    <string name="pool_turn_arrow_right">▶</string>
+    <string name="pool_turn_msg">%1$s 击球</string>
+    <string name="pool_ball_in_hand">%1$s 自由球</string>
+    <string name="pool_foul_msg">%1$s 犯规</string>
+    <string name="pool_winner">%1$s 获胜</string>
+    <string name="pool_game_over">本局结束</string>
 </resources>
