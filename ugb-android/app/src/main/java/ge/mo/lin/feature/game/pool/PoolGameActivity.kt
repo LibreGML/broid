@@ -2,7 +2,6 @@ package ge.mo.lin.feature.game.pool
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -36,6 +35,7 @@ import ge.mo.lin.databinding.ActivityPoolGameBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
+import ge.mo.lin.feature.mine.ChatActivity
 import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -51,7 +51,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
     private val api = NetworkModule.api
     private val session = NetworkModule.sessions
-    private val poller = DualGamePoller(lifecycleScope, opponentIntervalMs = 480L)
+    private val poller = DualGamePoller(lifecycleScope, intervalMs = 650L, opponentIntervalMs = 160L)
 
     private lateinit var gameRepository: PoolGameRepository
     private var onlineRepo: OnlinePoolGameRepository? = null
@@ -67,7 +67,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
     override fun inflateBinding(inflater: LayoutInflater) = ActivityPoolGameBinding.inflate(inflater)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // 方向由 Manifest sensorLandscape 声明；此处再 set 会连带重建底下 Chat/Main
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -88,6 +88,20 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         online = gameId.isNotBlank()
 
         val gameView = binding.poolView
+        // 进局即预解码桌布，避免 Surface 就绪后才异步出图 / 同步解码黑屏
+        val dm = resources.displayMetrics
+        val landW = maxOf(dm.widthPixels, dm.heightPixels)
+        val landH = minOf(dm.widthPixels, dm.heightPixels)
+        val chromePx = (48f * dm.density).toInt()
+        gameView.preloadTableBitmap(landW, (landH - chromePx).coerceAtLeast(landH / 2))
+        // 顶栏/底栏浮层：量完高度后让球桌布局避开 chrome，从而尽量放大台面
+        val applyChrome = Runnable {
+            val top = binding.hudBar.height.toFloat().coerceAtLeast(28f * dm.density)
+            val bottom = binding.controlBar.height.toFloat().coerceAtLeast(30f * dm.density)
+            gameView.setChromeInsets(top, bottom)
+        }
+        binding.hudBar.post(applyChrome)
+        binding.controlBar.post(applyChrome)
         if (online) {
             val repo = OnlinePoolGameRepository(
                 view = gameView,
@@ -105,7 +119,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             gameRepository = LocalPoolGameRepository(gameView)
         }
 
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { exitPool() }
 
         binding.resetButton.setOnClickListener {
             if (online) {
@@ -185,10 +199,34 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         refreshHud()
     }
 
+    /**
+     * 横屏独立 task：结束前 REORDER_TO_FRONT 回 Chat，再清掉 pool task。
+     * onDestroy 勿触 ::binding.isInitialized（拆 dex IllegalAccessError 会杀进程像重载）。
+     */
+    private fun exitPool() {
+        val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
+        if (conversationId.isNotBlank()) {
+            val chat = Intent(this, ChatActivity::class.java)
+                .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversationId)
+                .putExtra(ChatActivity.EXTRA_PEER_ID, intent.getStringExtra(EXTRA_PEER_ID).orEmpty())
+                .putExtra(ChatActivity.EXTRA_PEER_NAME, intent.getStringExtra(EXTRA_PEER_NAME).orEmpty())
+                .putExtra(ChatActivity.EXTRA_PEER_AVATAR, intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty())
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                )
+            startActivity(chat)
+        }
+        finishAndRemoveTask()
+    }
+
     override fun onDestroy() {
         poller.stop()
         onlineRepo?.release()
-        if (::binding.isInitialized) {
+        // 勿用 ::binding.isInitialized：BaseActivity.binding private set 会在拆 dex 时
+        // 触发 IllegalAccessError，整进程被杀 → 退出台球像 App 重载。
+        runCatching {
             binding.root.removeCallbacks(foulRefresh)
             if (::gameRepository.isInitialized) {
                 gameRepository.setOnStateChanged(null)

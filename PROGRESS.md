@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 私聊一起玩换台球 + 1v1 联机（代码在 `feature/pool-game`，待部署） |
-| 本次 | 入口迁私聊；migration **103** `ugb_pool_game` + `/api/ugb/pool/*`；客户端 `OnlinePoolGameRepository`（未 deploy / 未真机） |
-| 未完成 | 生产 deploy schema 103；真机双人对局验收；Nest java 镜像；掼蛋压测；§BLOCKED |
-| 下一步 | 合并 PR 后 deploy-server + ready；真机私聊邀台球联机 |
-| 坑 | `/opt/200gb-cvm`；SSH `shanghai_cvm_ugb.pem`；PASS 前不下发 CDN |
+| 阶段 | 台球紧凑浮层 UI + 黑屏修复 |
+| 本次 | 顶/底栏浮层缩小；球桌全屏放大；取消同步解码改预加载防黑屏；90429cc0 验收 |
+| 未完成 | 双号对打跟杆跟帧肉眼验收；Nest java 镜像；§BLOCKED |
+| 下一步 | 双设备跟杆/滚动帧对验 |
+| 坑 | `::binding.isInitialized` 拆 dex 会 IllegalAccessError 杀进程；Pool 勿用 |
 
 ---
 
@@ -25,8 +25,8 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261108-142029-5b0a728c`（Go **1.26.10** · `/opt/200gb-cvm/ugb-server` · 软链 `200gb-ssd` · ready） |
-| schema | 代码 **103**（台球表）；生产仍 **102**（本会话未部署） |
+| 后端 release | `20261110-111859-8254be2a`（Go **1.26.10** · `/opt/200gb-ssd/ugb-server` · ready） |
+| schema | 生产 **103**（`ugb_pool_game` · aim/strike/frame/shot） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
 | 管理端 | `/ugb-admin/` static `20261106-143203` |
@@ -72,24 +72,18 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-10 · 台球迁入私聊一起玩 + 双人联机（CODE · 未部署）
-- 我的页临时入口移除；一起玩标枪槽位改为台球（`ugb_pool:`）；旧 `ugb_fight:` 仍可进 Fight
-- 服务端 migration **103** `ugb_pool_game` + invite/accept/get/shot/resign/rematch（客户端本地结算后上传 `stateJson`）
-- `OnlinePoolGameRepository` + `PoolGameActivity` 联机接线；`go build ./...` / `:app:compileDebugKotlin` 通过
+### 1. 2026-11-10 · 台球紧凑浮层 + 进局黑屏修复
+- 顶/底栏浮层精简；球桌全屏+chromeInsets；桌布预加载（禁同步解码卡死/黑屏）
+- 证据：`evidence/2026-11-10/pool-compact-ui/`
 
-### 2. 2026-11-08 · 官网域名上线 + 服务器托管 APK（PASS · ready）
-- 后端 release `20261108-142029-5b0a728c` · schema 102 · `/ugb-api/ready` ok
-- `ugb-office` 发布站点根；下载改 `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（非 GitHub）
-- 正式包 `assembleRelease` → `GemorinIM-android-1.0-20261108-1438.apk`（~88MB）
+### 2. 2026-11-10 · 台球恢复横屏 + 桌框加载
+- `sensorLandscape` + 独立 task；证据 `evidence/2026-11-10/pool-landscape-table/`
 
-### 3. 2026-11-08 · ugb-office 单页官网（PASS · `:4183`）
-- 新仓 `ugb-office`：墨金暗色 + R3F 背景 + 粒子球；无导航，仅首页
-- 真机 PNG 轮播 + 四条功能详解 + FAQ/联系；粒子性能优化保留
+### 3. 2026-11-10 · 台球杆尾手感 + 滚动帧 + 退出不重载
+- 杆尾瞄准；`/pool/{id}/frame` · release `20261110-111859-8254be2a`
 
-### 4. 2026-11-06 · 推荐头像 BottomSheet 头像组水平居中（PASS）
-- `item_avatar_preset` 格宽 match_parent + gravity center；网格左右等宽 padding
-- 证据 `evidence/2026-11-06/avatar-preset-center/`
+### 4. 2026-11-10 · 台球实时联机 + 图标 + 退出修复
+- release `20261110-103156-19980fec`
 
-### 5. 2026-11-06 · 掼蛋出牌区「不出」重叠 + 牌型角标统一（PASS）
-- `guideMyPlayTop` 下移到队友区之下；四座统一蓝底牌型角标
-- 证据 `evidence/2026-11-06/guandan-play-hint/`
+### 5. 2026-11-10 · 台球上线：deploy schema 103 + 真机单端邀约 PASS
+- release `20261110-100139-6399ee9d` · migrations **103**

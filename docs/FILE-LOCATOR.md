@@ -2,7 +2,7 @@
 
 > **用途**: 按**关键词 / 文件名 / 域**一秒跳到真实路径；补齐 INDEX §F 的细粒度  
 > **权威任务路由仍是**: `docs/00-INDEX.md`（本文件**不是**第二份全局导航，是 §F 精度层）  
-> **最后更新**: 2026-11-08  
+> **最后更新**: 2026-11-10  
 > **状态**: 最新 · 对照现仓 + 生产机实测  
 > **可信度**: 高
 
@@ -86,7 +86,7 @@ Test/
 ├── ugb-office/    ← 产品官网（域名根）
 ├── ugb-ios/       ← iOS 复刻（只写此树；规范/进度/MCP/skills）
 ├── server-handoff/ · tools/
-└── .agents/ · .cursor/ · .claude/ · .codex/
+└── .agents/（skills · cursor · claude · codex）· 仓根三目录 → symlink
 ```
 
 **勿恢复**: `cucu_*` · `yougeban` · `TUIKit_Android` · `info` · `wepay`
@@ -389,7 +389,10 @@ Test/
 | ugb-dev | `.agents/skills/ugb-dev/SKILL.md` |
 | **生产运维总入口** | `.agents/skills/ugb-ops/SKILL.md` |
 | 运维 skills 索引 | `.agents/OPS_SKILLS_INDEX.md`（SRE/Nginx/MySQL/Redis/Go…） |
-| Cursor 核心规则 | `.cursor/rules/000-core.mdc` |
+| 工具目录总览 | `.agents/README.md` |
+| Cursor 核心规则 | `.agents/cursor/rules/000-core.mdc`（`.cursor` → symlink） |
+| Claude 命令 | `.agents/claude/commands/`（`.claude` → symlink） |
+| Codex 配置 | `.agents/codex/config.toml`（`.codex` → symlink） |
 | 仓根 MCP 占位 | `.mcp.json`（业务 MCP 以 `ugb-ios/.cursor/mcp.json` 为准） |
 
 ---

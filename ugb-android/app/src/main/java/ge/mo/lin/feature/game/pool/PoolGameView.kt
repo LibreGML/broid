@@ -44,7 +44,7 @@ import java.util.Random
  * 以屏幕可用区（宽/高两条约束里更紧的一条）换算成 px，球、袋口、球桌的比例与真实一致。
  *
  * 交互：
- * - 台面内按下/滑动 = 母球朝手指方向瞄准（不发球）；
+ * - 按住球杆尾部/杆身拖动 = 瞄准（出杆方向为母球背离手指，符合握杆手感）；
  * - 底部 SeekBar = 力度 0~100%，点"击球"按钮按当前力度击出；
  * - 桌子两侧齿轮按钮 = 瞄准方向 ±1°；
  * - 规则层（[PoolGameRules]）：轮次、球组、犯规、自由球、8 号球与输赢。
@@ -110,6 +110,13 @@ class PoolGameView @JvmOverloads constructor(
      * 只由 [layoutTable] 按视口宽高决定，其余坐标全部从它派生。
      */
     @Volatile private var landscapeLayout = false
+
+    /** 竖屏 Activity 内仍按横桌布局（长边沿 X），避免切横屏弄死底下 Chat。 */
+    @Volatile private var forceLandscapeTable = false
+
+    /** 顶/底浮层占用的高度（px），球桌布局避开 HUD/控制条。 */
+    @Volatile private var chromeTopPx = 0f
+    @Volatile private var chromeBottomPx = 0f
 
     @Volatile private var pocketRadius = 0f
 
@@ -516,6 +523,9 @@ class PoolGameView @JvmOverloads constructor(
     /** 一杆本地物理完全停下并完成规则裁决后回调（渲染线程触发）。 */
     var onShotSettled: (() -> Unit)? = null
 
+    /** 台面划屏/自动瞄准导致绝对瞄准方向变化（联机节流上传）。 */
+    var onAimGesture: (() -> Unit)? = null
+
     /**
      * 导出结算后的台面快照（坐标归一化到台面 0..1，便于双端不同分辨率）。
      * 必须在球静止时调用。
@@ -600,6 +610,99 @@ class PoolGameView @JvmOverloads constructor(
         hudDirty = true
         true
     }
+
+    /**
+     * 联机滚动中帧：只软贴球位/进袋，不裁决规则、不强制停球。
+     * 用于对端在 replay 物理同时校正轨迹。
+     */
+    fun applyRollingPositionsJson(raw: String): Boolean = synchronized(stateLock) {
+        if (raw.isBlank() || tableWidth <= 0f || tableHeight <= 0f) return@synchronized false
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return@synchronized false
+        val arr = root.optJSONArray("balls") ?: return@synchronized false
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val n = o.optInt("n", -1)
+            val ball = ballCache.firstOrNull { it.number == n } ?: continue
+            val pocketed = o.optBoolean("pocketed", false)
+            if (pocketed) {
+                ball.pocketed = true
+                ball.stop()
+                continue
+            }
+            ball.pocketed = false
+            val nx = o.optDouble("nx", 0.5).toFloat().coerceIn(0.02f, 0.98f)
+            val ny = o.optDouble("ny", 0.5).toFloat().coerceIn(0.02f, 0.98f)
+            val x = tableLeft + nx * tableWidth
+            val y = tableTop + ny * tableHeight
+            ball.x = x
+            ball.y = y
+            ball.prevX = x
+            ball.prevY = y
+        }
+        pocketedCount = objectBalls.count { it.pocketed }
+        needsRedraw = true
+        true
+    }
+
+    /** 当前绝对瞄准方向（单位向量）。 */
+    fun aimDirection(): FloatArray = synchronized(stateLock) { floatArrayOf(aimDx, aimDy) }
+
+    /**
+     * 联机：对端瞄准同步。写入绝对方向，偏移归零（对端已把偏移叠进方向）。
+     */
+    fun applyRemoteAim(dx: Float, dy: Float, powerValue: Float, spinNx: Float, spinNy: Float) =
+        synchronized(stateLock) {
+            val len = hypot(dx, dy)
+            if (len < 1e-4f) return@synchronized
+            baseAimDx = dx / len
+            baseAimDy = dy / len
+            aimOffsetDeg = 0f
+            aimLocked = true
+            applyAim()
+            power = powerValue.coerceIn(0f, 1f)
+            setSpinPoint(spinNx, spinNy)
+            needsRedraw = true
+        }
+
+    /**
+     * 联机回放出杆：用绝对方向+力度+加塞本地开球（与 [shootCue] 同物理），不改回合规则以外的状态。
+     * 调用前应先 [applySyncStateJson] 对齐开杆前桌面。
+     */
+    fun replayStrike(dx: Float, dy: Float, powerValue: Float, spinNx: Float, spinNy: Float): Boolean =
+        synchronized(stateLock) {
+            applyRemoteAim(dx, dy, powerValue, spinNx, spinNy)
+            // 直接走 shootCue 同一路径
+            val cue = cueBall ?: return@synchronized false
+            if (rules.finished || cue.pocketed || anyBallMoving()) return@synchronized false
+            val p = power.coerceIn(0f, 1f)
+            if (p <= 0.01f) return@synchronized false
+            if (rules.ballInHand) {
+                if (overlapsObjectBall(cue)) return@synchronized false
+                rules.takeBallInHand()
+                cuePlaced = false
+            }
+            val speed = maxSpeed * p
+            val spinA = spinX
+            val spinB = -spinY
+            val angle = atan2(aimDy, aimDx) - spinA * SQUIRT_RAD_PER_SPIN * p
+            val dirX = cos(angle)
+            val dirY = sin(angle)
+            val spinCoeff = 5f / (2f * cue.radius)
+            shot.clear()
+            shotInProgress = true
+            cue.prevX = cue.x
+            cue.prevY = cue.y
+            cue.vx = dirX * speed
+            cue.vy = dirY * speed
+            cue.wx = -dirY * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
+            cue.wy = dirX * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
+            cue.wz = spinA * speed * SIDE_SPIN_TRANSFER * spinCoeff
+            cue.sleeping = false
+            hasBroken = true
+            aiming = false
+            placingCue = false
+            true
+        }
 
     /** 设置力度（0~1），由底部 SeekBar 调用。 */
     fun setPower(value: Float) {
@@ -738,14 +841,34 @@ class PoolGameView @JvmOverloads constructor(
      * 摆球点、袋口、瞄准区等下游坐标全部从 [landscapeLayout] 派生，
      * 因此横竖屏切换不需要动物理或规则。
      */
+    /** 顶栏/底栏浮层高度，球桌在中间可用区尽量放大。 */
+    fun setChromeInsets(topPx: Float, bottomPx: Float) {
+        val t = topPx.coerceAtLeast(0f)
+        val b = bottomPx.coerceAtLeast(0f)
+        if (abs(chromeTopPx - t) < 0.5f && abs(chromeBottomPx - b) < 0.5f) return
+        chromeTopPx = t
+        chromeBottomPx = b
+        previousTableWidth = 0f
+        needsRedraw = true
+        requestLayout()
+        invalidate()
+    }
+
     private fun layoutTable(width: Int, height: Int) {
-        val sideGap = 4f * density
+        // 尽量贴满可用区（扣除浮层 chrome）
+        val sideGap = 1f * density
+        val topGap = chromeTopPx + sideGap
+        val bottomGap = chromeBottomPx + sideGap
         val availW = width - sideGap * 2f
-        val availH = height - sideGap * 2f
+        val availH = height - topGap - bottomGap
         if (availW <= 0f || availH <= 0f) return
 
         val explicit = useExplicitTableRect && !tableRect.isEmpty
-        val landscape = if (explicit) tableRect.width() >= tableRect.height() else availW >= availH
+        val landscape = when {
+            forceLandscapeTable -> true
+            explicit -> tableRect.width() >= tableRect.height()
+            else -> availW >= availH
+        }
         val scale: Float
         val outerW: Float
         val outerH: Float
@@ -774,7 +897,7 @@ class PoolGameView @JvmOverloads constructor(
 
         landscapeLayout = landscape
         val left = if (explicit) tableRect.left else sideGap + (availW - outerW) / 2f
-        val top = if (explicit) tableRect.top else sideGap + (availH - outerH) / 2f
+        val top = if (explicit) tableRect.top else topGap + (availH - outerH) / 2f
         tableRect.set(left, top, left + outerW, top + outerH)
 
         // 内沿跟着朝向走：横桌是 2540×1270，竖桌是 1270×2540；
@@ -1040,24 +1163,40 @@ class PoolGameView @JvmOverloads constructor(
     }
 
     /**
-     * 后台解码球桌整图，只解一次。
-     * 原图 3871×6451 太大，必须按"外框在屏幕上的实际大小"给 inSampleSize，
-     * 解出来的位图刚好够屏显，既不会 OOM 也不会把 1.6MB 的图整张塞进内存。
+     * Activity 进局立刻预解码（按横屏预估尺寸），尽量在 Surface 就绪前就有桌框图，
+     * 避免布局线程同步解码卡死 / OOM 导致台面黑屏。
      */
+    fun preloadTableBitmap(estOuterW: Int, estOuterH: Int) {
+        decodeTableBitmapAsync(
+            max(1, estOuterW),
+            max(1, estOuterH),
+        )
+    }
+
+    /** 布局完成后按真实台面尺寸解码（若预加载已完成则跳过）。 */
     private fun requestTableBitmap() {
-        if (tableBitmap != null || tableBitmapRequested || tableBitmapFailed) return
         if (tableRect.isEmpty) return
+        decodeTableBitmapAsync(
+            max(1, tableRect.width().toInt()),
+            max(1, tableRect.height().toInt()),
+        )
+    }
+
+    /**
+     * 后台解码球桌整图。未就绪时 drawFrame 用 procedural 木框/台呢，禁止主线程/渲染线程同步大图解码。
+     */
+    private fun decodeTableBitmapAsync(dstW: Int, dstH: Int) {
+        if (tableBitmap != null || tableBitmapRequested || tableBitmapFailed) return
         tableBitmapRequested = true
-        val dstW = max(1, tableRect.width().toInt())
-        val dstH = max(1, tableRect.height().toInt())
         Thread({
             var bmp: Bitmap? = null
             try {
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
-                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH)
+                // 略提高采样，优先尽快出图；屏显再靠双线性拉伸
+                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH).coerceAtLeast(2)
                 opts.inJustDecodeBounds = false
-                opts.inPreferredConfig = Bitmap.Config.ARGB_8888
+                opts.inPreferredConfig = Bitmap.Config.RGB_565
                 bmp = BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
             } catch (_: OutOfMemoryError) {
                 bmp = null
@@ -1072,6 +1211,7 @@ class PoolGameView @JvmOverloads constructor(
                 } else {
                     resolveTableInset(loaded)
                     tableBitmap = loaded
+                    invalidateTableCache()
                 }
                 needsRedraw = true
             }
@@ -1363,6 +1503,18 @@ class PoolGameView @JvmOverloads constructor(
         }
     }
 
+    /** 强制横桌（即使视口竖长）；台球页用竖屏 Activity 时开启。 */
+    fun setForceLandscapeTable(force: Boolean) {
+        synchronized(stateLock) {
+            if (forceLandscapeTable == force) return
+            forceLandscapeTable = force
+            previousTableWidth = 0f
+            needsRedraw = true
+        }
+        requestLayout()
+        invalidate()
+    }
+
     /**
      * 手动指定球桌在屏幕上的位置和大小（[l],[t],[r],[b] 是外框四边，单位 px）。
      * 矩形比例和球桌外框 1550:2830 不一致会被拒绝并返回 false —— 比例不对，台面边界就和图对不上了。
@@ -1570,8 +1722,8 @@ class PoolGameView @JvmOverloads constructor(
     // ───────────────────────── 触摸 ─────────────────────────
 
     /**
-     * 瞄准：手指在台面内任意位置按下/滑动，母球就朝手指方向瞄准，松手不击球。
-     * 台面外的触摸一律返回 false，把事件让给底部控制条和父容器。
+     * 瞄准：优先按住球杆尾部/杆身拖动；出杆方向背离手指（握杆侧）。
+     * 松手不击球；台面外且未点中球杆时返回 false，把事件让给控制条。
      */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -1609,20 +1761,21 @@ class PoolGameView @JvmOverloads constructor(
                 return false
             }
 
-            // ── 正常击球：台面内按下 = 朝手指方向瞄准，松手只结束瞄准 ──
+            // ── 正常击球：杆尾热区优先，其次母球同侧台面 ──
             if (cue.pocketed) return false
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (!anyBallMoving() && isAimArea(event.x, event.y) && isOnTable(event.x, event.y)) {
-                        aiming = true
-                        aimFingerX = event.x
-                        aimFingerY = event.y
-                        updateAimTowardFinger(cue)
-                        parent?.requestDisallowInterceptTouchEvent(true)
-                        return true
-                    }
-                    return false
+                    if (anyBallMoving()) return false
+                    val onCue = isNearCueButt(cue, event.x, event.y)
+                    val onTableAim = isAimArea(event.x, event.y) && isOnTable(event.x, event.y)
+                    if (!onCue && !onTableAim) return false
+                    aiming = true
+                    aimFingerX = event.x
+                    aimFingerY = event.y
+                    updateAimTowardFinger(cue)
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -1704,10 +1857,13 @@ class PoolGameView @JvmOverloads constructor(
             y >= tableTop - railWidthY - pad && y <= tableTop + tableHeight + railWidthY + pad
     }
 
-    /** 手指指向哪儿，母球就往哪儿打；手指太靠近母球时保持原方向，避免抖动。 */
+    /**
+     * 人体工学瞄准：手指在杆尾侧，出杆方向 = 母球 − 手指（背离握杆手）。
+     * 太靠近母球时保持原方向，避免抖动。
+     */
     private fun updateAimTowardFinger(cue: Ball) {
-        val dx = aimFingerX - cue.x
-        val dy = aimFingerY - cue.y
+        val dx = cue.x - aimFingerX
+        val dy = cue.y - aimFingerY
         val len = hypot(dx, dy)
         if (len < cue.radius * 1.5f) return
         baseAimDx = dx / len
@@ -1715,6 +1871,55 @@ class PoolGameView @JvmOverloads constructor(
         aimOffsetDeg = 0f
         aimLocked = true
         applyAim()
+        onAimGesture?.invoke()
+    }
+
+    /** 当前球杆 tip→butt 几何（与 [drawCueStick] 一致）。 */
+    private fun cueStickEnds(cue: Ball, dx: Float, dy: Float): FloatArray {
+        val pull = power * CUE_PULL_MAX * density
+        val tipGap = cue.radius + 10f * density + pull
+        val crop = cueBitmapCrop
+        val cueLength = if (crop != null) {
+            val cueWidth = CUE_BITMAP_WIDTH_DP * density
+            val imageScale = cueWidth / crop.width().coerceAtLeast(1)
+            crop.height() * imageScale
+        } else {
+            val frameAllowance = max(railWidthX, railWidthY)
+            val maxBackLen = distanceToWall(cue, -dx, -dy) + frameAllowance
+            min(longLength() * 0.45f, max(maxBackLen, longLength() * 0.16f))
+        }
+        val tipX = cue.x - dx * tipGap
+        val tipY = cue.y - dy * tipGap
+        val buttX = tipX - dx * cueLength
+        val buttY = tipY - dy * cueLength
+        return floatArrayOf(tipX, tipY, buttX, buttY)
+    }
+
+    /**
+     * 杆尾/杆身后段热区（约杆长后 72%）：优先按这里拖动瞄准。
+     */
+    private fun isNearCueButt(cue: Ball, x: Float, y: Float): Boolean {
+        val lenAim = hypot(aimDx, aimDy)
+        if (lenAim < 1e-4f) return false
+        val dx = aimDx / lenAim
+        val dy = aimDy / lenAim
+        val ends = cueStickEnds(cue, dx, dy)
+        val tipX = ends[0]
+        val tipY = ends[1]
+        val buttX = ends[2]
+        val buttY = ends[3]
+        val sx = buttX - tipX
+        val sy = buttY - tipY
+        val seg2 = sx * sx + sy * sy
+        if (seg2 < 1e-3f) return false
+        // t=0 tip … t=1 butt；只认杆身后段（握杆区）
+        var t = ((x - tipX) * sx + (y - tipY) * sy) / seg2
+        t = t.coerceIn(0.28f, 1f)
+        val px = tipX + sx * t
+        val py = tipY + sy * t
+        val hitR = CUE_HIT_RADIUS_DP * density
+        val dist2 = (x - px) * (x - px) + (y - py) * (y - py)
+        return dist2 <= hitR * hitR
     }
 
     /**
@@ -3080,6 +3285,8 @@ class PoolGameView @JvmOverloads constructor(
 
         /** 满力度时球杆额外后拉的距离（dp）。 */
         private const val CUE_PULL_MAX = 26f
+        /** 球杆握把热区半径（dp）。 */
+        private const val CUE_HIT_RADIUS_DP = 28f
 
         /** 球杆贴图的视觉宽度（dp）：整个图片按这个宽度等比缩放。 */
         private const val CUE_BITMAP_WIDTH_DP = 7.5f

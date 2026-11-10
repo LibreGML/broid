@@ -3,7 +3,7 @@
 # Claude Code 补充
 
 > **用途**: Claude 专属加载顺序；事实只在 `AGENTS.md`  
-> **最后更新**: 2026-11-02  
+> **最后更新**: 2026-11-10  
 > **状态**: 最新
 
 ## 加载顺序（强制）
@@ -23,9 +23,10 @@
 | 项 | 路径 |
 |---|---|
 | MCP | `.mcp.json`（可空） |
-| 权限 | `.claude/settings.json`；个人 `.claude/settings.local.json`（gitignore） |
-| 路径规则 | `.claude/rules/*.md`（需 `paths:`） |
-| 命令 | `.claude/commands/`（`/verify` `/loop` `/handoff`） |
+| 权限 | `.agents/claude/settings.json`（仓根 `.claude` → symlink）；个人 `.claude/settings.local.json`（gitignore） |
+| 路径规则 | `.agents/claude/rules/*.md`（需 `paths:`） |
+| 命令 | `.agents/claude/commands/`（`/verify` `/loop` `/handoff`） |
+| 工具总览 | `.agents/README.md` |
 
 ## 收工
 

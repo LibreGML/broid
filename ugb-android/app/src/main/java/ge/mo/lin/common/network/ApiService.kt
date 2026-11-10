@@ -707,6 +707,27 @@ interface ApiService {
     @POST("api/ugb/pool/{id}/accept")
     suspend fun acceptPool(@Path("id") id: String): ApiEnvelope<PoolGame>
 
+    @POST("api/ugb/pool/{id}/aim")
+    suspend fun poolAim(
+        @Path("id") id: String,
+        @Body request: PoolAimRequest,
+        @Header("X-Game-Revision") revision: String? = null,
+    ): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/strike")
+    suspend fun poolStrike(
+        @Path("id") id: String,
+        @Body request: PoolStrikeRequest,
+        @Header("X-Game-Revision") revision: String? = null,
+    ): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/frame")
+    suspend fun poolFrame(
+        @Path("id") id: String,
+        @Body request: PoolFrameRequest,
+        @Header("X-Game-Revision") revision: String? = null,
+    ): ApiEnvelope<PoolGame>
+
     @POST("api/ugb/pool/{id}/shot")
     suspend fun poolShot(
         @Path("id") id: String,
@@ -1766,8 +1787,43 @@ data class PoolGame(
     val winnerUserId: String? = null,
     val mySeat: Int = 0,
     val canShoot: Boolean = false,
+    val phase: String = "",
+    val liveSeq: Long = 0,
+    val aimDx: Double = 0.0,
+    val aimDy: Double = 0.0,
+    val aimOffsetDeg: Double = 0.0,
+    val power: Double = 0.0,
+    val spinX: Double = 0.0,
+    val spinY: Double = 0.0,
+    val shooterUserId: String = "",
     val stateJson: String = "",
     val updatedAt: String = "",
+)
+
+@Serializable
+data class PoolAimRequest(
+    val aimDx: Double = 0.0,
+    val aimDy: Double = 0.0,
+    val aimOffsetDeg: Double = 0.0,
+    val power: Double = 0.0,
+    val spinX: Double = 0.0,
+    val spinY: Double = 0.0,
+)
+
+@Serializable
+data class PoolStrikeRequest(
+    val aimDx: Double = 0.0,
+    val aimDy: Double = 0.0,
+    val aimOffsetDeg: Double = 0.0,
+    val power: Double = 0.0,
+    val spinX: Double = 0.0,
+    val spinY: Double = 0.0,
+    val stateJson: String = "",
+)
+
+@Serializable
+data class PoolFrameRequest(
+    val stateJson: String = "",
 )
 
 @Serializable

@@ -30,7 +30,8 @@ class DualGamePoller(
         job = scope.launch {
             while (isActive) {
                 val wait = when {
-                    fastMode -> 350L
+                    // 台球等需要跟瞄准/出杆：fastMode 压到 ~80ms
+                    fastMode -> 80L
                     myTurn -> intervalMs
                     else -> opponentIntervalMs
                 }
