@@ -68,8 +68,12 @@ class ShotVerdict(
 )
 
 /**
- * 精简版中八规则状态机：只做「击球合法性 / 三条犯规 / 开球有下继续 / 首颗进球定组 /
- * 8 号球处理 / 输赢」六件事，不涉及联机、比球、贴球等。
+ * 中八规则状态机：
+ * - 开球：进球继续；开球进 8 号回置球点；
+ * - 首颗合法落袋的球定组（开球双色同进不定组）；
+ * - 犯规（母球进袋 / 空杆 / 先碰对方球或 8 号 / 没进球也没碰库）→ 换人 + 对方自由球；
+ * - 胜：出杆前已清完本组，先碰 8 号并合法打进；
+ * - 负：本组未清完打进 8 号，或打 8 号时犯规（含母球同进）。
  */
 class PoolGameRules {
 
@@ -111,8 +115,13 @@ class PoolGameRules {
     var foulUntilMillis: Long = 0L
         private set
 
-    fun reset() {
-        current = PLAYER_A
+    /** 本局结束原因（胜负横幅展示），未结束为空。 */
+    var endReason: String = ""
+        private set
+
+    fun reset(firstSeat: Int = PLAYER_A) {
+        current = firstSeat.coerceIn(PLAYER_A, PLAYER_B)
+        endReason = ""
         groupA = null
         groupB = null
         ballInHand = false
@@ -169,52 +178,45 @@ class PoolGameRules {
         val shooterGroup = groupOf(shooter)
         val eight = record.potted.firstOrNull { it.number == 8 }
         val pottedObjects = record.potted.filter { it.number != 8 }
+        // 「出杆前」是否已清完本组：本杆打进的本组球不算，否则清台最后一颗与 8 号同杆进袋会被误判为胜。
+        val ownPottedNow = shooterGroup != null &&
+            pottedObjects.any { BallGroup.of(it.number) == shooterGroup }
+        val clearedBefore = shooterGroup != null && !ownPottedNow &&
+            hasCleared(shooter, solidsLeft, stripesLeft)
 
-        // ── 8 号球优先处理（规则 5：明确取胜/判负）──
-        if (eight != null) {
-            val cleared = shooterGroup != null && hasCleared(shooter, solidsLeft, stripesLeft)
-            if (!cleared) {
-                // 自己组没打完就进了 8 号：直接判负（标准中八，不回点）
-                finished = true
-                winner = opponent
-                lastFoulPlayer = shooter
-                lastFoulReason = "8 号提前进袋"
-                foulUntilMillis = System.currentTimeMillis() + 1500L
-                return ShotVerdict(
-                    foul = true,
-                    reason = "8 号提前进袋·判负",
-                    gameOver = true,
-                    winner = opponent,
-                )
+        // ── 开球进 8 号：8 号回置球点，不判负（母球同进按犯规交自由球）──
+        if (eight != null && isBreak) {
+            isBreak = false
+            if (record.cuePotted || record.firstContact == null) {
+                return foulVerdict(shooter, if (record.cuePotted) "母球进袋" else "母球没碰到任何球", respotEight = true)
             }
-            return if (record.cuePotted) {
-                // 自己组打完，8 号和母球同时进袋：判负
-                finished = true
-                winner = opponent
-                lastFoulPlayer = shooter
-                lastFoulReason = "8 号和母球同进"
-                foulUntilMillis = System.currentTimeMillis() + 1500L
-                ShotVerdict(
-                    foul = true,
-                    reason = "8 号和母球同进·判负",
-                    gameOver = true,
-                    winner = opponent,
-                )
-            } else {
-                // 自己组打完 + 合法打进 8 号：胜
-                finished = true
-                winner = shooter
-                ShotVerdict(reason = "打进 8 号·胜", gameOver = true, winner = shooter)
-            }
+            val keep = pottedObjects.isNotEmpty()
+            if (!keep) current = opponent
+            return ShotVerdict(reason = "开球进 8 号·回点", switchTurn = !keep, respotEight = true)
         }
 
-        // ── 犯规判定（规则 1、2）──
-        val foulReason = findFoul(record, shooter, shooterGroup, solidsLeft, stripesLeft)
+        // ── 8 号球（明确胜负）──
+        if (eight != null) {
+            if (!clearedBefore) {
+                return lose(shooter, "8 号提前进袋")
+            }
+            val foul = findFoul(record, shooter, shooterGroup, clearedBefore)
+            if (foul != null) {
+                return lose(shooter, "打 8 号犯规（$foul）")
+            }
+            finished = true
+            winner = shooter
+            endReason = "清台后打进 8 号"
+            return ShotVerdict(reason = "打进 8 号·胜", gameOver = true, winner = shooter)
+        }
+
+        // ── 犯规判定 ──
+        val foulReason = findFoul(record, shooter, shooterGroup, clearedBefore)
         if (foulReason != null) {
             return foulVerdict(shooter, foulReason, respotEight = false)
         }
 
-        // ── 开球（规则 3、4）──
+        // ── 开球 ──
         if (isBreak) {
             isBreak = false
             val solids = pottedObjects.count { BallGroup.of(it.number) == BallGroup.SOLID }
@@ -230,7 +232,7 @@ class PoolGameRules {
             return ShotVerdict(switchTurn = !keep)
         }
 
-        // ── 未定组时，本杆第一颗落袋的目标球定组（规则 4）──
+        // ── 未定组时，本杆第一颗落袋的目标球定组 ──
         if (shooterGroup == null) {
             val first = pottedObjects.firstOrNull()
             val group = first?.let { BallGroup.of(it.number) }
@@ -244,26 +246,42 @@ class PoolGameRules {
         return ShotVerdict(switchTurn = !keep)
     }
 
+    /** 判负收尾：对手获胜，记录原因。 */
+    private fun lose(shooter: Int, reason: String): ShotVerdict {
+        val opponent = opponentOf(shooter)
+        finished = true
+        winner = opponent
+        lastFoulPlayer = shooter
+        lastFoulReason = reason
+        endReason = reason
+        foulUntilMillis = System.currentTimeMillis() + 1500L
+        return ShotVerdict(foul = true, reason = "$reason·判负", gameOver = true, winner = opponent)
+    }
+
     /** 返回 null 表示合法，否则返回犯规原因。 */
     private fun findFoul(
         record: ShotRecord,
         shooter: Int,
         shooterGroup: BallGroup?,
-        solidsLeft: Int,
-        stripesLeft: Int,
+        clearedBefore: Boolean,
     ): String? {
         if (record.cuePotted) return "母球进袋"
 
         val first = record.firstContact ?: return "母球没碰到任何球"
 
-        // 必须先碰自己组；自己组清完后必须先碰 8 号
+        // 必须先碰自己组；出杆前已清完本组则必须先碰 8 号
         val legalTarget = when {
-            first.number == 8 -> shooterGroup != null && hasCleared(shooter, solidsLeft, stripesLeft)
+            clearedBefore -> first.number == 8
+            first.number == 8 -> false
             shooterGroup == null -> true
             else -> BallGroup.of(first.number) == shooterGroup
         }
         if (!legalTarget) {
-            return if (first.number == 8) "先碰 8 号" else "先碰对方球"
+            return when {
+                clearedBefore -> "须先碰 8 号"
+                first.number == 8 -> "先碰 8 号"
+                else -> "先碰对方球"
+            }
         }
 
         // 没进球时，至少一颗球碰库
@@ -322,7 +340,9 @@ class PoolGameRules {
         lastFoulPlayer: Int,
         lastFoulReason: String,
         foulUntilMillis: Long,
+        endReason: String = "",
     ) {
+        this.endReason = endReason
         this.current = current.coerceIn(PLAYER_A, PLAYER_B)
         this.groupA = groupA
         this.groupB = groupB

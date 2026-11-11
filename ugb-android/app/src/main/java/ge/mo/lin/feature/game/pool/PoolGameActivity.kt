@@ -94,26 +94,16 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         val landH = minOf(dm.widthPixels, dm.heightPixels)
         val chromePx = (56f * dm.density).toInt()
         gameView.preloadTableBitmap(landW, (landH - chromePx).coerceAtLeast(landH / 2))
-        // 顶栏/底栏浮层：量完高度后让球桌布局避开 chrome，控件完整可见且不挡球
+        // 顶栏 + 左右侧栏：量完尺寸后让球桌布局避开它们，控件完整可见且不压球桌
         val applyChrome = Runnable {
-            if (binding.hudBar.height <= 0 || binding.controlBar.height <= 0) return@Runnable
-            val top = binding.hudBar.height.toFloat().coerceAtLeast(32f * dm.density)
-            val bottom = binding.controlBar.height.toFloat().coerceAtLeast(36f * dm.density)
-            // 安全边：避开库边/袋口，但避免吃光可用区导致整桌不布局
-            gameView.setChromeInsets(top + 8f * dm.density, bottom + 10f * dm.density)
+            val rootW = binding.root.width - binding.root.paddingLeft - binding.root.paddingRight
+            if (binding.hudBar.height <= 0 || rootW <= 0 || binding.powerCue.width <= 0) return@Runnable
+            val top = binding.hudBar.height.toFloat() + 2f * dm.density
+            val left = (binding.powerCue.right).toFloat() + 4f * dm.density - binding.root.paddingLeft
+            val right = (rootW - (binding.rightColumn.left - binding.root.paddingLeft)).toFloat() + 4f * dm.density
+            gameView.setChromeInsets(top, 4f * dm.density, left, right)
         }
-        binding.hudBar.post(applyChrome)
-        binding.controlBar.post(applyChrome)
-        binding.root.post(applyChrome)
-        // 只在首次全局布局时再量一次，避免 GlobalLayout ↔ requestLayout 互踢把球桌清空
-        binding.root.viewTreeObserver.addOnGlobalLayoutListener(
-            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    binding.root.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    applyChrome.run()
-                }
-            },
-        )
+        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyChrome.run() }
         if (online) {
             val repo = OnlinePoolGameRepository(
                 view = gameView,
@@ -125,11 +115,11 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             repo.bindGameId(gameId)
             onlineRepo = repo
             gameRepository = repo
-            // 联机初始力度写到 View（仓库在 canShoot=false 时会拦 setPower）
-            gameView.setPower(DEFAULT_POWER_PERCENT / 100f)
         } else {
             gameRepository = LocalPoolGameRepository(gameView)
         }
+        // 静止时杆头贴近母球；拉力度杆时才往后拉（直接写 View，联机仓库在非本方回合会拦 setPower）
+        gameView.setPower(0f)
 
         binding.backButton.setOnClickListener { exitPool() }
 
@@ -144,42 +134,22 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             binding.resetButton.text = getString(R.string.dual_game_resign)
         }
 
-        binding.shootButton.setOnClickListener { gameRepository.shoot() }
-
-        binding.powerBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                gameRepository.setPowerPercent(progress)
-                binding.powerLabel.text = getString(R.string.pool_power_label, progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-        binding.powerBar.progress = DEFAULT_POWER_PERCENT
-        gameRepository.setPowerPercent(DEFAULT_POWER_PERCENT)
-        binding.powerLabel.text = getString(R.string.pool_power_label, DEFAULT_POWER_PERCENT)
-
-        binding.aimBar.max = AIM_SLIDER_MAX
-        binding.aimBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                val degrees = progress - AIM_SLIDER_CENTER
-                gameRepository.setAimDegrees(degrees.toFloat())
-                binding.aimLabel.text = getString(R.string.pool_aim_label, degrees)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-
-        binding.gearPlus.setOnClickListener { gameRepository.rotateAim(AIM_STEP_DEGREES) }
-        binding.gearMinus.setOnClickListener { gameRepository.rotateAim(-AIM_STEP_DEGREES) }
+        // 左手力度杆：下拉蓄力（球杆实时后拉），松手出杆
+        binding.powerCue.onPowerChanged = { p -> gameRepository.setPowerPercent(p) }
+        binding.powerCue.onRelease = release@{ p ->
+            gameRepository.setPowerPercent(p)
+            val shot = gameRepository.shoot()
+            gameView.setPower(0f)
+            if (!shot) gameRepository.setPowerPercent(0)
+            refreshHud()
+            shot
+        }
+        // 右手微调滚轮：在当前方向上精细转动
+        binding.aimRoller.onRotate = { deg -> gameRepository.rotateAim(deg) }
         binding.spinButton.setOnClickListener { showSpinPad() }
+        binding.rulesButton.setOnClickListener { showRules() }
 
-        gameRepository.setOnAimChanged { degrees -> runOnUiThread { syncAimUi(degrees) } }
-        syncAimUi(gameRepository.aimDegrees())
+        gameRepository.setOnAimChanged { _ -> }
 
         gameRepository.setOnStateChanged { runOnUiThread { refreshHud() } }
         refreshHud()
@@ -284,12 +254,17 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
     }
 
     private fun setControlsEnabled(enabled: Boolean) {
-        binding.shootButton.isEnabled = enabled
-        binding.powerBar.isEnabled = enabled
-        binding.aimBar.isEnabled = enabled
-        binding.gearPlus.isEnabled = enabled
-        binding.gearMinus.isEnabled = enabled
+        binding.powerCue.isEnabled = enabled
+        binding.aimRoller.isEnabled = enabled
         binding.spinButton.isEnabled = enabled
+    }
+
+    private fun showRules() {
+        UgbDialog.Builder(this)
+            .setTitle(R.string.pool_rules_title)
+            .setMessage(R.string.pool_rules_body)
+            .setPositiveButton(R.string.pool_rules_ok, null)
+            .show()
     }
 
     private fun confirmResign() {
@@ -324,8 +299,12 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         pad.setInitialSpin(spin[0], spin[1])
         pad.onSpinChanged = { touchX, touchY, cx, cy, r ->
             gameRepository.setSpinFromDisc(touchX, touchY, cx, cy, r)
+            syncSpinUi()
         }
-        pad.onSpinReset = { gameRepository.clearSpin() }
+        pad.onSpinReset = {
+            gameRepository.clearSpin()
+            syncSpinUi()
+        }
 
         val hint = TextView(this).apply {
             text = getString(R.string.pool_spin_hint)
@@ -368,17 +347,13 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
-    private fun syncAimUi(degrees: Float) {
-        val clamped = degrees.coerceIn(-AIM_SLIDER_CENTER.toFloat(), AIM_SLIDER_CENTER.toFloat())
-        val shown = clamped.roundToInt()
-        val progress = AIM_SLIDER_CENTER + shown
-        if (binding.aimBar.progress != progress) {
-            binding.aimBar.progress = progress
-        }
-        binding.aimLabel.text = getString(R.string.pool_aim_label, shown)
+    private fun syncSpinUi() {
+        val spin = gameRepository.spin()
+        binding.spinButton.setSpin(spin[0], spin[1])
     }
 
     private fun refreshHud() {
+        syncSpinUi()
         val state = gameRepository.snapshot()
         val finished = state.finished || (online && dualGameEnded(remoteGame?.status.orEmpty()))
 
@@ -446,6 +421,8 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
                 state.winner == PLAYER_A || state.winner == PLAYER_B ->
                     getString(R.string.pool_winner, playerName(state.winner))
                 else -> getString(R.string.pool_game_over)
+            }.let { base ->
+                if (state.endReason.isNotBlank()) getString(R.string.pool_end_reason, base, state.endReason) else base
             }
         } else {
             binding.bannerText.isVisible = false
@@ -533,10 +510,6 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
     }
 
     companion object {
-        private const val DEFAULT_POWER_PERCENT = 50
-        private const val AIM_SLIDER_MAX = 90
-        private const val AIM_SLIDER_CENTER = 45
-        private const val AIM_STEP_DEGREES = 1f
         private const val FOUL_HINT_MS = 1600L
 
         const val EXTRA_GAME_ID = "game_id"

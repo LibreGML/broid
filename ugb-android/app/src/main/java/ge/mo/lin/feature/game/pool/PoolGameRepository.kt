@@ -20,6 +20,8 @@ data class PoolGameUiState(
     /** 与 numbersA / numbersB 一一对应：是否已经进袋。 */
     val pottedA: BooleanArray,
     val pottedB: BooleanArray,
+    /** 结束原因（胜负横幅），未结束为空。 */
+    val endReason: String = "",
 )
 
 /**
@@ -96,7 +98,7 @@ class LocalPoolGameRepository(private val view: PoolGameView) : PoolGameReposito
 
     override fun setAimDegrees(degrees: Float) = view.setAimOffset(degrees)
 
-    override fun rotateAim(degrees: Float) = view.rotateAim(degrees)
+    override fun rotateAim(degrees: Float) = view.nudgeAim(degrees)
 
     override fun powerPercent(): Int = view.powerPercent()
 
@@ -140,5 +142,6 @@ class LocalPoolGameRepository(private val view: PoolGameView) : PoolGameReposito
         numbersB = numbersB,
         pottedA = pottedA,
         pottedB = pottedB,
+        endReason = endReason,
     )
 }
