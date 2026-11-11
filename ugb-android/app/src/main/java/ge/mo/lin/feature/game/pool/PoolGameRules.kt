@@ -170,28 +170,41 @@ class PoolGameRules {
         val eight = record.potted.firstOrNull { it.number == 8 }
         val pottedObjects = record.potted.filter { it.number != 8 }
 
-        // ── 8 号球优先处理（规则 5）──
+        // ── 8 号球优先处理（规则 5：明确取胜/判负）──
         if (eight != null) {
             val cleared = shooterGroup != null && hasCleared(shooter, solidsLeft, stripesLeft)
             if (!cleared) {
-                // 自己组没打完就进了 8 号：放回置球点 + 犯规 + 对方自由球，不判负
-                return foulVerdict(shooter, "8 号提前进袋", respotEight = true)
+                // 自己组没打完就进了 8 号：直接判负（标准中八，不回点）
+                finished = true
+                winner = opponent
+                lastFoulPlayer = shooter
+                lastFoulReason = "8 号提前进袋"
+                foulUntilMillis = System.currentTimeMillis() + 1500L
+                return ShotVerdict(
+                    foul = true,
+                    reason = "8 号提前进袋·判负",
+                    gameOver = true,
+                    winner = opponent,
+                )
             }
             return if (record.cuePotted) {
                 // 自己组打完，8 号和母球同时进袋：判负
                 finished = true
                 winner = opponent
+                lastFoulPlayer = shooter
+                lastFoulReason = "8 号和母球同进"
+                foulUntilMillis = System.currentTimeMillis() + 1500L
                 ShotVerdict(
                     foul = true,
-                    reason = "8 号和母球同进",
+                    reason = "8 号和母球同进·判负",
                     gameOver = true,
                     winner = opponent,
                 )
             } else {
-                // 自己组打完 + 打进 8 号：赢
+                // 自己组打完 + 合法打进 8 号：胜
                 finished = true
                 winner = shooter
-                ShotVerdict(reason = "打进 8 号", gameOver = true, winner = shooter)
+                ShotVerdict(reason = "打进 8 号·胜", gameOver = true, winner = shooter)
             }
         }
 
@@ -289,6 +302,12 @@ class PoolGameRules {
     /** 自由球放置完成后调用。 */
     fun takeBallInHand() {
         ballInHand = false
+    }
+
+    /** 联机开局：按服务端随机先手写入座位（未结束局才生效）。 */
+    fun seedCurrentSeat(seat: Int) {
+        if (finished) return
+        current = seat.coerceIn(PLAYER_A, PLAYER_B)
     }
 
     /** 联机：用对端结算快照覆盖规则层（不做裁决，只恢复字段）。 */

@@ -634,10 +634,13 @@ class PoolGameView @JvmOverloads constructor(
             val ny = o.optDouble("ny", 0.5).toFloat().coerceIn(0.02f, 0.98f)
             val x = tableLeft + nx * tableWidth
             val y = tableTop + ny * tableHeight
-            ball.x = x
-            ball.y = y
-            ball.prevX = x
-            ball.prevY = y
+            // 软贴：避免对端帧抖动造成球位跳动，同时尽快追上权威轨迹
+            val blend = 0.72f
+            ball.x = ball.x * (1f - blend) + x * blend
+            ball.y = ball.y * (1f - blend) + y * blend
+            ball.prevX = ball.x
+            ball.prevY = ball.y
+            ball.sleeping = false
         }
         pocketedCount = objectBalls.count { it.pocketed }
         needsRedraw = true
@@ -646,6 +649,13 @@ class PoolGameView @JvmOverloads constructor(
 
     /** 当前绝对瞄准方向（单位向量）。 */
     fun aimDirection(): FloatArray = synchronized(stateLock) { floatArrayOf(aimDx, aimDy) }
+
+    /** 联机开局：按服务端 turnUserId 写入规则层先手座位。 */
+    fun seedCurrentSeat(seat: Int) = synchronized(stateLock) {
+        rules.seedCurrentSeat(seat)
+        hudDirty = true
+        needsRedraw = true
+    }
 
     /**
      * 联机：对端瞄准同步。写入绝对方向，偏移归零（对端已把偏移叠进方向）。
@@ -843,22 +853,24 @@ class PoolGameView @JvmOverloads constructor(
      */
     /** 顶栏/底栏浮层高度，球桌在中间可用区尽量放大。 */
     fun setChromeInsets(topPx: Float, bottomPx: Float) {
-        val t = topPx.coerceAtLeast(0f)
-        val b = bottomPx.coerceAtLeast(0f)
+        // 防止浮层测量偏大把可用区吃光（旋转瞬间）导致整桌不布局
+        val maxChrome = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * 0.28f
+        val t = topPx.coerceIn(0f, maxChrome)
+        val b = bottomPx.coerceIn(0f, maxChrome)
         if (abs(chromeTopPx - t) < 0.5f && abs(chromeBottomPx - b) < 0.5f) return
         chromeTopPx = t
         chromeBottomPx = b
         previousTableWidth = 0f
         needsRedraw = true
-        requestLayout()
+        // SurfaceView 内容不靠 View 布局树；禁止 requestLayout 以免与 Activity 测量互踢
         invalidate()
     }
 
     private fun layoutTable(width: Int, height: Int) {
-        // 尽量贴满可用区（扣除浮层 chrome）
-        val sideGap = 1f * density
-        val topGap = chromeTopPx + sideGap
-        val bottomGap = chromeBottomPx + sideGap
+        // 尽量贴满可用区（扣除浮层 chrome）；左右留边避免木框贴死屏幕
+        val sideGap = 4f * density
+        val topGap = chromeTopPx + 2f * density
+        val bottomGap = chromeBottomPx + 2f * density
         val availW = width - sideGap * 2f
         val availH = height - topGap - bottomGap
         if (availW <= 0f || availH <= 0f) return
@@ -1193,8 +1205,8 @@ class PoolGameView @JvmOverloads constructor(
             try {
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
-                // 略提高采样，优先尽快出图；屏显再靠双线性拉伸
-                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH).coerceAtLeast(2)
+                // 更大采样优先秒出图；procedural 木框/台呢已先铺，避免黑屏等待
+                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH).coerceAtLeast(4)
                 opts.inJustDecodeBounds = false
                 opts.inPreferredConfig = Bitmap.Config.RGB_565
                 bmp = BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
@@ -1457,6 +1469,34 @@ class PoolGameView @JvmOverloads constructor(
                 body.color = numberedBallColor(number)
                 canvas.drawCircle(center, center, radius, body)
             }
+            // 球面高光：左上径向渐变，制造真实树脂光泽
+            val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    center - radius * 0.32f,
+                    center - radius * 0.38f,
+                    radius * 0.72f,
+                    intArrayOf(
+                        Color.argb(210, 255, 255, 255),
+                        Color.argb(70, 255, 255, 255),
+                        Color.TRANSPARENT,
+                    ),
+                    floatArrayOf(0f, 0.35f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(center, center, radius, gloss)
+            // 底部微暗，增强体积感
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    center + radius * 0.18f,
+                    center + radius * 0.28f,
+                    radius * 0.95f,
+                    intArrayOf(Color.TRANSPARENT, Color.argb(90, 0, 0, 0)),
+                    floatArrayOf(0.45f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(center, center, radius, shade)
             canvas.drawBitmap(
                 numberSprite,
                 center - numberSprite.width / 2f,
@@ -1761,14 +1801,15 @@ class PoolGameView @JvmOverloads constructor(
                 return false
             }
 
-            // ── 正常击球：杆尾热区优先，其次母球同侧台面 ──
+            // ── 正常击球：杆尾热区优先；台面任意点也可起瞄（握杆手感）──
             if (cue.pocketed) return false
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (anyBallMoving()) return false
                     val onCue = isNearCueButt(cue, event.x, event.y)
-                    val onTableAim = isAimArea(event.x, event.y) && isOnTable(event.x, event.y)
+                    val onTableAim = isOnTable(event.x, event.y) &&
+                        (onCue || isAimArea(event.x, event.y) || isNearCueBall(cue, event.x, event.y))
                     if (!onCue && !onTableAim) return false
                     aiming = true
                     aimFingerX = event.x
@@ -1780,6 +1821,7 @@ class PoolGameView @JvmOverloads constructor(
 
                 MotionEvent.ACTION_MOVE -> {
                     if (!aiming) return false
+                    // 已起瞄后允许拖出半区，符合绕球转身的人体工学
                     aimFingerX = event.x
                     aimFingerY = event.y
                     updateAimTowardFinger(cue)
@@ -1857,15 +1899,23 @@ class PoolGameView @JvmOverloads constructor(
             y >= tableTop - railWidthY - pad && y <= tableTop + tableHeight + railWidthY + pad
     }
 
+    /** 母球附近也可起瞄（便于从杆尖一侧微调）。 */
+    private fun isNearCueBall(cue: Ball, x: Float, y: Float): Boolean {
+        val hit = cue.radius * 2.8f
+        val dx = x - cue.x
+        val dy = y - cue.y
+        return dx * dx + dy * dy <= hit * hit
+    }
+
     /**
-     * 人体工学瞄准：手指在杆尾侧，出杆方向 = 母球 − 手指（背离握杆手）。
-     * 太靠近母球时保持原方向，避免抖动。
+     * 人体工学瞄准：手指在杆尾/握杆侧，出杆方向 = 母球 − 手指（背离握杆手）。
+     * 死区略收，拖动更跟手；极近母球时保持原方向避免抖。
      */
     private fun updateAimTowardFinger(cue: Ball) {
         val dx = cue.x - aimFingerX
         val dy = cue.y - aimFingerY
         val len = hypot(dx, dy)
-        if (len < cue.radius * 1.5f) return
+        if (len < cue.radius * 1.15f) return
         baseAimDx = dx / len
         baseAimDy = dy / len
         aimOffsetDeg = 0f
@@ -1912,9 +1962,9 @@ class PoolGameView @JvmOverloads constructor(
         val sy = buttY - tipY
         val seg2 = sx * sx + sy * sy
         if (seg2 < 1e-3f) return false
-        // t=0 tip … t=1 butt；只认杆身后段（握杆区）
+        // t=0 tip … t=1 butt；认杆身中后段（握杆区，略放宽便于上手）
         var t = ((x - tipX) * sx + (y - tipY) * sy) / seg2
-        t = t.coerceIn(0.28f, 1f)
+        t = t.coerceIn(0.18f, 1f)
         val px = tipX + sx * t
         val py = tipY + sy * t
         val hitR = CUE_HIT_RADIUS_DP * density
@@ -2616,6 +2666,27 @@ class PoolGameView @JvmOverloads constructor(
             drawBallShadow(canvas, cx, cy, cue.radius, cue.color)
             ballBodyPaint.color = cue.color
             canvas.drawCircle(cx, cy, cue.radius, ballBodyPaint)
+            val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    cx - cue.radius * 0.32f,
+                    cy - cue.radius * 0.38f,
+                    cue.radius * 0.75f,
+                    intArrayOf(
+                        Color.argb(230, 255, 255, 255),
+                        Color.argb(80, 255, 255, 255),
+                        Color.TRANSPARENT,
+                    ),
+                    floatArrayOf(0f, 0.32f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(cx, cy, cue.radius, gloss)
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1f, cue.radius * 0.04f)
+                color = Color.argb(55, 40, 40, 40)
+            }
+            canvas.drawCircle(cx, cy, cue.radius - rim.strokeWidth * 0.5f, rim)
         }
 
         // 球杆最后画：在球桌缓存和所有球之上，杆尾伸出台桌也不会被盖住。
@@ -3277,8 +3348,8 @@ class PoolGameView @JvmOverloads constructor(
         /** 球杆后段（深木色）。 */
         private val CUE_BUTT_COLOR = Color.rgb(96, 58, 34)
 
-        /** 背景图解码失败时的页面底色（网页版 body 的 #14100c）。 */
-        private val PAGE_BG_COLOR = Color.rgb(0x14, 0x10, 0x0C)
+        /** 进局未出图时的页面底色：台呢绿，避免旋转瞬间纯黑屏。 */
+        private val PAGE_BG_COLOR = Color.rgb(0x1A, 0x6B, 0x45)
 
 
         private val HUD_TEXT_COLOR = Color.argb(235, 255, 240, 220)
@@ -3286,7 +3357,7 @@ class PoolGameView @JvmOverloads constructor(
         /** 满力度时球杆额外后拉的距离（dp）。 */
         private const val CUE_PULL_MAX = 26f
         /** 球杆握把热区半径（dp）。 */
-        private const val CUE_HIT_RADIUS_DP = 28f
+        private const val CUE_HIT_RADIUS_DP = 38f
 
         /** 球杆贴图的视觉宽度（dp）：整个图片按这个宽度等比缩放。 */
         private const val CUE_BITMAP_WIDTH_DP = 7.5f
@@ -3350,13 +3421,13 @@ class PoolGameView @JvmOverloads constructor(
         private const val PHYSICS_SUBSTEP_SECONDS = 1f / 600f
 
         /** 球球冲量迭代轮数：多球扎堆时靠多轮把约束解开。 */
-        private const val COLLISION_ITERATIONS = 4
+        private const val COLLISION_ITERATIONS = 6
 
         /**
          * 接触判据容差（px）：位置分离会把重叠球推到刚好相切（d == 半径和），
          * 只认穿透的话这一下永远检测不到，于是"只分开、不给冲量"。
          */
-        private const val CONTACT_SKIN = 0.5f
+        private const val CONTACT_SKIN = 0.85f
 
         /** 球与球碰撞的恢复系数（0.9，留一点能量损失）。 */
         private const val BALL_RESTITUTION = 0.9f

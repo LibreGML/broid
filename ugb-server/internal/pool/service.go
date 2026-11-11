@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"strconv"
 	"time"
 
@@ -150,14 +151,21 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 		return nil, err
 	}
 	if game.Status == "WAITING" && me == game.GuestUserID {
+		// 完全随机先手：接受时在主持/客队间掷硬币，不再固定发起方后手。
+		turn := game.HostUserID
+		if rand.IntN(2) == 1 {
+			turn = game.GuestUserID
+		}
 		if err := s.db.WithContext(ctx).Model(game).Updates(map[string]any{
-			"status":     "PLAYING",
-			"updated_at": minigame.NextRevision(game.UpdatedAt),
-			"version":    gorm.Expr("version + 1"),
+			"status":       "PLAYING",
+			"turn_user_id": turn,
+			"updated_at":   minigame.NextRevision(game.UpdatedAt),
+			"version":      gorm.Expr("version + 1"),
 		}).Error; err != nil {
 			return nil, err
 		}
 		game.Status = "PLAYING"
+		game.TurnUserID = turn
 	}
 	st := parseState(game.StateJSON)
 	v := viewOf(game, me, st)
@@ -420,9 +428,10 @@ func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameVie
 	if old.Status != "FINISHED" && old.Status != "DRAW" {
 		return nil, minigame.Failure(409, "GAME_ACTIVE", "当前对局尚未结束")
 	}
-	turn := old.GuestUserID
-	if me == old.GuestUserID {
-		turn = old.HostUserID
+	// 再战同样随机先手，避免固定「对方先开」。
+	turn := old.HostUserID
+	if rand.IntN(2) == 1 {
+		turn = old.GuestUserID
 	}
 	st := emptyState()
 	if err := s.db.WithContext(ctx).Model(old).Updates(map[string]any{
