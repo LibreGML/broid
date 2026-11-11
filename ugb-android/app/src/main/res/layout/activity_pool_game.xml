@@ -12,11 +12,11 @@
     android:background="#FF10261A"
     android:fitsSystemWindows="false">
 
+    <!-- 注意：SurfaceView 不能设 background，背景会画在 Surface 洞口之上把整张球桌盖住 -->
     <ge.mo.lin.feature.game.pool.PoolGameView
         android:id="@+id/poolView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#FF10261A" />
+        android:layout_height="match_parent" />
 
     <!-- ① 顶部记分栏 -->
     <LinearLayout
