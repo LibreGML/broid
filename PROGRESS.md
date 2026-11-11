@@ -12,8 +12,8 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 台球紧凑浮层 UI + 黑屏修复 |
-| 本次 | 顶/底栏浮层缩小；球桌全屏放大；取消同步解码改预加载防黑屏；90429cc0 验收 |
+| 阶段 | feat/pool-polish 最新已并入本地 main |
+| 本次 | 合并 `52d6a50`（去 SurfaceView 背景盖桌）；deploy `20261111-103940-dca343dc` ready；APK→`192.168.0.167:41033` |
 | 未完成 | 双号对打跟杆跟帧肉眼验收；Nest java 镜像；§BLOCKED |
 | 下一步 | 双设备跟杆/滚动帧对验 |
 | 坑 | `::binding.isInitialized` 拆 dex 会 IllegalAccessError 杀进程；Pool 勿用 |
@@ -25,7 +25,7 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261110-111859-8254be2a`（Go **1.26.10** · `/opt/200gb-ssd/ugb-server` · ready） |
+| 后端 release | `20261111-103940-dca343dc`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
 | schema | 生产 **103**（`ugb_pool_game` · aim/strike/frame/shot） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
@@ -72,18 +72,20 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-10 · 台球紧凑浮层 + 进局黑屏修复
+### 1. 2026-11-11 · 合并 feat/pool-polish 最新 + 再部署装包
+- 合入 `52d6a50` 去 SurfaceView 背景盖桌；release `20261111-103940-dca343dc` · ready 200
+- debug APK → `192.168.0.167:41033` 冷启
+
+### 2. 2026-11-11 · lan/main 台球打磨上线 + 真机装包
+- 后端 release `20261111-100832-9084fa85` · `/ready` 200
+- debug APK → `192.168.0.167:41033` 冷启 Splash
+
+### 3. 2026-11-10 · 台球紧凑浮层 + 进局黑屏修复
 - 顶/底栏浮层精简；球桌全屏+chromeInsets；桌布预加载（禁同步解码卡死/黑屏）
 - 证据：`evidence/2026-11-10/pool-compact-ui/`
 
-### 2. 2026-11-10 · 台球恢复横屏 + 桌框加载
+### 4. 2026-11-10 · 台球恢复横屏 + 桌框加载
 - `sensorLandscape` + 独立 task；证据 `evidence/2026-11-10/pool-landscape-table/`
 
-### 3. 2026-11-10 · 台球杆尾手感 + 滚动帧 + 退出不重载
+### 5. 2026-11-10 · 台球杆尾手感 + 滚动帧 + 退出不重载
 - 杆尾瞄准；`/pool/{id}/frame` · release `20261110-111859-8254be2a`
-
-### 4. 2026-11-10 · 台球实时联机 + 图标 + 退出修复
-- release `20261110-103156-19980fec`
-
-### 5. 2026-11-10 · 台球上线：deploy schema 103 + 真机单端邀约 PASS
-- release `20261110-100139-6399ee9d` · migrations **103**
