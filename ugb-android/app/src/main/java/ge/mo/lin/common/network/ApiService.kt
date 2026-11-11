@@ -1796,6 +1796,10 @@ data class PoolGame(
     val spinX: Double = 0.0,
     val spinY: Double = 0.0,
     val shooterUserId: String = "",
+    /** 对端正在摆自由球（母球位置为台面归一化坐标）。 */
+    val placing: Boolean = false,
+    val cueNx: Double = 0.0,
+    val cueNy: Double = 0.0,
     val stateJson: String = "",
     val updatedAt: String = "",
 )
@@ -1808,6 +1812,10 @@ data class PoolAimRequest(
     val power: Double = 0.0,
     val spinX: Double = 0.0,
     val spinY: Double = 0.0,
+    /** 仅自由球阶段发送（默认值不序列化，兼容未部署新字段的服务端）。 */
+    val placing: Boolean = false,
+    val cueNx: Double? = null,
+    val cueNy: Double? = null,
 )
 
 @Serializable

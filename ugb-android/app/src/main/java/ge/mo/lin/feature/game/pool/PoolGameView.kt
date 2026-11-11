@@ -117,6 +117,8 @@ class PoolGameView @JvmOverloads constructor(
     /** 顶/底浮层占用的高度（px），球桌布局避开 HUD/控制条。 */
     @Volatile private var chromeTopPx = 0f
     @Volatile private var chromeBottomPx = 0f
+    @Volatile private var chromeLeftPx = 0f
+    @Volatile private var chromeRightPx = 0f
 
     @Volatile private var pocketRadius = 0f
 
@@ -216,8 +218,11 @@ class PoolGameView @JvmOverloads constructor(
     /** 手指是否正按在台面上瞄准（松手不击球）。 */
     @Volatile private var aiming = false
 
-    private var aimFingerX = 0f
-    private var aimFingerY = 0f
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchDownMs = 0L
+    private var touchMoved = false
+    private var lastTouchAngle = 0f
 
     // ───────────────────────── 贴图与渲染缓存 ─────────────────────────
 
@@ -328,6 +333,57 @@ class PoolGameView @JvmOverloads constructor(
 
     /** 自由球：母球是否已经放好（放好后触摸改为瞄准，不再拖球）。 */
     @Volatile private var cuePlaced = false
+
+    // ───────────────────────── 联机同步 / 出杆动画 ─────────────────────────
+
+    /** 本杆出球后经过的物理子步数（1/600s 一步）；联机帧按它对齐时间轴。 */
+    @Volatile private var shotStep = 0L
+
+    /** 本局第几杆：每次出杆 +1，随快照同步；对端据此区分新杆与旧帧。 */
+    @Volatile private var shotNo = 0
+
+    /** 当前这杆是对端出的（本地只回放物理、不裁决规则，等权威结算）。 */
+    @Volatile private var remoteReplay = false
+
+    /** 一帧对端滚动快照（已解析），由渲染线程在本地步数追到它时套用。 */
+    private class SyncFrame(
+        val shotNo: Int,
+        val step: Long,
+        val n: IntArray,
+        val nx: FloatArray,
+        val ny: FloatArray,
+        val vx: FloatArray,
+        val vy: FloatArray,
+        val wx: FloatArray,
+        val wy: FloatArray,
+        val wz: FloatArray,
+        val pocketed: BooleanArray,
+    )
+
+    @Volatile private var pendingFrame: SyncFrame? = null
+
+    /** 本帧还有平滑插值没走完（对端瞄准、校正残差），下一帧继续画。 */
+    @Volatile private var visualsPending = false
+
+    /** 对端瞄准平滑：目标方向/力度，渲染线程按指数插值追过去。 */
+    @Volatile private var remoteAimTargetX = 0f
+    @Volatile private var remoteAimTargetY = 0f
+    @Volatile private var remotePowerTarget = 0f
+    @Volatile private var remoteAimActive = false
+
+    /** 对端摆自由球的预览目标（台面归一化坐标）。 */
+    @Volatile private var remotePlaceNx = -1f
+    @Volatile private var remotePlaceNy = -1f
+
+    /** 出杆动画：球杆先微收再推出，杆头碰到母球那一刻才真正出球。 */
+    @Volatile private var strikeAnimStartNs = 0L
+    @Volatile private var strikeAnimActive = false
+    private var launchVx = 0f
+    private var launchVy = 0f
+    private var launchWx = 0f
+    private var launchWy = 0f
+    private var launchWz = 0f
+    private var strikeAnimPower = 0f
 
     // ───────────────────────── 画笔 ─────────────────────────
 
@@ -468,11 +524,22 @@ class PoolGameView @JvmOverloads constructor(
     /** 花色球的圆形裁剪路径。 */
     private val stripeClipPath = Path()
 
+    /** 逐像素 3D 球（滚动号码/花色带/高光）；只在渲染线程使用。 */
+    private val ballRenderer = PoolBallRenderer()
+
+    /** 落袋动画：球被捕获后向袋心收缩淡出（仅渲染线程读写）。 */
+    private class PocketFx(val ball: Ball, val x: Float, val y: Float, val px: Float, val py: Float, val startNs: Long)
+    private val pocketFx = ArrayList<PocketFx>(8)
+    private val fxPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val fxRect = RectF()
+
     private var renderThread: RenderThread? = null
     private var previousTableWidth = 0f
     private var previousTableHeight = 0f
 
     init {
+        // 单机也随机先手；联机由服务端掷硬币后通过 seedCurrentSeat 覆盖
+        rules.reset(randomSeat())
         holder.addCallback(this)
         setWillNotDraw(true)
         isClickable = true
@@ -487,7 +554,7 @@ class PoolGameView @JvmOverloads constructor(
      */
     fun resetBallsIfStopped(): Boolean = synchronized(stateLock) {
         val cue = cueBall ?: return@synchronized false
-        if (anyBallMoving()) return@synchronized false
+        if (anyBallMoving() || strikeAnimActive) return@synchronized false
 
         cue.pocketed = false
         if (isCueSpotFree()) {
@@ -506,19 +573,30 @@ class PoolGameView @JvmOverloads constructor(
         placingCue = false
         shot.clear()
         shotInProgress = false
-        rules.reset()
+        strikeAnimActive = false
+        remoteReplay = false
+        pendingFrame = null
+        shotNo = 0
+        rules.reset(randomSeat())
+        cueBall?.let { ballRenderer.resetOrientation(0) }
         pocketedCount = 0
         needsRedraw = true
         hudDirty = true
         true
     }
 
-    /** 球是否还在动（Activity 用来给按钮做可用态）。 */
-    fun isBallMoving(): Boolean = synchronized(stateLock) { anyBallMoving() }
+    private fun randomSeat(): Int = if (java.util.concurrent.ThreadLocalRandom.current().nextBoolean()) PLAYER_A else PLAYER_B
 
-    /** 联机：对方回合禁用台面触摸（滑块仍由 Activity 自行禁用）。 */
+    /** 球是否还在动（Activity 用来给按钮做可用态）。 */
+    fun isBallMoving(): Boolean = synchronized(stateLock) { anyBallMoving() || strikeAnimActive }
+
+    /** 联机：对方回合禁用台面触摸（滑块仍由 Activity 自行禁用）。轮到自己时停止跟随对端瞄准。 */
     @Volatile
     var inputEnabled: Boolean = true
+        set(value) {
+            field = value
+            if (value) remoteAimActive = false
+        }
 
     /** 一杆本地物理完全停下并完成规则裁决后回调（渲染线程触发）。 */
     var onShotSettled: (() -> Unit)? = null
@@ -527,15 +605,15 @@ class PoolGameView @JvmOverloads constructor(
     var onAimGesture: (() -> Unit)? = null
 
     /**
-     * 导出结算后的台面快照（坐标归一化到台面 0..1，便于双端不同分辨率）。
-     * 必须在球静止时调用。
+     * 导出静止台面快照（坐标归一化到台面 0..1，便于双端不同分辨率）：出杆前/结算后用。
      */
     fun exportSyncStateJson(): String = synchronized(stateLock) {
+        val root = baseSyncJson()
         val tw = tableWidth.coerceAtLeast(1f)
         val th = tableHeight.coerceAtLeast(1f)
-        val balls = ArrayList<org.json.JSONObject>(ballCache.size)
+        val balls = org.json.JSONArray()
         for (b in ballCache) {
-            balls.add(
+            balls.put(
                 org.json.JSONObject()
                     .put("n", b.number)
                     .put("nx", ((b.x - tableLeft) / tw).toDouble())
@@ -544,44 +622,86 @@ class PoolGameView @JvmOverloads constructor(
                     .put("cue", b.isCue),
             )
         }
-        org.json.JSONObject()
-            .put("schema", 1)
-            .put("currentSeat", rules.current)
-            .put("finished", rules.finished)
-            .put("winnerSeat", rules.winner)
-            .put("isBreak", rules.isBreak)
-            .put("ballInHand", rules.ballInHand)
-            .put("cuePlaced", cuePlaced)
-            .put("hasBroken", hasBroken)
-            .put("groupA", rules.groupA?.name ?: org.json.JSONObject.NULL)
-            .put("groupB", rules.groupB?.name ?: org.json.JSONObject.NULL)
-            .put("foulPlayer", rules.lastFoulPlayer)
-            .put("foulReason", rules.lastFoulReason)
-            .put("foulUntilMs", rules.foulUntilMillis)
-            .put("balls", org.json.JSONArray(balls))
-            .toString()
+        root.put("step", 0).put("balls", balls).toString()
     }
 
-    /** 应用对端结算快照；球必须已静止。 */
+    /**
+     * 导出滚动中帧：位置（归一化）+ 速度（mm/s）+ 角速度（rad/s）+ 本杆子步号。
+     * 对端按子步号对齐后直接套用并继续本地物理，所以速度必须一起带上。
+     */
+    fun exportFrameJson(): String = synchronized(stateLock) {
+        val root = baseSyncJson()
+        val tw = tableWidth.coerceAtLeast(1f)
+        val th = tableHeight.coerceAtLeast(1f)
+        val mm = pxPerMm.takeIf { it > 0f } ?: 1f
+        val balls = org.json.JSONArray()
+        for (b in ballCache) {
+            val o = org.json.JSONObject()
+                .put("n", b.number)
+                .put("nx", ((b.x - tableLeft) / tw).toDouble())
+                .put("ny", ((b.y - tableTop) / th).toDouble())
+                .put("pocketed", b.pocketed)
+                .put("cue", b.isCue)
+            if (!b.pocketed && !b.sleeping) {
+                o.put("vx", (b.vx / mm).toDouble())
+                    .put("vy", (b.vy / mm).toDouble())
+                    .put("wx", b.wx.toDouble())
+                    .put("wy", b.wy.toDouble())
+                    .put("wz", b.wz.toDouble())
+            }
+            balls.put(o)
+        }
+        root.put("step", shotStep).put("balls", balls).toString()
+    }
+
+    private fun baseSyncJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("schema", 1)
+        .put("currentSeat", rules.current)
+        .put("finished", rules.finished)
+        .put("winnerSeat", rules.winner)
+        .put("isBreak", rules.isBreak)
+        .put("ballInHand", rules.ballInHand)
+        .put("cuePlaced", cuePlaced)
+        .put("hasBroken", hasBroken)
+        .put("groupA", rules.groupA?.name ?: org.json.JSONObject.NULL)
+        .put("groupB", rules.groupB?.name ?: org.json.JSONObject.NULL)
+        .put("foulPlayer", rules.lastFoulPlayer)
+        .put("foulReason", rules.lastFoulReason)
+        .put("foulUntilMs", rules.foulUntilMillis)
+        .put("endReason", rules.endReason)
+        .put("shotNo", shotNo)
+
+    /** 当前本地杆号（联机仓库判断对端快照是否是新的一杆）。 */
+    fun currentShotNo(): Int = shotNo
+
+    /** 是否正在回放对端这一杆。 */
+    fun isRemoteReplaying(): Boolean = remoteReplay && (shotInProgress || strikeAnimActive)
+
+    /** 应用对端静止快照（出杆前/结算后）；有球在动时拒绝。 */
     fun applySyncStateJson(raw: String): Boolean = synchronized(stateLock) {
         if (raw.isBlank() || tableWidth <= 0f || tableHeight <= 0f) return@synchronized false
+        if (anyBallMoving() || strikeAnimActive) return@synchronized false
         val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return@synchronized false
         val arr = root.optJSONArray("balls") ?: return@synchronized false
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val n = o.optInt("n", -1)
             val ball = ballCache.firstOrNull { it.number == n } ?: continue
+            val oldX = renderedX(ball)
+            val oldY = renderedY(ball)
+            val wasPocketed = ball.pocketed
             ball.pocketed = o.optBoolean("pocketed", false)
             ball.stop()
             if (!ball.pocketed) {
-                val nx = o.optDouble("nx", 0.5).toFloat().coerceIn(0.02f, 0.98f)
-                val ny = o.optDouble("ny", 0.5).toFloat().coerceIn(0.02f, 0.98f)
-                ball.x = tableLeft + nx * tableWidth
-                ball.y = tableTop + ny * tableHeight
-                ball.prevX = ball.x
-                ball.prevY = ball.y
+                placeNormalized(ball, o.optDouble("nx", 0.5), o.optDouble("ny", 0.5))
+                smoothFrom(ball, oldX, oldY, wasPocketed)
+            } else {
+                ball.renderOffsetX = 0f
+                ball.renderOffsetY = 0f
             }
         }
+        // 不同分辨率换算的舍入可能让贴球轻微重叠：推开，避免穿模与开局「炸球」
+        repeat(4) { separateRestingBalls() }
         fun groupOf(key: String): BallGroup? = when (root.optString(key, "")) {
             "SOLID" -> BallGroup.SOLID
             "STRIPE" -> BallGroup.STRIPE
@@ -598,10 +718,16 @@ class PoolGameView @JvmOverloads constructor(
             lastFoulPlayer = root.optInt("foulPlayer", -1),
             lastFoulReason = root.optString("foulReason", ""),
             foulUntilMillis = root.optLong("foulUntilMs", 0L),
+            endReason = root.optString("endReason", ""),
         )
+        root.optInt("shotNo", -1).takeIf { it >= 0 }?.let { shotNo = it }
         cuePlaced = root.optBoolean("cuePlaced", false)
         hasBroken = root.optBoolean("hasBroken", false)
         shotInProgress = false
+        remoteReplay = false
+        pendingFrame = null
+        remotePlaceNx = -1f
+        remoteAimActive = false
         shot.clear()
         aiming = false
         placingCue = false
@@ -612,39 +738,163 @@ class PoolGameView @JvmOverloads constructor(
     }
 
     /**
-     * 联机滚动中帧：只软贴球位/进袋，不裁决规则、不强制停球。
-     * 用于对端在 replay 物理同时校正轨迹。
+     * 对端滚动帧：
+     * - 本地正在回放同一杆 → 排队，等本地子步追到帧的子步号时整体套用（时间轴对齐，几乎无跳变）；
+     * - 本地还没开始这杆（错过了出杆瞬间）→ 直接从这一帧接着模拟。
+     * 返回 false 表示帧无法解析或台面未就绪。
      */
-    fun applyRollingPositionsJson(raw: String): Boolean = synchronized(stateLock) {
-        if (raw.isBlank() || tableWidth <= 0f || tableHeight <= 0f) return@synchronized false
-        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return@synchronized false
-        val arr = root.optJSONArray("balls") ?: return@synchronized false
-        for (i in 0 until arr.length()) {
+    fun queueRemoteFrame(raw: String): Boolean {
+        if (raw.isBlank() || tableWidth <= 0f) return false
+        val frame = parseFrame(raw) ?: return false
+        synchronized(stateLock) {
+            if (remoteReplay && (shotInProgress || strikeAnimActive) &&
+                (frame.shotNo <= 0 || frame.shotNo == shotNo)
+            ) {
+                val cur = pendingFrame
+                if (cur == null || frame.step >= cur.step) pendingFrame = frame
+            } else if (!shotInProgress && !strikeAnimActive && !anyBallMoving()) {
+                // 错过出杆：从这一帧开始回放
+                if (frame.shotNo > 0) shotNo = frame.shotNo
+                remoteReplay = true
+                shot.clear()
+                shotInProgress = true
+                applyFrameLocked(frame, fastForward = 0L)
+                shotStep = frame.step
+            } else {
+                return false
+            }
+            needsRedraw = true
+        }
+        return true
+    }
+
+    private fun parseFrame(raw: String): SyncFrame? {
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return null
+        val arr = root.optJSONArray("balls") ?: return null
+        val count = arr.length()
+        val n = IntArray(count)
+        val nx = FloatArray(count)
+        val ny = FloatArray(count)
+        val vx = FloatArray(count)
+        val vy = FloatArray(count)
+        val wx = FloatArray(count)
+        val wy = FloatArray(count)
+        val wz = FloatArray(count)
+        val pk = BooleanArray(count)
+        for (i in 0 until count) {
             val o = arr.optJSONObject(i) ?: continue
-            val n = o.optInt("n", -1)
-            val ball = ballCache.firstOrNull { it.number == n } ?: continue
-            val pocketed = o.optBoolean("pocketed", false)
-            if (pocketed) {
-                ball.pocketed = true
-                ball.stop()
+            n[i] = o.optInt("n", -1)
+            nx[i] = o.optDouble("nx", 0.5).toFloat()
+            ny[i] = o.optDouble("ny", 0.5).toFloat()
+            vx[i] = o.optDouble("vx", 0.0).toFloat()
+            vy[i] = o.optDouble("vy", 0.0).toFloat()
+            wx[i] = o.optDouble("wx", 0.0).toFloat()
+            wy[i] = o.optDouble("wy", 0.0).toFloat()
+            wz[i] = o.optDouble("wz", 0.0).toFloat()
+            pk[i] = o.optBoolean("pocketed", false)
+        }
+        return SyncFrame(root.optInt("shotNo", 0), root.optLong("step", 0L), n, nx, ny, vx, vy, wx, wy, wz, pk)
+    }
+
+    /** 帧太晚（本地已超前）或太早（本地落后太多）时立刻处理；正常情况交给子步循环。 */
+    private fun consumeLateOrFarFrame() {
+        val f = pendingFrame ?: return
+        if (!remoteReplay || !shotInProgress) return
+        if (f.step <= shotStep) {
+            pendingFrame = null
+            applyFrameLocked(f, fastForward = shotStep - f.step)
+        } else if (f.step - shotStep > MAX_FRAME_LAG_STEPS) {
+            pendingFrame = null
+            applyFrameLocked(f, fastForward = 0L)
+            shotStep = f.step
+        }
+    }
+
+    /**
+     * 把一帧权威状态写进本地物理，再按 [fastForward] 子步补算到本地时间。
+     * 视觉上用 renderOffset 抹平残差。调用方持 [stateLock]，只在渲染线程或静止时调用。
+     */
+    private fun applyFrameLocked(f: SyncFrame, fastForward: Long) {
+        val mm = pxPerMm.takeIf { it > 0f } ?: return
+        for (i in f.n.indices) {
+            val ball = ballCache.firstOrNull { it.number == f.n[i] } ?: continue
+            if (f.pocketed[i]) {
+                if (!ball.pocketed) pocket(ball)
                 continue
             }
+            val oldX = renderedX(ball)
+            val oldY = renderedY(ball)
+            val wasPocketed = ball.pocketed
             ball.pocketed = false
-            val nx = o.optDouble("nx", 0.5).toFloat().coerceIn(0.02f, 0.98f)
-            val ny = o.optDouble("ny", 0.5).toFloat().coerceIn(0.02f, 0.98f)
-            val x = tableLeft + nx * tableWidth
-            val y = tableTop + ny * tableHeight
-            // 软贴：避免对端帧抖动造成球位跳动，同时尽快追上权威轨迹
-            val blend = 0.72f
-            ball.x = ball.x * (1f - blend) + x * blend
-            ball.y = ball.y * (1f - blend) + y * blend
-            ball.prevX = ball.x
-            ball.prevY = ball.y
-            ball.sleeping = false
+            placeNormalized(ball, f.nx[i].toDouble(), f.ny[i].toDouble())
+            ball.vx = f.vx[i] * mm
+            ball.vy = f.vy[i] * mm
+            ball.wx = f.wx[i]
+            ball.wy = f.wy[i]
+            ball.wz = f.wz[i]
+            ball.sleeping = ball.vx == 0f && ball.vy == 0f && ball.wx == 0f && ball.wy == 0f && ball.wz == 0f
+            smoothFrom(ball, oldX, oldY, wasPocketed)
         }
+        val steps = fastForward.coerceIn(0L, MAX_FAST_FORWARD_STEPS)
+        for (k in 0 until steps) stepPhysicsFixed(PHYSICS_SUBSTEP_SECONDS)
         pocketedCount = objectBalls.count { it.pocketed }
         needsRedraw = true
-        true
+    }
+
+    /** 归一化坐标 → 台面 px，按球半径夹在库边内（旧实现按 2% 夹，会让贴库球陷进库边）。 */
+    private fun placeNormalized(ball: Ball, nx: Double, ny: Double) {
+        val r = ball.radius
+        ball.x = (tableLeft + nx.toFloat() * tableWidth).coerceIn(tableLeft + r, tableLeft + tableWidth - r)
+        ball.y = (tableTop + ny.toFloat() * tableHeight).coerceIn(tableTop + r, tableTop + tableHeight - r)
+        ball.prevX = ball.x
+        ball.prevY = ball.y
+    }
+
+    /** 位置被外部校正时：近距离用残差平滑追上，远距离（或刚从袋里出来）直接到位。 */
+    private fun smoothFrom(ball: Ball, oldX: Float, oldY: Float, wasPocketed: Boolean) {
+        val dx = oldX - ball.x
+        val dy = oldY - ball.y
+        val limit = ball.radius * 4f
+        if (!wasPocketed && dx * dx + dy * dy < limit * limit) {
+            ball.renderOffsetX = dx
+            ball.renderOffsetY = dy
+        } else {
+            ball.renderOffsetX = 0f
+            ball.renderOffsetY = 0f
+        }
+    }
+
+    /** 静止状态下的重叠消解（不唤醒、不改速度）。 */
+    private fun separateRestingBalls() {
+        val balls = ballCache
+        for (i in balls.indices) {
+            val a = balls[i]
+            if (a.pocketed) continue
+            for (j in i + 1 until balls.size) {
+                val b = balls[j]
+                if (b.pocketed) continue
+                val dx = b.x - a.x
+                val dy = b.y - a.y
+                val sum = a.radius + b.radius + 0.25f
+                val d2 = dx * dx + dy * dy
+                if (d2 >= sum * sum) continue
+                val d = sqrt(d2)
+                val nx = if (d > 1e-4f) dx / d else 1f
+                val ny = if (d > 1e-4f) dy / d else 0f
+                val half = (sum - d) * 0.5f
+                a.x -= nx * half
+                a.y -= ny * half
+                b.x += nx * half
+                b.y += ny * half
+            }
+        }
+        for (b in balls) {
+            if (b.pocketed) continue
+            b.x = b.x.coerceIn(tableLeft + b.radius, tableLeft + tableWidth - b.radius)
+            b.y = b.y.coerceIn(tableTop + b.radius, tableTop + tableHeight - b.radius)
+            b.prevX = b.x
+            b.prevY = b.y
+        }
     }
 
     /** 当前绝对瞄准方向（单位向量）。 */
@@ -658,61 +908,115 @@ class PoolGameView @JvmOverloads constructor(
     }
 
     /**
-     * 联机：对端瞄准同步。写入绝对方向，偏移归零（对端已把偏移叠进方向）。
+     * 联机：对端瞄准同步。只记目标方向/力度/加塞，由渲染线程平滑转过去（对端每 40~100ms 才来一拍）。
      */
     fun applyRemoteAim(dx: Float, dy: Float, powerValue: Float, spinNx: Float, spinNy: Float) =
         synchronized(stateLock) {
             val len = hypot(dx, dy)
             if (len < 1e-4f) return@synchronized
-            baseAimDx = dx / len
-            baseAimDy = dy / len
-            aimOffsetDeg = 0f
-            aimLocked = true
-            applyAim()
-            power = powerValue.coerceIn(0f, 1f)
+            remoteAimTargetX = dx / len
+            remoteAimTargetY = dy / len
+            remotePowerTarget = powerValue.coerceIn(0f, 1f)
+            if (!remoteAimActive) {
+                // 第一拍：方向直接到位，避免从默认方向转一大圈
+                baseAimDx = remoteAimTargetX
+                baseAimDy = remoteAimTargetY
+                aimOffsetDeg = 0f
+                aimLocked = true
+                applyAim()
+            }
+            remoteAimActive = true
             setSpinPoint(spinNx, spinNy)
             needsRedraw = true
         }
+
+    /** 联机：对端正在摆自由球（归一化坐标）；null 表示不在摆球。 */
+    fun applyRemotePlacement(nx: Float, ny: Float) = synchronized(stateLock) {
+        if (!rules.ballInHand || shotInProgress) return@synchronized
+        remotePlaceNx = nx.coerceIn(0f, 1f)
+        remotePlaceNy = ny.coerceIn(0f, 1f)
+        needsRedraw = true
+    }
+
+    /** 自由球阶段导出母球位置（归一化）；不在自由球阶段返回 null。 */
+    fun placementState(): FloatArray? = synchronized(stateLock) {
+        val cue = cueBall ?: return@synchronized null
+        if (!rules.ballInHand || cue.pocketed || tableWidth <= 0f) return@synchronized null
+        floatArrayOf((cue.x - tableLeft) / tableWidth, (cue.y - tableTop) / tableHeight)
+    }
+
+    /** 渲染线程：对端瞄准/摆球目标的平滑插值。 */
+    private fun updateRemoteFollow(dt: Float) {
+        visualsPending = false
+        if (dt <= 0f) return
+        val k = 1f - kotlin.math.exp(-dt * REMOTE_AIM_RATE)
+        synchronized(stateLock) {
+            if (remoteAimActive && !strikeAnimActive && !shotInProgress) {
+                val cur = atan2(baseAimDy, baseAimDx)
+                val tgt = atan2(remoteAimTargetY, remoteAimTargetX)
+                var d = tgt - cur
+                while (d > Math.PI) d -= (2 * Math.PI).toFloat()
+                while (d < -Math.PI) d += (2 * Math.PI).toFloat()
+                val dp = remotePowerTarget - power
+                if (abs(d) > 1e-4f || abs(dp) > 1e-3f) {
+                    val a = cur + d * k
+                    baseAimDx = cos(a)
+                    baseAimDy = sin(a)
+                    aimOffsetDeg = 0f
+                    applyAim()
+                    power += dp * k
+                    visualsPending = true
+                }
+            }
+            val cue = cueBall
+            if (cue != null && remotePlaceNx >= 0f && rules.ballInHand && !shotInProgress) {
+                val tx = tableLeft + remotePlaceNx * tableWidth
+                val ty = tableTop + remotePlaceNy * tableHeight
+                val dx = tx - cue.x
+                val dy = ty - cue.y
+                if (dx * dx + dy * dy > 0.25f) {
+                    moveCueForPlacement(cue, cue.x + dx * k, cue.y + dy * k)
+                    visualsPending = true
+                }
+            }
+        }
+    }
 
     /**
      * 联机回放出杆：用绝对方向+力度+加塞本地开球（与 [shootCue] 同物理），不改回合规则以外的状态。
      * 调用前应先 [applySyncStateJson] 对齐开杆前桌面。
      */
-    fun replayStrike(dx: Float, dy: Float, powerValue: Float, spinNx: Float, spinNy: Float): Boolean =
-        synchronized(stateLock) {
-            applyRemoteAim(dx, dy, powerValue, spinNx, spinNy)
-            // 直接走 shootCue 同一路径
-            val cue = cueBall ?: return@synchronized false
-            if (rules.finished || cue.pocketed || anyBallMoving()) return@synchronized false
-            val p = power.coerceIn(0f, 1f)
-            if (p <= 0.01f) return@synchronized false
-            if (rules.ballInHand) {
-                if (overlapsObjectBall(cue)) return@synchronized false
-                rules.takeBallInHand()
-                cuePlaced = false
-            }
-            val speed = maxSpeed * p
-            val spinA = spinX
-            val spinB = -spinY
-            val angle = atan2(aimDy, aimDx) - spinA * SQUIRT_RAD_PER_SPIN * p
-            val dirX = cos(angle)
-            val dirY = sin(angle)
-            val spinCoeff = 5f / (2f * cue.radius)
-            shot.clear()
-            shotInProgress = true
-            cue.prevX = cue.x
-            cue.prevY = cue.y
-            cue.vx = dirX * speed
-            cue.vy = dirY * speed
-            cue.wx = -dirY * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
-            cue.wy = dirX * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
-            cue.wz = spinA * speed * SIDE_SPIN_TRANSFER * spinCoeff
-            cue.sleeping = false
-            hasBroken = true
-            aiming = false
-            placingCue = false
-            true
+    fun replayStrike(
+        dx: Float,
+        dy: Float,
+        powerValue: Float,
+        spinNx: Float,
+        spinNy: Float,
+        remoteShotNo: Int,
+    ): Boolean = synchronized(stateLock) {
+        val cue = cueBall ?: return@synchronized false
+        if (rules.finished || cue.pocketed || shotInProgress || anyBallMoving()) return@synchronized false
+        val len = hypot(dx, dy)
+        if (len < 1e-4f) return@synchronized false
+        val p = powerValue.coerceIn(0f, 1f)
+        if (p <= 0.01f) return@synchronized false
+        // 对端出杆：方向直接对齐（不再插值），让推杆动画从正确的角度开始
+        baseAimDx = dx / len
+        baseAimDy = dy / len
+        aimOffsetDeg = 0f
+        aimLocked = true
+        applyAim()
+        power = p
+        setSpinPoint(spinNx, spinNy)
+        if (rules.ballInHand) {
+            rules.takeBallInHand()
+            cuePlaced = false
         }
+        if (remoteShotNo > 0) shotNo = remoteShotNo
+        remoteReplay = true
+        beginStrike(cue, aimDx, aimDy, p, spinX, spinY)
+        true
+    }
 
     /** 设置力度（0~1），由底部 SeekBar 调用。 */
     fun setPower(value: Float) {
@@ -852,14 +1156,21 @@ class PoolGameView @JvmOverloads constructor(
      * 因此横竖屏切换不需要动物理或规则。
      */
     /** 顶栏/底栏浮层高度，球桌在中间可用区尽量放大。 */
-    fun setChromeInsets(topPx: Float, bottomPx: Float) {
+    fun setChromeInsets(topPx: Float, bottomPx: Float, leftPx: Float = 0f, rightPx: Float = 0f) {
         // 防止浮层测量偏大把可用区吃光（旋转瞬间）导致整桌不布局
         val maxChrome = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * 0.28f
+        val maxSide = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) * 0.22f
         val t = topPx.coerceIn(0f, maxChrome)
         val b = bottomPx.coerceIn(0f, maxChrome)
-        if (abs(chromeTopPx - t) < 0.5f && abs(chromeBottomPx - b) < 0.5f) return
+        val l = leftPx.coerceIn(0f, maxSide)
+        val r = rightPx.coerceIn(0f, maxSide)
+        if (abs(chromeTopPx - t) < 0.5f && abs(chromeBottomPx - b) < 0.5f &&
+            abs(chromeLeftPx - l) < 0.5f && abs(chromeRightPx - r) < 0.5f
+        ) return
         chromeTopPx = t
         chromeBottomPx = b
+        chromeLeftPx = l
+        chromeRightPx = r
         previousTableWidth = 0f
         needsRedraw = true
         // SurfaceView 内容不靠 View 布局树；禁止 requestLayout 以免与 Activity 测量互踢
@@ -869,9 +1180,11 @@ class PoolGameView @JvmOverloads constructor(
     private fun layoutTable(width: Int, height: Int) {
         // 尽量贴满可用区（扣除浮层 chrome）；左右留边避免木框贴死屏幕
         val sideGap = 4f * density
+        val leftGap = sideGap + chromeLeftPx
+        val rightGap = sideGap + chromeRightPx
         val topGap = chromeTopPx + 2f * density
         val bottomGap = chromeBottomPx + 2f * density
-        val availW = width - sideGap * 2f
+        val availW = width - leftGap - rightGap
         val availH = height - topGap - bottomGap
         if (availW <= 0f || availH <= 0f) return
 
@@ -907,8 +1220,15 @@ class PoolGameView @JvmOverloads constructor(
         rollDecelPx = ROLL_MU * GRAVITY_MM * scale
         slipThresholdPx = SLIP_THRESHOLD_MM * scale
 
+        // 旧台面几何：重新布局时把球按归一化坐标搬到新台面，而不是留在旧像素位置
+        val oldLeft = tableLeft
+        val oldTop = tableTop
+        val oldW = tableWidth
+        val oldH = tableHeight
+        val oldLandscape = landscapeLayout
+
         landscapeLayout = landscape
-        val left = if (explicit) tableRect.left else sideGap + (availW - outerW) / 2f
+        val left = if (explicit) tableRect.left else leftGap + (availW - outerW) / 2f
         val top = if (explicit) tableRect.top else topGap + (availH - outerH) / 2f
         tableRect.set(left, top, left + outerW, top + outerH)
 
@@ -969,13 +1289,31 @@ class PoolGameView @JvmOverloads constructor(
             baseAimDy = if (landscapeLayout) 0f else -1f
             aimOffsetDeg = 0f
         } else {
-            // 尺寸变化：速度清零，位置夹回台面内
+            // 尺寸变化：位置按台面归一化坐标迁移，半径/速度随比例尺缩放（不打断正在滚的球）
+            val canRemap = oldW > 0f && oldH > 0f && oldLandscape == landscape
+            val ratio = if (canRemap) tableWidth / oldW else 1f
             for (ball in ballCache) {
-                ball.stop()
+                ball.radius = ballRadiusPx
+                ball.renderOffsetX = 0f
+                ball.renderOffsetY = 0f
+                if (canRemap) {
+                    ball.x = tableLeft + (ball.x - oldLeft) / oldW * tableWidth
+                    ball.y = tableTop + (ball.y - oldTop) / oldH * tableHeight
+                    ball.vx *= ratio
+                    ball.vy *= ratio
+                } else {
+                    ball.stop()
+                }
                 if (!ball.pocketed) {
                     ball.x = ball.x.coerceIn(tableLeft + ball.radius, tableLeft + tableWidth - ball.radius)
                     ball.y = ball.y.coerceIn(tableTop + ball.radius, tableTop + tableHeight - ball.radius)
                 }
+                ball.prevX = ball.x
+                ball.prevY = ball.y
+            }
+            if (!canRemap && !hasBroken) {
+                placeObjectBalls()
+                cueBall?.let(::placeBallAtHeadSpot)
             }
         }
 
@@ -983,6 +1321,7 @@ class PoolGameView @JvmOverloads constructor(
         val cue = cueBall
         ballCache = if (cue == null) objectBalls else objectBalls + cue
 
+        ballRenderer.prepare(ballRadiusPx)
         // 球桌贴图：尺寸变了才重建（半分辨率，一次生成、每帧直接贴）
         invalidateTableCache()
         resetNumberBitmaps()
@@ -1203,12 +1542,17 @@ class PoolGameView @JvmOverloads constructor(
         Thread({
             var bmp: Bitmap? = null
             try {
-                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                val opts = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                    // drawable/ 按 mdpi 处理：必须关掉密度缩放，否则解出来会被放大约 3 倍
+                    inScaled = false
+                }
                 BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
-                // 更大采样优先秒出图；procedural 木框/台呢已先铺，避免黑屏等待
-                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH).coerceAtLeast(4)
+                // 资源已按手机屏幕预缩到 ~1300×2150，按目标尺寸取 2 的幂采样，清晰且解码快
+                opts.inSampleSize = sampleSizeFor(opts.outWidth, opts.outHeight, dstW, dstH)
                 opts.inJustDecodeBounds = false
-                opts.inPreferredConfig = Bitmap.Config.RGB_565
+                opts.inScaled = false
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888
                 bmp = BitmapFactory.decodeResource(resources, R.drawable.pool_table_bg, opts)
             } catch (_: OutOfMemoryError) {
                 bmp = null
@@ -1721,6 +2065,9 @@ class PoolGameView @JvmOverloads constructor(
                 val ball = byNumber[numbers[k]] ?: continue
                 ball.pocketed = false
                 ball.stop()
+                ball.renderOffsetX = 0f
+                ball.renderOffsetY = 0f
+                ballRenderer.resetOrientation(ball.number)
                 val along = alongStart + row * stepY
                 val across = acrossCenter + (k - row / 2f) * stepX
                 if (landscapeLayout) {
@@ -1787,6 +2134,7 @@ class PoolGameView @JvmOverloads constructor(
                     MotionEvent.ACTION_MOVE -> {
                         if (!placingCue) return false
                         moveCueForPlacement(cue, event.x, event.y)
+                        onAimGesture?.invoke()
                         return true
                     }
 
@@ -1795,48 +2143,106 @@ class PoolGameView @JvmOverloads constructor(
                         placingCue = false
                         moveCueForPlacement(cue, event.x, event.y)
                         cuePlaced = true
+                        onAimGesture?.invoke()
                         return true
                     }
                 }
                 return false
             }
 
-            // ── 正常击球：杆尾热区优先；台面任意点也可起瞄（握杆手感）──
+            // ── 正常击球：手指绕母球拖动 = 球杆跟着转（越远越精细）；轻点 = 直接瞄向该点 ──
             if (cue.pocketed) return false
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (anyBallMoving()) return false
-                    val onCue = isNearCueButt(cue, event.x, event.y)
-                    val onTableAim = isOnTable(event.x, event.y) &&
-                        (onCue || isAimArea(event.x, event.y) || isNearCueBall(cue, event.x, event.y))
-                    if (!onCue && !onTableAim) return false
+                    if (anyBallMoving() || strikeAnimActive) return false
+                    if (!isOnTable(event.x, event.y)) return false
                     aiming = true
-                    aimFingerX = event.x
-                    aimFingerY = event.y
-                    updateAimTowardFinger(cue)
+                    remoteAimActive = false
+                    touchMoved = false
+                    touchDownX = event.x
+                    touchDownY = event.y
+                    touchDownMs = event.eventTime
+                    lastTouchAngle = atan2(event.y - cue.y, event.x - cue.x)
                     parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     if (!aiming) return false
-                    // 已起瞄后允许拖出半区，符合绕球转身的人体工学
-                    aimFingerX = event.x
-                    aimFingerY = event.y
-                    updateAimTowardFinger(cue)
+                    val slop = TOUCH_SLOP_DP * density
+                    if (!touchMoved && hypot(event.x - touchDownX, event.y - touchDownY) < slop) return true
+                    touchMoved = true
+                    rotateAimByFinger(cue, event.x, event.y)
                     return true
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
                     if (!aiming) return false
-                    // 松手只结束瞄准，不击球（击球交给"击球"按钮）
                     aiming = false
+                    if (!touchMoved && event.eventTime - touchDownMs < TAP_MAX_MS) {
+                        aimAtPoint(cue, event.x, event.y)
+                    }
                     return true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    val was = aiming
+                    aiming = false
+                    return was
                 }
             }
             return false
         }
+    }
+
+    /**
+     * 拖动瞄准：手指相对母球转过的角度 = 球杆转过的角度（同向，像用手拨着杆转）。
+     * 手指离母球越近，同样的位移角度越大，所以按距离做阻尼，贴近母球时不会甩飞。
+     */
+    private fun rotateAimByFinger(cue: Ball, x: Float, y: Float) {
+        val dist = hypot(x - cue.x, y - cue.y)
+        val angle = atan2(y - cue.y, x - cue.x)
+        var d = angle - lastTouchAngle
+        while (d > Math.PI) d -= (2 * Math.PI).toFloat()
+        while (d < -Math.PI) d += (2 * Math.PI).toFloat()
+        lastTouchAngle = angle
+        if (dist < cue.radius * 0.8f) return
+        val damping = (dist / (cue.radius * 9f)).coerceIn(0.18f, 1f)
+        nudgeAimRadians(d * damping)
+    }
+
+    /** 轻点：瞄准线直接指向手指（点在目标球上 = 正对球心）。 */
+    private fun aimAtPoint(cue: Ball, x: Float, y: Float) {
+        val dx = x - cue.x
+        val dy = y - cue.y
+        val len = hypot(dx, dy)
+        if (len < cue.radius * 1.5f) return
+        baseAimDx = dx / len
+        baseAimDy = dy / len
+        aimOffsetDeg = 0f
+        aimLocked = true
+        applyAim()
+        onAimGesture?.invoke()
+    }
+
+    /** 以当前绝对方向为基准转动瞄准（弧度，正数顺时针）。 */
+    private fun nudgeAimRadians(rad: Float) {
+        if (abs(rad) < 1e-6f) return
+        val a = atan2(aimDy, aimDx) + rad
+        baseAimDx = cos(a)
+        baseAimDy = sin(a)
+        aimOffsetDeg = 0f
+        aimLocked = true
+        applyAim()
+        onAimGesture?.invoke()
+    }
+
+    /** 微调滚轮：转动 degrees 度（正数顺时针）。 */
+    fun nudgeAim(degrees: Float) = synchronized(stateLock) {
+        if (!inputEnabled || anyBallMoving() || strikeAnimActive) return@synchronized
+        remoteAimActive = false
+        nudgeAimRadians(Math.toRadians(degrees.toDouble()).toFloat())
     }
 
     /** 自由球放置：把母球挪到手指位置，夹在台面内并挤出与其他球的重叠。 */
@@ -1877,99 +2283,11 @@ class PoolGameView @JvmOverloads constructor(
         return false
     }
 
-    /**
-     * 瞄准手势只在「母球所在的那半个台面」生效：横桌按 X 分左右、竖桌按 Y 分上下，
-     * 另一端（DH 视角像屏幕远端）不响应，免得划屏时被误当成瞄准。
-     * 母球正好压在分界线上时两边都算，避免临界抖动。
-     */
-    private fun isAimArea(x: Float, y: Float): Boolean {
-        val cue = cueBall ?: return false
-        val half = longLength() / 2f
-        val origin = longStart()
-        val cueAlong = (if (landscapeLayout) cue.x else cue.y) - origin
-        val touchAlong = (if (landscapeLayout) x else y) - origin
-        if (abs(cueAlong - half) < half * 0.02f) return true
-        return (touchAlong >= half) == (cueAlong >= half)
-    }
-
     /** 触摸点是否落在球桌范围内（台面 + 木框，留一点容差）。 */
     private fun isOnTable(x: Float, y: Float): Boolean {
         val pad = 6f * density
         return x >= tableLeft - railWidthX - pad && x <= tableLeft + tableWidth + railWidthX + pad &&
             y >= tableTop - railWidthY - pad && y <= tableTop + tableHeight + railWidthY + pad
-    }
-
-    /** 母球附近也可起瞄（便于从杆尖一侧微调）。 */
-    private fun isNearCueBall(cue: Ball, x: Float, y: Float): Boolean {
-        val hit = cue.radius * 2.8f
-        val dx = x - cue.x
-        val dy = y - cue.y
-        return dx * dx + dy * dy <= hit * hit
-    }
-
-    /**
-     * 人体工学瞄准：手指在杆尾/握杆侧，出杆方向 = 母球 − 手指（背离握杆手）。
-     * 死区略收，拖动更跟手；极近母球时保持原方向避免抖。
-     */
-    private fun updateAimTowardFinger(cue: Ball) {
-        val dx = cue.x - aimFingerX
-        val dy = cue.y - aimFingerY
-        val len = hypot(dx, dy)
-        if (len < cue.radius * 1.15f) return
-        baseAimDx = dx / len
-        baseAimDy = dy / len
-        aimOffsetDeg = 0f
-        aimLocked = true
-        applyAim()
-        onAimGesture?.invoke()
-    }
-
-    /** 当前球杆 tip→butt 几何（与 [drawCueStick] 一致）。 */
-    private fun cueStickEnds(cue: Ball, dx: Float, dy: Float): FloatArray {
-        val pull = power * CUE_PULL_MAX * density
-        val tipGap = cue.radius + 10f * density + pull
-        val crop = cueBitmapCrop
-        val cueLength = if (crop != null) {
-            val cueWidth = CUE_BITMAP_WIDTH_DP * density
-            val imageScale = cueWidth / crop.width().coerceAtLeast(1)
-            crop.height() * imageScale
-        } else {
-            val frameAllowance = max(railWidthX, railWidthY)
-            val maxBackLen = distanceToWall(cue, -dx, -dy) + frameAllowance
-            min(longLength() * 0.45f, max(maxBackLen, longLength() * 0.16f))
-        }
-        val tipX = cue.x - dx * tipGap
-        val tipY = cue.y - dy * tipGap
-        val buttX = tipX - dx * cueLength
-        val buttY = tipY - dy * cueLength
-        return floatArrayOf(tipX, tipY, buttX, buttY)
-    }
-
-    /**
-     * 杆尾/杆身后段热区（约杆长后 72%）：优先按这里拖动瞄准。
-     */
-    private fun isNearCueButt(cue: Ball, x: Float, y: Float): Boolean {
-        val lenAim = hypot(aimDx, aimDy)
-        if (lenAim < 1e-4f) return false
-        val dx = aimDx / lenAim
-        val dy = aimDy / lenAim
-        val ends = cueStickEnds(cue, dx, dy)
-        val tipX = ends[0]
-        val tipY = ends[1]
-        val buttX = ends[2]
-        val buttY = ends[3]
-        val sx = buttX - tipX
-        val sy = buttY - tipY
-        val seg2 = sx * sx + sy * sy
-        if (seg2 < 1e-3f) return false
-        // t=0 tip … t=1 butt；认杆身中后段（握杆区，略放宽便于上手）
-        var t = ((x - tipX) * sx + (y - tipY) * sy) / seg2
-        t = t.coerceIn(0.18f, 1f)
-        val px = tipX + sx * t
-        val py = tipY + sy * t
-        val hitR = CUE_HIT_RADIUS_DP * density
-        val dist2 = (x - px) * (x - px) + (y - py) * (y - py)
-        return dist2 <= hitR * hitR
     }
 
     /**
@@ -1978,9 +2296,8 @@ class PoolGameView @JvmOverloads constructor(
      */
     fun shootCue(): Boolean = synchronized(stateLock) {
         val cue = cueBall ?: return@synchronized false
-        if (rules.finished) return@synchronized false
-        if (cue.pocketed) return@synchronized false
-        if (anyBallMoving()) return@synchronized false
+        if (rules.finished || cue.pocketed) return@synchronized false
+        if (shotInProgress || strikeAnimActive || anyBallMoving()) return@synchronized false
         val p = power.coerceIn(0f, 1f)
         if (p <= 0.01f) return@synchronized false
         // 自由球必须放在不压球的位置才能开杆
@@ -1989,32 +2306,66 @@ class PoolGameView @JvmOverloads constructor(
             rules.takeBallInHand()
             cuePlaced = false
         }
+        shotNo += 1
+        remoteReplay = false
+        beginStrike(cue, aimDx, aimDy, p, spinX, spinY)
+        true
+    }
+
+    /**
+     * 出杆：算好出球速度/旋转，先播放推杆动画，杆头碰到母球时（[launchPendingStrike]）才真正给速度。
+     *
+     * 加塞映射（与 taiqiupool/js/physics.js strike 一致）：spinA 右塞为正（圆盘 x），
+     * spinB 高杆为正（圆盘 y 取反）；侧旋让出球方向偏一点（squirt），不改 UI 的瞄准线。
+     */
+    private fun beginStrike(cue: Ball, dx: Float, dy: Float, p: Float, sx: Float, sy: Float) {
         val speed = maxSpeed * p
-        // 加塞映射（与 taiqiupool/js/physics.js strike 一致）：
-        // spinA 右塞为正（圆盘 x），spinB 高杆为正（圆盘 y 取反）。
-        val spinA = spinX
-        val spinB = -spinY
-        // 侧旋反弹：满力满塞出杆方向偏约 0.86°，不改变 UI 的瞄准线。
-        val angle = atan2(aimDy, aimDx) - spinA * SQUIRT_RAD_PER_SPIN * p
+        val spinA = sx
+        val spinB = -sy
+        val angle = atan2(dy, dx) - spinA * SQUIRT_RAD_PER_SPIN * p
         val dirX = cos(angle)
         val dirY = sin(angle)
         val spinCoeff = 5f / (2f * cue.radius)
+        launchVx = dirX * speed
+        launchVy = dirY * speed
+        launchWx = -dirY * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
+        launchWy = dirX * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
+        launchWz = spinA * speed * SIDE_SPIN_TRANSFER * spinCoeff
+        strikeAnimPower = p
         shot.clear()
         shotInProgress = true
-        // 出杆瞬间同步渲染插值快照：此前母球静止、prev 可能还是摆放前的位置，
-        // 若本帧不足一个子步就直接画插值会出现一帧回跳。
-        cue.prevX = cue.x
-        cue.prevY = cue.y
-        cue.vx = dirX * speed
-        cue.vy = dirY * speed
-        cue.wx = -dirY * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
-        cue.wy = dirX * speed * spinB * TOP_SPIN_TRANSFER * spinCoeff
-        cue.wz = spinA * speed * SIDE_SPIN_TRANSFER * spinCoeff
-        cue.sleeping = false
-        hasBroken = true
+        shotStep = 0L
+        pendingFrame = null
+        remoteAimActive = false
         aiming = false
         placingCue = false
-        true
+        strikeAnimStartNs = System.nanoTime()
+        strikeAnimActive = true
+        needsRedraw = true
+    }
+
+    /** 推杆动画结束：杆头触球，母球出发。只在渲染线程、持锁调用。 */
+    private fun launchPendingStrike() {
+        val cue = cueBall ?: return
+        strikeAnimActive = false
+        // 出杆瞬间同步渲染插值快照，避免一帧回跳
+        cue.prevX = cue.x
+        cue.prevY = cue.y
+        cue.vx = launchVx
+        cue.vy = launchVy
+        cue.wx = launchWx
+        cue.wy = launchWy
+        cue.wz = launchWz
+        cue.sleeping = false
+        shotStep = 0L
+        hasBroken = true
+    }
+
+    /** 推杆动画进度 0..1（未在动画中返回 -1）。 */
+    private fun strikeAnimProgress(): Float {
+        if (!strikeAnimActive) return -1f
+        val total = STRIKE_ANIM_BASE_NS + (STRIKE_ANIM_EXTRA_NS * strikeAnimPower).toLong()
+        return ((System.nanoTime() - strikeAnimStartNs).toFloat() / total).coerceIn(0f, 1f)
     }
 
     // ───────────────────────── 物理 ─────────────────────────
@@ -2036,10 +2387,27 @@ class PoolGameView @JvmOverloads constructor(
      */
     private fun runPhysics(frameSeconds: Float) {
         synchronized(stateLock) {
+            if (strikeAnimActive) {
+                // 推杆动画期间不推进物理（母球还没被击中）
+                if (strikeAnimProgress() >= 1f) launchPendingStrike() else {
+                    physicsAccumulator = 0f
+                    renderAlpha = 0f
+                    return
+                }
+            }
+            consumeLateOrFarFrame()
             physicsAccumulator += frameSeconds
             while (physicsAccumulator >= PHYSICS_SUBSTEP_SECONDS) {
                 stepPhysicsFixed(PHYSICS_SUBSTEP_SECONDS)
                 physicsAccumulator -= PHYSICS_SUBSTEP_SECONDS
+                if (shotInProgress) {
+                    shotStep++
+                    val f = pendingFrame
+                    if (f != null && remoteReplay && shotStep >= f.step) {
+                        pendingFrame = null
+                        applyFrameLocked(f, fastForward = shotStep - f.step)
+                    }
+                }
             }
             renderAlpha = (physicsAccumulator / PHYSICS_SUBSTEP_SECONDS).coerceIn(0f, 1f)
         }
@@ -2396,8 +2764,27 @@ class PoolGameView @JvmOverloads constructor(
     }
 
     private fun pocket(ball: Ball) {
+        // 落袋动画：从捕获点滑向最近的袋心并缩小，避免球「凭空消失」
+        var bestX = ball.x
+        var bestY = ball.y
+        var bestD = Float.MAX_VALUE
+        for (p in pocketCenters) {
+            val dx = p[0] - ball.x
+            val dy = p[1] - ball.y
+            val d = dx * dx + dy * dy
+            if (d < bestD) {
+                bestD = d
+                bestX = p[0]
+                bestY = p[1]
+            }
+        }
+        if (pocketFx.size < 16) {
+            pocketFx.add(PocketFx(ball, renderedX(ball), renderedY(ball), bestX, bestY, System.nanoTime()))
+        }
         ball.pocketed = true
         ball.stop()
+        ball.renderOffsetX = 0f
+        ball.renderOffsetY = 0f
         pocketedCount++
         if (shotInProgress) {
             if (ball.isCue) shot.cuePotted = true else shot.potted.add(ball)
@@ -2473,6 +2860,8 @@ class PoolGameView @JvmOverloads constructor(
         }
 
         runPhysics(dt)
+        updateRemoteFollow(dt)
+        updateBallVisuals(dt)
         resolveShotIfSettled()
         updateAim()
     }
@@ -2482,23 +2871,50 @@ class PoolGameView @JvmOverloads constructor(
      * 原图 2848×1600；等比放大到铺满画布后居中裁切，不拉伸变形。
      */
     private fun ensureBackdrop(w: Float, h: Float) {
-        backdropBitmap?.recycle()
-        backdropBitmap = null
         val outW = w.toInt().coerceAtLeast(1)
         val outH = h.toInt().coerceAtLeast(1)
+        // 背景大图在后台线程解码+裁切，渲染线程先用纯色顶上，首帧立即出画面（不再黑屏等解码）
+        val gen = ++backdropGeneration
+        Thread({
+            val out = buildBackdrop(outW, outH)
+            post {
+                if (gen != backdropGeneration) {
+                    out?.recycle()
+                    return@post
+                }
+                val old = backdropBitmap
+                backdropBitmap = out
+                if (old != null && old !== out) pendingRecycle = old
+                needsRedraw = true
+            }
+        }, "pool-backdrop-decode").start()
+    }
+
+    @Volatile private var backdropGeneration = 0
+
+    /** 被替换下来的旧背景图：等渲染线程确认不再使用后再回收。 */
+    @Volatile private var pendingRecycle: Bitmap? = null
+
+    private fun buildBackdrop(outW: Int, outH: Int): Bitmap? {
         // 图放在 res/drawable（按 mdpi 处理）：必须关掉密度缩放，否则会被系统按 476dpi 放大近 3 倍。
         val options = BitmapFactory.Options().apply {
             inScaled = false
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val src = try {
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                inScaled = false
+            }
+            BitmapFactory.decodeResource(resources, R.drawable.pool_bg, bounds)
+            options.inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, outW, outH)
             BitmapFactory.decodeResource(resources, R.drawable.pool_bg, options)
         } catch (_: OutOfMemoryError) {
             null
         } catch (_: RuntimeException) {
             null
         }
-        if (src == null) return
+        if (src == null) return null
         val scale = max(outW.toFloat() / src.width, outH.toFloat() / src.height)
         val cropW = ceil(outW / scale).toInt().coerceIn(1, src.width)
         val cropH = ceil(outH / scale).toInt().coerceIn(1, src.height)
@@ -2508,10 +2924,10 @@ class PoolGameView @JvmOverloads constructor(
             Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         } catch (_: OutOfMemoryError) {
             src.recycle()
-            return
+            return null
         } catch (_: RuntimeException) {
             src.recycle()
-            return
+            return null
         }
         out.density = resources.displayMetrics.densityDpi
         val c = Canvas(out)
@@ -2519,7 +2935,7 @@ class PoolGameView @JvmOverloads constructor(
         backdropRect.set(0f, 0f, outW.toFloat(), outH.toFloat())
         c.drawBitmap(src, backdropSrcRect, backdropRect, texturePaint)
         src.recycle()
-        backdropBitmap = out
+        return out
     }
 
     /** 从已按屏幕尺寸预缩放的背景图里贴一条边条，源/目标取同一整数像素，避免二次缩放。 */
@@ -2569,6 +2985,10 @@ class PoolGameView @JvmOverloads constructor(
             backdropW = w
             backdropH = h
             ensureBackdrop(w, h)
+        }
+        pendingRecycle?.let {
+            pendingRecycle = null
+            it.recycle()
         }
         val bg = backdropBitmap
         if (bg == null) {
@@ -2647,11 +3067,12 @@ class PoolGameView @JvmOverloads constructor(
         if (table == null) drawPockets(canvas)
 
         // 瞄准线 / 预测线（只在球都停下、准备击球时显示；压在球下面，避免盖住球）
-        val canAim = !rules.ballInHand || cuePlaced
+        val canAim = !rules.ballInHand || cuePlaced || remoteAimActive || strikeAnimActive
         val aimCue = cue
+        val striking = strikeAnimActive
         val canShowCue = aimCue != null && !aimCue.pocketed &&
-            !anyBallMoving() && !rules.finished && canAim
-        if (canShowCue) {
+            (striking || !anyBallMoving()) && !rules.finished && canAim && !placingCue
+        if (canShowCue && !striking) {
             drawAimLines(canvas, aimCue, aimDx, aimDy)
         }
 
@@ -2661,33 +3082,9 @@ class PoolGameView @JvmOverloads constructor(
         }
 
         if (cue != null && !cue.pocketed) {
-            val cx = renderedX(cue)
-            val cy = renderedY(cue)
-            drawBallShadow(canvas, cx, cy, cue.radius, cue.color)
-            ballBodyPaint.color = cue.color
-            canvas.drawCircle(cx, cy, cue.radius, ballBodyPaint)
-            val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    cx - cue.radius * 0.32f,
-                    cy - cue.radius * 0.38f,
-                    cue.radius * 0.75f,
-                    intArrayOf(
-                        Color.argb(230, 255, 255, 255),
-                        Color.argb(80, 255, 255, 255),
-                        Color.TRANSPARENT,
-                    ),
-                    floatArrayOf(0f, 0.32f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(cx, cy, cue.radius, gloss)
-            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = max(1f, cue.radius * 0.04f)
-                color = Color.argb(55, 40, 40, 40)
-            }
-            canvas.drawCircle(cx, cy, cue.radius - rim.strokeWidth * 0.5f, rim)
+            drawObjectBall(canvas, cue)
         }
+        drawPocketFx(canvas)
 
         // 球杆最后画：在球桌缓存和所有球之上，杆尾伸出台桌也不会被盖住。
         if (canShowCue) {
@@ -2877,8 +3274,7 @@ class PoolGameView @JvmOverloads constructor(
             return
         }
 
-        val pull = power * CUE_PULL_MAX * density
-        val tipGap = cue.radius + 10f * density + pull
+        val tipGap = cueTipGap(cue)
         val cueWidth = CUE_BITMAP_WIDTH_DP * density
         val imageScale = cueWidth / crop.width()
         // 杆按贴图原始长度画满，不再按反向台边截断：杆尾伸到台外由画布自然裁切。
@@ -2901,10 +3297,27 @@ class PoolGameView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    /**
+     * 杆头到母球心的距离：瞄准时随力度后拉（蓄力感）；出杆动画里先再收一点、再加速推到触球。
+     */
+    private fun cueTipGap(cue: Ball): Float {
+        val rest = cue.radius + 10f * density + power * CUE_PULL_MAX * density
+        val t = strikeAnimProgress()
+        if (t < 0f) return rest
+        val windup = rest + strikeAnimPower * CUE_PULL_MAX * density * 0.45f
+        return if (t < 0.38f) {
+            val e = t / 0.38f
+            rest + (windup - rest) * (e * (2f - e))
+        } else {
+            val e = (t - 0.38f) / 0.62f
+            // 加速推杆（ease-in），终点杆头贴住母球
+            windup + (cue.radius * 1.02f - windup) * (e * e)
+        }
+    }
+
     /** 贴图解码失败时的旧矢量兜底，正常路径不会走到。 */
     private fun drawCueStickLegacy(canvas: Canvas, cue: Ball, dx: Float, dy: Float) {
-        val pull = power * CUE_PULL_MAX * density
-        val tipGap = cue.radius + 10f * density + pull
+        val tipGap = cueTipGap(cue)
         val frameAllowance = max(railWidthX, railWidthY)
         val maxBackLen = distanceToWall(cue, -dx, -dy) + frameAllowance
         val cueLength = min(longLength() * 0.45f, max(maxBackLen, longLength() * 0.16f))
@@ -2930,8 +3343,9 @@ class PoolGameView @JvmOverloads constructor(
         if (cueBitmapLoaded) return cueBitmap
         cueBitmapLoaded = true
 
+        // 资源已预缩到约 220×1690（原 874×6762 的 1/4），直接按原尺寸解码
         val options = BitmapFactory.Options().apply {
-            inSampleSize = 4
+            inSampleSize = 1
             inScaled = false
         }
         val decoded = try {
@@ -3003,19 +3417,25 @@ class PoolGameView @JvmOverloads constructor(
      * 静止/进袋的球直接画物理位置，避免摆放、回点后残留的 prev 把球画到旧位置。
      */
     private fun renderedX(ball: Ball): Float =
-        if (ball.sleeping || ball.pocketed) ball.x
-        else ball.prevX + (ball.x - ball.prevX) * renderAlpha
+        (if (ball.sleeping || ball.pocketed) ball.x
+        else ball.prevX + (ball.x - ball.prevX) * renderAlpha) + ball.renderOffsetX
 
     private fun renderedY(ball: Ball): Float =
-        if (ball.sleeping || ball.pocketed) ball.y
-        else ball.prevY + (ball.y - ball.prevY) * renderAlpha
+        (if (ball.sleeping || ball.pocketed) ball.y
+        else ball.prevY + (ball.y - ball.prevY) * renderAlpha) + ball.renderOffsetY
 
     /** 目标球：全色球实心、花色球白底 + 彩带 + 号码盘；正常路径贴预渲染 sprite。 */
     private fun drawObjectBall(canvas: Canvas, ball: Ball) {
         val x = renderedX(ball)
         val y = renderedY(ball)
-        // 预渲染 sprite（阴影 + 球体 + 花色带 + 号码）命中时，整颗球只剩一次 drawBitmap：
-        // 没有 clipPath、没有 drawRect、没有每帧高斯模糊。
+        // 逐像素 3D 球：朝向随滚动变化，号码/花色带会转；投影单独一层压在下面。
+        val lit = ballRenderer.bitmapFor(ball.number, ball.color)
+        if (lit != null) {
+            drawBallShadow(canvas, x, y, ball.radius, ball.color)
+            val half = ballRenderer.bitmapSize() / 2f
+            canvas.drawBitmap(lit, x - half, y - half, null)
+            return
+        }
         val sprite = objectBallSprite(ball.number, ball.radius)
         if (sprite != null) {
             canvas.drawBitmap(sprite, x - sprite.width / 2f, y - sprite.height / 2f, null)
@@ -3064,15 +3484,69 @@ class PoolGameView @JvmOverloads constructor(
         }
     }
 
+    /** 落袋动画：沿捕获点 → 袋心滑入并缩小淡出，约 [POCKET_FX_NS]。 */
+    private fun drawPocketFx(canvas: Canvas) {
+        if (pocketFx.isEmpty()) return
+        val now = System.nanoTime()
+        val it = pocketFx.iterator()
+        while (it.hasNext()) {
+            val fx = it.next()
+            val t = ((now - fx.startNs).toFloat() / POCKET_FX_NS).coerceIn(0f, 1f)
+            // 球被重新摆回台面（回点/自由球/重开）就立刻结束动画
+            if (t >= 1f || !fx.ball.pocketed) {
+                it.remove()
+                continue
+            }
+            val e = t * t * (3f - 2f * t)
+            val x = fx.x + (fx.px - fx.x) * e
+            val y = fx.y + (fx.py - fx.y) * e
+            val scale = 1f - 0.45f * e
+            val bmp = ballRenderer.bitmapFor(fx.ball.number, fx.ball.color) ?: continue
+            val half = ballRenderer.bitmapSize() / 2f * scale
+            fxPaint.alpha = ((1f - e * e) * 255f).toInt().coerceIn(0, 255)
+            fxRect.set(x - half, y - half, x + half, y + half)
+            canvas.drawBitmap(bmp, null, fxRect, fxPaint)
+        }
+    }
+
+    /** 每帧：按角速度转动球体朝向，衰减联机校正残差。 */
+    private fun updateBallVisuals(dt: Float) {
+        if (dt <= 0f) return
+        val decay = kotlin.math.exp(-dt * OFFSET_DECAY_PER_S)
+        for (ball in ballCache) {
+            if (ball.pocketed) continue
+            if (!ball.sleeping) ballRenderer.integrate(ball.number, ball.wx, ball.wy, ball.wz, dt)
+            if (ball.renderOffsetX != 0f || ball.renderOffsetY != 0f) {
+                ball.renderOffsetX *= decay
+                ball.renderOffsetY *= decay
+                if (abs(ball.renderOffsetX) < 0.3f && abs(ball.renderOffsetY) < 0.3f) {
+                    ball.renderOffsetX = 0f
+                    ball.renderOffsetY = 0f
+                }
+                visualsPending = true
+            }
+        }
+    }
+
     /**
      * 一杆全部停下后交代给规则：统计剩余球、拿裁决、落实 8 号回点与自由球。
      * 只在渲染线程调用（drawFrame 里紧跟 stepPhysics）。
      */
     private fun resolveShotIfSettled() {
-        if (!shotInProgress) return
+        if (!shotInProgress || strikeAnimActive) return
         synchronized(stateLock) {
-            if (anyBallMoving()) return
+            if (anyBallMoving() || strikeAnimActive) return
+            // 对端还有更晚的帧没套用：先别收杆
+            if (remoteReplay && pendingFrame != null) return
             shotInProgress = false
+            if (remoteReplay) {
+                // 对端出的杆：只回放物理，规则以对端结算快照为准
+                remoteReplay = false
+                shot.clear()
+                hudDirty = true
+                onShotSettled?.invoke()
+                return
+            }
 
             val solidsLeft = objectBalls.count { !it.pocketed && BallGroup.of(it.number) == BallGroup.SOLID }
             val stripesLeft = objectBalls.count { !it.pocketed && BallGroup.of(it.number) == BallGroup.STRIPE }
@@ -3165,6 +3639,7 @@ class PoolGameView @JvmOverloads constructor(
         /** 与 numbersA / numbersB 一一对应：是否已经进袋。 */
         val pottedA: BooleanArray,
         val pottedB: BooleanArray,
+        val endReason: String,
     )
 
     /** 记分板数据变化回调（在渲染线程触发，Activity 自己转到主线程）。 */
@@ -3190,6 +3665,7 @@ class PoolGameView @JvmOverloads constructor(
             numbersB = numbersB,
             pottedA = pottedFlags(numbersA),
             pottedB = pottedFlags(numbersB),
+            endReason = rules.endReason,
         )
     }
 
@@ -3212,6 +3688,8 @@ class PoolGameView @JvmOverloads constructor(
     private fun isAnimated(): Boolean {
         if (tableWidth <= 0f) return true
         if (shotInProgress) return true
+        if (pocketFx.isNotEmpty()) return true
+        if (strikeAnimActive || visualsPending) return true
         return anyBallMoving()
     }
 
@@ -3356,8 +3834,6 @@ class PoolGameView @JvmOverloads constructor(
 
         /** 满力度时球杆额外后拉的距离（dp）。 */
         private const val CUE_PULL_MAX = 26f
-        /** 球杆握把热区半径（dp）。 */
-        private const val CUE_HIT_RADIUS_DP = 38f
 
         /** 球杆贴图的视觉宽度（dp）：整个图片按这个宽度等比缩放。 */
         private const val CUE_BITMAP_WIDTH_DP = 7.5f
@@ -3391,6 +3867,29 @@ class PoolGameView @JvmOverloads constructor(
         }
 
         private const val STOP_TIMEOUT_MS = 800L
+
+        /** 起拖阈值与轻点时长：小于阈值的抖动不改方向；短按松手算「点哪瞄哪」。 */
+        private const val TOUCH_SLOP_DP = 6f
+        private const val TAP_MAX_MS = 260L
+
+        /** 推杆动画：轻杆约 0.14s，满力约 0.23s（先收后推）。 */
+        private const val STRIKE_ANIM_BASE_NS = 140_000_000L
+        private const val STRIKE_ANIM_EXTRA_NS = 90_000_000f
+
+        /** 对端帧领先本地超过这么多子步（0.6s）就直接跳到帧，避免回放越拖越久。 */
+        private const val MAX_FRAME_LAG_STEPS = 360L
+
+        /** 本地超前对端帧时最多快进补算的子步数（0.4s）。 */
+        private const val MAX_FAST_FORWARD_STEPS = 240L
+
+        /** 对端瞄准平滑速率（1/s）。 */
+        private const val REMOTE_AIM_RATE = 16f
+
+        /** 落袋动画时长。 */
+        private const val POCKET_FX_NS = 220_000_000L
+
+        /** 联机校正残差的衰减速率（1/s）：约 0.25s 追平。 */
+        private const val OFFSET_DECAY_PER_S = 12f
 
         /** 单帧最大 dt，切后台回来不瞬移。 */
         private const val MAX_FRAME_SECONDS = 0.05f
