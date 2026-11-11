@@ -39,20 +39,29 @@ type ClientSettledState struct {
 	LastSpinX   float64         `json:"lastSpinX,omitempty"`
 	LastSpinY   float64         `json:"lastSpinY,omitempty"`
 	LastShooter int64           `json:"lastShooterUserId,omitempty"`
+	// Step is the physics sub-step index of a ROLLING frame (0 = pre-strike snapshot);
+	// ShotNo increments per strike so receivers can drop frames from an older shot.
+	Step      int64  `json:"step,omitempty"`
+	ShotNo    int64  `json:"shotNo,omitempty"`
+	EndReason string `json:"endReason,omitempty"`
 }
 
 type gameState struct {
-	Schema        int                 `json:"schema"`
-	Phase         string              `json:"phase,omitempty"`
-	LiveSeq       int64               `json:"liveSeq,omitempty"`
-	AimDx         float64             `json:"aimDx,omitempty"`
-	AimDy         float64             `json:"aimDy,omitempty"`
-	AimOffsetDeg  float64             `json:"aimOffsetDeg,omitempty"`
-	Power         float64             `json:"power,omitempty"`
-	SpinX         float64             `json:"spinX,omitempty"`
-	SpinY         float64             `json:"spinY,omitempty"`
-	ShooterUserID int64               `json:"shooterUserId,omitempty"`
-	Table         *ClientSettledState `json:"table,omitempty"`
+	Schema        int     `json:"schema"`
+	Phase         string  `json:"phase,omitempty"`
+	LiveSeq       int64   `json:"liveSeq,omitempty"`
+	AimDx         float64 `json:"aimDx,omitempty"`
+	AimDy         float64 `json:"aimDy,omitempty"`
+	AimOffsetDeg  float64 `json:"aimOffsetDeg,omitempty"`
+	Power         float64 `json:"power,omitempty"`
+	SpinX         float64 `json:"spinX,omitempty"`
+	SpinY         float64 `json:"spinY,omitempty"`
+	ShooterUserID int64   `json:"shooterUserId,omitempty"`
+	// Ball-in-hand placement preview (table-normalised 0..1) so the opponent sees the cue ball move.
+	Placing bool                `json:"placing,omitempty"`
+	CueNx   float64             `json:"cueNx,omitempty"`
+	CueNy   float64             `json:"cueNy,omitempty"`
+	Table   *ClientSettledState `json:"table,omitempty"`
 }
 
 func emptyState() gameState {

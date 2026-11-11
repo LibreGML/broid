@@ -102,12 +102,19 @@ func (h handler) aim(c *gin.Context) {
 		Power        float64 `json:"power"`
 		SpinX        float64 `json:"spinX"`
 		SpinY        float64 `json:"spinY"`
+		Placing      bool    `json:"placing"`
+		CueNx        float64 `json:"cueNx"`
+		CueNy        float64 `json:"cueNy"`
 	}
 	if err := securejson.Bind(c, &body); err != nil {
 		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
 		return
 	}
-	game, err := h.service.Aim(c.Request.Context(), me, id, body.AimDx, body.AimDy, body.AimOffsetDeg, body.Power, body.SpinX, body.SpinY)
+	game, err := h.service.Aim(c.Request.Context(), me, id, AimInput{
+		AimDx: body.AimDx, AimDy: body.AimDy, AimOffsetDeg: body.AimOffsetDeg,
+		Power: body.Power, SpinX: body.SpinX, SpinY: body.SpinY,
+		Placing: body.Placing, CueNx: body.CueNx, CueNy: body.CueNy,
+	})
 	if err != nil {
 		h.writeErr(c, err)
 		return

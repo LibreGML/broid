@@ -1498,4 +1498,15 @@
     <string name="pool_foul_msg">%1$s 犯规</string>
     <string name="pool_winner">%1$s 获胜</string>
     <string name="pool_game_over">本局结束</string>
+    <string name="pool_power_desc">力度杆：按住往下拉蓄力，松手出杆</string>
+    <string name="pool_power_short">力度</string>
+    <string name="pool_power_pull_hint">下拉出杆</string>
+    <string name="pool_aim_roller_desc">瞄准微调滚轮：上下拨动精细转动球杆</string>
+    <string name="pool_aim_fine">微调</string>
+    <string name="pool_aim_fine_hint">上下拨</string>
+    <string name="pool_rules">规则</string>
+    <string name="pool_rules_title">中式八球规则</string>
+    <string name="pool_rules_body">【先手】开局由系统随机决定谁开球。\n\n【定组】开球后第一颗合法打进的球决定球组：全色 1–7 或花色 9–15。开球同时打进两种球暂不定组。\n\n【继续击球】打进自己组的球可以继续击球，否则换对方。\n\n【犯规】以下情况犯规，换对方击球，对方获得自由球（可把母球放在任意位置）：\n· 母球进袋\n· 母球没碰到任何球\n· 先碰到对方的球（未定组时先碰 8 号也算）\n· 没有球进袋，且碰球后没有任何球碰库\n\n【获胜】把自己组 7 颗球全部打进后，先碰 8 号并把 8 号合法打进袋，即获胜。\n\n【判负】\n· 自己组还没打完就把 8 号打进袋\n· 打 8 号时犯规（如母球同时进袋、先碰其他球）\n· 主动认输\n\n【开球进 8 号】8 号放回置球点，不判负。\n\n【操作】在球桌上绕母球拖动转杆（手指离母球越远越精细），轻点某处可直接瞄向该点；右侧滚轮上下拨动做细微调整；左侧力度杆按住往下拉蓄力，松手出杆。</string>
+    <string name="pool_end_reason">%1$s（%2$s）</string>
+    <string name="pool_rules_ok">知道了</string>
 </resources>
