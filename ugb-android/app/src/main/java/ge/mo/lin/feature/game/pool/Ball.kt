@@ -6,15 +6,14 @@ import kotlin.math.hypot
 /**
  * 台球状态：位置、速度、半径、颜色、编号。单位全部是 px（屏幕像素，左上角为原点）。
  *
- * 第 8 步起：多颗球并存，球与球之间做等质量弹性碰撞（[Ball] 本身不含碰撞逻辑，
- * 碰撞在 PoolGameView 里按球对处理），仍然没有旋转/塞、没有袋口弹壁。
- *
- * 不参与物理。
+ * 多颗球并存，球与球之间做等质量碰撞（碰撞在 PoolGameView 里按球对处理）；
+ * 角速度 [wx]/[wy]/[wz] 参与摩擦、加塞与渲染时的滚动朝向。
  */
 class Ball(
     var x: Float,
     var y: Float,
-    val radius: Float,
+    /** 半径（px）：布局变化（横竖/浮层尺寸）时随台面比例尺更新。 */
+    var radius: Float,
     var vx: Float = 0f,
     var vy: Float = 0f,
     /** 球面颜色。 */
@@ -45,12 +44,8 @@ class Ball(
     var prevY: Float = y
 
     /**
-     * 角速度（rad/s）。本阶段只作为摩擦判据的输入存在：
-     * [wx]/[wy] 是滚动轴分量（接触点滑移 u = (vx - R·wy, vy + R·wx)），
-     * [wz] 是绕竖轴的侧旋（留给后续库边模块，本阶段不参与运算）。
-     *
-     * 目前**没有任何地方写入**它们（除了滚动分支的无滑约束钳制），
-     * 力矩积分在下一阶段接入，见 docs/specs/web-pool-physics-model.md §3。
+     * 角速度（rad/s）：[wx]/[wy] 是滚动轴分量（接触点滑移 u = (vx - R·wy, vy + R·wx)），
+     * [wz] 是绕竖轴的侧旋（与库边耦合）。见 docs/specs/web-pool-physics-model.md §3。
      */
     @Volatile
     var wx: Float = 0f
@@ -60,6 +55,16 @@ class Ball(
 
     @Volatile
     var wz: Float = 0f
+
+    /**
+     * 联机校正的视觉残差（px）：权威帧把球「拉」到新位置时，旧位置与新位置之差记在这里，
+     * 绘制时逐帧衰减到 0，球看起来是平滑追上而不是瞬移。**不参与物理**。
+     */
+    @Volatile
+    var renderOffsetX: Float = 0f
+
+    @Volatile
+    var renderOffsetY: Float = 0f
 
     val speed: Float
         get() = hypot(vx, vy)

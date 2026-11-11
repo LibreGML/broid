@@ -90,7 +90,7 @@ class PoolTrayView @JvmOverloads constructor(
 
             strokePaint.alpha = if (dim) 40 else 90
             canvas.drawCircle(cx, cy, r - strokePaint.strokeWidth / 2f, strokePaint)
-            cx += dotSize + gap
+            cx += r * 2f + gap
         }
     }
 }

@@ -37,6 +37,9 @@ type GameView struct {
 	SpinX          float64 `json:"spinX"`
 	SpinY          float64 `json:"spinY"`
 	ShooterUserID  string  `json:"shooterUserId"`
+	Placing        bool    `json:"placing"`
+	CueNx          float64 `json:"cueNx"`
+	CueNy          float64 `json:"cueNy"`
 	StateJSON      string  `json:"stateJson"`
 	UpdatedAt      string  `json:"updatedAt"`
 }
@@ -84,6 +87,9 @@ func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 		SpinX:          st.SpinX,
 		SpinY:          st.SpinY,
 		ShooterUserID:  shooter,
+		Placing:        st.Placing,
+		CueNx:          st.CueNx,
+		CueNy:          st.CueNy,
 		StateJSON:      tableJSON,
 		UpdatedAt:      g.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
@@ -174,10 +180,8 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 
 func (s *Service) ensurePlaying(game *ugb.PoolGame, me int64) error {
 	if game.Status == "WAITING" {
-		if me == game.HostUserID {
-			game.Status = "PLAYING"
-			return nil
-		}
+		// 先手在对方接受时随机决定；接受前任何一方都不能出杆/瞄准，
+		// 否则发起方会把状态提前推成 PLAYING，绕过随机先手。
 		return minigame.Failure(409, "GAME_NOT_READY", "对方尚未进入对局")
 	}
 	if game.Status != "PLAYING" {
@@ -186,7 +190,26 @@ func (s *Service) ensurePlaying(game *ugb.PoolGame, me int64) error {
 	return nil
 }
 
-func (s *Service) aimLocked(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64) (*GameView, error) {
+// AimInput is one realtime aim/placement sample from the shooter.
+type AimInput struct {
+	AimDx, AimDy, AimOffsetDeg, Power, SpinX, SpinY float64
+	// Placing: ball-in-hand drag preview; CueNx/CueNy are table-normalised (0..1).
+	Placing      bool
+	CueNx, CueNy float64
+}
+
+func clamp01(v float64) float64 {
+	if v != v || v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func (s *Service) aimLocked(ctx context.Context, me, gameID int64, in AimInput) (*GameView, error) {
+	aimDx, aimDy, aimOffset, power, spinX, spinY := in.AimDx, in.AimDy, in.AimOffsetDeg, in.Power, in.SpinX, in.SpinY
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
 		return nil, err
@@ -212,6 +235,13 @@ func (s *Service) aimLocked(ctx context.Context, me, gameID int64, aimDx, aimDy,
 	st.SpinX = spinX
 	st.SpinY = spinY
 	st.ShooterUserID = me
+	st.Placing = in.Placing
+	if in.Placing {
+		st.CueNx = clamp01(in.CueNx)
+		st.CueNy = clamp01(in.CueNy)
+	} else {
+		st.CueNx, st.CueNy = 0, 0
+	}
 	updates := map[string]any{
 		"status":     "PLAYING",
 		"state_json": marshalState(st),
@@ -523,9 +553,9 @@ func (s *Service) withView(ctx context.Context, me, gameID int64, write bool, fn
 	})
 }
 
-func (s *Service) Aim(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64) (*GameView, error) {
+func (s *Service) Aim(ctx context.Context, me, gameID int64, in AimInput) (*GameView, error) {
 	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
-		return scoped.aimLocked(ctx, me, gameID, aimDx, aimDy, aimOffset, power, spinX, spinY)
+		return scoped.aimLocked(ctx, me, gameID, in)
 	})
 }
 
