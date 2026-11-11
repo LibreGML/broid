@@ -5,13 +5,14 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF14100C"
+    android:background="#FF1A6B45"
     android:fitsSystemWindows="false">
 
     <ge.mo.lin.feature.game.pool.PoolGameView
         android:id="@+id/poolView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:background="#FF1A6B45" />
 
     <TextView
         android:id="@+id/bannerText"
@@ -38,10 +39,12 @@
         android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="2dp">
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
+        android:clipToPadding="false"
+        android:clipChildren="false">
 
         <LinearLayout
             android:id="@+id/panelA"
@@ -289,17 +292,20 @@
         android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingTop="2dp"
-        android:paddingEnd="6dp"
-        android:paddingBottom="4dp">
+        android:paddingStart="6dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp"
+        android:clipToPadding="false"
+        android:clipChildren="false"
+        android:background="#990F0C08">
 
         <ImageButton
             android:id="@+id/backButton"
             style="@style/Widget.Ugb.BackButton"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginEnd="2dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="4dp"
             android:contentDescription="@string/pool_back"
             android:tint="@color/ugb_back_tint_on_dark" />
 

@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 台球次要按钮：深木底 + 细描边（网页版 .sm-btn） -->
+<!-- 台球次要按钮：半透明深木 + 细描边 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="8dp" />
-    <solid android:color="#FF2F261A" />
+    <corners android:radius="9dp" />
+    <gradient
+        android:angle="270"
+        android:endColor="#E6221B13"
+        android:startColor="#F02F261A" />
     <stroke
         android:width="1dp"
-        android:color="#FF4A3D28" />
+        android:color="#FF5A4A32" />
 </shape>

@@ -149,6 +149,12 @@ class OnlinePoolGameRepository(
         revision = g.updatedAt.takeIf { it.isNotBlank() }
         canShoot = g.status == "PLAYING" && g.canShoot && g.phase != "ROLLING"
         view.inputEnabled = canShoot && !view.isBallMoving() && !replayingRemote
+        // 开局/再战尚无台面快照时，按服务端 turnUserId 写入先手座位
+        if (g.status == "PLAYING" && g.stateJson.isBlank() &&
+            (g.phase == "IDLE" || g.phase == "" || g.phase == "SETTLED")
+        ) {
+            view.seedCurrentSeat(turnSeat(g))
+        }
 
         if (!fromSelf && g.updatedAt.isNotBlank() && g.updatedAt == lastAppliedAt) {
             // 仍可能要处理同 revision 不会发生；liveSeq 变了才更新
@@ -239,7 +245,8 @@ class OnlinePoolGameRepository(
                     }
                     g.status == "PLAYING" || g.status == "WAITING" -> view.post {
                         if (!view.isBallMoving()) {
-                            view.resetBallsIfStopped()
+                            // 联机无台面快照时只同步先手，禁止整桌 reset（否则会冲掉开球摆位）
+                            view.seedCurrentSeat(turnSeat(g))
                             view.inputEnabled = canShoot
                         }
                     }
@@ -267,6 +274,10 @@ class OnlinePoolGameRepository(
     private fun markAimDirty() {
         if (canShoot && !striking && !replayingRemote) aimDirty = true
     }
+
+    /** host=座位0 / guest=座位1，与 [PoolGame.mySeat] 一致。 */
+    private fun turnSeat(g: PoolGame): Int =
+        if (g.turnUserId.isNotBlank() && g.turnUserId == g.guestUserId) PLAYER_B else PLAYER_A
 
     override fun snapshot(): PoolGameUiState = local.snapshot()
 
@@ -374,7 +385,7 @@ class OnlinePoolGameRepository(
     override fun isBallMoving(): Boolean = local.isBallMoving()
 
     companion object {
-        private const val AIM_SYNC_MS = 50L
-        private const val FRAME_SYNC_MS = 100L
+        private const val AIM_SYNC_MS = 40L
+        private const val FRAME_SYNC_MS = 55L
     }
 }

@@ -92,16 +92,28 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         val dm = resources.displayMetrics
         val landW = maxOf(dm.widthPixels, dm.heightPixels)
         val landH = minOf(dm.widthPixels, dm.heightPixels)
-        val chromePx = (48f * dm.density).toInt()
+        val chromePx = (56f * dm.density).toInt()
         gameView.preloadTableBitmap(landW, (landH - chromePx).coerceAtLeast(landH / 2))
-        // 顶栏/底栏浮层：量完高度后让球桌布局避开 chrome，从而尽量放大台面
+        // 顶栏/底栏浮层：量完高度后让球桌布局避开 chrome，控件完整可见且不挡球
         val applyChrome = Runnable {
-            val top = binding.hudBar.height.toFloat().coerceAtLeast(28f * dm.density)
-            val bottom = binding.controlBar.height.toFloat().coerceAtLeast(30f * dm.density)
-            gameView.setChromeInsets(top, bottom)
+            if (binding.hudBar.height <= 0 || binding.controlBar.height <= 0) return@Runnable
+            val top = binding.hudBar.height.toFloat().coerceAtLeast(32f * dm.density)
+            val bottom = binding.controlBar.height.toFloat().coerceAtLeast(36f * dm.density)
+            // 安全边：避开库边/袋口，但避免吃光可用区导致整桌不布局
+            gameView.setChromeInsets(top + 8f * dm.density, bottom + 10f * dm.density)
         }
         binding.hudBar.post(applyChrome)
         binding.controlBar.post(applyChrome)
+        binding.root.post(applyChrome)
+        // 只在首次全局布局时再量一次，避免 GlobalLayout ↔ requestLayout 互踢把球桌清空
+        binding.root.viewTreeObserver.addOnGlobalLayoutListener(
+            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    binding.root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    applyChrome.run()
+                }
+            },
+        )
         if (online) {
             val repo = OnlinePoolGameRepository(
                 view = gameView,
