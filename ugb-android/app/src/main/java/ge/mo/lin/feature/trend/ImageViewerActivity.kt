@@ -51,6 +51,11 @@ class ImageViewerActivity : BaseActivity<ActivityImageViewerBinding>() {
         }
         ViewCompat.requestApplyInsets(binding.root)
         binding.closeButton.setOnClickListener {finish()}
+        binding.saveButton.setOnClickListener {
+            val pos=binding.viewPager.currentItem.coerceIn(images.indices)
+            val url=images.getOrNull(pos)?:return@setOnClickListener
+            requestSave(url)
+        }
         binding.viewPager.adapter=PagerAdapter(images,::showImageActions)
         val index=(savedInstanceState?.getInt("viewer_index")?:intent.getIntExtra(EXTRA_INDEX,0)).coerceIn(images.indices)
         binding.viewPager.registerOnPageChangeCallback(object:ViewPager2.OnPageChangeCallback(){
@@ -60,15 +65,18 @@ class ImageViewerActivity : BaseActivity<ActivityImageViewerBinding>() {
         binding.pageIndicator.text=getString(R.string.viewer_page_fmt,index+1,images.size)
         binding.pageIndicator.visibility=if(images.size>1)View.VISIBLE else View.GONE
     }
+    private fun requestSave(url:String){
+        if(Build.VERSION.SDK_INT<=28&&ContextCompat.checkSelfPermission(this,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){
+            pendingSave=url;storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }else export(url,true)
+    }
     private fun showImageActions(url:String){
         if(busy||isFinishing||actionSheet?.isShowing==true)return
         val sheet=UgbSheets.dialog(this)
         val panel=layoutInflater.inflate(R.layout.bottom_sheet_viewer_image,null)
         panel.findViewById<View>(R.id.viewerSaveImage).setOnClickListener {
             sheet.dismiss()
-            if(Build.VERSION.SDK_INT<=28&&ContextCompat.checkSelfPermission(this,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){
-                pendingSave=url;storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }else export(url,true)
+            requestSave(url)
         }
         panel.findViewById<View>(R.id.viewerShareImage).setOnClickListener {sheet.dismiss();export(url,false)}
         panel.findViewById<View>(R.id.viewerCancelActions).setOnClickListener {sheet.dismiss()}
@@ -106,7 +114,7 @@ class ImageViewerActivity : BaseActivity<ActivityImageViewerBinding>() {
         override fun getItemCount()=items.size
         override fun onBindViewHolder(holder:Holder,position:Int){
             ProgressiveFeedImages.bind(holder.image,MediaUrl.resolve(items[position])){holder.image.setImageResource(R.drawable.icon_trend_pic)}
-            holder.image.contentDescription="图片，长按可保存或转发"
+            holder.image.contentDescription="图片，右上角可保存，长按可保存或转发"
             holder.image.setOnLongClickListener {onLongPress(items[position]);true}
         }
         override fun onViewRecycled(holder:Holder){ProgressiveFeedImages.clear(holder.image);super.onViewRecycled(holder)}

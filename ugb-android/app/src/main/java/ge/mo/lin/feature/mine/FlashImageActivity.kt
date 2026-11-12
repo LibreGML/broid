@@ -22,7 +22,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** QQ 风格闪照：全屏查看，关闭或倒计时结束后销毁。 */
+/**
+ * QQ 风格闪照全屏查看。
+ * - 接收方：关闭 / 倒计时结束 → 调用 burn 销毁。
+ * - 发送方预览：可反复查看，关闭不销毁；对方销毁后服务端 URL 失效。
+ */
 class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
     override val fitsSystemWindowInsets = false
     override val edgeToEdgeLightBars = false
@@ -31,6 +35,7 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
     private var conversationId = ""
     private var messageId = ""
     private var imageUrl = ""
+    private var burnOnClose = true
     private var burned = false
     private var countdownJob: Job? = null
 
@@ -42,6 +47,7 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
         conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
         messageId = intent.getStringExtra(EXTRA_MESSAGE_ID).orEmpty()
         imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL).orEmpty()
+        burnOnClose = intent.getBooleanExtra(EXTRA_BURN_ON_CLOSE, true)
         if (conversationId.isBlank() || messageId.isBlank() || imageUrl.isBlank()) {
             UgbTip.show(binding.root, R.string.chat_flash_invalid)
             finish()
@@ -54,18 +60,23 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
+        binding.hintText.setText(
+            if (burnOnClose) R.string.chat_flash_viewing else R.string.chat_flash_viewing_preview,
+        )
+        binding.closeHint.setText(
+            if (burnOnClose) R.string.chat_flash_close_hint else R.string.chat_flash_close_hint_preview,
+        )
         binding.flashImage.load(imageUrl) {
             diskCachePolicy(CachePolicy.DISABLED)
             memoryCachePolicy(CachePolicy.DISABLED)
-            // Permit the authenticated network fetch; disk/memory remain off.
             networkCachePolicy(CachePolicy.READ_ONLY)
             crossfade(true)
             allowHardware(true)
         }
-        binding.root.setOnClickListener { finishAfterBurn() }
-        binding.closeHint.setOnClickListener { finishAfterBurn() }
+        binding.root.setOnClickListener { finishViewer() }
+        binding.closeHint.setOnClickListener { finishViewer() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = finishAfterBurn()
+            override fun handleOnBackPressed() = finishViewer()
         })
         startCountdown()
     }
@@ -84,14 +95,20 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
                 binding.countdownText.text = getString(R.string.chat_flash_countdown, sec)
                 delay(1000)
             }
-            finishAfterBurn()
+            finishViewer()
         }
     }
 
-    private fun finishAfterBurn() {
+    private fun finishViewer() {
         if (isFinishing) return
+        if (!burnOnClose) {
+            setResult(RESULT_OK)
+            finish()
+            return
+        }
         lifecycleScope.launch {
             burnOnce()
+            setResult(RESULT_OK)
             finish()
         }
     }
@@ -102,7 +119,6 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
         runCatching {
             api.burnFlashImage(conversationId, messageId)
         }.onFailure {
-            // Still close UI; next history refresh will reconcile.
             UgbTip.show(binding.root, ApiErrorMapper.message(it))
         }
     }
@@ -111,6 +127,7 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
         private const val EXTRA_CONVERSATION_ID = "conversation_id"
         private const val EXTRA_MESSAGE_ID = "message_id"
         private const val EXTRA_IMAGE_URL = "image_url"
+        private const val EXTRA_BURN_ON_CLOSE = "burn_on_close"
         private const val COUNTDOWN_SEC = 10
 
         fun intent(
@@ -118,9 +135,11 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
             conversationId: String,
             messageId: String,
             imageUrl: String,
+            burnOnClose: Boolean = true,
         ): Intent = Intent(context, FlashImageActivity::class.java)
             .putExtra(EXTRA_CONVERSATION_ID, conversationId)
             .putExtra(EXTRA_MESSAGE_ID, messageId)
             .putExtra(EXTRA_IMAGE_URL, imageUrl)
+            .putExtra(EXTRA_BURN_ON_CLOSE, burnOnClose)
     }
 }

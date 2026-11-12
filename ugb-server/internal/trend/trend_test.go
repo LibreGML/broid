@@ -88,6 +88,10 @@ func (f *fakeStore) LikedBatch(_ context.Context, trendIDs []int64, userID int64
 	return out, nil
 }
 
+func (f *fakeStore) FollowingBatch(_ context.Context, authorIDs []int64, viewerID int64) (map[int64]bool, error) {
+	return map[int64]bool{}, nil
+}
+
 func (f *fakeStore) ReconcileLikesCount(_ context.Context, trendID int64) error {
 	if t, ok := f.trends[trendID]; ok {
 		t.LikesCount = len(f.likes[trendID])

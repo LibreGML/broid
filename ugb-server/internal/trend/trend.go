@@ -60,6 +60,8 @@ type Store interface {
 	PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSON string) error
 	Liked(ctx context.Context, trendID, userID int64) (bool, error)
 	LikedBatch(ctx context.Context, trendIDs []int64, userID int64) (map[int64]bool, error)
+	// FollowingBatch: viewer 是否已关注这些作者（authorIDs）。
+	FollowingBatch(ctx context.Context, authorIDs []int64, viewerID int64) (map[int64]bool, error)
 	Like(ctx context.Context, trendID, userID int64) (bool, error)
 	Unlike(ctx context.Context, trendID, userID int64) (bool, error)
 	CountLikes(ctx context.Context, trendID int64) (int, error)
@@ -306,6 +308,24 @@ func (s gormStore) LikedBatch(ctx context.Context, trendIDs []int64, userID int6
 	return out, nil
 }
 
+func (s gormStore) FollowingBatch(ctx context.Context, authorIDs []int64, viewerID int64) (map[int64]bool, error) {
+	out := make(map[int64]bool, len(authorIDs))
+	if viewerID <= 0 || len(authorIDs) == 0 {
+		return out, nil
+	}
+	var followingIDs []int64
+	err := s.db.WithContext(ctx).Table("Follow").
+		Where("followerId = ? AND followingId IN ?", viewerID, authorIDs).
+		Pluck("followingId", &followingIDs).Error
+	if err != nil {
+		return out, err
+	}
+	for _, id := range followingIDs {
+		out[id] = true
+	}
+	return out, nil
+}
+
 // Like inserts the like row and bumps likes_count by 1;
 // returns false when the like already existed (idempotent).
 func (s gormStore) Like(ctx context.Context, trendID, userID int64) (bool, error) {
@@ -430,6 +450,7 @@ type TrendItem struct {
 	LikesCount    int       `json:"likesCount"`
 	CommentsCount int       `json:"commentsCount"`
 	Liked         bool      `json:"liked"`
+	Following     bool      `json:"following"`
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
@@ -471,13 +492,23 @@ func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
 func toItems(rows []FeedRow, viewerID int64, store Store) []TrendItem {
 	likedMap := map[int64]bool{}
+	followingMap := map[int64]bool{}
 	if viewerID > 0 && len(rows) > 0 {
 		ids := make([]int64, 0, len(rows))
+		authors := make([]int64, 0, len(rows))
+		seenAuthor := map[int64]struct{}{}
 		for _, row := range rows {
 			ids = append(ids, row.ID)
+			if _, ok := seenAuthor[row.UserID]; !ok {
+				seenAuthor[row.UserID] = struct{}{}
+				authors = append(authors, row.UserID)
+			}
 		}
 		if batch, err := store.LikedBatch(context.Background(), ids, viewerID); err == nil {
 			likedMap = batch
+		}
+		if batch, err := store.FollowingBatch(context.Background(), authors, viewerID); err == nil {
+			followingMap = batch
 		}
 	}
 	items := make([]TrendItem, 0, len(rows))
@@ -493,6 +524,7 @@ func toItems(rows []FeedRow, viewerID int64, store Store) []TrendItem {
 			LikesCount:    row.LikesCount,
 			CommentsCount: row.CommentsCount,
 			Liked:         likedMap[row.ID],
+			Following:     followingMap[row.UserID],
 			CreatedAt:     row.CreatedAt,
 		})
 	}
@@ -759,11 +791,15 @@ func (s *Service) Detail(ctx context.Context, viewerID, trendID int64) (TrendIte
 		item = toItems(rows, viewerID, s.store)[0]
 	} else {
 		liked, _ := s.store.Liked(ctx, trend.ID, viewerID)
+		following := false
+		if batch, err := s.store.FollowingBatch(ctx, []int64{trend.UserID}, viewerID); err == nil {
+			following = batch[trend.UserID]
+		}
 		item = TrendItem{
 			ID: strconv.FormatInt(trend.ID, 10), UserID: strconv.FormatInt(trend.UserID, 10),
 			Content: trend.Content, MediaJSON: deref(trend.MediaJSON), City: deref(trend.City),
 			LikesCount: trend.LikesCount, CommentsCount: trend.CommentsCount, Liked: liked,
-			CreatedAt: trend.CreatedAt,
+			Following: following, CreatedAt: trend.CreatedAt,
 		}
 	}
 	commentRows, err := s.store.Comments(ctx, trendID, 50)

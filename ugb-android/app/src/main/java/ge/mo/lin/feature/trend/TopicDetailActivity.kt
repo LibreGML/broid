@@ -116,12 +116,67 @@ class TopicDetailActivity : BaseActivity<ActivityTopicDetailBinding>() {
 
     private fun render(items: List<TrendItem>) {
         binding.feedEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        binding.feedList.adapter = TrendFeedAdapter(items, onClick = { trend ->
-            startActivity(
-                Intent(this, TrendDetailActivity::class.java)
-                    .putExtra(TrendDetailActivity.EXTRA_TREND_ID, trend.id),
-            )
-        })
+        binding.feedList.adapter = TrendFeedAdapter(
+            items = items,
+            onClick = { trend ->
+                startActivity(
+                    Intent(this, TrendDetailActivity::class.java)
+                        .putExtra(TrendDetailActivity.EXTRA_TREND_ID, trend.id),
+                )
+            },
+            onComment = { trend ->
+                startActivity(
+                    Intent(this, TrendDetailActivity::class.java)
+                        .putExtra(TrendDetailActivity.EXTRA_TREND_ID, trend.id)
+                        .putExtra(TrendDetailActivity.EXTRA_FOCUS_COMMENT, true),
+                )
+            },
+            onShare = { trend ->
+                val payload = "${trend.nickname}：${displayTrendContent(trend.content)}"
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, payload)
+                }
+                runCatching {
+                    startActivity(Intent.createChooser(send, getString(R.string.trend_share)))
+                }.onFailure {
+                    UgbTip.show(binding.root, R.string.trend_share_no_app)
+                }
+            },
+            onHi = { trend ->
+                val uid = trend.userId.takeIf { it.isNotBlank() } ?: return@TrendFeedAdapter
+                val me = ge.mo.lin.common.storage.SessionStore().userId
+                if (uid == me) return@TrendFeedAdapter
+                lifecycleScope.launch {
+                    runCatching {
+                        val conv = api.directConversation(
+                            ge.mo.lin.common.network.DirectConversationRequest(uid),
+                        )
+                        startActivity(
+                            Intent(this@TopicDetailActivity, ge.mo.lin.feature.mine.ChatActivity::class.java)
+                                .putExtra(ge.mo.lin.feature.mine.ChatActivity.EXTRA_CONVERSATION_ID, conv.data.conversationId)
+                                .putExtra(ge.mo.lin.feature.mine.ChatActivity.EXTRA_PEER_ID, uid)
+                                .putExtra(ge.mo.lin.feature.mine.ChatActivity.EXTRA_PEER_NAME, trend.nickname)
+                                .putExtra(ge.mo.lin.feature.mine.ChatActivity.EXTRA_PEER_AVATAR, trend.avatarUrl),
+                        )
+                    }.onFailure {
+                        UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                    }
+                }
+            },
+            onFollow = { trend ->
+                val uid = trend.userId.takeIf { it.isNotBlank() } ?: return@TrendFeedAdapter
+                val me = ge.mo.lin.common.storage.SessionStore().userId
+                if (uid == me) return@TrendFeedAdapter
+                lifecycleScope.launch {
+                    runCatching {
+                        if (trend.following) api.unfollowUser(uid) else api.followUser(uid)
+                    }.onSuccess { loadFeed() }.onFailure {
+                        UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                    }
+                }
+            },
+        )
         fadeReveal?.onDataChanged()
     }
 

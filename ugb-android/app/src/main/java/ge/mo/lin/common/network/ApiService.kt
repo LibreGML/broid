@@ -1941,6 +1941,7 @@ data class TrendItem(
     val likesCount: Int = 0,
     val commentsCount: Int = 0,
     val liked: Boolean = false,
+    val following: Boolean = false,
     val createdAt: String? = null,
 )
 
