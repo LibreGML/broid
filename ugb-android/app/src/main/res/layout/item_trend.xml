@@ -117,15 +117,19 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/icon_trend_new_small_hi" />
 
-            <ImageView
+            <TextView
                 android:id="@+id/followPill"
                 android:layout_width="wrap_content"
                 android:layout_height="28dp"
                 android:layout_marginStart="1dp"
-                android:adjustViewBounds="true"
-                android:contentDescription="@string/mine_follow"
-                android:scaleType="fitCenter"
-                android:src="@drawable/icon_trend_new_small_attention" />
+                android:background="@drawable/bg_trend_pill_follow_right"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minWidth="52dp"
+                android:paddingHorizontal="10dp"
+                android:text="@string/trend_follow"
+                android:textColor="#FF4D9BF5"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 

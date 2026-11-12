@@ -28,6 +28,7 @@
 | 头像 | feed JOIN `ugb_user_avatar`+`ugb_media`，与资料/语聊房对齐 |
 | 杂志卡 | `item_mine_trend_card`；`NewMineFragment` / `UserProfileActivity` 共用；城市为青系定位芯片（`bg_trend_city_chip`+图钉） |
 | 广场卡城市 | `item_trend` 独立 `cityChip`，不再拼进 meta 纯文本 |
+| 列表卡动作 | 关注↔已关注（`following`）；自己的动态隐藏 Hi/关注；评论进详情并聚焦；分享直接系统分享文案 |
 
 ## 3. 验证
 

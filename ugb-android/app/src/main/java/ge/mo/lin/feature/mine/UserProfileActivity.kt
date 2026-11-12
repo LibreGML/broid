@@ -44,6 +44,7 @@ import ge.mo.lin.common.ui.ScrollFadeReveal
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityUserProfileBinding
 import ge.mo.lin.feature.gift.GiftIcons
+import ge.mo.lin.feature.trend.ImageViewerActivity
 import ge.mo.lin.feature.trend.TrendDetailActivity
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -59,9 +60,14 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     private var blockActionBusy = false
     private var liveRoomId: String? = null
     private var liveRoomTitle: String? = null
+    /** 可预览的远端头像 / 主页背景（空则点击提示暂无）。 */
+    private var previewAvatarUrl: String? = null
+    private var previewBackgroundUrl: String? = null
     private var trendFadeReveal: ScrollFadeReveal? = null
     private var skeletonPulse: ObjectAnimator? = null
-    private val photoAlbumAdapter = ProfilePhotoAlbumAdapter()
+    private val photoAlbumAdapter = ProfilePhotoAlbumAdapter { urls, index ->
+        ImageViewerActivity.start(this, urls, index)
+    }
     private val giftWallAdapter = ProfileGiftWallAdapter()
     private val deletingTrendIds = mutableSetOf<String>()
     private val openOwnTrendDetail = registerForActivityResult(
@@ -116,6 +122,11 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         }
         binding.followButton.setOnClickListener { toggleFollow() }
         binding.chatButton.setOnClickListener { openChat() }
+        // 头部空白区 / 背景图：预览主页背景；头像单独处理（直播中可选进房）。
+        binding.header.setOnClickListener { openBackgroundPreview() }
+        binding.headerBg.setOnClickListener { openBackgroundPreview() }
+        binding.avatarFrame.setOnClickListener { onAvatarClicked() }
+        binding.avatar.setOnClickListener { onAvatarClicked() }
 
         binding.photoAlbumList.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -361,9 +372,11 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         blockedByMe = profile.blockedByMe
         nickname.alpha = 1f
         nickname.text = profile.nickname.ifBlank { getString(R.string.mine_tab_title) }
+        previewAvatarUrl = MediaUrl.resolve(profile.avatarUrl)?.takeIf { it.isNotBlank() }
         ge.mo.lin.common.ui.CircularAvatar.load(avatar, profile.avatarUrl)
-        val bg = MediaUrl.resolve(profile.backgroundUrl)
-        if (!bg.isNullOrBlank()) {
+        val bg = MediaUrl.resolve(profile.backgroundUrl)?.takeIf { it.isNotBlank() }
+        previewBackgroundUrl = bg
+        if (bg != null) {
             headerBg.load(bg) {
                 crossfade(true)
                 placeholder(R.drawable.bg_mine_top)
@@ -421,8 +434,65 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         liveRoomId = null
         liveRoomTitle = null
         avatarLiveRing.setLive(false)
-        avatar.setOnClickListener(null)
         loadLiveState(profile)
+    }
+
+    private fun onAvatarClicked() {
+        if (!liveRoomId.isNullOrBlank()) {
+            showLiveAvatarMenu()
+            return
+        }
+        openAvatarPreview()
+    }
+
+    private fun openAvatarPreview() {
+        val url = previewAvatarUrl
+        if (url.isNullOrBlank()) {
+            UgbTip.show(binding.root, R.string.profile_preview_no_avatar)
+            return
+        }
+        ImageViewerActivity.start(this, listOf(url), 0)
+    }
+
+    private fun openBackgroundPreview() {
+        val url = previewBackgroundUrl
+        if (url.isNullOrBlank()) {
+            UgbTip.show(binding.root, R.string.profile_preview_no_background)
+            return
+        }
+        ImageViewerActivity.start(this, listOf(url), 0)
+    }
+
+    private fun showLiveAvatarMenu() {
+        PopupMenu(this, binding.avatar).apply {
+            menu.add(0, MENU_AVATAR_PREVIEW, 0, R.string.profile_preview_avatar)
+            menu.add(0, MENU_AVATAR_ENTER_LIVE, 1, R.string.popular_host_enter_now)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    MENU_AVATAR_PREVIEW -> {
+                        openAvatarPreview()
+                        true
+                    }
+                    MENU_AVATAR_ENTER_LIVE -> {
+                        enterLiveRoom()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }.show()
+    }
+
+    private fun enterLiveRoom() {
+        val id = liveRoomId ?: return
+        startActivity(
+            Intent(this, ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity::class.java)
+                .putExtra(ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity.EXTRA_ROOM_ID, id)
+                .putExtra(
+                    ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity.EXTRA_ROOM_TITLE,
+                    liveRoomTitle.orEmpty(),
+                ),
+        )
     }
 
     private fun loadLiveState(profile: PublicProfile) {
@@ -435,24 +505,12 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
                 liveRoomId = null
                 liveRoomTitle = null
                 binding.avatarLiveRing.setLive(false)
-                binding.avatar.setOnClickListener(null)
                 return@launch
             }
             liveRoomId = room.id
             liveRoomTitle = room.title
             applyActionTheme()
             binding.avatarLiveRing.setLive(true)
-            binding.avatar.setOnClickListener {
-                val id = liveRoomId ?: return@setOnClickListener
-                startActivity(
-                    Intent(this@UserProfileActivity, ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity::class.java)
-                        .putExtra(ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity.EXTRA_ROOM_ID, id)
-                        .putExtra(
-                            ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity.EXTRA_ROOM_TITLE,
-                            liveRoomTitle.orEmpty(),
-                        ),
-                )
-            }
         }
     }
 
@@ -580,6 +638,8 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         const val EXTRA_USER_ID = "user_id"
         private const val MENU_REPORT = 1
         private const val MENU_BLOCK = 2
+        private const val MENU_AVATAR_PREVIEW = 3
+        private const val MENU_AVATAR_ENTER_LIVE = 4
 
         fun start(context: Context, userId: String) {
             context.startActivity(Intent(context, UserProfileActivity::class.java).putExtra(EXTRA_USER_ID, userId))
@@ -587,11 +647,15 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     }
 }
 
-private class ProfilePhotoAlbumAdapter : RecyclerView.Adapter<ProfilePhotoAlbumAdapter.Holder>() {
+private class ProfilePhotoAlbumAdapter(
+    private val onOpen: (urls: List<String>, index: Int) -> Unit,
+) : RecyclerView.Adapter<ProfilePhotoAlbumAdapter.Holder>() {
     private var items: List<UserPhotoItem> = emptyList()
+    private var previewUrls: List<String> = emptyList()
 
     fun submit(list: List<UserPhotoItem>) {
         items = list
+        previewUrls = list.mapNotNull { MediaUrl.resolve(it.url)?.takeIf(String::isNotBlank) }
         notifyDataSetChanged()
     }
 
@@ -603,10 +667,17 @@ private class ProfilePhotoAlbumAdapter : RecyclerView.Adapter<ProfilePhotoAlbumA
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.photo.load(MediaUrl.resolve(items[position].url)) {
+        val url = MediaUrl.resolve(items[position].url)
+        holder.photo.load(url) {
             placeholder(R.drawable.bg_mine_avatar)
             error(R.drawable.bg_mine_avatar)
             crossfade(true)
+        }
+        holder.photo.setOnClickListener {
+            if (previewUrls.isEmpty()) return@setOnClickListener
+            val resolved = MediaUrl.resolve(items[position].url)?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
+            val index = previewUrls.indexOf(resolved).coerceAtLeast(0)
+            onOpen(previewUrls, index)
         }
     }
 

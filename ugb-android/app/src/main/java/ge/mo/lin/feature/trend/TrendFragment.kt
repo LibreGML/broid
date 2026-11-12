@@ -42,7 +42,10 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         onAvatar = ::openProfile,
         onHi = ::sendHi,
         onFollow = ::toggleFollowFromFeed,
+        onComment = ::openDetailForComment,
+        onShare = ::shareTrend,
     )
+    private var followBusyIds = mutableSetOf<String>()
     private var selectedTab = TAB_TREND
     private var trendLoading: ge.mo.lin.common.ui.FeedLoadingController? = null
     private var feedJob: kotlinx.coroutines.Job? = null
@@ -453,6 +456,28 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         )
     }
 
+    /** 评论：进详情并自动聚焦评论框。 */
+    private fun openDetailForComment(item: TrendItem) {
+        startActivity(
+            Intent(requireContext(), TrendDetailActivity::class.java)
+                .putExtra(TrendDetailActivity.EXTRA_TREND_ID, item.id)
+                .putExtra(TrendDetailActivity.EXTRA_FOCUS_COMMENT, true),
+        )
+    }
+
+    /** 分享：直接拉起系统分享动态文本。 */
+    private fun shareTrend(item: TrendItem) {
+        val payload = "${item.nickname}：${displayTrendContent(item.content)}"
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, payload)
+        }
+        val chooser = Intent.createChooser(send, getString(R.string.trend_share))
+        runCatching { startActivity(chooser) }.onFailure {
+            UgbTip.show(binding.root, R.string.trend_share_no_app)
+        }
+    }
+
     private fun openProfile(item: TrendItem) {
         if (item.userId.isBlank()) {
             openDetail(item)
@@ -465,10 +490,7 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
     private fun sendHi(item: TrendItem) {
         val uid = item.userId.takeIf { it.isNotBlank() } ?: return
         val me = ge.mo.lin.common.storage.SessionStore().userId
-        if (uid == me) {
-            UgbTip.show(binding.root, "不能给自己打招呼")
-            return
-        }
+        if (uid == me) return
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
                 val conv = api.directConversation(
@@ -487,18 +509,21 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         }
     }
 
-    /** 列表关注：真实 Follow 表；成功后刷新当前流。 */
+    /** 列表关注：已关注显示文案并可取消；本地即时刷新按钮态。 */
     private fun toggleFollowFromFeed(item: TrendItem) {
         val uid = item.userId.takeIf { it.isNotBlank() } ?: return
+        val me = ge.mo.lin.common.storage.SessionStore().userId
+        if (uid == me) return
+        if (!followBusyIds.add(uid)) return
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
-                val profile = runCatching { api.userProfile(uid) }.getOrNull()
-                if (profile?.isFollowing == true) api.unfollowUser(uid) else api.followUser(uid)
-            }.onSuccess {
-                refreshCurrentFeed()
+                if (item.following) api.unfollowUser(uid) else api.followUser(uid)
+            }.onSuccess { result ->
+                adapter.patchFollowing(uid, result.following)
             }.onFailure {
                 UgbTip.show(binding.root, ApiErrorMapper.message(it))
             }
+            followBusyIds.remove(uid)
         }
     }
 
@@ -633,6 +658,8 @@ private class TrendAdapter(
     private val onAvatar: (TrendItem) -> Unit = onClick,
     private val onHi: (TrendItem) -> Unit = onClick,
     private val onFollow: (TrendItem) -> Unit = onClick,
+    private val onComment: (TrendItem) -> Unit = onClick,
+    private val onShare: (TrendItem) -> Unit = onClick,
 ) : ListAdapter<TrendItem, TrendAdapter.Holder>(DIFF) {
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
@@ -643,14 +670,22 @@ private class TrendAdapter(
         val content: TextView = view.findViewById(R.id.contentText)
         val topicPill: View = view.findViewById(R.id.topicPill)
         val topicName: TextView = view.findViewById(R.id.topicName)
+        val actionPill: View = view.findViewById(R.id.actionPill)
         val hiPill: ImageView = view.findViewById(R.id.hiPill)
-        val followPill: ImageView = view.findViewById(R.id.followPill)
+        val followPill: TextView = view.findViewById(R.id.followPill)
         val likeButton: ImageView = view.findViewById(R.id.likeButton)
         val likeCount: TextView = view.findViewById(R.id.likesCount)
         val commentButton: TextView = view.findViewById(R.id.commentButton)
+        val shareButton: TextView = view.findViewById(R.id.shareButton)
         val imageGrid: LinearLayout = view.findViewById(R.id.imageGrid)
         val voiceSlot: LinearLayout = view.findViewById(R.id.voiceSlot)
         val newbieBadge: TextView = view.findViewById(R.id.newbieBadge)
+    }
+
+    fun patchFollowing(userId: String, following: Boolean) {
+        if (userId.isBlank()) return
+        val next = currentList.map { if (it.userId == userId) it.copy(following = following) else it }
+        submitList(next)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -663,6 +698,10 @@ private class TrendAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
         if (payloads.any { it == PAYLOAD_LIKE }) {
             bindLike(holder, getItem(position))
+            return
+        }
+        if (payloads.any { it == PAYLOAD_FOLLOW }) {
+            bindFollow(holder, getItem(position))
             return
         }
         onBindViewHolder(holder, position)
@@ -681,12 +720,6 @@ private class TrendAdapter(
         }
         holder.avatar.setOnClickListener { onAvatar(item) }
         holder.nickname.setOnClickListener { onAvatar(item) }
-        holder.avatar.clipToOutline = true
-        holder.avatar.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
-                outline.setOval(0, 0, view.width, view.height)
-            }
-        }
         holder.nickname.text = item.nickname
         // 萌新改由资料 isNewbie（注册未满三月）；动态列表暂无作者注册时间，不常显。
         holder.newbieBadge.visibility = View.GONE
@@ -703,13 +736,14 @@ private class TrendAdapter(
         } else {
             holder.itemView.context.getString(R.string.trend_comment)
         }
-        holder.commentButton.setOnClickListener { onClick(item) }
+        holder.commentButton.setOnClickListener { onComment(item) }
+        holder.shareButton.setOnClickListener { onShare(item) }
         // 话题胶囊：解析 content 中首个 #话题#
         val topic = Regex("#([^#]{1,24})#").find(item.content)?.groupValues?.get(1)
         holder.topicPill.visibility = if (topic.isNullOrBlank()) View.GONE else View.VISIBLE
         topic?.let { holder.topicName.text = it }
         holder.hiPill.setOnClickListener { onHi(item) }
-        holder.followPill.setOnClickListener { onFollow(item) }
+        bindFollow(holder, item)
         // 图片/视频/语音：mediaJson 为 URL 数组；点击进图片查看器（page038）。
         holder.imageGrid.removeAllViews()
         val parts = TrendMedia.parts(item.mediaJson, ge.mo.lin.common.config.ApiConfig.baseUrl)
@@ -718,6 +752,28 @@ private class TrendAdapter(
             TrendImageGrid.bind(holder.imageGrid, urls, item.likesCount, item.commentsCount)
         }
         TrendVoiceUi.bind(holder.voiceSlot, parts.audioUrl)
+    }
+
+    private fun bindFollow(holder: Holder, item: TrendItem) {
+        val me = ge.mo.lin.common.storage.SessionStore().userId
+        val isSelf = item.userId.isNotBlank() && item.userId == me
+        // 自己的动态不展示右上角 Hi / 关注。
+        if (isSelf) {
+            holder.actionPill.visibility = View.GONE
+            holder.hiPill.setOnClickListener(null)
+            holder.followPill.setOnClickListener(null)
+            return
+        }
+        holder.actionPill.visibility = View.VISIBLE
+        holder.hiPill.visibility = View.VISIBLE
+        holder.followPill.visibility = View.VISIBLE
+        holder.followPill.text = holder.itemView.context.getString(
+            if (item.following) R.string.trend_following else R.string.trend_follow,
+        )
+        holder.followPill.setTextColor(
+            if (item.following) 0xFF9CA3AF.toInt() else 0xFF4D9BF5.toInt(),
+        )
+        holder.followPill.setOnClickListener { onFollow(item) }
     }
 
     private fun bindLike(holder: Holder, item: TrendItem) {
@@ -752,6 +808,7 @@ private class TrendAdapter(
 
     private companion object {
         const val PAYLOAD_LIKE = "like"
+        const val PAYLOAD_FOLLOW = "follow"
 
         val DIFF = object : DiffUtil.ItemCallback<TrendItem>() {
             override fun areItemsTheSame(oldItem: TrendItem, newItem: TrendItem) =
@@ -764,7 +821,10 @@ private class TrendAdapter(
                 // 仅点赞态变化时局部刷新，避免清掉图片网格再绑一遍。
                 val likeOnly = oldItem.copy(liked = newItem.liked, likesCount = newItem.likesCount) == newItem &&
                     (oldItem.liked != newItem.liked || oldItem.likesCount != newItem.likesCount)
-                return if (likeOnly) PAYLOAD_LIKE else null
+                if (likeOnly) return PAYLOAD_LIKE
+                val followOnly = oldItem.copy(following = newItem.following) == newItem &&
+                    oldItem.following != newItem.following
+                return if (followOnly) PAYLOAD_FOLLOW else null
             }
         }
     }

@@ -34,9 +34,11 @@
                     android:id="@+id/headerBg"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
+                    android:clickable="true"
+                    android:contentDescription="@string/edit_background_card"
+                    android:focusable="true"
                     android:scaleType="centerCrop"
                     android:src="@drawable/bg_mine_top"
-                    android:contentDescription="@null"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
@@ -98,7 +100,9 @@
                         <FrameLayout
                             android:id="@+id/avatarFrame"
                             android:layout_width="100dp"
-                            android:layout_height="100dp">
+                            android:layout_height="100dp"
+                            android:clickable="true"
+                            android:focusable="true">
 
                             <ge.mo.lin.feature.mine.LiveAvatarRingView
                                 android:id="@+id/avatarLiveRing"
@@ -112,7 +116,9 @@
                                 android:layout_height="84dp"
                                 android:layout_gravity="center"
                                 android:background="@drawable/bg_mine_avatar"
+                                android:clickable="true"
                                 android:contentDescription="@string/mine_avatar_description"
+                                android:focusable="true"
                                 android:scaleType="centerCrop" />
                         </FrameLayout>
 

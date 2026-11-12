@@ -2180,10 +2180,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     private fun openFlashImage(message: ChatMessage) {
-        if (message.senderId == sessions.userId) {
-            UgbTip.show(binding.root, R.string.chat_flash_sender_cannot_view)
-            return
-        }
         val status = flashStatusOf(message)
         if (status == "DESTROYED") {
             UgbTip.show(binding.root, R.string.chat_flash_destroyed)
@@ -2193,12 +2189,15 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             UgbTip.show(binding.root, R.string.chat_flash_invalid)
             return
         }
+        val mine = message.senderId == sessions.userId
         openFlashImage.launch(
             FlashImageActivity.intent(
                 this,
                 conversationId = conversationId,
                 messageId = message.id,
                 imageUrl = url,
+                // 发送方可预览且不销毁；对方查看关闭后 burn，此后双方都不可再看。
+                burnOnClose = !mine,
             ),
         )
     }

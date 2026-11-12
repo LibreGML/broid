@@ -40,9 +40,11 @@ class TrendDetailActivity : BaseActivity<ActivityTrendDetailBinding>() {
     private val api = NetworkModule.api
     private lateinit var attachments: TrendCommentAttachments
     private val trendId: String by lazy { intent.getStringExtra(EXTRA_TREND_ID).orEmpty() }
+    private val focusCommentOnOpen: Boolean by lazy { intent.getBooleanExtra(EXTRA_FOCUS_COMMENT, false) }
     private var liked = false
     private var trend: TrendItem? = null
     private var following = false
+    private var focusCommentConsumed = false
     private var likerItems: List<TrendLikerItem> = emptyList()
     private var replyTarget: ReplyTarget? = null
     private var replyAnchor: View? = null
@@ -211,8 +213,11 @@ class TrendDetailActivity : BaseActivity<ActivityTrendDetailBinding>() {
                     val me = ge.mo.lin.common.storage.SessionStore().userId
                     val isSelf = item.userId.isNotBlank() && item.userId == me
                     binding.hiFollowCombo.visibility = if (isSelf) View.GONE else View.VISIBLE
-                    if (!isSelf) refreshFollowState(item.userId)
+                    following = item.following
+                    renderFollow()
+                    if (!isSelf && !item.following) refreshFollowState(item.userId)
                     refreshLikers()
+                    maybeFocusComment()
                 }
                 .onFailure {
                     UgbTip.show(binding.root, ApiErrorMapper.message(it))
@@ -360,13 +365,23 @@ class TrendDetailActivity : BaseActivity<ActivityTrendDetailBinding>() {
         cm.setPrimaryClip(android.content.ClipData.newPlainText("trend", text))
     }
 
+    private fun maybeFocusComment() {
+        if (!focusCommentOnOpen || focusCommentConsumed || isFinishing) return
+        focusCommentConsumed = true
+        binding.root.post {
+            if (isFinishing) return@post
+            attachments.showTextInput()
+            binding.commentInput.requestFocus()
+            val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                as? android.view.inputmethod.InputMethodManager
+            imm?.showSoftInput(binding.commentInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
     private fun sendHi() {
         val uid = trend?.userId?.takeIf { it.isNotBlank() } ?: return
         val me = ge.mo.lin.common.storage.SessionStore().userId
-        if (uid == me) {
-            UgbTip.show(binding.root, "不能给自己打招呼")
-            return
-        }
+        if (uid == me) return
         lifecycleScope.launch {
             runCatching {
                 val conv = api.directConversation(
@@ -793,6 +808,7 @@ class TrendDetailActivity : BaseActivity<ActivityTrendDetailBinding>() {
 
     companion object {
         const val EXTRA_TREND_ID = "trend_id"
+        const val EXTRA_FOCUS_COMMENT = "focus_comment"
         private const val DEFAULT_VISIBLE_REPLIES = 2
     }
 

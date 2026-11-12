@@ -25,6 +25,7 @@
 
 - 人脸核身仍 BLOCKED（PROGRESS §8 B4）  
 - 设置/隐私改动须走 Android 闭环（截图）  
+- **他人主页**（`UserProfileActivity`）：点击头像 / 主页背景 → `ImageViewerActivity` 全屏预览，点按或长按可保存到相册；无远端图则 tip 提示。直播中点头像先选「查看头像 / 进入房间」。  
 
 ## 4. 权威源码
 
