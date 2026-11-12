@@ -21,8 +21,13 @@ type LittleGoGame struct {
 	Status         string    `gorm:"column:status;size:16;not null;default:WAITING"`
 	WinnerUserID   *int64    `gorm:"column:winner_user_id"`
 	Version        int       `gorm:"column:version;not null;default:0"`
-	CreatedAt      time.Time `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt      time.Time `gorm:"column:updated_at;autoUpdateTime"`
+	CreatedAt       time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt       time.Time  `gorm:"column:updated_at;autoUpdateTime"`
+	HostLastSeenAt  *time.Time `gorm:"column:host_last_seen_at"`
+	GuestLastSeenAt *time.Time `gorm:"column:guest_last_seen_at"`
+	HostAbsent      bool       `gorm:"column:host_absent;not null;default:0"`
+	GuestAbsent     bool       `gorm:"column:guest_absent;not null;default:0"`
+	SoftCloseAt     *time.Time `gorm:"column:soft_close_at"`
 }
 
 func (LittleGoGame) TableName() string { return "ugb_littlego_game" }

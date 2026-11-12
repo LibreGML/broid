@@ -5,6 +5,7 @@ import android.view.View
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import ge.mo.lin.R
 
 fun View.applyDualGameInsets(statusBarSpace: View, bottomBar: View) {
     ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -22,7 +23,7 @@ fun View.applyDualGameInsets(statusBarSpace: View, bottomBar: View) {
     ViewCompat.requestApplyInsets(this)
 }
 
-fun dualGameEnded(status: String): Boolean = status == "FINISHED" || status == "DRAW"
+fun dualGameEnded(status: String): Boolean = DualGameSession.isTerminal(status)
 
 fun dualOutcomeText(
     context: Context,
@@ -39,5 +40,7 @@ fun dualOutcomeText(
         null -> context.getString(drawRes)
         else -> context.getString(loseRes)
     }
+    "EXPIRED", "SUPERSEDED" -> context.getString(R.string.dual_game_session_expired)
+    "ABANDONED" -> context.getString(R.string.dual_game_session_abandoned)
     else -> status
 }

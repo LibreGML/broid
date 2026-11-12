@@ -848,6 +848,18 @@
     <string name="chat_game_invite_sent">邀请已发送</string>
     <string name="chat_game_invite_send_failed">邀请发送失败，请重试</string>
     <string name="chat_game_invite_action">进入对局</string>
+    <string name="chat_game_invite_expired_action">已失效</string>
+    <string name="chat_game_invite_expired_subtitle">对局已失效，请重新邀请</string>
+    <string name="chat_game_invite_ended_action">查看对局</string>
+    <string name="chat_game_invite_ended_subtitle">对局已结束</string>
+    <string name="chat_game_cards_migrated">旧打牌邀请已迁移，请到掼蛋大厅开局</string>
+    <string name="chat_game_cards_migrated_action">已迁移</string>
+    <string name="chat_game_cards_migrated_subtitle">请使用掼蛋大厅</string>
+    <string name="dual_game_session_expired">对局已过期，请重新邀请</string>
+    <string name="dual_game_session_abandoned">对局已中止，请重新邀请</string>
+    <string name="chat_game_fight_removed">标枪对决已下线，请改用台球或其他玩法</string>
+    <string name="chat_game_fight_removed_subtitle">玩法已下线</string>
+    <string name="chat_game_fight_removed_action">已下线</string>
     <string name="gomoku_title">五子棋</string>
     <string name="gomoku_black">黑棋先手</string>
     <string name="gomoku_white">白棋后手</string>
@@ -869,6 +881,7 @@
     <string name="gomoku_invalid">对局无效</string>
     <string name="gomoku_enter">进入五子棋</string>
     <string name="gomoku_invite_sending">正在发起五子棋…</string>
+    <string name="chat_game_invite_sending">正在发起%1$s…</string>
     <string name="gomoku_need_peer">请先选择私聊对象再邀请</string>
     <string name="gomoku_invite_card_title">五子棋邀请</string>
     <string name="gomoku_invite_card_subtitle">黑白对弈 · 五子连珠</string>

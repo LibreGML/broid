@@ -208,12 +208,18 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         isMessageSelected = { id -> selectedMessageIds.contains(id) },
         onMessageClickInMulti = { id -> toggleMessageSelection(id) },
         onGomokuInvite = { message -> openMiniGameFromMessage(message.content) },
+        isDualInviteExpired = { type, gameId ->
+            ge.mo.lin.feature.game.dual.DualGameInviteCache.isExpired(this, type, gameId)
+        },
+        onDualInviteVisible = { type, gameId -> probeDualInviteIfNeeded(type, gameId) },
         onFlashImage = { message -> openFlashImage(message) },
         onNormalImage = { url -> openNormalImage(url) },
         onVideoClick = { url, poster -> openChatVideo(url, poster) },
         onRetry = { id -> retryOptimisticMessage(id) },
         onReactionToggle = { message, emoji -> toggleMessageReaction(message, emoji) },
     )
+    /** 进房预检进行中：防止连点叠多个对局 Activity 导致 chat↔game 闪烁。 */
+    private var openingDualInvite = false
     private var peerAvatarUrl: String = ""
     private var myAvatarUrl: String = ""
     private var multiSelectMode = false
@@ -2974,79 +2980,203 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             UgbTip.show(binding.root, R.string.gomoku_need_peer)
             return
         }
-        UgbTip.show(binding.root, R.string.gomoku_invite_sending)
+        if (openingDualInvite) return
+        openingDualInvite = true
+        UgbTip.show(
+            binding.root,
+            getString(R.string.chat_game_invite_sending, getString(type.titleRes)),
+        )
         lifecycleScope.launch {
-            val inviteReq = ge.mo.lin.common.network.GomokuInviteRequest(
-                peerUserId = peerId,
-                conversationId = conversationId,
-            )
-            val invited = runCatching {
-                when (type) {
-                    ge.mo.lin.feature.game.dual.MiniGameType.GOMOKU -> {
-                        val env = api.inviteGomoku(inviteReq)
-                        env.data.game.id to env.data.inviteText
+            try {
+                val inviteReq = ge.mo.lin.common.network.GomokuInviteRequest(
+                    peerUserId = peerId,
+                    conversationId = conversationId,
+                )
+                val invited = runCatching {
+                    when (type) {
+                        ge.mo.lin.feature.game.dual.MiniGameType.GOMOKU -> {
+                            val env = api.inviteGomoku(inviteReq)
+                            env.data.game.id to env.data.inviteText
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.FIGHT -> {
+                            error(getString(R.string.chat_game_fight_removed))
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.POOL -> {
+                            val env = api.invitePool(inviteReq)
+                            env.data.game.id to env.data.inviteText
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.DRAWGUESS -> {
+                            val env = api.inviteDrawGuess(inviteReq)
+                            env.data.game.id to env.data.inviteText
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.MINES -> {
+                            val env = api.inviteMines(inviteReq)
+                            env.data.game.id to env.data.inviteText
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.LITTLEGO -> {
+                            val env = api.inviteLittleGo(inviteReq)
+                            env.data.game.id to env.data.inviteText
+                        }
+                        ge.mo.lin.feature.game.dual.MiniGameType.CARDS,
+                        ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN,
+                        ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY,
+                        -> error("掼蛋走匹配大厅")
                     }
-                    ge.mo.lin.feature.game.dual.MiniGameType.FIGHT -> {
-                        val env = api.inviteFight(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.POOL -> {
-                        val env = api.invitePool(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.DRAWGUESS -> {
-                        val env = api.inviteDrawGuess(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.MINES -> {
-                        val env = api.inviteMines(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.LITTLEGO -> {
-                        val env = api.inviteLittleGo(inviteReq)
-                        env.data.game.id to env.data.inviteText
-                    }
-                    ge.mo.lin.feature.game.dual.MiniGameType.CARDS,
-                    ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN,
-                    ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY,
-                    -> error("掼蛋走匹配大厅")
+                }.getOrElse {
+                    UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                    return@launch
                 }
-            }.getOrElse {
-                UgbTip.show(binding.root, ApiErrorMapper.message(it))
-                return@launch
+                val (gameId, inviteText) = invited
+                // 服务端已 SUPERSEDE 同对旧局：立刻把聊天里其它同玩法卡标失效，无需再点一次
+                val supersedeChanged = ge.mo.lin.feature.game.dual.DualGameInviteCache.markOthersOfTypeExpired(
+                    this@ChatActivity,
+                    type,
+                    keepGameId = gameId,
+                    contents = latestChatRows.asSequence()
+                        .filterIsInstance<ChatRow.Message>()
+                        .map { it.message.content },
+                )
+                if (supersedeChanged) {
+                    adapter.notifyDataSetChanged()
+                }
+                val text = inviteText.ifBlank {
+                    "${getString(type.titleRes)}邀请\n${type.marker}$gameId\n点开即可进入对局"
+                }
+                val sent = sendViaTim(
+                    ChatOutboundRequest(
+                        type = "TEXT",
+                        text = text,
+                        clientMsgId = newClientMsgId(),
+                        targetUserId = peerId,
+                    ),
+                )
+                if (sent) {
+                    UgbTip.show(binding.root, R.string.chat_game_invite_sent)
+                } else {
+                    // 对局已创建：即便邀请消息发送失败也进房，避免「点了没反应」
+                    UgbTip.show(binding.root, R.string.chat_game_invite_send_failed)
+                }
+                sheet?.dismiss()
+                startDualGameActivity(type, gameId)
+            } finally {
+                openingDualInvite = false
             }
-            val (gameId, inviteText) = invited
-            val text = inviteText.ifBlank {
-                "${getString(type.titleRes)}邀请\n${type.marker}$gameId\n点开即可进入对局"
-            }
-            val sent = sendViaTim(
-                ChatOutboundRequest(
-                    type = "TEXT",
-                    text = text,
-                    clientMsgId = newClientMsgId(),
-                    targetUserId = peerId,
-                ),
-            )
-            if (sent) {
-                UgbTip.show(binding.root, R.string.chat_game_invite_sent)
-            } else {
-                // 对局已创建：即便邀请消息发送失败也进房，避免「点了没反应」
-                UgbTip.show(binding.root, R.string.chat_game_invite_send_failed)
-            }
-            sheet?.dismiss()
-            startDualGameActivity(type, gameId)
         }
     }
 
     private fun openMiniGameFromMessage(content: String) {
         val parsed = ge.mo.lin.feature.game.dual.MiniGameInvite.parse(content) ?: return
         when (parsed.type) {
-            ge.mo.lin.feature.game.dual.MiniGameType.CARDS -> return launchGuandanLobby(migrated = true)
+            ge.mo.lin.feature.game.dual.MiniGameType.CARDS -> {
+                UgbTip.show(binding.root, R.string.chat_game_cards_migrated)
+                adapter.notifyDataSetChanged()
+                return launchGuandanLobby(migrated = true)
+            }
+            ge.mo.lin.feature.game.dual.MiniGameType.FIGHT -> {
+                ge.mo.lin.feature.game.dual.DualGameSession.noteClosed(this, parsed.type, parsed.gameId)
+                UgbTip.show(binding.root, R.string.chat_game_fight_removed)
+                adapter.notifyDataSetChanged()
+                return
+            }
             ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN -> return launchGuandanLobby(joinCode = parsed.gameId)
             ge.mo.lin.feature.game.dual.MiniGameType.GUANDAN_PARTY -> return launchGuandanLobby(partyId = parsed.gameId)
             else -> Unit
         }
-        startDualGameActivity(parsed.type, parsed.gameId)
+        if (ge.mo.lin.feature.game.dual.DualGameInviteCache.isExpired(this, parsed.type, parsed.gameId)) {
+            UgbTip.show(binding.root, R.string.dual_game_session_expired)
+            return
+        }
+        if (openingDualInvite) return
+        openingDualInvite = true
+        lifecycleScope.launch {
+            try {
+                val statusResult = ge.mo.lin.feature.game.dual.DualGameSession.fetchStatus(
+                    api,
+                    parsed.type,
+                    parsed.gameId,
+                )
+                statusResult
+                    .onSuccess { status ->
+                        if (ge.mo.lin.feature.game.dual.DualGameSession.isClosedSession(status)) {
+                            markDualInviteExpired(parsed.type, parsed.gameId, status)
+                            return@onSuccess
+                        }
+                        if (ge.mo.lin.feature.game.dual.DualGameSession.isEndedSession(status)) {
+                            ge.mo.lin.feature.game.dual.DualGameSession.noteEnded(
+                                this@ChatActivity,
+                                parsed.type,
+                                parsed.gameId,
+                            )
+                            adapter.notifyDataSetChanged()
+                        } else {
+                            ge.mo.lin.feature.game.dual.DualGameInviteCache.markLive(parsed.type, parsed.gameId)
+                        }
+                        startDualGameActivity(parsed.type, parsed.gameId)
+                    }
+                    .onFailure { err ->
+                        if (ge.mo.lin.feature.game.dual.DualGameSession.isClosedApiError(err)) {
+                            markDualInviteExpired(parsed.type, parsed.gameId, reason = ApiErrorMapper.reason(err))
+                        } else {
+                            UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                        }
+                    }
+            } finally {
+                openingDualInvite = false
+            }
+        }
+    }
+
+    private fun markDualInviteExpired(
+        type: ge.mo.lin.feature.game.dual.MiniGameType,
+        gameId: String,
+        status: String? = null,
+        reason: String? = null,
+    ) {
+        ge.mo.lin.feature.game.dual.DualGameSession.noteClosed(this, type, gameId)
+        val tip = when {
+            status == "ABANDONED" || reason == "GAME_ABANDONED" -> R.string.dual_game_session_abandoned
+            else -> R.string.dual_game_session_expired
+        }
+        UgbTip.show(binding.root, tip)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun probeDualInviteIfNeeded(
+        type: ge.mo.lin.feature.game.dual.MiniGameType,
+        gameId: String,
+    ) {
+        val cache = ge.mo.lin.feature.game.dual.DualGameInviteCache
+        if (!cache.needsProbe(this, type, gameId)) return
+        if (!cache.beginProbe(type, gameId)) return
+        lifecycleScope.launch {
+            try {
+                ge.mo.lin.feature.game.dual.DualGameSession.fetchStatus(api, type, gameId)
+                    .onSuccess { status ->
+                        when {
+                            ge.mo.lin.feature.game.dual.DualGameSession.isClosedSession(status) -> {
+                                ge.mo.lin.feature.game.dual.DualGameSession.noteClosed(this@ChatActivity, type, gameId)
+                                adapter.notifyDataSetChanged()
+                            }
+                            ge.mo.lin.feature.game.dual.DualGameSession.isEndedSession(status) -> {
+                                ge.mo.lin.feature.game.dual.DualGameSession.noteEnded(this@ChatActivity, type, gameId)
+                                adapter.notifyDataSetChanged()
+                            }
+                            else -> cache.markLive(type, gameId)
+                        }
+                    }
+                    .onFailure { err ->
+                        if (ge.mo.lin.feature.game.dual.DualGameSession.isClosedApiError(err)) {
+                            ge.mo.lin.feature.game.dual.DualGameSession.noteClosed(this@ChatActivity, type, gameId)
+                            adapter.notifyDataSetChanged()
+                        } else {
+                            // 网络抖动：短时视为 live，避免列表滚动反复打状态接口
+                            cache.markLive(type, gameId)
+                        }
+                    }
+            } finally {
+                cache.endProbe(type, gameId)
+            }
+        }
     }
 
     /**
@@ -3063,9 +3193,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             peerName = binding.peerName.text?.toString().orEmpty(),
             peerAvatar = peerAvatarUrl,
         )
-        val isolateTask = type == ge.mo.lin.feature.game.dual.MiniGameType.POOL ||
-            type == ge.mo.lin.feature.game.dual.MiniGameType.FIGHT
-        if (isolateTask) {
+        if (type == ge.mo.lin.feature.game.dual.MiniGameType.POOL) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(intent)
@@ -4098,6 +4226,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         private val isMessageSelected: (String) -> Boolean,
         private val onMessageClickInMulti: (String) -> Unit,
         private val onGomokuInvite: (ChatMessage) -> Unit,
+        private val isDualInviteExpired: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Boolean,
+        private val onDualInviteVisible: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Unit,
         private val onFlashImage: (ChatMessage) -> Unit,
         private val onNormalImage: (String) -> Unit,
         private val onVideoClick: (String, String?) -> Unit,
@@ -4199,6 +4329,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     isMessageSelected(row.message.id),
                     onMessageClickInMulti,
                     onGomokuInvite,
+                    isDualInviteExpired,
+                    onDualInviteVisible,
                     onFlashImage,
                     onNormalImage,
                     onVideoClick,
@@ -4457,6 +4589,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 selected: Boolean,
                 onMessageClickInMulti: (String) -> Unit,
                 onGomokuInvite: (ChatMessage) -> Unit,
+                isDualInviteExpired: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Boolean,
+                onDualInviteVisible: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Unit,
                 onFlashImage: (ChatMessage) -> Unit,
                 onNormalImage: (String) -> Unit,
                 onVideoClick: (String, String?) -> Unit,
@@ -4582,14 +4716,17 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     gomokuInviteCard.visibility = View.VISIBLE
                     flattenCard(gomokuInviteCard)
                     fitInviteCardWidth(gomokuInviteCard)
-                    gomokuInviteCard.findViewById<ImageView>(R.id.gomokuInviteIcon)
-                        ?.setImageResource(miniInvite.type.iconRes)
-                    gomokuInviteCard.findViewById<TextView>(R.id.gomokuInviteTitle)
-                        ?.setText(miniInvite.type.titleRes)
-                    gomokuInviteCard.findViewById<TextView>(R.id.gomokuInviteSubtitle)
-                        ?.setText(miniInvite.type.subtitleRes)
-                    gomokuInviteCard.findViewById<TextView>(R.id.gomokuInviteAction)
-                        ?.setText(R.string.chat_game_invite_action)
+                    val expired = isDualInviteExpired(miniInvite.type, miniInvite.gameId)
+                    val ended = !expired &&
+                        ge.mo.lin.feature.game.dual.DualGameInviteCache.isEnded(
+                            itemView.context,
+                            miniInvite.type,
+                            miniInvite.gameId,
+                        )
+                    bindDualInviteCard(gomokuInviteCard, miniInvite.type, expired, ended)
+                    if (!expired) {
+                        onDualInviteVisible(miniInvite.type, miniInvite.gameId)
+                    }
                     val openInvite: (View) -> Unit = {
                         if (multiSelect) {
                             onMessageClickInMulti(message.id)
@@ -5036,6 +5173,81 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                     view.outlineAmbientShadowColor = android.graphics.Color.TRANSPARENT
                     view.outlineSpotShadowColor = android.graphics.Color.TRANSPARENT
+                }
+            }
+
+            private fun bindDualInviteCard(
+                card: View,
+                type: ge.mo.lin.feature.game.dual.MiniGameType,
+                expired: Boolean,
+                ended: Boolean = false,
+            ) {
+                val icon = card.findViewById<ImageView>(R.id.gomokuInviteIcon)
+                val title = card.findViewById<TextView>(R.id.gomokuInviteTitle)
+                val subtitle = card.findViewById<TextView>(R.id.gomokuInviteSubtitle)
+                val action = card.findViewById<TextView>(R.id.gomokuInviteAction)
+                val divider = card.findViewById<View>(R.id.gomokuInviteDivider)
+                icon?.setImageResource(type.iconRes)
+                title?.setText(type.titleRes)
+                when {
+                    expired -> {
+                        card.setBackgroundResource(R.drawable.bg_gomoku_invite_card_expired)
+                        icon?.setBackgroundResource(R.drawable.bg_gomoku_invite_icon_expired)
+                        icon?.alpha = 0.55f
+                        title?.setTextColor(0xFFA88896.toInt())
+                        subtitle?.setText(
+                            when (type) {
+                                ge.mo.lin.feature.game.dual.MiniGameType.FIGHT ->
+                                    R.string.chat_game_fight_removed_subtitle
+                                ge.mo.lin.feature.game.dual.MiniGameType.CARDS ->
+                                    R.string.chat_game_cards_migrated_subtitle
+                                else -> R.string.chat_game_invite_expired_subtitle
+                            },
+                        )
+                        subtitle?.setTextColor(0xFFB89AA8.toInt())
+                        action?.setText(
+                            when (type) {
+                                ge.mo.lin.feature.game.dual.MiniGameType.FIGHT ->
+                                    R.string.chat_game_fight_removed_action
+                                ge.mo.lin.feature.game.dual.MiniGameType.CARDS ->
+                                    R.string.chat_game_cards_migrated_action
+                                else -> R.string.chat_game_invite_expired_action
+                            },
+                        )
+                        action?.setTextColor(0xFFB89AA8.toInt())
+                        action?.setBackgroundResource(R.drawable.bg_gomoku_invite_cta_expired)
+                        action?.alpha = 0.85f
+                        divider?.setBackgroundColor(0x33D8C4CC)
+                        card.alpha = 0.92f
+                    }
+                    ended -> {
+                        card.setBackgroundResource(R.drawable.bg_gomoku_invite_card_expired)
+                        icon?.setBackgroundResource(R.drawable.bg_gomoku_invite_icon_expired)
+                        icon?.alpha = 0.75f
+                        title?.setTextColor(0xFF8A4A6A.toInt())
+                        subtitle?.setText(R.string.chat_game_invite_ended_subtitle)
+                        subtitle?.setTextColor(0xFFB89AA8.toInt())
+                        action?.setText(R.string.chat_game_invite_ended_action)
+                        action?.setTextColor(0xFF8A4A6A.toInt())
+                        action?.setBackgroundResource(R.drawable.bg_gomoku_invite_cta)
+                        action?.alpha = 0.9f
+                        divider?.setBackgroundColor(0x33D8C4CC)
+                        card.alpha = 0.96f
+                    }
+                    else -> {
+                        card.setBackgroundResource(R.drawable.bg_gomoku_invite_card)
+                        icon?.setBackgroundResource(R.drawable.bg_gomoku_invite_icon)
+                        icon?.alpha = 1f
+                        title?.setTextColor(0xFF8A4A6A.toInt())
+                        subtitle?.setText(type.subtitleRes)
+                        subtitle?.setTextColor(0xFFC48AA3.toInt())
+                        action?.setText(R.string.chat_game_invite_action)
+                        action?.setTextColor(0xFF8A4A6A.toInt())
+                        action?.setBackgroundResource(R.drawable.bg_gomoku_invite_cta)
+                        action?.alpha = 1f
+                        divider?.setBackgroundColor(0x33FFD6E8)
+                        card.alpha = 1f
+                    }
                 }
             }
 

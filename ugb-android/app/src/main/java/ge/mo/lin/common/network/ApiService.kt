@@ -546,6 +546,9 @@ interface ApiService {
     @POST("api/ugb/gomoku/{id}/rematch")
     suspend fun gomokuRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<GomokuGame>
 
+    @POST("api/ugb/gomoku/{id}/leave")
+    suspend fun gomokuLeave(@Path("id") id: String): ApiEnvelope<GomokuGame>
+
     @POST("api/ugb/littlego/invite")
     suspend fun inviteLittleGo(@Body request: GomokuInviteRequest): ApiEnvelope<LittleGoInviteResult>
 
@@ -567,6 +570,9 @@ interface ApiService {
 
     @POST("api/ugb/littlego/{id}/rematch")
     suspend fun littleGoRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<LittleGoGame>
+
+    @POST("api/ugb/littlego/{id}/leave")
+    suspend fun littleGoLeave(@Path("id") id: String): ApiEnvelope<LittleGoGame>
 
     @POST("api/ugb/mines/invite")
     suspend fun inviteMines(@Body request: GomokuInviteRequest): ApiEnvelope<MinesInviteResult>
@@ -603,6 +609,9 @@ interface ApiService {
 
     @POST("api/ugb/mines/{id}/rematch")
     suspend fun minesRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<MinesGame>
+
+    @POST("api/ugb/mines/{id}/leave")
+    suspend fun minesLeave(@Path("id") id: String): ApiEnvelope<MinesGame>
 
     // 旧 api/ugb/cards/* 已冻结（invite/accept/rematch 返回 410 GAME_MIGRATED）；客户端改走 matchmaking + guandan。
     // ---- 掼蛋 2v2 + 匹配（docs/specs/guandan-2v2.md §5） ----
@@ -698,6 +707,9 @@ interface ApiService {
     @POST("api/ugb/fight/{id}/rematch")
     suspend fun fightRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<FightGame>
 
+    @POST("api/ugb/fight/{id}/leave")
+    suspend fun fightLeave(@Path("id") id: String): ApiEnvelope<FightGame>
+
     @POST("api/ugb/pool/invite")
     suspend fun invitePool(@Body request: GomokuInviteRequest): ApiEnvelope<PoolInviteResult>
 
@@ -740,6 +752,9 @@ interface ApiService {
 
     @POST("api/ugb/pool/{id}/rematch")
     suspend fun poolRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<PoolGame>
+
+    @POST("api/ugb/pool/{id}/leave")
+    suspend fun poolLeave(@Path("id") id: String): ApiEnvelope<PoolGame>
 
     @POST("api/ugb/drawguess/invite")
     suspend fun inviteDrawGuess(@Body request: GomokuInviteRequest): ApiEnvelope<DrawGuessInviteResult>
@@ -788,6 +803,9 @@ interface ApiService {
 
     @POST("api/ugb/drawguess/{id}/rematch")
     suspend fun drawGuessRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<DrawGuessGame>
+
+    @POST("api/ugb/drawguess/{id}/leave")
+    suspend fun drawGuessLeave(@Path("id") id: String): ApiEnvelope<DrawGuessGame>
 
     @POST("api/party/rooms/{roomId}/seats/{seatNo}/apply")
     suspend fun partyApplySeat(

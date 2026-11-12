@@ -27,6 +27,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/move", h.move)
 	group.POST("/:id/resign", h.resign)
 	group.POST("/:id/rematch", h.rematch)
+	group.POST("/:id/leave", h.leave)
 }
 
 func (h handler) invite(c *gin.Context) {
@@ -134,6 +135,19 @@ func (h handler) rematch(c *gin.Context) {
 		return
 	}
 	game, err := h.service.Rematch(c.Request.Context(), me, gameID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	response.Data(c, http.StatusOK, game)
+}
+
+func (h handler) leave(c *gin.Context) {
+	me, gameID, ok := h.meAndID(c)
+	if !ok {
+		return
+	}
+	game, err := h.service.Leave(c.Request.Context(), me, gameID)
 	if err != nil {
 		h.writeErr(c, err)
 		return

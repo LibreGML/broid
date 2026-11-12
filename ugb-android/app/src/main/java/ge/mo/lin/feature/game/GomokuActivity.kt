@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -20,6 +21,8 @@ import ge.mo.lin.common.network.GomokuGame
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityGomokuBinding
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -71,7 +74,13 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
         }
         ViewCompat.requestApplyInsets(binding.root)
 
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { leaveAndFinish() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = leaveAndFinish()
+            },
+        )
         binding.boardView.listener = this
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.rematchButton.setOnClickListener { rematch() }
@@ -91,7 +100,11 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
                     runCatching { api.gomokuGame(gameId) }
                         .onSuccess { env -> applyGame(env.data) }
                         .onFailure { err ->
+                            if (DualGameSession.isClosedApiError(err)) {
+                                DualGameSession.noteClosed(this@GomokuActivity, MiniGameType.GOMOKU, gameId)
+                            }
                             UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                            finish()
                         }
                 }
         }
@@ -129,13 +142,42 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
                 if (moving) continue
                 runCatching { api.gomokuGame(gameId) }
                     .onSuccess { env -> applyGame(env.data) }
+                    .onFailure { err ->
+                        if (DualGameSession.isClosedApiError(err)) {
+                            DualGameSession.onClosed(this@GomokuActivity, MiniGameType.GOMOKU, gameId)
+                            UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                            finish()
+                        }
+                    }
             }
+        }
+    }
+
+    private fun leaveAndFinish() {
+        lifecycleScope.launch {
+            DualGameSession.leave(api, MiniGameType.GOMOKU, gameId)
+            finish()
         }
     }
 
     private fun applyGame(g: GomokuGame) {
         game = g
         gameId = g.id
+        if (DualGameSession.isClosedSession(g.status)) {
+            pollJob?.cancel()
+            DualGameSession.onClosed(this, MiniGameType.GOMOKU, gameId)
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            finish()
+            return
+        }
+        if (DualGameSession.isEndedSession(g.status)) {
+            DualGameSession.noteEnded(this, MiniGameType.GOMOKU, gameId)
+            pollJob?.cancel()
+        }
         val me = session.userId
         val iAmBlack = g.myColor == "BLACK" || g.blackUserId == me
         if (iAmBlack) {
@@ -150,9 +192,9 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
             loadAvatar(binding.whiteAvatar, myAvatar)
         }
 
-        val myTurn = g.turnUserId == me && (g.status == "PLAYING" || g.status == "WAITING")
-        val blackTurn = g.turnUserId == g.blackUserId && (g.status == "PLAYING" || g.status == "WAITING")
-        val whiteTurn = g.turnUserId == g.whiteUserId && (g.status == "PLAYING" || g.status == "WAITING")
+        val myTurn = g.turnUserId == me && DualGameSession.isPlayable(g.status)
+        val blackTurn = g.turnUserId == g.blackUserId && DualGameSession.isPlayable(g.status)
+        val whiteTurn = g.turnUserId == g.whiteUserId && DualGameSession.isPlayable(g.status)
         binding.blackAvatarRing.setBackgroundResource(
             if (blackTurn) R.drawable.bg_gomoku_avatar_ring_active else R.drawable.bg_gomoku_avatar_ring,
         )
@@ -164,7 +206,7 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
 
         binding.boardView.setBoard(g.board, g.lastRow, g.lastCol, canPlay = myTurn && !moving)
 
-        val ended = g.status == "FINISHED" || g.status == "DRAW"
+        val ended = DualGameSession.isTerminal(g.status)
         binding.statusText.text = when (g.status) {
             "WAITING" -> if (iAmBlack) {
                 getString(R.string.gomoku_waiting_peer)
@@ -182,13 +224,16 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
                 null -> getString(R.string.gomoku_draw)
                 else -> getString(R.string.gomoku_you_lose)
             }
+            "EXPIRED", "SUPERSEDED" -> getString(R.string.dual_game_session_expired)
+            "ABANDONED" -> getString(R.string.dual_game_session_abandoned)
             else -> g.status
         }
         binding.statusText.setBackgroundResource(
             if (ended) R.drawable.bg_gomoku_status_chip_win else R.drawable.bg_gomoku_status_chip,
         )
 
-        binding.rematchButton.isVisible = ended
+        val canRematch = g.status == "FINISHED" || g.status == "DRAW"
+        binding.rematchButton.isVisible = canRematch
         // 用 invisible 保留右侧占位，标题始终相对屏幕水平居中
         binding.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
         binding.shareInviteButton.isVisible = false

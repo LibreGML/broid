@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
@@ -16,6 +17,8 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityLittlegoBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
@@ -45,7 +48,13 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
             return
         }
         binding.root.applyDualGameInsets(binding.statusBarSpace, binding.bottomBar)
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { leaveAndFinish() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = leaveAndFinish()
+            },
+        )
         binding.boardView.listener = this
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.rematchButton.setOnClickListener { rematch() }
@@ -64,7 +73,7 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
     override fun onCellTap(row: Int, col: Int) {
         val g = game ?: return
         val me = session.userId
-        if (g.turnUserId != me || (g.status != "PLAYING" && g.status != "WAITING")) {
+        if (g.turnUserId != me || !DualGameSession.isPlayable(g.status)) {
             UgbTip.show(binding.root, R.string.dual_game_not_your_turn)
             return
         }
@@ -114,17 +123,53 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
             .onFailure {
                 runCatching { api.littleGoGame(gameId) }
                     .onSuccess { env -> applyGame(env.data) }
-                    .onFailure { err -> UgbTip.show(binding.root, ApiErrorMapper.message(err)) }
+                    .onFailure { err ->
+                        if (DualGameSession.isClosedApiError(err)) {
+                            DualGameSession.onClosed(this@LittleGoActivity, MiniGameType.LITTLEGO, gameId)
+                        }
+                        UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                        finish()
+                    }
             }
     }
 
     private suspend fun refresh() {
-        runCatching { api.littleGoGame(gameId) }.onSuccess { applyGame(it.data) }
+        runCatching { api.littleGoGame(gameId) }
+            .onSuccess { applyGame(it.data) }
+            .onFailure { err ->
+                if (DualGameSession.isClosedApiError(err)) {
+                    poller.stop()
+                    DualGameSession.onClosed(this@LittleGoActivity, MiniGameType.LITTLEGO, gameId)
+                    UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                    finish()
+                }
+            }
+    }
+
+    private fun leaveAndFinish() {
+        lifecycleScope.launch {
+            DualGameSession.leave(api, MiniGameType.LITTLEGO, gameId)
+            finish()
+        }
     }
 
     private fun applyGame(g: LittleGoGame) {
         game = g
         gameId = g.id
+        if (DualGameSession.isClosedSession(g.status)) {
+            poller.stop()
+            DualGameSession.onClosed(this, MiniGameType.LITTLEGO, gameId)
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            finish()
+            return
+        }
+        if (DualGameSession.isEndedSession(g.status)) {
+            DualGameSession.noteEnded(this, MiniGameType.LITTLEGO, gameId)
+        }
         val me = session.userId
         val iAmBlack = g.myColor == "BLACK" || g.blackUserId == me
         binding.sideText.text = if (iAmBlack) {
@@ -137,7 +182,7 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
             g.blackCaptures,
             g.whiteCaptures,
         )
-        val myTurn = g.turnUserId == me && (g.status == "PLAYING" || g.status == "WAITING")
+        val myTurn = g.turnUserId == me && DualGameSession.isPlayable(g.status)
         poller.myTurn = myTurn
         binding.boardView.setBoard(g.board, g.lastRow, g.lastCol, canPlay = myTurn && !poller.acting)
         val ended = dualGameEnded(g.status)
@@ -153,7 +198,7 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
                 R.string.dual_game_you_win, R.string.dual_game_you_lose, R.string.dual_game_draw,
             )
         }
-        binding.rematchButton.isVisible = ended
+        binding.rematchButton.isVisible = g.status == "FINISHED" || g.status == "DRAW"
         binding.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
     }
 

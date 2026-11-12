@@ -5,7 +5,11 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 103
+	LatestVersion uint = 107
+	// Schema 107: WAITING created_at >10m → EXPIRED (align InviteTTL).
+	// Schema 106: force-close dual sessions older than 30m; retire open fight games.
+	// Schema 105: re-clean dual open sessions by created_at (104 ALTER bumped updated_at).
+	// Schema 104: dual 1v1 session lifecycle (presence / soft_close; expire/abandon stale).
 	// Schema 103: ugb_pool_game private-chat 1v1 billiards (invite/accept/shot state sync).
 	// Schema 102: ugb_media object_key + public_url for audit-gate CDN display.
 	// Schema 101: ugb_media_audit COS CI fields (object_key/job_id/label/score/callback_raw).
@@ -28,7 +32,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 103
+	MaxRuntimeVersion   uint = 107
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

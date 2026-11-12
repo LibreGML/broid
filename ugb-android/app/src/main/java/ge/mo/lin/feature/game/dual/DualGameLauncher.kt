@@ -33,6 +33,7 @@ object DualGameLauncher {
             MiniGameType.GUANDAN_PARTY -> GuandanLobbyActivity.intent(
                 context, conversationId = conversationId, peerId = peerId, partyId = gameId,
             )
+            // 标枪已下线：保留 stub Intent 供深层链接；FightActivity.onCreate 立即 finish。
             MiniGameType.FIGHT -> FightActivity.intent(
                 context, gameId, conversationId, peerId, peerName, peerAvatar,
             )

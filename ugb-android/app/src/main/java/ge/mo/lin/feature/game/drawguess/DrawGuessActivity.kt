@@ -33,6 +33,8 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityDrawguessBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
@@ -76,7 +78,13 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
         }
         binding.root.applyDualGameInsets(binding.statusBarSpace, binding.bottomBar)
         roundCanvasCorners()
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { leaveAndFinish() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = leaveAndFinish()
+            },
+        )
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.rematchButton.setOnClickListener { rematch() }
         binding.canvasView.listener = this
@@ -277,19 +285,56 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
             .onFailure {
                 runCatching { api.drawGuessGame(gameId, 0) }
                     .onSuccess { applyGame(it.data, fromPoll = false, hydrateCanvas = true) }
-                    .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+                    .onFailure { e ->
+                        if (DualGameSession.isClosedApiError(e)) {
+                            DualGameSession.onClosed(this@DrawGuessActivity, MiniGameType.DRAWGUESS, gameId)
+                        }
+                        UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                        finish()
+                    }
             }
     }
 
     private suspend fun refresh() {
         runCatching { api.drawGuessGame(gameId, afterSeq) }
             .onSuccess { applyGame(it.data, fromPoll = true) }
+            .onFailure { e ->
+                if (DualGameSession.isClosedApiError(e)) {
+                    poller.stop()
+                    DualGameSession.onClosed(this@DrawGuessActivity, MiniGameType.DRAWGUESS, gameId)
+                    UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                    finish()
+                }
+            }
+    }
+
+    private fun leaveAndFinish() {
+        lifecycleScope.launch {
+            DualGameSession.leave(api, MiniGameType.DRAWGUESS, gameId)
+            finish()
+        }
     }
 
     private fun applyGame(g: DrawGuessGame, fromPoll: Boolean, hydrateCanvas: Boolean = false) {
         if (isFinishing || isDestroyed) return
         game = g
         gameId = g.id
+        if (DualGameSession.isClosedSession(g.status)) {
+            poller.stop()
+            strokeWorker?.cancel()
+            clockJob?.cancel()
+            DualGameSession.onClosed(this, MiniGameType.DRAWGUESS, gameId)
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            finish()
+            return
+        }
+        if (DualGameSession.isEndedSession(g.status)) {
+            DualGameSession.noteEnded(this, MiniGameType.DRAWGUESS, gameId)
+        }
         val me = session.userId
         val iAmDrawer = g.drawerUserId == me
         val phase = g.phase.ifBlank {
@@ -412,7 +457,7 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
         }
         poller.fastMode = drawing && !iAmDrawer
 
-        binding.rematchButton.isVisible = ended
+        binding.rematchButton.isVisible = g.status == "FINISHED" || g.status == "DRAW"
         binding.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
         if (ended) {
             binding.paletteScroll.isVisible = false

@@ -15,8 +15,13 @@ type GomokuGame struct {
 	LastRow        int       `gorm:"column:last_row;not null;default:-1"`
 	LastCol        int       `gorm:"column:last_col;not null;default:-1"`
 	MoveCount      int       `gorm:"column:move_count;not null;default:0"`
-	CreatedAt      time.Time `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt      time.Time `gorm:"column:updated_at;autoUpdateTime"`
+	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt         time.Time  `gorm:"column:updated_at;autoUpdateTime"`
+	HostLastSeenAt    *time.Time `gorm:"column:host_last_seen_at"`
+	GuestLastSeenAt   *time.Time `gorm:"column:guest_last_seen_at"`
+	HostAbsent        bool       `gorm:"column:host_absent;not null;default:0"`
+	GuestAbsent       bool       `gorm:"column:guest_absent;not null;default:0"`
+	SoftCloseAt       *time.Time `gorm:"column:soft_close_at"`
 }
 
 func (GomokuGame) TableName() string { return "ugb_gomoku_game" }
