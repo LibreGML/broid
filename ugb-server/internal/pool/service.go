@@ -95,20 +95,39 @@ func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 	}
 }
 
-func (s *Service) findActive(ctx context.Context, me, peer, conversationID int64) (*ugb.PoolGame, error) {
-	var existing ugb.PoolGame
-	err := s.db.WithContext(ctx).
-		Where("conversation_id = ? AND status IN ?", conversationID, []string{"WAITING", "PLAYING"}).
+func poolSession(g *ugb.PoolGame) *minigame.Session {
+	return minigame.NewSession(g.ID, g.Status, g.CreatedAt, g.UpdatedAt, g.HostUserID, g.GuestUserID,
+		g.HostLastSeenAt, g.GuestLastSeenAt, g.HostAbsent, g.GuestAbsent, g.SoftCloseAt)
+}
+
+func writePoolSession(g *ugb.PoolGame, sess *minigame.Session) {
+	sess.WriteBack(&g.Status, &g.HostLastSeenAt, &g.GuestLastSeenAt, &g.HostAbsent, &g.GuestAbsent, &g.SoftCloseAt)
+}
+
+func (s *Service) findHotPlaying(ctx context.Context, me, peer, conversationID int64, now time.Time) (*ugb.PoolGame, error) {
+	q := s.db.WithContext(ctx).
+		Where("status = ?", minigame.StatusPlaying).
 		Where("(host_user_id = ? AND guest_user_id = ?) OR (host_user_id = ? AND guest_user_id = ?)", me, peer, peer, me).
-		Order("id DESC").
-		First(&existing).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		Order("id DESC").Limit(8)
+	if conversationID > 0 {
+		q = q.Where("conversation_id = ?", conversationID)
 	}
-	if err != nil {
+	var rows []ugb.PoolGame
+	if err := q.Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	return &existing, nil
+	for i := range rows {
+		g := &rows[i]
+		sess := poolSession(g)
+		if err := minigame.ApplyEnsureFresh(ctx, s.db, "ugb_pool_game", sess, now); err != nil {
+			return nil, err
+		}
+		writePoolSession(g, sess)
+		if minigame.IsHotPlaying(sess, now) {
+			return g, nil
+		}
+	}
+	return nil, nil
 }
 
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
@@ -118,33 +137,62 @@ func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*
 	if err := minigame.ValidateInviteParticipants(ctx, s.db, me, peer, conversationID); err != nil {
 		return nil, err
 	}
-	if existing, err := s.findActive(ctx, me, peer, conversationID); err != nil {
-		return nil, err
-	} else if existing != nil {
-		st := parseState(existing.StateJSON)
-		v := viewOf(existing, me, st)
+	return minigame.WithPairLock(ctx, s.db, "ugb_pool_game", minigame.HostGuestPair, me, peer, conversationID, func(tx *gorm.DB) (*GameView, error) {
+		scoped := &Service{db: tx}
+		now := time.Now().UTC()
+		if hot, err := scoped.findHotPlaying(ctx, me, peer, conversationID, now); err != nil {
+			return nil, err
+		} else if hot != nil {
+			st := parseState(hot.StateJSON)
+			v := viewOf(hot, me, st)
+			return &v, nil
+		}
+		if err := minigame.SupersedeOpen(ctx, tx, "ugb_pool_game", minigame.HostGuestPair, me, peer, conversationID, now); err != nil {
+			return nil, err
+		}
+		game := &ugb.PoolGame{
+			ConversationID: conversationID,
+			HostUserID:     me,
+			GuestUserID:    peer,
+			TurnUserID:     me,
+			Status:         minigame.StatusWaiting,
+			StateJSON:      marshalState(emptyState()),
+		}
+		if err := tx.WithContext(ctx).Create(game).Error; err != nil {
+			return nil, err
+		}
+		st := parseState(game.StateJSON)
+		v := viewOf(game, me, st)
 		return &v, nil
+	})
+}
+
+func (s *Service) refreshLifecycle(ctx context.Context, game *ugb.PoolGame, me int64, touch bool) error {
+	now := time.Now().UTC()
+	sess := poolSession(game)
+	if err := minigame.ApplyEnsureFresh(ctx, s.db, "ugb_pool_game", sess, now); err != nil {
+		return err
 	}
-	game := &ugb.PoolGame{
-		ConversationID: conversationID,
-		HostUserID:     me,
-		GuestUserID:    peer,
-		TurnUserID:     me,
-		Status:         "WAITING",
-		StateJSON:      marshalState(emptyState()),
+	writePoolSession(game, sess)
+	if touch && !minigame.IsTerminal(game.Status) {
+		if err := minigame.TouchPresence(ctx, s.db, "ugb_pool_game", sess, me, now); err != nil {
+			return err
+		}
+		writePoolSession(game, sess)
 	}
-	if err := s.db.WithContext(ctx).Create(game).Error; err != nil {
-		return nil, err
-	}
-	st := parseState(game.StateJSON)
-	v := viewOf(game, me, st)
-	return &v, nil
+	return nil
 }
 
 func (s *Service) getLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.refreshLifecycle(ctx, game, me, true); err != nil {
+		return nil, err
+	}
+	if minigame.IsClosedSession(game.Status) {
+		return nil, minigame.ErrNotPlayable(game.Status)
 	}
 	st := parseState(game.StateJSON)
 	v := viewOf(game, me, st)
@@ -156,21 +204,32 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	if err != nil {
 		return nil, err
 	}
-	if game.Status == "WAITING" && me == game.GuestUserID {
+	if err := s.refreshLifecycle(ctx, game, me, true); err != nil {
+		return nil, err
+	}
+	if minigame.IsClosedSession(game.Status) {
+		return nil, minigame.ErrNotPlayable(game.Status)
+	}
+	if minigame.IsTerminal(game.Status) {
+		st := parseState(game.StateJSON)
+		v := viewOf(game, me, st)
+		return &v, nil
+	}
+	if game.Status == minigame.StatusWaiting && me == game.GuestUserID {
 		// 完全随机先手：接受时在主持/客队间掷硬币，不再固定发起方后手。
 		turn := game.HostUserID
 		if rand.IntN(2) == 1 {
 			turn = game.GuestUserID
 		}
 		if err := s.db.WithContext(ctx).Model(game).Updates(map[string]any{
-			"status":       "PLAYING",
+			"status":       minigame.StatusPlaying,
 			"turn_user_id": turn,
 			"updated_at":   minigame.NextRevision(game.UpdatedAt),
 			"version":      gorm.Expr("version + 1"),
 		}).Error; err != nil {
 			return nil, err
 		}
-		game.Status = "PLAYING"
+		game.Status = minigame.StatusPlaying
 		game.TurnUserID = turn
 	}
 	st := parseState(game.StateJSON)
@@ -178,14 +237,17 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
-func (s *Service) ensurePlaying(game *ugb.PoolGame, me int64) error {
-	if game.Status == "WAITING" {
+func (s *Service) ensurePlaying(ctx context.Context, game *ugb.PoolGame, me int64) error {
+	if err := s.refreshLifecycle(ctx, game, me, true); err != nil {
+		return err
+	}
+	if game.Status == minigame.StatusWaiting {
 		// 先手在对方接受时随机决定；接受前任何一方都不能出杆/瞄准，
 		// 否则发起方会把状态提前推成 PLAYING，绕过随机先手。
 		return minigame.Failure(409, "GAME_NOT_READY", "对方尚未进入对局")
 	}
-	if game.Status != "PLAYING" {
-		return minigame.Failure(409, "GAME_ENDED", "对局已结束")
+	if game.Status != minigame.StatusPlaying {
+		return minigame.ErrNotPlayable(game.Status)
 	}
 	return nil
 }
@@ -214,7 +276,7 @@ func (s *Service) aimLocked(ctx context.Context, me, gameID int64, in AimInput) 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensurePlaying(game, me); err != nil {
+	if err := s.ensurePlaying(ctx, game, me); err != nil {
 		return nil, err
 	}
 	if game.TurnUserID != me {
@@ -262,7 +324,7 @@ func (s *Service) strikeLocked(ctx context.Context, me, gameID int64, aimDx, aim
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensurePlaying(game, me); err != nil {
+	if err := s.ensurePlaying(ctx, game, me); err != nil {
 		return nil, err
 	}
 	if game.TurnUserID != me {
@@ -310,7 +372,7 @@ func (s *Service) frameLocked(ctx context.Context, me, gameID int64, stateRaw st
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensurePlaying(game, me); err != nil {
+	if err := s.ensurePlaying(ctx, game, me); err != nil {
 		return nil, err
 	}
 	if game.TurnUserID != me {
@@ -353,7 +415,7 @@ func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, powe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensurePlaying(game, me); err != nil {
+	if err := s.ensurePlaying(ctx, game, me); err != nil {
 		return nil, err
 	}
 	if game.TurnUserID != me {
@@ -429,16 +491,22 @@ func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView
 	if err != nil {
 		return nil, err
 	}
-	if game.Status != "PLAYING" && game.Status != "WAITING" {
+	if err := s.refreshLifecycle(ctx, game, me, false); err != nil {
+		return nil, err
+	}
+	if minigame.IsClosedSession(game.Status) {
+		return nil, minigame.ErrNotPlayable(game.Status)
+	}
+	if game.Status != minigame.StatusPlaying && game.Status != minigame.StatusWaiting {
 		st := parseState(game.StateJSON)
 		v := viewOf(game, me, st)
 		return &v, nil
 	}
 	winner := opponentUser(me, game.HostUserID, game.GuestUserID)
-	game.Status = "FINISHED"
+	game.Status = minigame.StatusFinished
 	game.WinnerUserID = &winner
 	if err := s.db.WithContext(ctx).Model(game).Updates(map[string]any{
-		"status":         "FINISHED",
+		"status":         minigame.StatusFinished,
 		"winner_user_id": winner,
 		"updated_at":     minigame.NextRevision(game.UpdatedAt),
 		"version":        gorm.Expr("version + 1"),
@@ -455,30 +523,47 @@ func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameVie
 	if err != nil {
 		return nil, err
 	}
-	if old.Status != "FINISHED" && old.Status != "DRAW" {
+	if old.Status != minigame.StatusFinished && old.Status != minigame.StatusDraw {
 		return nil, minigame.Failure(409, "GAME_ACTIVE", "当前对局尚未结束")
 	}
-	// 再战同样随机先手，避免固定「对方先开」。
+	now := time.Now().UTC()
+	if err := minigame.SupersedeOpen(ctx, s.db, "ugb_pool_game", minigame.HostGuestPair, old.HostUserID, old.GuestUserID, old.ConversationID, now); err != nil {
+		return nil, err
+	}
+	// 再战新建行（新 gameId），旧局保持终态。
 	turn := old.HostUserID
 	if rand.IntN(2) == 1 {
 		turn = old.GuestUserID
 	}
 	st := emptyState()
-	if err := s.db.WithContext(ctx).Model(old).Updates(map[string]any{
-		"turn_user_id":   turn,
-		"status":         "PLAYING",
-		"winner_user_id": nil,
-		"state_json":     marshalState(st),
-		"updated_at":     minigame.NextRevision(old.UpdatedAt),
-		"version":        gorm.Expr("version + 1"),
-	}).Error; err != nil {
+	game := &ugb.PoolGame{
+		ConversationID: old.ConversationID,
+		HostUserID:     old.HostUserID,
+		GuestUserID:    old.GuestUserID,
+		TurnUserID:     turn,
+		Status:         minigame.StatusPlaying,
+		StateJSON:      marshalState(st),
+	}
+	if err := s.db.WithContext(ctx).Create(game).Error; err != nil {
 		return nil, err
 	}
-	old.TurnUserID = turn
-	old.Status = "PLAYING"
-	old.WinnerUserID = nil
-	old.StateJSON = marshalState(st)
-	v := viewOf(old, me, st)
+	v := viewOf(game, me, st)
+	return &v, nil
+}
+
+func (s *Service) leaveLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
+	game, err := s.loadParticipant(ctx, me, gameID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	sess := poolSession(game)
+	if err := minigame.ApplyLeave(ctx, s.db, "ugb_pool_game", sess, me, now); err != nil {
+		return nil, err
+	}
+	writePoolSession(game, sess)
+	st := parseState(game.StateJSON)
+	v := viewOf(game, me, st)
 	return &v, nil
 }
 
@@ -594,9 +679,30 @@ func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, erro
 }
 
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
-	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
+	old, err := s.loadParticipant(ctx, me, gameID)
+	if err != nil {
+		return nil, err
+	}
+	return minigame.WithPairLock(ctx, s.db, "ugb_pool_game", minigame.HostGuestPair, old.HostUserID, old.GuestUserID, old.ConversationID, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
 		view, err := scoped.rematchLocked(ctx, me, gameID)
+		if err != nil || view == nil {
+			return view, err
+		}
+		id, _ := strconv.ParseInt(view.ID, 10, 64)
+		var updated time.Time
+		if err := tx.Table("ugb_pool_game").Select("updated_at").Where("id=?", id).Scan(&updated).Error; err != nil {
+			return nil, err
+		}
+		view.UpdatedAt = updated.UTC().Format(time.RFC3339Nano)
+		return view, nil
+	})
+}
+
+func (s *Service) Leave(ctx context.Context, me, gameID int64) (*GameView, error) {
+	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
+		scoped := &Service{db: tx}
+		view, err := scoped.leaveLocked(ctx, me, gameID)
 		if err != nil || view == nil {
 			return view, err
 		}

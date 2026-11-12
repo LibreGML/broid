@@ -22,6 +22,8 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityFightBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
 import ge.mo.lin.ui.common.UgbDialog
@@ -57,18 +59,9 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
 
         gameId = intent.getStringExtra(EXTRA_GAME_ID).orEmpty()
         peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty().ifBlank { "对手" }
-        if (gameId.isBlank()) {
-            UgbTip.show(binding.root, R.string.dual_game_invalid)
-            finish()
-            return
-        }
-        binding.backButton.setOnClickListener { finish() }
-        binding.resignButton.setOnClickListener { confirmResign() }
-        binding.rematchButton.setOnClickListener { rematch() }
-        binding.arenaView.throwListener = FightArenaView.ThrowListener { angle, power -> submitThrow(angle, power) }
-        lifecycleScope.launch { enterGame() }
-        poller.fastMode = true
-        poller.start { refresh() }
+        // 标枪已下线：任何入口进页只提示并退出，不再拉对局。
+        UgbTip.show(binding.root, R.string.chat_game_fight_removed)
+        finish()
     }
 
     override fun onDestroy() {
@@ -118,9 +111,26 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
             .onSuccess { applyGame(it.data) }
     }
 
+    private fun leaveAndFinish() {
+        lifecycleScope.launch {
+            DualGameSession.leave(api, MiniGameType.FIGHT, gameId)
+            finish()
+        }
+    }
+
     private fun applyGame(g: FightGame) {
         game = g
         gameId = g.id
+        if (DualGameSession.isClosedSession(g.status)) {
+            poller.stop()
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            finish()
+            return
+        }
         val me = session.userId
         val iAmHost = g.hostUserId == me
         val myHp = if (iAmHost) g.hostHp else g.guestHp
@@ -190,7 +200,8 @@ class FightActivity : BaseActivity<ActivityFightBinding>() {
                 hitZone = "",
             )
         }
-        binding.rematchButton.isVisible = ended || (!g.schemaOk && g.status == "PLAYING")
+        val canRematch = g.status == "FINISHED" || g.status == "DRAW" || (!g.schemaOk && g.status == "PLAYING")
+        binding.rematchButton.isVisible = canRematch
         binding.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
     }
 

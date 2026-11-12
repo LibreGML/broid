@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | feat/pool-polish 最新已并入本地 main |
-| 本次 | 合并 `52d6a50`（去 SurfaceView 背景盖桌）；deploy `20261111-103940-dca343dc` ready；APK→`192.168.0.167:41033` |
+| 阶段 | 私聊对局：邀请 tip 文案 + 新邀即时失效旧卡 |
+| 本次 | 发起 tip 按玩法名（台球不再显示五子棋）；同玩法新邀请立刻把旧卡标「已失效」；WAITING leave 保留 10m；release `20261112-103121-42e42e70` |
 | 未完成 | 双号对打跟杆跟帧肉眼验收；Nest java 镜像；§BLOCKED |
 | 下一步 | 双设备跟杆/滚动帧对验 |
-| 坑 | `::binding.isInitialized` 拆 dex 会 IllegalAccessError 杀进程；Pool 勿用 |
+| 坑 | Invite 无对锁会与 Accept 竞态；IdleTTL 以代码 30m 为准（非旧文档 45m） |
 
 ---
 
@@ -25,13 +25,13 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261111-103940-dca343dc`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
-| schema | 生产 **103**（`ugb_pool_game` · aim/strike/frame/shot） |
+| 后端 release | `20261112-103121-42e42e70`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
+| schema | 生产 **107**（WAITING 10m 对齐 InviteTTL + dual 加固） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
 | 管理端 | `/ugb-admin/` static `20261106-143203` |
 | 官网 | `https://minip.jsxzygb.com/` · `ugb-office` static `20261108-143931` |
-| 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261108-1438` · ~88MB · 非 GitHub） |
+| 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261111-1123` · ~88MB · SHA256 `43909E0E…EE88BE1` · 非 GitHub） |
 | 部署 | `scripts/deploy/deploy-server.ps1` · `deploy-office.ps1` · 主机见灾备（文档禁抄密钥） |
 
 ---
@@ -72,20 +72,19 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-11 · 合并 feat/pool-polish 最新 + 再部署装包
-- 合入 `52d6a50` 去 SurfaceView 背景盖桌；release `20261111-103940-dca343dc` · ready 200
-- debug APK → `192.168.0.167:41033` 冷启
+### 1. 2026-11-12 · 台球邀请 tip + 新邀旧卡即时失效
+- tip：`正在发起%玩法%…`（不再误用五子棋文案）
+- 同玩法新 invite 成功后立刻 `markOthersOfTypeExpired` 刷新旧卡
+- 证据：`evidence/2026-11-12/pool-invite-tip/iter-01/`
 
-### 2. 2026-11-11 · lan/main 台球打磨上线 + 真机装包
-- 后端 release `20261111-100832-9084fa85` · `/ready` 200
-- debug APK → `192.168.0.167:41033` 冷启 Splash
+### 2. 2026-11-12 · WAITING leave 保留邀请
+- WAITING leave 不立刻 EXPIRED；InviteTTL 10m；release `20261112-103121-42e42e70`
 
-### 3. 2026-11-10 · 台球紧凑浮层 + 进局黑屏修复
-- 顶/底栏浮层精简；球桌全屏+chromeInsets；桌布预加载（禁同步解码卡死/黑屏）
-- 证据：`evidence/2026-11-10/pool-compact-ui/`
+### 3. 2026-11-12 · 对局体系全面加固（过期/竞态）
+- schema **107**；pair 锁 / Resign / Rematch；客户端门闩；证据 `dual-game-hardening/final/`
 
-### 4. 2026-11-10 · 台球恢复横屏 + 桌框加载
-- `sensorLandscape` + 独立 task；证据 `evidence/2026-11-10/pool-landscape-table/`
+### 4. 2026-11-12 · 失效对局预检禁闪 + 失效卡样式
+- 聊天 GET 预检；证据 `dual-invite-expired/final/`
 
-### 5. 2026-11-10 · 台球杆尾手感 + 滚动帧 + 退出不重载
-- 杆尾瞄准；`/pool/{id}/frame` · release `20261110-111859-8254be2a`
+### 5. 2026-11-12 · 旧对局不可进 + 标枪下线
+- schema **106**；fight `GAME_REMOVED`

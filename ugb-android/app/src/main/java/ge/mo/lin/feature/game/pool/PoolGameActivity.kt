@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -33,6 +34,8 @@ import ge.mo.lin.common.network.PoolGame
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityPoolGameBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
 import ge.mo.lin.feature.mine.ChatActivity
@@ -109,8 +112,16 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
                 view = gameView,
                 api = api,
                 scope = lifecycleScope,
-                onRemoteGame = { g -> runOnUiThread { bindRemoteMeta(g); refreshHud() } },
-                onError = { e -> runOnUiThread { UgbTip.show(binding.root, ApiErrorMapper.message(e)) } },
+                onRemoteGame = { g -> runOnUiThread { applyRemote(g) } },
+                onError = { e ->
+                    runOnUiThread {
+                        UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                        if (DualGameSession.isClosedApiError(e)) {
+                            DualGameSession.onClosed(this@PoolGameActivity, MiniGameType.POOL, gameId)
+                            exitPool()
+                        }
+                    }
+                },
             )
             repo.bindGameId(gameId)
             onlineRepo = repo
@@ -122,6 +133,12 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
         gameView.setPower(0f)
 
         binding.backButton.setOnClickListener { exitPool() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = exitPool()
+            },
+        )
 
         binding.resetButton.setOnClickListener {
             if (online) {
@@ -156,7 +173,8 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
         binding.bannerText.setOnClickListener {
             if (online) {
-                if (dualGameEnded(remoteGame?.status.orEmpty())) rematch()
+                val st = remoteGame?.status.orEmpty()
+                if (st == "FINISHED" || st == "DRAW") rematch()
             } else if (gameRepository.resetIfStopped()) {
                 refreshHud()
             }
@@ -186,6 +204,11 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
      * onDestroy 勿触 ::binding.isInitialized（拆 dex IllegalAccessError 会杀进程像重载）。
      */
     private fun exitPool() {
+        if (online && gameId.isNotBlank()) {
+            lifecycleScope.launch {
+                DualGameSession.leave(api, MiniGameType.POOL, gameId)
+            }
+        }
         val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
         if (conversationId.isNotBlank()) {
             val chat = Intent(this, ChatActivity::class.java)
@@ -201,6 +224,44 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             startActivity(chat)
         }
         finishAndRemoveTask()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val nextId = intent.getStringExtra(EXTRA_GAME_ID).orEmpty()
+        if (nextId.isBlank() || nextId == gameId) return
+        poller.stop()
+        onlineRepo?.release()
+        gameId = nextId
+        peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty().ifBlank { peerName }
+        peerAvatar = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty().ifBlank { peerAvatar }
+        online = true
+        remoteGame = null
+        val gameView = binding.poolView
+        val repo = OnlinePoolGameRepository(
+            view = gameView,
+            api = api,
+            scope = lifecycleScope,
+            onRemoteGame = { g -> runOnUiThread { applyRemote(g) } },
+            onError = { e ->
+                runOnUiThread {
+                    UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                    if (DualGameSession.isClosedApiError(e)) {
+                        DualGameSession.onClosed(this@PoolGameActivity, MiniGameType.POOL, gameId)
+                        exitPool()
+                    }
+                }
+            },
+        )
+        repo.bindGameId(gameId)
+        onlineRepo = repo
+        gameRepository = repo
+        gameRepository.setOnAimChanged { _ -> }
+        gameRepository.setOnStateChanged { runOnUiThread { refreshHud() } }
+        lifecycleScope.launch { enterGame() }
+        poller.fastMode = true
+        poller.start { refreshRemote() }
     }
 
     override fun onDestroy() {
@@ -224,16 +285,43 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             .onFailure {
                 runCatching { api.poolGame(gameId) }
                     .onSuccess { applyRemote(it.data) }
-                    .onFailure { e -> UgbTip.show(binding.root, ApiErrorMapper.message(e)) }
+                    .onFailure { e ->
+                        UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                        if (DualGameSession.isClosedApiError(e)) {
+                            DualGameSession.noteClosed(this, MiniGameType.POOL, gameId)
+                        }
+                        exitPool()
+                    }
             }
     }
 
     private suspend fun refreshRemote() {
         runCatching { api.poolGame(gameId) }
             .onSuccess { applyRemote(it.data) }
+            .onFailure { e ->
+                if (DualGameSession.isClosedApiError(e)) {
+                    DualGameSession.noteClosed(this, MiniGameType.POOL, gameId)
+                    UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                    exitPool()
+                }
+            }
     }
 
     private fun applyRemote(g: PoolGame) {
+        if (DualGameSession.isClosedSession(g.status)) {
+            poller.stop()
+            DualGameSession.onClosed(this, MiniGameType.POOL, gameId)
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            exitPool()
+            return
+        }
+        if (DualGameSession.isEndedSession(g.status)) {
+            DualGameSession.noteEnded(this, MiniGameType.POOL, gameId)
+        }
         onlineRepo?.applyRemote(g)
         bindRemoteMeta(g)
         refreshHud()

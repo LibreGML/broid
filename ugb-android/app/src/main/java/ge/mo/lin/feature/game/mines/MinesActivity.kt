@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
@@ -23,6 +24,8 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityMinesBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
+import ge.mo.lin.feature.game.dual.DualGameSession
+import ge.mo.lin.feature.game.dual.MiniGameType
 import ge.mo.lin.feature.game.dual.applyDualGameInsets
 import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
@@ -51,7 +54,13 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
             return
         }
         binding.root.applyDualGameInsets(binding.statusBarSpace, binding.bottomBar)
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { leaveAndFinish() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = leaveAndFinish()
+            },
+        )
         binding.boardView.listener = this
         binding.resignButton.setOnClickListener { confirmResign() }
         binding.rematchButton.setOnClickListener { rematch() }
@@ -131,17 +140,53 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
             .onFailure {
                 runCatching { api.minesGame(gameId) }
                     .onSuccess { applyGame(it.data) }
-                    .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+                    .onFailure { e ->
+                        if (DualGameSession.isClosedApiError(e)) {
+                            DualGameSession.onClosed(this@MinesActivity, MiniGameType.MINES, gameId)
+                        }
+                        UgbTip.show(binding.root, ApiErrorMapper.message(e))
+                        finish()
+                    }
             }
     }
 
     private suspend fun refresh() {
-        runCatching { api.minesGame(gameId) }.onSuccess { applyGame(it.data) }
+        runCatching { api.minesGame(gameId) }
+            .onSuccess { applyGame(it.data) }
+            .onFailure { err ->
+                if (DualGameSession.isClosedApiError(err)) {
+                    poller.stop()
+                    DualGameSession.onClosed(this@MinesActivity, MiniGameType.MINES, gameId)
+                    UgbTip.show(binding.root, ApiErrorMapper.message(err))
+                    finish()
+                }
+            }
+    }
+
+    private fun leaveAndFinish() {
+        lifecycleScope.launch {
+            DualGameSession.leave(api, MiniGameType.MINES, gameId)
+            finish()
+        }
     }
 
     private fun applyGame(g: MinesGame) {
         game = g
         gameId = g.id
+        if (DualGameSession.isClosedSession(g.status)) {
+            poller.stop()
+            DualGameSession.onClosed(this, MiniGameType.MINES, gameId)
+            UgbTip.show(
+                binding.root,
+                if (g.status == "ABANDONED") R.string.dual_game_session_abandoned
+                else R.string.dual_game_session_expired,
+            )
+            finish()
+            return
+        }
+        if (DualGameSession.isEndedSession(g.status)) {
+            DualGameSession.noteEnded(this, MiniGameType.MINES, gameId)
+        }
         val me = session.userId
         val playing = g.status == "PLAYING"
         val myTurn = g.turnUserId == me && playing
@@ -165,7 +210,7 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
             )
         }
         binding.minesLeftText.text = getString(R.string.mines_left, g.minesLeft)
-        binding.rematchButton.isVisible = ended
+        binding.rematchButton.isVisible = g.status == "FINISHED" || g.status == "DRAW"
         binding.resignButton.visibility = if (ended) View.INVISIBLE else View.VISIBLE
     }
 
