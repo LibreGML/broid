@@ -4,6 +4,7 @@ import (
 	"context"
 
 	ugbcos "github.com/yougeban/ugb-server/internal/cos"
+	"github.com/yougeban/ugb-server/internal/mall"
 	"github.com/yougeban/ugb-server/internal/notice"
 )
 
@@ -20,4 +21,6 @@ type RegisterOptions struct {
 	Cos                      *ugbcos.Client
 	Notices                  *notice.Publisher
 	PingRedis                func(context.Context) error
+	// Mall 共享 C 端商城服务（含结算口径配置）；nil 时按 db 现建。
+	Mall *mall.Service
 }

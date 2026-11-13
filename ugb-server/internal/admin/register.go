@@ -26,6 +26,8 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 
 	authed.GET("/dashboard", h.dashboard)
 
+	registerMall(authed, h)
+
 	authed.GET("/users", h.listUsers)
 	authed.GET("/users/:id", h.getUser)
 	authed.PATCH("/users/:id", requirePerm("write"), h.patchUser)

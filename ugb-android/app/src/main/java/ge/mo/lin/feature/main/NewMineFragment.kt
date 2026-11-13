@@ -173,7 +173,7 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         binding.rechargeCard.setOnClickListener { go(RechargeActivity::class.java) }
         binding.goRecharge.setOnClickListener { go(RechargeActivity::class.java) }
         binding.merchantsCard.setOnClickListener {
-            ge.mo.lin.feature.mall.UgbMallActivity.start(requireContext())
+            ge.mo.lin.feature.mall.MallShelfActivity.startOfficial(requireContext())
         }
         binding.editEntry.setOnClickListener { go(EditUserInfoActivity::class.java) }
         binding.editProfile.setOnClickListener { go(EditUserInfoActivity::class.java) }

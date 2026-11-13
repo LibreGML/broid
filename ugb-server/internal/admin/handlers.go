@@ -956,65 +956,6 @@ func (h handler) csThreadClose(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
-func (h handler) listMallApplies(c *gin.Context) {
-	limit := parseLimit(c, 50, 200)
-	var rows []ugb.MallMerchantApply
-	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
-	if err != nil {
-		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-		return
-	}
-	items := make([]gin.H, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, gin.H{
-			"id": r.ID, "userId": r.UserID,
-			"brand": r.BrandName, "brandName": r.BrandName,
-			"contact": r.ContactName, "contactName": r.ContactName,
-			"contactPhone": r.ContactPhone,
-			"website": "", "category": r.Category, "city": r.City,
-			"status": r.Status, "remark": r.Remark,
-			"createdAt": r.CreatedAt, "updatedAt": r.UpdatedAt,
-		})
-	}
-	response.Data(c, http.StatusOK, gin.H{"items": items})
-}
-
-func (h handler) decideMallApply(c *gin.Context) {
-	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
-	var body struct {
-		Status string `json:"status"`
-	}
-	if err := c.ShouldBindJSON(&body); err != nil {
-		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
-		return
-	}
-	status := strings.ToUpper(strings.TrimSpace(body.Status))
-	if status != "APPROVED" && status != "REJECTED" {
-		response.Error(c, http.StatusBadRequest, "INVALID_STATUS", "status 必须为 APPROVED 或 REJECTED")
-		return
-	}
-	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.MallMerchantApply{}).Where("id = ?", aid).
-		Update("status", status)
-	if res.Error != nil || res.RowsAffected == 0 {
-		response.Error(c, http.StatusNotFound, "NOT_FOUND", "申请不存在")
-		return
-	}
-	actor := CurrentAdmin(c)
-	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "MALL_APPLY_DECIDE", fmt.Sprintf("apply:%d", aid), status, clientIP(c))
-	response.Data(c, http.StatusOK, gin.H{"ok": true})
-}
-
-func (h handler) listMallShops(c *gin.Context) {
-	limit := parseLimit(c, 100, 500)
-	var rows []ugb.MallShop
-	err := h.svc.db.WithContext(c.Request.Context()).Order("sort_order ASC, id ASC").Limit(limit).Find(&rows).Error
-	if err != nil {
-		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-		return
-	}
-	response.Data(c, http.StatusOK, gin.H{"items": rows})
-}
-
 func (h handler) listAdminAudits(c *gin.Context) {
 	limit := parseLimit(c, 100, 500)
 	var rows []AdminAudit

@@ -54,11 +54,14 @@ object ShopOpener {
         }
     }
 
+    /** 原生货架：按服务端下发的 shelfShopId 打开（UGB 商城 / 入驻商家共用）。 */
     private fun openNativeShelf(activity: Activity, shop: MallShopDescriptor) {
-        val entry = shop.connector.params.entryUrl.ifBlank {
-            "file:///android_asset/h5/mall.html"
+        val shelfId = shop.connector.params.shelfShopId.trim().ifBlank { shop.id.trim() }
+        if (shelfId.isBlank()) {
+            UgbTip.show(activity, R.string.mall_upgrade_required)
+            return
         }
-        WebViewActivity.start(activity, entry, shop.name)
+        MallShelfActivity.startShop(activity, shelfId, shop.name)
     }
 
     private fun openShellWeb(activity: Activity, shop: MallShopDescriptor) {

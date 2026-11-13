@@ -77,10 +77,12 @@ class WebUrlPolicyTest {
     }
 
     @Test
-    fun actionsMustMatchExactlyAndAllSixGameInvitationsRemainSupported() {
-        listOf("gomoku", "cards", "fight", "drawguess", "mines", "littlego").forEach {
+    fun actionsMustMatchExactlyAndAllGameEntriesRemainSupported() {
+        listOf("gomoku", "cards", "fight", "pool", "doodle", "mines", "littlego").forEach {
             assertEquals("invite-$it", WebUrlPolicy.action("ugb-game://invite-$it", game = true))
         }
+        // 一起玩「你画我猜」已换成本地随心涂鸦：旧邀请动作不再放行
+        assertNull(WebUrlPolicy.action("ugb-game://invite-drawguess", game = true))
         listOf("ugb-game://invite-cards-evil", "ugb-game://invite-cards/path", "ugb-game://invite-cards?token=x", "ugb://recharge-evil", "ugb://user@recharge").forEach {
             assertNull(WebUrlPolicy.action(it, game = it.startsWith("ugb-game:")))
         }
