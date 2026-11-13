@@ -74,11 +74,6 @@ class LoginByPhoneActivity : BaseActivity<ActivityLoginByPhoneBinding>() {
             openMain(recovered)
             return
         }
-        // DEBUG 测试登录预填号，方便真机/自动化；正式包不预填。
-        if (ge.mo.lin.BuildConfig.DEBUG && binding.phoneInput.text.isNullOrBlank()) {
-            binding.phoneInput.setText(DEBUG_TEST_PHONE)
-            binding.phoneInput.setSelection(DEBUG_TEST_PHONE.length)
-        }
         binding.phoneInput.addTextChangedListener(textWatcher)
         binding.codeInput.addTextChangedListener(textWatcher)
         binding.passwordInput.addTextChangedListener(textWatcher)
@@ -391,8 +386,6 @@ class LoginByPhoneActivity : BaseActivity<ActivityLoginByPhoneBinding>() {
 
     companion object {
         const val EXTRA_PASSWORD_MODE = "password_mode"
-        /** 真机调试默认测试手机号。 */
-        const val DEBUG_TEST_PHONE = "18952131770"
         private val PHONE_PATTERN = Regex("^1[3-9]\\d{9}$")
         private val CODE_PATTERN = Regex("^\\d{6}$")
 

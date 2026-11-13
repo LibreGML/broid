@@ -148,6 +148,30 @@ func (f *fakeStore) update(_ context.Context, id int64, values map[string]any) e
 			row.AvatarID = &id
 		}
 	}
+	if value, ok := values["city"]; ok {
+		if value == nil {
+			row.City = nil
+		} else if s, ok := value.(string); ok {
+			row.City = &s
+		}
+	}
+	if value, ok := values["gender"]; ok {
+		if value == nil {
+			row.Gender = nil
+		} else if s, ok := value.(string); ok {
+			row.Gender = &s
+		}
+	}
+	if value, ok := values["birthYear"]; ok {
+		if value == nil {
+			row.BirthYear = nil
+		} else if y, ok := value.(int); ok {
+			row.BirthYear = &y
+		}
+	}
+	if value, ok := values["onboardingCompleted"].(bool); ok {
+		row.OnboardingCompleted = value
+	}
 	return nil
 }
 func (f *fakeStore) blocked(context.Context, int64, int64) (bool, error) {
@@ -239,6 +263,82 @@ func TestUpdateWhitelistsAndTrimsFields(t *testing.T) {
 	if _, err := decodeUpdate(strings.NewReader(`{"onboardingCompleted":true}`)); !errors.Is(err, errProfileInvalid) {
 		t.Fatalf("standalone onboarding error = %v", err)
 	}
+}
+
+func TestDecodeUpdateEmptyOptionalStringsBecomeNull(t *testing.T) {
+	input, err := decodeUpdate(strings.NewReader(`{"bio":"","city":"  ","voiceType":null}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input.Bio == nil || *input.Bio != nil {
+		t.Fatalf("empty bio must decode as null pointer, got %#v", input.Bio)
+	}
+	if input.City == nil || *input.City != nil {
+		t.Fatalf("blank city must decode as null pointer, got %#v", input.City)
+	}
+}
+
+func TestOnboardingRequiresCoreFieldsAllowsOptionalBlank(t *testing.T) {
+	now := time.Date(2026, 11, 13, 10, 0, 0, 0, time.Local)
+	row := testUser(now)
+	row.OnboardingCompleted = false
+	row.City = nil
+	row.Gender = nil
+	row.BirthYear = nil
+	row.AvatarID = nil
+	avatar := legacy.PlatformAvatar{ID: 7, Path: "avatar-01.png", Enabled: true}
+	store := &fakeStore{
+		users:  map[int64]*legacy.User{row.ID: row},
+		active: map[int64]*legacy.PlatformAvatar{7: &avatar},
+	}
+	service := &Service{store: store, now: func() time.Time { return now }}
+
+	nick := "新手小游"
+	city := "上海"
+	gender := "女"
+	birthday := "2000-05-01"
+	avatarID := int64(7)
+	avatarPtr := &avatarID
+	done := true
+
+	// 缺城市 → 失败
+	_, err := service.Update(context.Background(), row.ID, updateInput{
+		Nickname: &nick, Gender: ptrToStrPtr(gender), Birthday: ptrToStrPtr(birthday),
+		AvatarID: &avatarPtr, OnboardingCompleted: &done,
+	})
+	if !errors.Is(err, errProfileInvalid) {
+		t.Fatalf("missing city error = %v", err)
+	}
+
+	// 必填齐全、选填全缺 → 成功
+	_, err = service.Update(context.Background(), row.ID, updateInput{
+		Nickname: &nick, City: ptrToStrPtr(city), Gender: ptrToStrPtr(gender),
+		Birthday: ptrToStrPtr(birthday), AvatarID: &avatarPtr, OnboardingCompleted: &done,
+	})
+	if err != nil {
+		t.Fatalf("minimal onboarding update failed: %v", err)
+	}
+	if !row.OnboardingCompleted {
+		t.Fatal("onboardingCompleted not persisted")
+	}
+
+	// 带空选填也成功（bio/voice/persona 省略或空）
+	row.OnboardingCompleted = false
+	emptyPersona := []string{}
+	_, err = service.Update(context.Background(), row.ID, updateInput{
+		Nickname: &nick, City: ptrToStrPtr(city), Gender: ptrToStrPtr(gender),
+		Birthday: ptrToStrPtr(birthday), AvatarID: &avatarPtr,
+		PersonaTags: &emptyPersona, OnboardingCompleted: &done,
+	})
+	if err != nil {
+		t.Fatalf("onboarding with empty persona failed: %v", err)
+	}
+}
+
+func ptrToStrPtr(s string) **string {
+	p := s
+	pp := &p
+	return &pp
 }
 
 func TestPublicProfileHidesBlockedUserAndStringifiesPostIDs(t *testing.T) {

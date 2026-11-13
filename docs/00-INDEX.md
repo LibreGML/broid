@@ -263,6 +263,8 @@
 | `0005-mall-docs12-authority.md` | 商城 docs/12 权威 |
 | `0006-tuikit-surface.md` | TUIKit 表面 |
 | `0007-guandan-2v2-matchmaking.md` | 掼蛋真 2v2 + 通用匹配骨架 |
+| `0008-dual-game-session-lifecycle.md` | 私聊双人局短会话生命周期 |
+| `0009-mall-ucoin-merchant-rmb-settle.md` | 商城 U 币购 + 商家人民币结算 |
 
 ### C5 · workflow/ · ops/（全文件）
 

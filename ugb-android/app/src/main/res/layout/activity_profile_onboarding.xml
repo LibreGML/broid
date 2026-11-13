@@ -285,6 +285,7 @@
                     android:layout_marginTop="12dp"
                     app:chipSpacingHorizontal="8dp"
                     app:chipSpacingVertical="8dp"
+                    app:selectionRequired="false"
                     app:singleSelection="true" />
 
                 <!-- 交友卡片标签 -->

@@ -2,6 +2,9 @@ package ge.mo.lin.feature.login
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
@@ -10,6 +13,8 @@ import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.text.TextPaint
 import android.view.LayoutInflater
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.SystemBarStyle
@@ -17,7 +22,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.ApiConfig
@@ -29,6 +33,9 @@ import ge.mo.lin.feature.web.WebViewActivity
 class LoginMainActivity : BaseActivity<ActivityLoginMainBinding>() {
     override val fitsSystemWindowInsets = false
     override val edgeToEdgeLightBars = false
+    private var mediaPlayer: MediaPlayer? = null
+    private var videoContentWidth = 0
+    private var videoContentHeight = 0
 
     override fun inflateBinding(inflater: LayoutInflater): ActivityLoginMainBinding =
         ActivityLoginMainBinding.inflate(inflater)
@@ -96,30 +103,111 @@ class LoginMainActivity : BaseActivity<ActivityLoginMainBinding>() {
 
     override fun onResume() {
         super.onResume()
-        binding.backgroundVideo.start()
+        mediaPlayer?.takeIf { !it.isPlaying }?.start()
     }
 
     override fun onPause() {
-        binding.backgroundVideo.pause()
+        mediaPlayer?.takeIf { it.isPlaying }?.pause()
         super.onPause()
     }
 
+    override fun onDestroy() {
+        releasePlayer()
+        super.onDestroy()
+    }
+
     private fun setupVideo() {
-        // AI 精修海报垫底，视频失败时仍保持 CUCU 式氛围底图。
         binding.backgroundPoster.setImageResource(R.drawable.bg_login_couple_sunset)
-        val uri = Uri.parse("android.resource://$packageName/${R.raw.login_bg_video}")
-        binding.backgroundVideo.setVideoURI(uri)
-        binding.backgroundVideo.setOnPreparedListener { player ->
-            player.isLooping = true
-            player.setVolume(0f, 0f)
-            binding.backgroundVideo.start()
-            binding.backgroundPoster.visibility = View.GONE
+        binding.backgroundPoster.visibility = View.VISIBLE
+        binding.backgroundVideo.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyCoverTransform()
         }
-        binding.backgroundVideo.setOnErrorListener { _, _, _ ->
+        binding.backgroundVideo.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                startPlayer(Surface(surface))
+            }
+
+            override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                applyCoverTransform()
+            }
+
+            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                releasePlayer()
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+        }
+        // 若 surface 已就绪（少见），直接开播
+        binding.backgroundVideo.surfaceTexture?.let { startPlayer(Surface(it)) }
+    }
+
+    private fun startPlayer(surface: Surface) {
+        if (mediaPlayer != null) {
+            mediaPlayer?.setSurface(surface)
+            applyCoverTransform()
+            return
+        }
+        val uri = Uri.parse("android.resource://$packageName/${R.raw.login_bg_video}")
+        runCatching {
+            MediaPlayer().apply {
+                setDataSource(this@LoginMainActivity, uri)
+                setSurface(surface)
+                isLooping = true
+                setVolume(0f, 0f)
+                setOnPreparedListener { player ->
+                    videoContentWidth = player.videoWidth
+                    videoContentHeight = player.videoHeight
+                    applyCoverTransform()
+                    player.start()
+                    binding.backgroundPoster.visibility = View.GONE
+                }
+                setOnErrorListener { _, _, _ ->
+                    binding.backgroundPoster.visibility = View.VISIBLE
+                    binding.backgroundVideo.visibility = View.GONE
+                    releasePlayer()
+                    true
+                }
+                prepareAsync()
+                mediaPlayer = this
+            }
+        }.onFailure {
             binding.backgroundPoster.visibility = View.VISIBLE
             binding.backgroundVideo.visibility = View.GONE
-            true
+            surface.release()
         }
+    }
+
+    /**
+     * TextureView 默认已把纹理拉伸铺满 view；再按像素比做 centerCrop 会绕原点二次放大 → 只剩左上角。
+     * 正确做法：仅按宽高比差，绕中心放大较短边，裁掉两侧/上下。
+     */
+    private fun applyCoverTransform() {
+        val vw = videoContentWidth
+        val vh = videoContentHeight
+        val view = binding.backgroundVideo
+        val viewW = view.width.toFloat()
+        val viewH = view.height.toFloat()
+        if (vw <= 0 || vh <= 0 || viewW <= 0f || viewH <= 0f) return
+        val videoRatio = vw.toFloat() / vh.toFloat()
+        val viewRatio = viewW / viewH
+        val matrix = Matrix()
+        if (videoRatio > viewRatio) {
+            // 视频比屏幕「更宽」：高度已铺满，横向放大裁左右
+            matrix.setScale(videoRatio / viewRatio, 1f, viewW / 2f, viewH / 2f)
+        } else {
+            // 视频比屏幕「更高/更瘦」：宽度已铺满，纵向放大裁上下（全面屏常见）
+            matrix.setScale(1f, viewRatio / videoRatio, viewW / 2f, viewH / 2f)
+        }
+        view.setTransform(matrix)
+    }
+
+    private fun releasePlayer() {
+        mediaPlayer?.runCatching {
+            stop()
+            release()
+        }
+        mediaPlayer = null
     }
 
     private fun setupAgreementText() {

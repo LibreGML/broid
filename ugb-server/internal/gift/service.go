@@ -211,11 +211,13 @@ func (s gormStore) RecordByNo(ctx context.Context, recordNo string) (*ugb.GiftRe
 // Read-only, never mutates shared tables.
 func (s gormStore) RecentRecords(ctx context.Context, limit int) ([]RecentRecordRow, error) {
 	var rows []RecentRecordRow
+	cutoff := time.Now().Add(-recentGiftMaxAge)
 	err := s.db.WithContext(ctx).
 		Table("ugb_gift_record r").
 		Select("r.id, r.record_no, r.room_id, p.title AS roomTitle, r.sender_user_id, u.nickname AS senderNickname, r.gift_name, r.gift_count, r.created_at").
 		Joins("INNER JOIN `PartyRoom` p ON p.id = r.room_id AND p.status = ? AND p.visibility = ?", "OPEN", "PUBLIC").
 		Joins("LEFT JOIN `User` u ON u.id = r.sender_user_id").
+		Where("r.created_at >= ?", cutoff).
 		Order("r.id DESC").
 		Limit(limit).
 		Find(&rows).Error
@@ -368,14 +370,23 @@ type RecentGiftItem struct {
 	Joinable       bool   `json:"joinable"`
 }
 
+// recentGiftMaxAge drops stale ledger rows so home/mine banners never replay
+// days-old gifts. Multi-room sends still share one feed; clients queue one-shot.
+const recentGiftMaxAge = 2 * time.Hour
+
 // Recent returns the latest joinable gift sends (OPEN+PUBLIC rooms) for banners.
+// Only rows within [recentGiftMaxAge] are returned so clients cannot loop on history.
 func (s *Service) Recent(ctx context.Context, limit int) ([]RecentGiftItem, error) {
 	rows, err := s.store.RecentRecords(ctx, limit)
 	if err != nil {
 		return nil, err
 	}
+	cutoff := time.Now().Add(-recentGiftMaxAge)
 	items := make([]RecentGiftItem, 0, len(rows))
 	for _, row := range rows {
+		if row.CreatedAt.Before(cutoff) {
+			continue
+		}
 		item := RecentGiftItem{
 			RecordNo:  row.RecordNo,
 			RoomID:    strconv.FormatInt(row.RoomID, 10),

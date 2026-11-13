@@ -21,3 +21,4 @@
 | — | 标准返回 = 关于页图标 | `ic_about_back` 无圆底；新页强制 `Widget.Ugb.BackButton` | 质量杠 §5.5 |
 | 0007 | 掼蛋真·2v2 + 通用匹配骨架 | 旧 cards 冻结；配对锁 `ugb_match_queue_lock` 行；房号/组队 marker 分开；进贡首期自动 | `docs/adr/0007-guandan-2v2-matchmaking.md` · `docs/specs/guandan-2v2.md` §11 |
 | 0008 | 私聊 1v1 短会话生命周期 | 邀请 10m / SoftClose 30m / Idle 30m；新邀请顶替；Rematch 新 ID；Invite pair 锁 | `docs/adr/0008-dual-game-session-lifecycle.md` · `docs/specs/games.md` §2.5 |
+| 0009 | 商城全站 U 币购 + 商家人民币结算 | 推翻「仅官方扣钻 / 入驻店人民币代收」；用户只扣 U 币，平台结人民币 | `docs/adr/0009-mall-ucoin-merchant-rmb-settle.md` · `docs/12` |
