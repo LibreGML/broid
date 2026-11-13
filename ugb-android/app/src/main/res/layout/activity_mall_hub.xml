@@ -51,6 +51,18 @@
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/ordersChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_mall_chip"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="@string/mall_orders_chip"
+                    android:textColor="#FF7C5CFF"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <!-- 标题区：kicker / 大标题 / 副文，纵向留白 -->

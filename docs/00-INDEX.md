@@ -263,6 +263,7 @@
 | `0005-mall-docs12-authority.md` | 商城 docs/12 权威 |
 | `0006-tuikit-surface.md` | TUIKit 表面 |
 | `0007-guandan-2v2-matchmaking.md` | 掼蛋真 2v2 + 通用匹配骨架 |
+| `0009-mall-merchant-u-coin.md` | 周边商家 U币 购买 + 商家应付结算（覆盖 docs/12 收款口径） |
 
 ### C5 · workflow/ · ops/（全文件）
 

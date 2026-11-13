@@ -54,7 +54,9 @@
         </provider>
         <activity android:name=".feature.web.WebViewActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.mall.MallHubActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".feature.mall.UgbMallActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.MallShelfActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.MallOrdersActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mall.MallAddressActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".feature.mall.MallApplyActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".feature.mall.ShopShellActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.voiceroom.VoiceRoomSetActivity" android:exported="false" android:screenOrientation="portrait" />

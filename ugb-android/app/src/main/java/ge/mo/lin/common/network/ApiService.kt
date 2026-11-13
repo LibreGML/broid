@@ -384,6 +384,34 @@ interface ApiService {
     @POST("api/ugb/mall/apply")
     suspend fun mallApply(@Body request: MallMerchantApplyRequest): ApiEnvelope<MallMerchantApplyResult>
 
+    @GET("api/ugb/mall/apply/mine")
+    suspend fun mallMyApplies(): ApiEnvelope<MallMyApplyList>
+
+    /** 货架：UGB 商城传 "ugb_official"，入驻商家传 shelfShopId。 */
+    @GET("api/ugb/mall/shops/{id}/products")
+    suspend fun mallShelf(@Path("id") idOrCode: String): ApiEnvelope<MallShelf>
+
+    @GET("api/ugb/mall/products/{id}")
+    suspend fun mallProduct(@Path("id") id: String): ApiEnvelope<MallProductDetail>
+
+    @GET("api/ugb/mall/orders/{id}")
+    suspend fun mallOrder(@Path("id") id: String): ApiEnvelope<MallOrderItem>
+
+    @GET("api/ugb/mall/addresses")
+    suspend fun mallAddresses(): ApiEnvelope<MallAddressList>
+
+    @POST("api/ugb/mall/addresses")
+    suspend fun createMallAddress(@Body request: MallAddress): ApiEnvelope<MallAddress>
+
+    @PUT("api/ugb/mall/addresses/{id}")
+    suspend fun updateMallAddress(@Path("id") id: String, @Body request: MallAddress): ApiEnvelope<MallAddress>
+
+    @DELETE("api/ugb/mall/addresses/{id}")
+    suspend fun deleteMallAddress(@Path("id") id: String): ApiEnvelope<PresenceOkResult>
+
+    @POST("api/ugb/mall/addresses/{id}/default")
+    suspend fun defaultMallAddress(@Path("id") id: String): ApiEnvelope<MallAddress>
+
     @GET("api/ugb/mall/catalog")
     suspend fun mallCatalog(): ApiEnvelope<MallCatalog>
 
@@ -2300,9 +2328,59 @@ data class MallProductItem(
     val priceDiamond: Long = 0,
     val sold: Int = 0,
     val stock: Int = 0,
+    val soldOut: Boolean = false,
+    val shopId: String = "",
+    val description: String = "",
 ) {
     fun uPrice(): Long = if (priceU > 0) priceU else priceDiamond
+    fun isSoldOut(): Boolean = soldOut || stock <= 0
 }
+
+@Serializable
+data class MallShelf(
+    val shop: MallShopDescriptor = MallShopDescriptor(),
+    /** true：仅充值 U币（周边商家实物）；false：福利优先 + 充值 */
+    val paidOnly: Boolean = false,
+    val payHint: String = "",
+    val items: List<MallProductItem> = emptyList(),
+)
+
+@Serializable
+data class MallProductDetail(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val description: String = "",
+    val iconUrl: String = "",
+    val priceU: Long = 0,
+    val sold: Int = 0,
+    val stock: Int = 0,
+    val soldOut: Boolean = false,
+    val shopId: String = "",
+    val shopName: String = "",
+    val shopKind: String = "",
+    val paidOnly: Boolean = false,
+    val payHint: String = "",
+)
+
+@Serializable
+data class MallMyApply(
+    val id: String = "",
+    val brandName: String = "",
+    val category: String = "",
+    val status: String = "",
+    val statusLabel: String = "",
+    val rejectReason: String = "",
+    val shopId: String = "",
+    val createdAt: String = "",
+    val reviewedAt: String = "",
+)
+
+@Serializable
+data class MallMyApplyList(val items: List<MallMyApply> = emptyList())
+
+@Serializable
+data class MallAddressList(val items: List<MallAddress> = emptyList())
 
 @Serializable
 data class MallCatalog(val items: List<MallProductItem> = emptyList())
@@ -2312,6 +2390,9 @@ data class MallBuyRequest(
     val requestId: String? = null,
     val productId: String,
     val payWith: String,
+    /** 数量（1-10）；金额由服务端按商品价计算，客户端不传金额 */
+    val qty: Int = 1,
+    val addressId: String? = null,
 )
 
 @Serializable
@@ -2320,10 +2401,21 @@ data class MallBuyResult(
     val orderNo: String = "",
     val productId: String = "",
     val title: String = "",
+    val qty: Int = 1,
     val payCurrency: String = "",
     val amount: Long = 0,
+    val welfareDebit: Long = 0,
+    val paidDebit: Long = 0,
+    val shopId: String = "",
+    val shopName: String = "",
+    val shopKind: String = "",
+    val status: String = "",
+    val statusLabel: String = "",
     val balanceU: Long = 0,
     val balanceDiamond: Long = 0,
+    val balanceWelfare: Long = 0,
+    val balancePaid: Long = 0,
+    val replayed: Boolean = false,
 ) {
     fun uBalance(): Long = if (balanceU > 0) balanceU else balanceDiamond
 }
@@ -2335,13 +2427,24 @@ data class MallOrderItem(
     val productId: String = "",
     val title: String = "",
     val iconUrl: String = "",
+    val qty: Int = 1,
     val payCurrency: String = "",
     val amount: Long = 0,
+    val welfareDebit: Long = 0,
+    val paidDebit: Long = 0,
     val status: String = "",
+    val statusLabel: String = "",
+    val shopId: String = "",
+    val shopName: String = "",
+    val shopKind: String = "",
+    val isOfficial: Boolean = false,
     val receiverName: String = "",
     val receiverPhone: String = "",
     val receiverRegion: String = "",
     val receiverDetail: String = "",
+    val refundReason: String = "",
+    val shippedAt: String = "",
+    val refundedAt: String = "",
     val createdAt: String = "",
 )
 
@@ -2350,11 +2453,15 @@ data class MallOrderList(val items: List<MallOrderItem> = emptyList())
 
 @Serializable
 data class MallAddress(
+    val id: String = "",
     val name: String = "",
     val phone: String = "",
     val region: String = "",
     val detail: String = "",
-)
+    val isDefault: Boolean = false,
+) {
+    fun oneLine(): String = listOf(region, detail).filter { it.isNotBlank() }.joinToString(" ")
+}
 
 @Serializable
 data class WearResult(val worn: Boolean = false)

@@ -22,6 +22,8 @@ export type ResourceDef = {
   searchable?: boolean
   /** 展示 userId 过滤（走服务端 userId） */
   userFilter?: boolean
+  /** 展示店铺 ID 过滤（走服务端 shopId） */
+  shopFilter?: boolean
   /** 展示状态下拉（走服务端 status） */
   statusOptions?: Array<{ label: string; value: string }>
   /** 表格最小宽度 */
@@ -64,6 +66,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   const { message, modal } = App.useApp()
   const [q, setQ] = useState('')
   const [userId, setUserId] = useState('')
+  const [shopId, setShopId] = useState('')
   const [status, setStatus] = useState<string | undefined>()
 
   const params: ListParams = useMemo(
@@ -71,9 +74,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       limit: def.limit ?? 200,
       q: def.searchable ? q || undefined : undefined,
       userId: def.userFilter ? userId || undefined : undefined,
+      shopId: def.shopFilter ? shopId || undefined : undefined,
       status: def.statusOptions ? status : undefined,
     }),
-    [def.limit, def.searchable, def.userFilter, def.statusOptions, q, userId, status],
+    [def.limit, def.searchable, def.userFilter, def.shopFilter, def.statusOptions, q, userId, shopId, status],
   )
 
   const { data, isFetching } = useResourceRows(def.endpoint, params)
@@ -165,6 +169,15 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
                 className="dt__control-userid"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value.replace(/\D/g, ''))}
+              />
+            ) : null}
+            {def.shopFilter ? (
+              <Input
+                allowClear
+                placeholder="店铺 ID"
+                className="dt__control-userid"
+                value={shopId}
+                onChange={(e) => setShopId(e.target.value.replace(/\D/g, ''))}
               />
             ) : null}
             {def.statusOptions ? (

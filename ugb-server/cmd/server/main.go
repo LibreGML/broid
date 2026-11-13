@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -115,6 +116,12 @@ func main() {
 	userService.SetNotices(noticePublisher)
 	vipService := vip.NewService(vip.New(mysql.GORM()))
 	vipService.SetNotices(noticePublisher)
+	mallService := mall.NewService(mall.New(mysql.GORM()))
+	mallService.SetNotices(noticePublisher)
+	mallService.SetAdminToken(os.Getenv("UGB_MALL_ADMIN_TOKEN"))
+	mallFenPerU, _ := strconv.ParseInt(strings.TrimSpace(os.Getenv("UGB_MALL_FEN_PER_U")), 10, 64)
+	mallDefaultBps, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("UGB_MALL_DEFAULT_COMMISSION_BPS")))
+	mallService.SetSettlement(mallFenPerU, mallDefaultBps)
 
 	if cfg.SchemaGuardEnabled {
 		guardCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -207,9 +214,6 @@ func main() {
 				})
 			},
 			func(router *gin.Engine) {
-				mallService := mall.NewService(mall.New(mysql.GORM()))
-				mallService.SetNotices(noticePublisher)
-				mallService.SetAdminToken(os.Getenv("UGB_MALL_ADMIN_TOKEN"))
 				mall.Register(router, mallService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
@@ -378,6 +382,7 @@ func main() {
 					WechatPayEnabled:         cfg.WechatPayEnabled,
 					Cos:                      cosClient,
 					Notices:                  noticePublisher,
+					Mall:                     mallService,
 					PingRedis: func(ctx context.Context) error {
 						return rdb.Ping(ctx).Err()
 					},

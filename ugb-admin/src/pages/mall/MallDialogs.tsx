@@ -1,0 +1,338 @@
+import { Button, Form, Input, InputNumber, Modal, Switch } from 'antd'
+import { useState, type ReactNode } from 'react'
+import { api } from '../../api/admin'
+import type { Row } from '../../api/http'
+import { num, str } from '../../components/cells'
+import type { ResourceCtx } from '../../components/ResourcePage'
+
+/** 行内「编辑 / 审批」弹窗：打开时以 initial 填表，确认后调用 submit 并刷新列表 */
+function FormDialogButton<V extends object>({
+  ctx,
+  label,
+  title,
+  okText = '保存',
+  danger,
+  primary,
+  initial,
+  submit,
+  successText,
+  children,
+}: {
+  ctx: ResourceCtx
+  label: string
+  title: string
+  okText?: string
+  danger?: boolean
+  primary?: boolean
+  initial?: Partial<V>
+  submit: (values: V) => Promise<unknown>
+  successText?: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<V>()
+
+  const onOk = async () => {
+    const values = await form.validateFields()
+    setSaving(true)
+    try {
+      await ctx.run(() => submit(values), successText ?? '已保存')
+      setOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        size="small"
+        type={primary ? 'primary' : 'text'}
+        danger={danger}
+        onClick={() => {
+          form.resetFields()
+          if (initial) form.setFieldsValue(initial as never)
+          setOpen(true)
+        }}
+      >
+        {label}
+      </Button>
+      <Modal
+        open={open}
+        title={title}
+        okText={okText}
+        cancelText="取消"
+        okButtonProps={danger ? { danger: true } : undefined}
+        confirmLoading={saving}
+        onOk={onOk}
+        onCancel={() => !saving && setOpen(false)}
+        destroyOnClose
+        maskClosable={!saving}
+      >
+        <Form form={form} layout="vertical" requiredMark="optional" style={{ marginTop: 16 }}>
+          {children}
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
+const bpsHelp = '基点：1000 = 10%。应付 = U币 × 每 U币分值 × (1 − 佣金)；只影响之后的新订单'
+
+export function ApproveApplyButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  return (
+    <FormDialogButton<{ shopName: string; commissionBps: number; categoryTags?: string }>
+      ctx={ctx}
+      primary
+      label="通过"
+      title={`通过入驻：${str(row, 'brandName')}`}
+      okText="通过并开店"
+      successText="已通过，店铺已开通"
+      initial={{ shopName: str(row, 'brandName'), commissionBps: 0, categoryTags: str(row, 'category') }}
+      submit={(v) =>
+        api.approveMallApply(str(row, 'id'), {
+          shopName: v.shopName,
+          commissionBps: v.commissionBps,
+          categoryTags: (v.categoryTags ?? '')
+            .split(/[,，\s]+/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+        })
+      }
+    >
+      <Form.Item name="shopName" label="店铺名" rules={[{ required: true, message: '请输入店铺名' }]}>
+        <Input maxLength={64} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="categoryTags" label="分类标签（逗号分隔，用于周边商家 Tab）">
+        <Input maxLength={60} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="commissionBps" label="平台佣金（基点）" extra={bpsHelp}>
+        <InputNumber min={0} max={10000} style={{ width: '100%' }} />
+      </Form.Item>
+    </FormDialogButton>
+  )
+}
+
+export function RejectApplyButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  return (
+    <FormDialogButton<{ reason: string }>
+      ctx={ctx}
+      danger
+      label="驳回"
+      title={`驳回入驻：${str(row, 'brandName')}`}
+      okText="驳回"
+      successText="已驳回"
+      submit={(v) => api.rejectMallApply(str(row, 'id'), v.reason)}
+    >
+      <Form.Item
+        name="reason"
+        label="驳回原因（申请人可见）"
+        rules={[{ required: true, message: '请填写驳回原因' }]}
+      >
+        <Input.TextArea rows={3} maxLength={200} showCount />
+      </Form.Item>
+    </FormDialogButton>
+  )
+}
+
+export function EditShopButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  const official = str(row, 'kind') === 'OFFICIAL'
+  return (
+    <FormDialogButton<{
+      name: string
+      slogan?: string
+      sortOrder: number
+      commissionBps: number
+      allowWelfare: boolean
+      on: boolean
+    }>
+      ctx={ctx}
+      label="编辑"
+      title={`编辑店铺 #${str(row, 'id')}`}
+      initial={{
+        name: str(row, 'name'),
+        slogan: str(row, 'slogan'),
+        sortOrder: num(row, 'sortOrder'),
+        commissionBps: num(row, 'commissionBps'),
+        allowWelfare: String(row.allowWelfare) === 'true',
+        on: str(row, 'status') === 'ON',
+      }}
+      submit={(v) =>
+        api.patchMallShop(str(row, 'id'), {
+          name: v.name,
+          slogan: v.slogan ?? '',
+          sortOrder: v.sortOrder ?? 0,
+          status: v.on ? 'ON' : 'OFF',
+          ...(official ? { allowWelfare: v.allowWelfare } : { commissionBps: v.commissionBps ?? 0 }),
+        })
+      }
+    >
+      <Form.Item name="name" label="店名" rules={[{ required: true, message: '请输入店名' }]}>
+        <Input maxLength={64} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="slogan" label="简介">
+        <Input maxLength={120} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="sortOrder" label="排序（越小越靠前）">
+        <InputNumber style={{ width: '100%' }} />
+      </Form.Item>
+      {official ? (
+        <Form.Item name="allowWelfare" label="允许福利 U币" valuePropName="checked">
+          <Switch />
+        </Form.Item>
+      ) : (
+        <Form.Item name="commissionBps" label="平台佣金（基点）" extra={bpsHelp}>
+          <InputNumber min={0} max={10000} style={{ width: '100%' }} />
+        </Form.Item>
+      )}
+      <Form.Item name="on" label="营业（上架）" valuePropName="checked">
+        <Switch />
+      </Form.Item>
+    </FormDialogButton>
+  )
+}
+
+type ProductValues = {
+  shopId: number
+  title: string
+  subtitle?: string
+  description?: string
+  iconUrl?: string
+  priceU: number
+  stock: number
+  sortOrder?: number
+  active: boolean
+}
+
+function ProductFields() {
+  return (
+    <>
+      <Form.Item name="shopId" label="所属店铺 ID" rules={[{ required: true, message: '请输入店铺 ID' }]}>
+        <InputNumber min={1} style={{ width: '100%' }} />
+      </Form.Item>
+      <Form.Item name="title" label="商品名" rules={[{ required: true, message: '请输入商品名' }]}>
+        <Input maxLength={64} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="subtitle" label="副标题">
+        <Input maxLength={120} autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="description" label="商品详情">
+        <Input.TextArea rows={4} maxLength={1000} showCount />
+      </Form.Item>
+      <Form.Item name="iconUrl" label="主图地址">
+        <Input placeholder="https://… 或 /api/ugb/media/file/…" autoComplete="off" />
+      </Form.Item>
+      <Form.Item name="priceU" label="价格（U币）" rules={[{ required: true, message: '请输入价格' }]}>
+        <InputNumber min={1} style={{ width: '100%' }} />
+      </Form.Item>
+      <Form.Item name="stock" label="库存" rules={[{ required: true, message: '请输入库存' }]}>
+        <InputNumber min={0} style={{ width: '100%' }} />
+      </Form.Item>
+      <Form.Item name="sortOrder" label="排序">
+        <InputNumber style={{ width: '100%' }} />
+      </Form.Item>
+      <Form.Item name="active" label="上架" valuePropName="checked">
+        <Switch />
+      </Form.Item>
+    </>
+  )
+}
+
+const productBody = (v: ProductValues) => ({
+  shopId: v.shopId,
+  title: v.title,
+  subtitle: v.subtitle ?? '',
+  description: v.description ?? '',
+  iconUrl: v.iconUrl ?? '',
+  priceU: v.priceU,
+  stock: v.stock,
+  sortOrder: v.sortOrder ?? 0,
+  status: v.active ? 'ACTIVE' : 'OFF',
+})
+
+export function CreateProductButton({ ctx }: { ctx: ResourceCtx }) {
+  return (
+    <FormDialogButton<ProductValues>
+      ctx={ctx}
+      primary
+      label="新建商品"
+      title="新建商品"
+      okText="创建"
+      successText="已创建"
+      initial={{ stock: 0, sortOrder: 0, active: true }}
+      submit={(v) => api.createMallProduct(productBody(v))}
+    >
+      <ProductFields />
+    </FormDialogButton>
+  )
+}
+
+export function EditProductButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  return (
+    <FormDialogButton<ProductValues>
+      ctx={ctx}
+      label="编辑"
+      title={`编辑商品 #${str(row, 'id')}`}
+      initial={{
+        shopId: num(row, 'shopId'),
+        title: str(row, 'title'),
+        subtitle: str(row, 'subtitle'),
+        description: str(row, 'description'),
+        iconUrl: str(row, 'iconUrl'),
+        priceU: num(row, 'priceU'),
+        stock: num(row, 'stock'),
+        sortOrder: num(row, 'sortOrder'),
+        active: str(row, 'status') === 'ACTIVE',
+      }}
+      submit={(v) => api.patchMallProduct(str(row, 'id'), productBody(v))}
+    >
+      <ProductFields />
+    </FormDialogButton>
+  )
+}
+
+export function RefundOrderButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  return (
+    <FormDialogButton<{ reason: string }>
+      ctx={ctx}
+      danger
+      label="退款"
+      title={`退款订单 ${str(row, 'orderNo')}`}
+      okText="确认退款"
+      successText="已退款"
+      submit={(v) => api.refundMallOrder(str(row, 'id'), v.reason)}
+    >
+      <p style={{ marginTop: 0 }}>
+        共 {num(row, 'amountU')} U币（福利 {num(row, 'welfareDebit')} / 充值 {num(row, 'paidDebit')}）将原路退回，库存回补；
+        商家应付若已结算会生成负数冲正行。此操作不可逆并写入审计。
+      </p>
+      <Form.Item name="reason" label="退款原因（用户可见）" rules={[{ required: true, message: '请填写原因' }]}>
+        <Input.TextArea rows={2} maxLength={120} showCount />
+      </Form.Item>
+    </FormDialogButton>
+  )
+}
+
+export function SettleShopButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  const pending = num(row, 'pendingFen')
+  if (num(row, 'pendingCount') === 0) return null
+  return (
+    <FormDialogButton<{ settleRef: string }>
+      ctx={ctx}
+      primary
+      label="确认打款"
+      title={`确认打款：${str(row, 'shopName')}`}
+      okText="标记已结算"
+      successText="已标记结算"
+      submit={(v) => api.settleMallPayables(num(row, 'shopId'), v.settleRef)}
+    >
+      <p style={{ marginTop: 0 }}>
+        本次净额 ¥{(pending / 100).toFixed(2)}（含退款冲正行）。请先线下完成打款，再填写打款凭证号。
+      </p>
+      <Form.Item name="settleRef" label="打款凭证号" rules={[{ required: true, message: '请填写凭证号' }]}>
+        <Input maxLength={120} autoComplete="off" />
+      </Form.Item>
+    </FormDialogButton>
+  )
+}

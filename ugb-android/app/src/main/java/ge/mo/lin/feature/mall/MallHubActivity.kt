@@ -61,6 +61,7 @@ class MallHubActivity : BaseActivity<ActivityMallHubBinding>() {
         binding.backButton.setOnClickListener { finish() }
         binding.listError.setOnClickListener { load() }
         binding.applyBanner.setOnClickListener { MallApplyActivity.start(this) }
+        binding.ordersChip.setOnClickListener { MallOrdersActivity.start(this) }
 
         binding.tabList.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         binding.tabList.adapter = tabAdapter

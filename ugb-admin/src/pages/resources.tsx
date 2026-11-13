@@ -15,6 +15,7 @@ import {
 import type { ResourceDef } from '../components/ResourcePage'
 import { Chip } from '../components/ui'
 import { CreateGiftButton, CreateNoticeButton, CreateTopicButton, CreateWordButton } from './forms'
+import { MALL_RESOURCES } from './mall/mallResources'
 
 const idCol = colMono('id', 'ID', 88)
 const userCol = colMono('userId', '用户 ID', 104, ['userId', 'ownerUserId', 'user_id'])
@@ -1084,5 +1085,6 @@ export const RESOURCES: ResourceDef[] = [
     description: '客户端 RASP 上报（只读）',
     userFilter: true,
     columns: [idCol, userCol, colText('flags', '风险标记'), colMono('deviceId', '设备', 180), colDate()],
-  }
+  },
+  ...MALL_RESOURCES,
 ]
