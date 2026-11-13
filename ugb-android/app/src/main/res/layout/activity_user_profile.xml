@@ -295,6 +295,23 @@
                                         android:visibility="gone"
                                         tools:text="甜妹音"
                                         tools:visibility="visible" />
+
+                                    <TextView
+                                        android:id="@+id/popularityBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="18dp"
+                                        android:layout_marginStart="6dp"
+                                        android:background="@drawable/bg_profile_popularity_badge"
+                                        android:gravity="center"
+                                        android:includeFontPadding="false"
+                                        android:paddingStart="8dp"
+                                        android:paddingEnd="8dp"
+                                        android:textColor="#FFFFFFFF"
+                                        android:textSize="10sp"
+                                        android:textStyle="bold"
+                                        android:visibility="gone"
+                                        tools:text="人气 Lv.3"
+                                        tools:visibility="visible" />
                                 </LinearLayout>
                             </HorizontalScrollView>
 

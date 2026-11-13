@@ -246,14 +246,14 @@ func TestPublicProfileHidesBlockedUserAndStringifiesPostIDs(t *testing.T) {
 	row := testUser(now)
 	store := &fakeStore{users: map[int64]*legacy.User{row.ID: row}, active: map[int64]*legacy.PlatformAvatar{}, isBlocked: true}
 	service := &Service{store: store, now: func() time.Time { return now }}
-	if _, err := service.Profile(context.Background(), 7, row.ID); !errors.Is(err, errBlocked) {
+	if _, err := service.Profile(context.Background(), 7, row.ID, false); !errors.Is(err, errBlocked) {
 		t.Fatalf("blocked profile error = %v", err)
 	}
 
 	store.isBlocked = false
 	store.postRows = []profilePost{{ID: 9007199254740992, UserID: row.ID, Content: "动态", MediaJSON: "[]", Status: "APPROVED", Visibility: "PUBLIC", CreatedAt: now, UpdatedAt: now}}
 	store.followers, store.following = 3, 4
-	got, err := service.Profile(context.Background(), 7, row.ID)
+	got, err := service.Profile(context.Background(), 7, row.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}

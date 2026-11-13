@@ -17,8 +17,8 @@ import ge.mo.lin.R
 import ge.mo.lin.common.ui.UgbMotion
 
 /**
- * Bottom tab bar aligned to cucu activity_main.xml:
- * height 55dp, icon 30dp, label 10dp bold, marginTop 4dp, packed vertical chain.
+ * 悬浮胶囊底栏内 Tab：
+ * 选中为 Telegram 式横向宽胶囊（宽>高 stadium），完整包住图标+文案。
  * Tab order (L->R): 交友 / 广场 / 首页 / 消息 / 我的.
  */
 class UgbBottomTabBar @JvmOverloads constructor(
@@ -33,13 +33,16 @@ class UgbBottomTabBar @JvmOverloads constructor(
     private val icons = mutableListOf<ImageView>()
     private val labels = mutableListOf<TextView>()
     private val tabAnchors = mutableListOf<View>()
+    private val tabColumns = mutableListOf<LinearLayout>()
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
         clipChildren = false
+        clipToPadding = false
         isBaselineAligned = false
         setBackgroundColor(0x00000000)
+        setPadding(dp(4), dp(3), dp(4), dp(3))
         TAB_LABELS.forEachIndexed { index, label ->
             addView(tab(label, index), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
@@ -85,6 +88,7 @@ class UgbBottomTabBar @JvmOverloads constructor(
 
     private fun tab(label: String, index: Int): FrameLayout = FrameLayout(context).apply {
         clipChildren = false
+        clipToPadding = false
         isClickable = true
         isFocusable = true
         isLongClickable = true
@@ -95,26 +99,31 @@ class UgbBottomTabBar @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             clipChildren = false
+            clipToPadding = false
+            setPadding(dp(CAPSULE_H_PAD), dp(CAPSULE_V_PAD), dp(CAPSULE_H_PAD), dp(CAPSULE_V_PAD))
+            minimumWidth = dp(CAPSULE_MIN_WIDTH)
         }
+        tabColumns += column
         val icon = AppCompatImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(TAB_ICONS[index])
         }
         icons += icon
-        column.addView(icon, LayoutParams(dp(30), dp(30)))
+        column.addView(icon, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
 
         val labelView = AppCompatTextView(context).apply {
             text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             includeFontPadding = false
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
+            maxLines = 1
         }
         labels += labelView
         column.addView(
             labelView,
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(4)
+                topMargin = dp(1)
             },
         )
         addView(
@@ -141,12 +150,11 @@ class UgbBottomTabBar @JvmOverloads constructor(
             badge,
             FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(14)).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                topMargin = dp(3)
+                topMargin = dp(2)
                 marginStart = dp(18)
             },
         )
         setOnClickListener { select(index) }
-        // Long-press before press-scale touch listener so long-click is registered.
         setOnLongClickListener { view ->
             onTabLongClick?.invoke(index, view) == true
         }
@@ -159,10 +167,31 @@ class UgbBottomTabBar @JvmOverloads constructor(
             getChildAt(index).isSelected = selected
             icons[index].isSelected = selected
             labels[index].isSelected = selected
+            val column = tabColumns.getOrNull(index)
+            if (selected) {
+                column?.setPadding(
+                    dp(CAPSULE_H_PAD),
+                    dp(CAPSULE_V_PAD),
+                    dp(CAPSULE_H_PAD),
+                    dp(CAPSULE_V_PAD),
+                )
+                column?.minimumWidth = dp(CAPSULE_MIN_WIDTH)
+                column?.setBackgroundResource(R.drawable.bg_main_tab_selected_pill)
+                column?.post { widenSelectedCapsule(column) }
+            } else {
+                column?.background = null
+                column?.setPadding(
+                    dp(CAPSULE_H_PAD),
+                    dp(CAPSULE_V_PAD),
+                    dp(CAPSULE_H_PAD),
+                    dp(CAPSULE_V_PAD),
+                )
+                column?.minimumWidth = dp(CAPSULE_MIN_WIDTH)
+            }
             labels[index].setTextColor(
                 ContextCompat.getColor(
                     context,
-                    if (selected) R.color.color_181818 else R.color.color_181818_40,
+                    if (selected) R.color.ugb_tab_selected else R.color.color_181818_40,
                 ),
             )
             if (selected) {
@@ -171,9 +200,39 @@ class UgbBottomTabBar @JvmOverloads constructor(
         }
     }
 
+    /** Telegram 横向胶囊：宽明显大于高；若仍偏方则加左右 padding。 */
+    private fun widenSelectedCapsule(column: LinearLayout) {
+        if (column.width <= 0 || column.height <= 0) {
+            column.post { widenSelectedCapsule(column) }
+            return
+        }
+        var hPad = column.paddingLeft
+        var w = column.width
+        var h = column.height
+        val minExtra = dp(12)
+        var guard = 0
+        while (w < h + minExtra && hPad < dp(22) && guard < 8) {
+            hPad += dp(2)
+            column.setPadding(hPad, column.paddingTop, hPad, column.paddingBottom)
+            column.minimumWidth = column.minimumWidth.coerceAtLeast(h + minExtra)
+            column.measure(
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            )
+            w = column.measuredWidth
+            h = column.measuredHeight
+            guard++
+        }
+        column.requestLayout()
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private companion object {
+        const val ICON_DP = 24
+        const val CAPSULE_H_PAD = 16
+        const val CAPSULE_V_PAD = 4
+        const val CAPSULE_MIN_WIDTH = 56
         val TAB_LABELS = listOf("交友", "广场", "首页", "消息", "我的")
         val TAB_ICONS = intArrayOf(
             R.drawable.selector_tab_home,

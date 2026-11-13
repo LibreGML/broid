@@ -33,6 +33,7 @@ var (
 	errDisabled       = &serviceError{401, "UNAUTHORIZED", "AUTH_ACCOUNT_DISABLED", "账号当前不可登录"}
 	errNotFound       = &serviceError{404, "NOT_FOUND", "", "操作对象不存在"}
 	errBlocked         = &serviceError{404, "NOT_FOUND", "", "用户不存在或不可访问"}
+	errRelationPrivate = &serviceError{403, "RELATION_PRIVATE", "RELATION_PRIVATE", "对方未公开关注与粉丝列表"}
 	errLocationInvalid = &serviceError{400, "VALIDATION_ERROR", "LOCATION_INVALID", "定位坐标不合法"}
 )
 

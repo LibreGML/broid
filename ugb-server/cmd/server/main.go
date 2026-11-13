@@ -37,6 +37,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/party"
 	"github.com/yougeban/ugb-server/internal/pay"
 	"github.com/yougeban/ugb-server/internal/pool"
+	"github.com/yougeban/ugb-server/internal/presence"
 	"github.com/yougeban/ugb-server/internal/relation"
 	"github.com/yougeban/ugb-server/internal/risk"
 	"github.com/yougeban/ugb-server/internal/schema_guard"
@@ -92,6 +93,8 @@ func main() {
 		MapKey:   cfg.TencentMapKey,
 		Timeout:  time.Duration(cfg.TencentMapTimeoutMs) * time.Millisecond,
 	})
+	presenceTracker := presence.New(redis.Client(), redis.KeyPrefix()+":", mysql.GORM())
+	userService.SetPresence(presenceTracker)
 	partyService := party.New(mysql.GORM())
 	imService, err := im.New(im.Config{
 		Environment: cfg.Env, SDKAppID: cfg.TencentIMSDKAppID, SecretKey: cfg.TencentIMSecretKey,
@@ -169,6 +172,9 @@ func main() {
 			},
 			func(router *gin.Engine) { auth.Register(router, authService) },
 			func(router *gin.Engine) { user.Register(router, userService, authService.RequireAuth()) },
+			func(router *gin.Engine) {
+				presence.Register(router, presenceTracker, mysql.GORM(), authService.RequireAuth())
+			},
 			func(router *gin.Engine) { party.Register(router, partyService, authService.RequireAuth()) },
 			func(router *gin.Engine) {
 				giftService := gift.NewService(gift.New(mysql.GORM()), partyService)

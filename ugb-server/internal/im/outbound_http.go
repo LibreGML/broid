@@ -212,7 +212,8 @@ func (h outboundHandler) read(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "会话 ID 不合法")
 		return
 	}
-	if err := h.chat.MarkConversationRead(c.Request.Context(), convID, userID); err != nil {
+	quiet, err := h.chat.MarkConversationRead(c.Request.Context(), convID, userID)
+	if err != nil {
 		var domain *chat.Error
 		if errors.As(err, &domain) {
 			response.Error(c, domain.Status, domain.Code, domain.Message)
@@ -221,7 +222,7 @@ func (h outboundHandler) read(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
-	response.Data(c, http.StatusOK, gin.H{"ok": true})
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "quietReadApplied": quiet})
 }
 
 func (h outboundHandler) deleteMessage(c *gin.Context) {

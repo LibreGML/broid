@@ -642,64 +642,6 @@
     </FrameLayout>
     </LinearLayout>
     </androidx.core.widget.NestedScrollView>
-
-    <!-- 通知引导条：透明玻璃感胶囊 -->
-    <LinearLayout
-        android:id="@+id/notifyBanner"
-        android:layout_width="match_parent"
-        android:layout_height="46dp"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_msg_notify_banner"
-        android:elevation="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:contentDescription="@null"
-            android:src="@drawable/icon_notification_guidance" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="@string/message_notify_banner"
-            android:textColor="#FF5A3048"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/notifyBannerAction"
-            android:layout_width="52dp"
-            android:layout_height="26dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_msg_notify_action"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:text="@string/message_notify_action"
-            android:textColor="#FFFFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <ImageView
-            android:id="@+id/notifyBannerClose"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/message_notify_close"
-            android:padding="10dp"
-            android:src="@drawable/icon_close_gary_pop" />
-    </LinearLayout>
 </FrameLayout>
 
 </ge.mo.lin.common.ui.SpringRefreshLayout>

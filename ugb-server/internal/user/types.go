@@ -76,6 +76,10 @@ type PublicProfile struct {
 	IsFollowing    bool  `json:"isFollowing"`
 	// BlockedByMe：当前登录用户是否已拉黑该主页用户（用于省略号「移除黑名单」）。
 	BlockedByMe bool `json:"blockedByMe"`
+	// PopularityLevel 人气档位；对他人在会员隐藏人气时为 0。
+	PopularityLevel int `json:"popularityLevel"`
+	// FansListVisible：当前访客是否可打开对方关注/粉丝列表。
+	FansListVisible bool `json:"fansListVisible"`
 }
 
 type PostWire struct {

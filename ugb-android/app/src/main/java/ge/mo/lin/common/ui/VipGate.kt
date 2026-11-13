@@ -9,6 +9,9 @@ import ge.mo.lin.ui.common.UgbDialog
 
 /** 会员权益客户端闸门：未开通则引导开通，禁止继续使用会员功能. */
 object VipGate {
+    @Volatile
+    private var cachedActive: Boolean? = null
+
     fun openVip(context: Context) {
         WebViewActivity.start(
             context,
@@ -17,8 +20,15 @@ object VipGate {
         )
     }
 
-    suspend fun isActive(): Boolean =
-        runCatching { NetworkModule.api.vipStatus().data.active }.getOrDefault(false)
+    /** 仅网络成功时更新缓存；失败一律 false（不赠付费权益）. */
+    suspend fun isActive(): Boolean {
+        val result = runCatching { NetworkModule.api.vipStatus().data.active }
+        result.onSuccess { cachedActive = it }
+        return result.getOrDefault(false)
+    }
+
+    /** 上次成功拉取的会员态；未知则为 null（勿当 true 用）. */
+    fun cachedActiveOrNull(): Boolean? = cachedActive
 
     /** @return true if membership is active; otherwise shows tip / dialog and returns false. */
     suspend fun requireActive(

@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 会员中心：原版光晕 + 无分界线 |
-| 本次 | 原版光晕保留；修横滑裁切硬边，品类/特权间隙无可见分界 |
-| 未完成 | 双号对打跟杆；Nest java；§BLOCKED；他人主页预览真机补证 |
-| 下一步 | 双设备跟杆/滚动帧对验 |
-| 坑 | 闪照媒体 owner 可读至 DESTROYED；burn 仅接收方 |
+| 阶段 | 主壳悬浮底栏 |
+| 本次 | 「我的」滑到底底栏下方发黑：mine 滚动根+tabContent 铺白；真机 192.168.0.167:41235 PASS |
+| 未完成 | 双号对打跟杆；Nest java；§BLOCKED；粉丝≥10 人气徽章真机补图 |
+| 下一步 | 双设备隐身/悄悄看对验 |
+| 坑 | 人气 Lv≥10 起显；查库失败时对外显示离线/不记访客/不写已读 |
 
 ---
 
@@ -25,8 +25,8 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261112-124948-3c0a80f3`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
-| schema | 生产 **107**（WAITING 10m 对齐 InviteTTL + dual 加固） |
+| 后端 release | `20261112-150603-ca1e6311`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
+| schema | 生产 **108**（vip_privacy hide_popularity + allow_view_fans） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
 | 管理端 | `/ugb-admin/` static `20261106-143203` |
@@ -72,22 +72,22 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-12 · 会员中心原版光晕 + 无分界线
-- 保留远程 `.plan.on`；横滑底垫叠进特权区，去掉裁切硬边；页底单色 `--bg`
-- 证据：`evidence/2026-11-12/vip-panel-unify/final/`
+### 1. 2026-11-13 · 我的页底栏下发黑
+- mine 滚动根与 tabContent 铺白，滑到底不再透黑；真机 `192.168.0.167:41235`
+- 证据 `evidence/2026-11-13/mine-tabbar-black/final/`
 
-### 2. 2026-11-12 · 闪照发送方可预览不销毁
-- 自己查看不 burn；对方查看后 DESTROYED，双方不可再看
-- 证据：`evidence/2026-11-12/flash-sender-preview/iter-01/`
+### 2. 2026-11-12 · 底栏选中横向宽胶囊
+- 选中高亮改为 Telegram 式横向 stadium（左右加宽、宽>高），完整包住图标+文案
+- 证据 `evidence/2026-11-12/floating-tabbar/iter-04`
 
-### 3. 2026-11-12 · 自贴隐藏 Hi/关注
-- 自己的动态右上角整组 Hi/关注不展示
-- 证据：`evidence/2026-11-12/trend-hide-self-actions/iter-01/`
+### 3. 2026-11-12 · 悬浮大圆角底栏
+- 主壳底栏改为悬浮胶囊（半高圆角裁切亚克力）；左右 18dp、底边导航安全区+10dp；选中淡粉紫胶囊
+- 证据 `evidence/2026-11-12/floating-tabbar/iter-01`
 
-### 4. 2026-11-12 · 动态列表卡关注/Hi/评论/分享
-- 关注↔已关注；评论聚焦；系统分享；release `20261112-124948-3c0a80f3`
-- 证据 `evidence/2026-11-12/trend-card-actions/final/`
+### 4. 2026-11-12 · 会员审计收口
+- 粉丝列表加载前默认不可进；匿名/隐身/悄悄看查库失败不泄；聊天背景需有效会员；admin 隐私走 SetPrivacy；presence 本人不过滤隐身
+- release `20261112-150603-ca1e6311` · ready
 
-### 5. 2026-11-12 · 他人主页头像/背景预览+保存
-- 点头像/背景 → `ImageViewerActivity`；顶栏保存
-- 证据：`evidence/2026-11-12/profile-avatar-bg-preview/iter-01/`（此前 adb 空，待补证）
+### 5. 2026-11-12 · 会员体系全面加固
+- 隐私部分 upsert；闪照 fail-closed；TIM 仅明确非 quietly 才 markC2C；隐私开关 Mutex
+- release `20261112-145958-6d468ece`；证据 `evidence/2026-11-12/vip-harden/final/`

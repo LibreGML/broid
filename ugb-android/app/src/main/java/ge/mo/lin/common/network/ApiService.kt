@@ -30,6 +30,18 @@ interface ApiService {
 
     @POST("api/ugb/security/risk")
     suspend fun reportRisk(@Body request: ClientRiskReport): ApiEnvelope<ClientRiskResult>
+
+    /** 前台心跳：刷新 Redis 在线 TTL（真实在线，非消息时间推断）。 */
+    @POST("api/ugb/presence/heartbeat")
+    suspend fun presenceHeartbeat(): ApiEnvelope<PresenceHeartbeatResult>
+
+    /** 退后台/登出时立刻下线。 */
+    @POST("api/ugb/presence/leave")
+    suspend fun presenceLeave(): ApiEnvelope<PresenceOkResult>
+
+    /** 批量查询他人真实在线态。 */
+    @GET("api/ugb/presence")
+    suspend fun presenceBatch(@Query("ids") ids: String): ApiEnvelope<PresenceBatchResult>
     @GET("api/auth/capabilities")
     suspend fun authCapabilities(): AuthCapabilities
 
@@ -64,7 +76,10 @@ interface ApiService {
     suspend fun cityCatalog(): ApiEnvelope<CityCatalog>
 
     @GET("api/users/{id}")
-    suspend fun userProfile(@Path("id") id: String): PublicProfile
+    suspend fun userProfile(
+        @Path("id") id: String,
+        @Query("recordVisit") recordVisit: Int? = null,
+    ): PublicProfile
 
     @GET("api/ugb/users")
     suspend fun discoverUsers(
@@ -419,6 +434,12 @@ interface ApiService {
     @GET("api/users/me/followers")
     suspend fun myFollowers(): List<FollowUserItem>
 
+    @GET("api/users/{id}/following")
+    suspend fun userFollowing(@Path("id") id: String): List<FollowUserItem>
+
+    @GET("api/users/{id}/followers")
+    suspend fun userFollowers(@Path("id") id: String): List<FollowUserItem>
+
     @GET("api/users/me/blocks")
     suspend fun myBlocks(): List<BlockUserItem>
 
@@ -484,7 +505,7 @@ interface ApiService {
     ): ApiEnvelope<FlashBurnResult>
 
     @POST("api/conversations/{id}/read")
-    suspend fun markConversationRead(@Path("id") conversationId: String): ApiEnvelope<OkFlag>
+    suspend fun markConversationRead(@Path("id") conversationId: String): ApiEnvelope<ConversationReadResult>
 
     @PATCH("api/conversations/{id}/settings")
     suspend fun updateConversationSettings(
@@ -898,6 +919,18 @@ data class ClientRiskReport(
 
 @Serializable
 data class ClientRiskResult(val accepted: Boolean, val mode: String)
+
+@Serializable
+data class PresenceHeartbeatResult(val ok: Boolean = false, val ttlSec: Int = 90)
+
+@Serializable
+data class PresenceOkResult(val ok: Boolean = false)
+
+@Serializable
+data class PresenceBatchResult(val items: List<PresenceItem> = emptyList())
+
+@Serializable
+data class PresenceItem(val id: String = "", val online: Boolean = false)
 
 @Serializable
 data class RefreshRequest(val refreshToken: String, val requestId: String? = null)
@@ -1320,13 +1353,17 @@ data class VipVideoAllowed(
 @Serializable
 data class VipPrivacyPrefs(
     val hideOnline: Boolean = false,
+    val hidePopularity: Boolean = false,
+    val allowViewFans: Boolean = false,
     val quietRead: Boolean = false,
     val active: Boolean = false,
 )
 
 @Serializable
 data class VipPrivacyUpdateRequest(
-    val hideOnline: Boolean,
+    val hideOnline: Boolean? = null,
+    val hidePopularity: Boolean? = null,
+    val allowViewFans: Boolean? = null,
 )
 
 @Serializable
@@ -1590,6 +1627,12 @@ data class ChatDeliveredRequest(
 
 @Serializable
 data class OkFlag(val ok: Boolean = true)
+
+@Serializable
+data class ConversationReadResult(
+    val ok: Boolean = true,
+    val quietReadApplied: Boolean = false,
+)
 
 @Serializable
 data class ChatStickerItem(
@@ -2492,6 +2535,12 @@ data class PublicProfile(
     /** 尊贵标识：仅未过期会员为 true。 */
     val vipActive: Boolean = false,
     val vipTier: String = "NONE",
+    /** 真实前台在线（Redis 心跳）；含 VIP 在线隐身。 */
+    val online: Boolean = false,
+    /** 人气档位；对方隐藏人气时为 0。 */
+    val popularityLevel: Int = 0,
+    /** 当前访客是否可打开对方关注/粉丝列表。 */
+    val fansListVisible: Boolean = false,
 )
 
 @Serializable

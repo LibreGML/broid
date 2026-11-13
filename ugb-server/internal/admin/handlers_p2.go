@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/vip"
 )
 
 func (h handler) listUserConsents(c *gin.Context) {
@@ -44,23 +47,32 @@ func (h handler) listVipPrivacy(c *gin.Context) {
 
 func (h handler) patchVipPrivacy(c *gin.Context) {
 	var body struct {
-		UserID     int64 `json:"userId"`
-		HideOnline *bool `json:"hideOnline"`
+		UserID         int64 `json:"userId"`
+		HideOnline     *bool `json:"hideOnline"`
+		HidePopularity *bool `json:"hidePopularity"`
+		AllowViewFans  *bool `json:"allowViewFans"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.UserID <= 0 || body.HideOnline == nil {
-		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 userId 与 hideOnline")
+	if err := c.ShouldBindJSON(&body); err != nil || body.UserID <= 0 ||
+		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil) {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 userId 与至少一个隐私字段")
 		return
 	}
-	now := time.Now().UTC()
-	row := ugb.VipPrivacy{UserID: body.UserID, HideOnline: *body.HideOnline, UpdatedAt: now}
-	if err := h.svc.db.WithContext(c.Request.Context()).Save(&row).Error; err != nil {
+	prefs, err := vip.SetPrivacy(c.Request.Context(), h.svc.db, body.UserID, body.HideOnline, body.HidePopularity, body.AllowViewFans)
+	if err != nil {
+		var ve *vip.Error
+		if errors.As(err, &ve) {
+			response.Error(c, ve.Status, ve.Code, ve.Message)
+			return
+		}
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
 		return
 	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "VIP_PRIVACY_PATCH",
-		"user:"+strconv.FormatInt(body.UserID, 10), strconv.FormatBool(*body.HideOnline), clientIP(c))
-	response.Data(c, http.StatusOK, gin.H{"ok": true})
+		"user:"+strconv.FormatInt(body.UserID, 10),
+		fmt.Sprintf("hideOnline=%v hidePopularity=%v allowViewFans=%v", prefs.HideOnline, prefs.HidePopularity, prefs.AllowViewFans),
+		clientIP(c))
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "prefs": prefs})
 }
 
 func (h handler) listProfileVisits(c *gin.Context) {

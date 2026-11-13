@@ -55,6 +55,9 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     private val sessions = NetworkModule.sessions
     private val targetId: String by lazy { intent.getStringExtra(EXTRA_USER_ID).orEmpty() }
     private var isFollowing = false
+    /** 当前访客是否可打开对方关注/粉丝列表；加载前对他人默认 false（防 fail-open）。 */
+    private var fansListVisible = false
+    private var profileLoaded = false
     /** 我是否已拉黑对方（决定省略号菜单文案）。 */
     private var blockedByMe = false
     private var blockActionBusy = false
@@ -114,12 +117,8 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
                 cm.setPrimaryClip(ClipData.newPlainText("ugb_uid", uid))
             }
         }
-        binding.statFollowingCard.setOnClickListener {
-            FansAttentionActivity.open(this, showFollowing = true)
-        }
-        binding.statFollowersCard.setOnClickListener {
-            FansAttentionActivity.open(this, showFollowing = false)
-        }
+        binding.statFollowingCard.setOnClickListener { openFansList(showFollowing = true) }
+        binding.statFollowersCard.setOnClickListener { openFansList(showFollowing = false) }
         binding.followButton.setOnClickListener { toggleFollow() }
         binding.chatButton.setOnClickListener { openChat() }
         // 头部空白区 / 背景图：预览主页背景；头像单独处理（直播中可选进房）。
@@ -348,12 +347,28 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         }
     }
 
+    private fun openFansList(showFollowing: Boolean) {
+        val self = targetId.isNotBlank() && targetId == sessions.userId
+        if (self) {
+            FansAttentionActivity.open(this, showFollowing = showFollowing, userId = targetId)
+            return
+        }
+        if (!profileLoaded) return
+        if (!fansListVisible) {
+            UgbTip.show(this, getString(R.string.privacy_fans_list_private))
+            return
+        }
+        FansAttentionActivity.open(this, showFollowing = showFollowing, userId = targetId)
+    }
+
     private fun load() {
         if (targetId.isBlank()) return
         refreshBlockedState()
         lifecycleScope.launch {
-            runCatching { api.userProfile(targetId) }
+            runCatching { api.userProfile(targetId, recordVisit = 1) }
                 .onSuccess { profile ->
+                    profileLoaded = true
+                    fansListVisible = profile.id == sessions.userId || profile.fansListVisible
                     render(profile)
                     // 主页能打开说明双方未互拒访问；仍以黑名单列表为准刷新菜单态
                     refreshBlockedState()
@@ -414,6 +429,12 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
             voiceBadge.text = voice
         } else {
             voiceBadge.visibility = View.GONE
+        }
+        if (profile.popularityLevel > 0) {
+            popularityBadge.visibility = View.VISIBLE
+            popularityBadge.text = getString(R.string.profile_popularity_level, profile.popularityLevel)
+        } else {
+            popularityBadge.visibility = View.GONE
         }
         renderPersonaBadges(profile.personaTags)
         countFollowing.text = profile.followingCount.toString()

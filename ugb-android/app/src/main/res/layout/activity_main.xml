@@ -9,11 +9,12 @@
     android:clipChildren="false"
     tools:context=".MainActivity">
 
-    <!-- 内容铺满全屏，底部滑入亚克力底栏下方；BlurCapture 供底栏采样 -->
+    <!-- 内容铺满全屏，底部滑入悬浮亚克力底栏下方；BlurCapture 供底栏采样 -->
     <ge.mo.lin.common.widget.BlurCaptureFrameLayout
         android:id="@+id/tabContent"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:background="@color/white"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -30,14 +31,18 @@
         app:layout_constraintBottom_toTopOf="@id/bottomBarContainer"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- 亚克力底栏：叠在内容之上，55dp 内容区 + 系统导航垫高 -->
+    <!-- 悬浮胶囊底栏：大圆角 + 左右/底边距；高度/底边距由 MainActivity inset 写入 -->
     <FrameLayout
         android:id="@+id/bottomBarContainer"
         android:layout_width="0dp"
-        android:layout_height="55dp"
+        android:layout_height="56dp"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="18dp"
+        android:layout_marginBottom="10dp"
         android:background="@android:color/transparent"
-        android:clipChildren="false"
-        android:elevation="8dp"
+        android:clipChildren="true"
+        android:clipToPadding="true"
+        android:elevation="2dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">

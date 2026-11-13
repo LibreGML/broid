@@ -1,0 +1,86 @@
+package presence
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/yougeban/ugb-server/internal/auth"
+	"github.com/yougeban/ugb-server/internal/server/response"
+	"github.com/yougeban/ugb-server/internal/vip"
+	"gorm.io/gorm"
+)
+
+type handler struct {
+	tracker *Tracker
+	db      *gorm.DB
+}
+
+// Register mounts presence heartbeat / leave / batch lookup.
+func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
+	if tracker == nil {
+		return
+	}
+	h := &handler{tracker: tracker, db: db}
+	g := router.Group("/api/ugb/presence")
+	g.Use(authMiddleware)
+	g.POST("/heartbeat", h.heartbeat)
+	g.POST("/leave", h.leave)
+	g.GET("", h.batch)
+}
+
+func (h handler) heartbeat(c *gin.Context) {
+	me := auth.CurrentUser(c).ID
+	if err := h.tracker.Heartbeat(c.Request.Context(), me); err != nil {
+		response.Error(c, http.StatusServiceUnavailable, "PRESENCE_UNAVAILABLE", "在线状态暂不可用")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "ttlSec": int(TTL.Seconds())})
+}
+
+func (h handler) leave(c *gin.Context) {
+	me := auth.CurrentUser(c).ID
+	_ = h.tracker.Leave(c.Request.Context(), me)
+	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (h handler) batch(c *gin.Context) {
+	raw := strings.TrimSpace(c.Query("ids"))
+	if raw == "" {
+		response.Data(c, http.StatusOK, gin.H{"items": []any{}})
+		return
+	}
+	parts := strings.Split(raw, ",")
+	ids := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		ids = append(ids, id)
+		if len(ids) >= 100 {
+			break
+		}
+	}
+	onlineMap := h.tracker.OnlineMany(c.Request.Context(), ids)
+	items := make([]gin.H, 0, len(ids))
+	ctx := c.Request.Context()
+	me := auth.CurrentUser(c).ID
+	for _, id := range ids {
+		rawOnline := onlineMap[id]
+		appears := rawOnline
+		if id != me {
+			appears = vip.AppearsOnline(ctx, h.db, id, rawOnline)
+		}
+		items = append(items, gin.H{
+			"id":     strconv.FormatInt(id, 10),
+			"online": appears,
+		})
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
+}

@@ -88,6 +88,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private var convType: String = ""
     private var familyId: String = ""
     private var refreshJob: Job? = null
+    /** 对方真实前台在线（资料/presence 批量），禁止用「最近消息时间」冒充。 */
+    private var peerOnline: Boolean = false
+    private var presencePollJob: Job? = null
     private val isGroupChat: Boolean
         get() = convType.equals("FAMILY", ignoreCase = true) ||
             convType.equals("GROUP", ignoreCase = true) ||
@@ -433,6 +436,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         applyChatBackground()
         applyChatTheme()
         loadGroupAnnouncement()
+        startPresencePolling()
+    }
+
+    override fun onPause() {
+        presencePollJob?.cancel()
+        presencePollJob = null
+        super.onPause()
     }
 
     /** 从 ChatPrefs 读取主题 id 并刷新 chrome / 气泡 / 已读回执 / 菜单色。 */
@@ -636,7 +646,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         binding.scrollToBottomButton.layoutParams = lp
     }
 
-    /** 按会话加载本地聊天背景；无自定义时隐藏 ImageView，透出默认底色。 */
+    /** 按会话加载本地聊天背景；会员专属，过期后不展示自定义图。 */
     private fun applyChatBackground() {
         val path = ge.mo.lin.common.prefs.ChatBackgroundStore.path(conversationId)
         if (path.isNullOrBlank()) {
@@ -644,11 +654,19 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             binding.chatBackground.visibility = View.GONE
             return
         }
-        binding.chatBackground.visibility = View.VISIBLE
-        binding.chatBackground.load(java.io.File(path)) {
-            crossfade(true)
-            placeholder(android.R.color.transparent)
-            error(android.R.color.transparent)
+        lifecycleScope.launch {
+            val active = ge.mo.lin.common.ui.VipGate.isActive()
+            if (!active) {
+                binding.chatBackground.setImageDrawable(null)
+                binding.chatBackground.visibility = View.GONE
+                return@launch
+            }
+            binding.chatBackground.visibility = View.VISIBLE
+            binding.chatBackground.load(java.io.File(path)) {
+                crossfade(true)
+                placeholder(android.R.color.transparent)
+                error(android.R.color.transparent)
+            }
         }
     }
 
@@ -1970,14 +1988,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         cancelBtn.setTextColor(theme.hint)
         var flash = false
         fun syncFlash() {
-            flashCheck.setImageResource(
-                if (flash) R.drawable.ic_chat_select_on else R.drawable.ic_chat_select_off,
-            )
-            flashCheck.imageTintList = if (flash) {
-                android.content.res.ColorStateList.valueOf(theme.accent)
-            } else {
-                null
-            }
+            // 选中态主题色圆底 + 白色对勾；禁止整图 tint（会把勾染成同色看不见）
+            ge.mo.lin.common.prefs.ChatThemeUi.bindMessageSelectCheck(flashCheck, flash, theme)
         }
         syncFlash()
         flashRow.setOnClickListener {
@@ -2628,10 +2640,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private suspend fun markLocalRead() {
         if (conversationId.isBlank()) return
-        // 会员「悄悄看消息」：仍清本地未读，但不向对方发已读回执（含 TIM）。
-        val quiet = ge.mo.lin.common.ui.VipGate.isActive()
-        runCatching { api.markConversationRead(conversationId) }
-        if (!quiet && peerImUserId.isNotBlank()) {
+        // 会员「悄悄看消息」：清服务端未读，但不向对方发已读（含 TIM）。
+        // 仅当服务端明确 quietReadApplied=false 时才 markC2CRead；
+        // 接口失败则不调 TIM，避免会员状态抖动时 TIM 侧泄漏已读（DB 闸门仍兜底）。
+        val quietApplied = runCatching {
+            api.markConversationRead(conversationId).data.quietReadApplied
+        }.getOrNull()
+        if (quietApplied == false && peerImUserId.isNotBlank()) {
             runCatching { TimChatClient.markC2CRead(peerImUserId) }
         }
     }
@@ -3694,14 +3709,34 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
-    /** 对齐 CUCU：近期活跃显示绿点 +「在线」，否则相对时间。 */
-    private fun applyHeaderOnlineStatus(lastMessageAt: String?) {
-        val parsed = lastMessageAt?.let { parseChatTime(it) }
-        val online = parsed?.let { System.currentTimeMillis() - it.time < 30 * 60 * 1000L } == true
+    /** 顶栏在线：仅真实 presence；离线显示「离线」。 */
+    private fun applyHeaderOnlineStatus(online: Boolean = peerOnline) {
+        if (isGroupChat) return
+        peerOnline = online
         binding.onlineDot.isVisible = online
-        binding.onlineStatus.text = when {
-            online -> getString(R.string.chat_online)
-            else -> lastMessageAt?.let { formatChatHeaderTime(it) }.orEmpty().ifBlank { "刚刚" }
+        binding.onlineStatus.text = getString(
+            if (online) R.string.chat_online else R.string.chat_offline,
+        )
+    }
+
+    private fun startPresencePolling() {
+        presencePollJob?.cancel()
+        if (isGroupChat || peerId.isBlank()) return
+        presencePollJob = lifecycleScope.launch {
+            while (isActive) {
+                refreshPeerPresence()
+                delay(30_000L)
+            }
+        }
+    }
+
+    private suspend fun refreshPeerPresence() {
+        if (peerId.isBlank() || isGroupChat) return
+        val online = runCatching {
+            api.presenceBatch(peerId).data.items.firstOrNull { it.id == peerId }?.online
+        }.getOrNull()
+        if (online != null) {
+            applyHeaderOnlineStatus(online)
         }
     }
 
@@ -3849,6 +3884,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             if (profile != null) {
                 if (profile.nickname.isNotBlank()) binding.peerName.text = profile.nickname
                 peerAvatarUrl = profile.avatarUrl.orEmpty().ifBlank { peerAvatarUrl }
+                applyHeaderOnlineStatus(profile.online)
+            } else {
+                refreshPeerPresence()
             }
             val trends = if (peerId.isNotBlank()) {
                 runCatching { api.trends(limit = 30) }.getOrNull()
@@ -3856,7 +3894,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     .filter { it.userId == peerId }
                     .take(3)
             } else emptyList()
-            applyHeaderOnlineStatus(visibleHistory.lastOrNull()?.createdAt)
+            startPresencePolling()
             val cardMessages = latestChatRows.filterIsInstance<ChatRow.Message>().map { it.message }
                 .ifEmpty { visibleHistory }
             paintHistory(

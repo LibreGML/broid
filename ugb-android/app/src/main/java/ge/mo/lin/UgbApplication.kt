@@ -34,6 +34,11 @@ class UgbApplication : Application(), ImageLoaderFactory {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 ge.mo.lin.common.security.SoftRiskReporter.onForeground(this@UgbApplication)
+                ge.mo.lin.common.presence.PresenceReporter.onForeground()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                ge.mo.lin.common.presence.PresenceReporter.onBackground()
             }
         })
     }

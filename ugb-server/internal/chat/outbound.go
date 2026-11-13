@@ -5,13 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
-
-	"errors"
 
 	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/sensitive"
@@ -84,14 +84,17 @@ func (s *Service) prepareOutboundLocked(ctx context.Context, conversationID, sen
 		}
 		flash := req.Flash || msgType == "FLASH_IMAGE" || msgType == "FLASH"
 		if flash {
-			if gs, ok := s.store.(gormStore); ok {
-				active, err := vip.MemberActive(ctx, gs.db, senderID)
-				if err != nil {
-					return OutboundPrepared{}, err
-				}
-				if !active {
-					return OutboundPrepared{}, &Error{Status: http.StatusPaymentRequired, Code: "VIP_REQUIRED", Message: "开通会员后可发送闪照"}
-				}
+			gs, ok := s.store.(gormStore)
+			if !ok || gs.db == nil {
+				// Fail-closed: never grant flash without membership check.
+				return OutboundPrepared{}, &Error{Status: http.StatusPaymentRequired, Code: "VIP_REQUIRED", Message: "开通会员后可发送闪照"}
+			}
+			active, err := vip.MemberActive(ctx, gs.db, senderID)
+			if err != nil {
+				return OutboundPrepared{}, err
+			}
+			if !active {
+				return OutboundPrepared{}, &Error{Status: http.StatusPaymentRequired, Code: "VIP_REQUIRED", Message: "开通会员后可发送闪照"}
 			}
 			msgType = "FLASH_IMAGE"
 			b, _ := json.Marshal(map[string]any{
@@ -349,6 +352,7 @@ func (s *Service) ValidateOutboundEnvelope(
 }
 
 // MarkPeerMessagesRead marks messages from peer as read by reader in their DIRECT chat.
+// Active members get「悄悄看消息」：clear own unread but do not write peer read receipts.
 func (s *Service) MarkPeerMessagesRead(ctx context.Context, readerID, peerID int64, at time.Time) error {
 	directKey := fmt.Sprintf("%d:%d", min64(readerID, peerID), max64(readerID, peerID))
 	conv, err := s.store.FindDirect(ctx, directKey)
@@ -365,8 +369,11 @@ func (s *Service) MarkPeerMessagesRead(ctx context.Context, readerID, peerID int
 	if !ok || typ != "DIRECT" || actualPeer != peerID {
 		return chatMissing()
 	}
-	if err := s.store.MarkMessagesRead(ctx, conv.ID, readerID, peerID, at); err != nil {
-		return err
+	quiet := s.quietReadFailClosed(ctx, readerID)
+	if !quiet {
+		if err := s.store.MarkMessagesRead(ctx, conv.ID, readerID, peerID, at); err != nil {
+			return err
+		}
 	}
 	_, _ = s.store.ClearUnread(ctx, conv.ID, readerID)
 	return nil
@@ -374,27 +381,37 @@ func (s *Service) MarkPeerMessagesRead(ctx context.Context, readerID, peerID int
 
 // MarkConversationRead marks peer-authored messages read in a conversation.
 // Active members get「悄悄看消息」：clear own unread but do not write peer read receipts.
-func (s *Service) MarkConversationRead(ctx context.Context, conversationID, readerID int64) error {
+// Returns quietReadApplied so clients can skip TIM markC2CRead.
+func (s *Service) MarkConversationRead(ctx context.Context, conversationID, readerID int64) (quietReadApplied bool, err error) {
 	ok, peerID, _, err := s.store.ConversationMembership(ctx, conversationID, readerID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !ok {
-		return chatMissing()
+		return false, chatMissing()
 	}
-	quiet := false
-	if gs, okStore := s.store.(gormStore); okStore {
-		quiet, err = vip.QuietReadActive(ctx, gs.db, readerID)
-		if err != nil {
-			return err
-		}
-	}
+	quiet := s.quietReadFailClosed(ctx, readerID)
 	at := time.Now().UTC()
 	if peerID > 0 && !quiet {
 		_ = s.store.MarkMessagesRead(ctx, conversationID, readerID, peerID, at)
 	}
 	_, _ = s.store.ClearUnread(ctx, conversationID, readerID)
-	return nil
+	return quiet, nil
+}
+
+// quietReadFailClosed protects peer-visible receipts for paying members.
+// Lookup failure ⇒ treat as quiet (skip MarkMessagesRead); still ClearUnread at callers.
+func (s *Service) quietReadFailClosed(ctx context.Context, readerID int64) bool {
+	gs, ok := s.store.(gormStore)
+	if !ok || gs.db == nil || readerID <= 0 {
+		return true
+	}
+	quiet, err := vip.QuietReadActive(ctx, gs.db, readerID)
+	if err != nil {
+		slog.Warn("quiet read membership lookup failed; skip peer readAt", "userId", readerID, "err", err)
+		return true
+	}
+	return quiet
 }
 
 // MemberWireCandidates lists business user ids in a conversation.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telegram 式横向选中胶囊：宽>高时 999dp 圆角成左右 stadium -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#40FF7AB8" />
+    <corners android:radius="999dp" />
+</shape>

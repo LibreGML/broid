@@ -61,6 +61,8 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.GET("/me/following", h.following)
 	group.GET("/me/followers", h.followers)
 	group.GET("/me/blocks", h.blocks)
+	group.GET("/:id/following", h.peerFollowing)
+	group.GET("/:id/followers", h.peerFollowers)
 	group.POST("/:id/follow", h.follow)
 	group.DELETE("/:id/follow", h.unfollow)
 	group.POST("/:id/block", h.blockUser)
@@ -421,8 +423,43 @@ func (h handler) profile(c *gin.Context) {
 		}
 		id = resolved
 	}
-	result, serviceErr := h.service.Profile(c.Request.Context(), auth.CurrentUser(c).ID, id)
+	recordVisit := c.Query("recordVisit") == "1" || strings.EqualFold(c.Query("recordVisit"), "true")
+	result, serviceErr := h.service.Profile(c.Request.Context(), auth.CurrentUser(c).ID, id, recordVisit)
 	h.write(c, result, serviceErr)
+}
+
+func (h handler) peerFollowing(c *gin.Context) {
+	targetID, err := parseID(c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	items, serviceErr := h.service.PeerFollowing(c.Request.Context(), auth.CurrentUser(c).ID, targetID)
+	if serviceErr != nil {
+		writeError(c, serviceErr)
+		return
+	}
+	if items == nil {
+		items = []FollowUser{}
+	}
+	c.JSON(200, items)
+}
+
+func (h handler) peerFollowers(c *gin.Context) {
+	targetID, err := parseID(c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	items, serviceErr := h.service.PeerFollowers(c.Request.Context(), auth.CurrentUser(c).ID, targetID)
+	if serviceErr != nil {
+		writeError(c, serviceErr)
+		return
+	}
+	if items == nil {
+		items = []FollowUser{}
+	}
+	c.JSON(200, items)
 }
 
 func (h handler) write(c *gin.Context, result any, err error) {

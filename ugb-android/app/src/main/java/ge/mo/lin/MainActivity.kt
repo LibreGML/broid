@@ -8,8 +8,11 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.graphics.Outline
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.Window
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
@@ -67,7 +70,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         }
     }
 
-    // 主壳自行处理安全区：底栏 55dp 内容 + 系统导航高度 padding，与原版 ll_bottom 叠在导航条之上一致。
+    // 主壳自行处理安全区：悬浮胶囊底栏，底边距 = 导航 inset + 空隙。
     override val fitsSystemWindowInsets = false
     override val contentEnterMotion = false
 
@@ -167,22 +170,32 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     private fun setupMainShell(savedInstanceState: Bundle?) {
         ViewCompat.setOnApplyWindowInsetsListener(binding.main) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            // 亚克力层铺满 55dp 内容区 + 系统导航区；图标区贴顶
-            val barContent = (MainTabChrome.TAB_BAR_DP * resources.displayMetrics.density).toInt()
+            val barH = MainTabChrome.tabBarPx(binding.bottomBarContainer)
+            val hMargin = MainTabChrome.horizontalMarginPx(binding.bottomBarContainer)
+            val bottomGap = MainTabChrome.bottomGapPx(binding.bottomBarContainer) + bars.bottom
             val lp = binding.bottomBarContainer.layoutParams as android.view.ViewGroup.MarginLayoutParams
-            val targetH = barContent + bars.bottom
-            if (lp.height != targetH || lp.bottomMargin != 0) {
-                lp.height = targetH
-                lp.bottomMargin = 0
-                binding.bottomBarContainer.layoutParams = lp
+            var changed = false
+            if (lp.height != barH) {
+                lp.height = barH
+                changed = true
             }
+            if (lp.bottomMargin != bottomGap) {
+                lp.bottomMargin = bottomGap
+                changed = true
+            }
+            if (lp.marginStart != hMargin || lp.marginEnd != hMargin) {
+                lp.marginStart = hMargin
+                lp.marginEnd = hMargin
+                changed = true
+            }
+            if (changed) binding.bottomBarContainer.layoutParams = lp
             binding.bottomBarContainer.setBackgroundColor(Color.TRANSPARENT)
             binding.bottomBarContainer.setPadding(0, 0, 0, 0)
             binding.bottomTabs.layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                barContent,
-                Gravity.TOP,
+                FrameLayout.LayoutParams.MATCH_PARENT,
             )
+            applyFloatingTabOutline()
             window.navigationBarColor = Color.TRANSPARENT
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
@@ -190,6 +203,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             insets
         }
         ViewCompat.requestApplyInsets(binding.main)
+        applyFloatingTabOutline()
         binding.bottomBarBackground.setupWith(
             target = binding.tabContent,
             overlay = AcrylicBlurView.DEFAULT_OVERLAY,
@@ -228,6 +242,23 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             }
         }
         loadGlobalMiniEntry()
+    }
+
+    /** 悬浮胶囊：半高圆角裁切亚克力层。 */
+    private fun applyFloatingTabOutline() {
+        val bar = binding.bottomBarContainer
+        bar.clipToOutline = true
+        bar.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                val r = view.height / 2f
+                if (view.width <= 0 || view.height <= 0 || r <= 0f) {
+                    outline.setEmpty()
+                } else {
+                    outline.setRoundRect(0, 0, view.width, view.height, r)
+                }
+            }
+        }
+        bar.invalidateOutline()
     }
 
     private fun preloadLaunchTabs() {
