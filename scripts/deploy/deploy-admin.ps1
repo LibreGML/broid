@@ -57,7 +57,7 @@ RELEASE='$stamp'
 SITE_INDEX='$siteIndex'
 ADMIN_HOME=/opt/200gb-ssd/ugb-admin
 mkdir -p "`$ADMIN_HOME"
-mkdir -p "`$ADMIN_HOME/releases/`$RELEASE/ugb-admin "`$SITE_INDEX"
+mkdir -p "`$ADMIN_HOME/releases/`$RELEASE/ugb-admin" "`$SITE_INDEX"
 tar -xzf /tmp/ugb-admin-dist.tgz -C "`$ADMIN_HOME/releases/`$RELEASE/ugb-admin"
 ln -sfn "`$ADMIN_HOME/releases/`$RELEASE" "`$ADMIN_HOME/current"
 rm -rf "`$SITE_INDEX/ugb-admin"
