@@ -40,6 +40,7 @@ import ge.mo.lin.common.network.UserPhotoItem
 import ge.mo.lin.common.prefs.ChatThemePalette
 import ge.mo.lin.common.prefs.ChatThemeUi
 import ge.mo.lin.common.realtime.TimChatClient
+import ge.mo.lin.common.ui.UgbSheets
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.common.widget.AcrylicBlurView
 import ge.mo.lin.databinding.ActivityEditUserInfoBinding
@@ -530,14 +531,14 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
 
     private fun pickPersonaTags() {
         val me = profile ?: return
-        val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_BottomSheet)
+        val sheet = UgbSheets.dialog(this)
         val density = resources.displayMetrics.density
-        val navBottom = ViewCompat.getRootWindowInsets(window.decorView)
-            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val sheetFill = UgbSheets.DEFAULT_SHEET_FILL
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            // 圆角白底；导航区靠 Dialog navigationBarColor 同色，不垫假面板
             background = getDrawable(R.drawable.bg_persona_picker_page)
-            setPadding(0, 0, 0, (16 * density).toInt() + navBottom)
+            setPadding(0, 0, 0, (16 * density).toInt())
         }
         // NestedScrollView：内容可双向滚动；isDraggable=false 避免上滑误关 Sheet
         val scroll = androidx.core.widget.NestedScrollView(this).apply {
@@ -588,19 +589,30 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
             sheetH,
         )
         sheet.setContentView(container)
+        UgbSheets.padContentForNavigationBar(container)
+        UgbSheets.edgeToEdge(sheet, sheetFill)
         sheet.behavior.apply {
             skipCollapsed = true
             isFitToContents = true
             isDraggable = false
+            isGestureInsetBottomIgnored = true
             state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         }
+        sheet.setOnShowListener {
+            // Material enableEdgeToEdge 会刷回透明导航栏 → 预测返回露黑；show 后再钉同色
+            UgbSheets.clearGestureReserve(sheet, sheetFill)
+            sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.apply {
+                setBackgroundResource(R.drawable.bg_persona_picker_page)
+                backgroundTintList = null
+                layoutParams = layoutParams.apply { height = sheetH }
+            }
+        }
         sheet.show()
+        UgbSheets.clearGestureReserve(sheet, sheetFill)
         sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.apply {
             setBackgroundResource(R.drawable.bg_persona_picker_page)
             backgroundTintList = null
-            layoutParams = layoutParams.apply {
-                height = sheetH
-            }
+            layoutParams = layoutParams.apply { height = sheetH }
         }
     }
 

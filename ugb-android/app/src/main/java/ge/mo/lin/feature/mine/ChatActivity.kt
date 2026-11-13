@@ -468,6 +468,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         openChatSearch.launch(
             Intent(this, ChatHistorySearchActivity::class.java)
                 .putExtra(ChatHistorySearchActivity.EXTRA_CONVERSATION_ID, conversationId)
+                .putExtra(ChatHistorySearchActivity.EXTRA_PEER_ID, peerId)
                 .putExtra(
                     ChatHistorySearchActivity.EXTRA_TITLE,
                     binding.peerName.text?.toString().orEmpty(),
@@ -589,17 +590,23 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private fun flashMessageHighlight(target: View?) {
         val view = target ?: return
-        val highlight = ColorDrawable(0x66FFD54F)
-        val previous = view.background
-        view.background = highlight
-        view.animate().cancel()
-        view.animate()
-            .setStartDelay(900L)
-            .setDuration(280L)
-            .withEndAction {
-                view.background = previous
+        // ViewOverlay 盖在复杂气泡（邀请卡等）之上，主题色闪一下对齐微信/Telegram
+        val accent = androidx.core.graphics.ColorUtils.setAlphaComponent(activeTheme().accent, 0x66)
+        fun paint() {
+            if (view.width <= 0 || view.height <= 0) {
+                view.post { paint() }
+                return
             }
-            .start()
+            val drawable = ColorDrawable(accent).apply {
+                setBounds(0, 0, view.width, view.height)
+            }
+            view.overlay.clear()
+            view.overlay.add(drawable)
+            view.postDelayed({
+                view.overlay.remove(drawable)
+            }, 1200L)
+        }
+        paint()
     }
 
     /** 消息可滚入顶/底亚克力下方；IME 抬升计入底 padding，避免键盘遮挡末条。 */
@@ -2834,7 +2841,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             web.removeJavascriptInterface("UgbGame")
             web.destroy()
         }
-        GiftPanelLayout.attach(sheet, panel, this)
+        GiftPanelLayout.attach(
+            sheet,
+            panel,
+            this,
+            sheetBgRes = R.drawable.bg_chat_game_panel_sheet,
+            sheetFill = GiftPanelLayout.GAME_SHEET_FILL,
+        )
         sheet.show()
     }
 

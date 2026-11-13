@@ -51,6 +51,8 @@ import kotlinx.coroutines.Job
 
 class MainActivity : BaseActivity<ActivityMainBinding>() {
     private var selectedTab = DEFAULT_TAB
+    private var homeSecretTapCount = 0
+    private var homeSecretTapAt = 0L
     private var exitDialog: Dialog? = null
     private var launchPortal: LaunchPortalView? = null
     private var launchPortalStartedAt = 0L
@@ -214,12 +216,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             ?: intent.getIntExtra(EXTRA_SELECTED_TAB, DEFAULT_TAB).takeIf { it in TAB_RANGE }
             ?: DEFAULT_TAB
         binding.bottomTabs.setOnTabInteractionListener(::onTabInteraction)
-        binding.bottomTabs.setOnTabLongClickListener { index, anchor ->
-            if (index != TAB_VOICE) return@setOnTabLongClickListener false
-            android.util.Log.i("UgbDevIntro", "home-tab long-press → show developer card")
-            DeveloperIntroDialog.show(this, anchor)
-            true
-        }
         registerDevIntroReceiver()
         binding.bottomTabs.select(selectedTab, notify = false)
         showTab(selectedTab)
@@ -526,12 +522,30 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     }
 
     private fun onTabInteraction(index: Int, reselected: Boolean) {
+        // 首页图标连按 4 次打开开发者面板（避免与底栏横向 scrub 长按冲突）
+        noteHomeSecretTaps(index)
         if (reselected) {
             (supportFragmentManager.findFragmentByTag(tag(index)) as? ScrollToTop)?.scrollToTop()
             return
         }
         selectedTab = index
         showTab(index)
+    }
+
+    private fun noteHomeSecretTaps(index: Int) {
+        if (index != TAB_VOICE) {
+            homeSecretTapCount = 0
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        // 与系统双击判定同源：ViewConfiguration.getDoubleTapTimeout()（默认 300ms）
+        val maxGapMs = android.view.ViewConfiguration.getDoubleTapTimeout().toLong()
+        homeSecretTapCount = if (now - homeSecretTapAt <= maxGapMs) homeSecretTapCount + 1 else 1
+        homeSecretTapAt = now
+        if (homeSecretTapCount < HOME_SECRET_TAP_REQUIRED) return
+        homeSecretTapCount = 0
+        android.util.Log.i("UgbDevIntro", "home-tab x4 tap → show developer card")
+        DeveloperIntroDialog.show(this, binding.bottomTabs.tabAnchor(TAB_VOICE))
     }
 
     override fun onPostResume() {
@@ -602,6 +616,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         const val TREND_SUBTAB_FEED = 1
         private const val STATE_SELECTED_TAB = "selected_tab"
         private const val DEFAULT_TAB = TAB_VOICE
+        private const val HOME_SECRET_TAP_REQUIRED = 4
         private val TAB_RANGE = TAB_FRIEND..TAB_MINE
 
         fun openTab(context: android.content.Context, tab: Int, trendSubtab: Int? = null) {

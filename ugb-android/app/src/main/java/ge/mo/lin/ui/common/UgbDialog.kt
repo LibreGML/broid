@@ -270,7 +270,7 @@ class UgbDialog private constructor(
                     inputView.setSelection(inputView.text?.length ?: 0)
                 }
                 inputType?.let { inputView.inputType = it }
-                inputView.highlightColor = theme.editorSelection
+                ChatThemeUi.applyEditorChrome(inputView, theme)
                 inputView.setHintTextColor(theme.hint)
                 inputView.setTextColor(theme.ink)
                 // 输入框浅底+主题描边，禁止残留粉色

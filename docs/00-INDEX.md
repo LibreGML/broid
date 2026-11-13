@@ -141,6 +141,7 @@
 |---|---|
 | 症状 → 办法 | `docs/ops/troubleshooting.md` · skill `ugb-ops` |
 | 现象 → 文件 | `docs/ops/code-map.md` |
+| **BottomSheet 按住返回底变黑** | **`docs/ops/bottomsheet-predictive-back.md`** · `UgbSheets.kt` |
 | **线上事故运维 skills** | `.agents/OPS_SKILLS_INDEX.md` |
 | **真实并发观测报告** | `docs/ops/concurrency-report-2026-11-02.md` |
 | 高并发门槛 / 隔离 | `docs/specs/high-concurrency.md` |
@@ -273,6 +274,7 @@
 | `workflow/server-autodeploy.md` | 服务端自部署 |
 | `ops/troubleshooting.md` | 排障 |
 | `ops/code-map.md` | 现象→文件 |
+| `ops/bottomsheet-predictive-back.md` | 手势导航预测返回 BottomSheet 底黑条 |
 | `ops/disaster-recovery.md` | 容灾 |
 | `ops/credentials-ledger.md` | 密钥路径台账 |
 | `ops/concurrency-report-2026-11-02.md` | 真实并发观测报告 |

@@ -1,6 +1,8 @@
 package ge.mo.lin
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -10,6 +12,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.tencent.mmkv.MMKV
 import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.prefs.ChatThemeUi
 
 class UgbApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -20,6 +23,7 @@ class UgbApplication : Application(), ImageLoaderFactory {
         ge.mo.lin.common.storage.SessionStore.init(cryptKey)
         NetworkModule.initialize(this)
         ge.mo.lin.common.location.RegionSession.init(this)
+        registerActivityLifecycleCallbacks(ThemeEditorChromeCallbacks)
         // AboutPlanetAssets.prefetch() stays on Settings/Mine/About first open —
         // baking orbs during Application.onCreate competes with cold-start I/O.
         val startedAt = System.currentTimeMillis()
@@ -67,5 +71,20 @@ class UgbApplication : Application(), ImageLoaderFactory {
                     .build()
             }
             .build()
+    }
+
+    /** 所有 Activity 的输入框光标 / 选区拖拽柄跟当前聊天主题（含未继承 BaseActivity 的搜索页）。 */
+    private object ThemeEditorChromeCallbacks : ActivityLifecycleCallbacks {
+        override fun onActivityResumed(activity: Activity) {
+            val decor = activity.window?.decorView ?: return
+            decor.post { ChatThemeUi.applyEditorChromeToTree(decor) }
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 }
