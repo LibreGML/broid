@@ -26,7 +26,7 @@ object WebUrlPolicy {
         "littlego_tutorial.html",
     )
     private val actions = setOf("back", "bag", "mall", "dress", "recharge", "plaza", "home", "edit_profile", "activity", "goose")
-    private val gameActions = setOf("invite-gomoku", "invite-cards", "invite-fight", "invite-pool", "invite-drawguess", "invite-mines", "invite-littlego", "home")
+    private val gameActions = setOf("invite-gomoku", "invite-cards", "invite-fight", "invite-pool", "invite-doodle", "invite-mines", "invite-littlego", "home")
     // Shared restrictions only; sync-h5-csp.cjs adds each packaged page's exact script hashes.
     // Static meta policies protect assets, including reload/history (WebView does not intercept assets).
     private val csp = "default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"

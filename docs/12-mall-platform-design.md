@@ -2,7 +2,7 @@
 
 > **用途**: 商城 / 品牌馆 / 入驻的设计与实施规格（高于其它草稿）  
 > **适用对象**: 任何商城任务（客户端或后端）  
-> **最后更新**: 2026-10-14  
+> **最后更新**: 2026-11-13  
 > **状态**: 最新（实现进度以 PROGRESS 为准）  
 > **可信度**: 高  
 > **约束**: `AGENTS.md` + `docs/conventions/ai-manual.md` + `docs/07` + `docs/08`
@@ -15,10 +15,28 @@
 
 | 锚点 | 内容 |
 |---|---|
+| §0a | **2026-11 资金口径变更（ADR 0009，优先于下文冲突条款）** |
 | §0b | 一句话目标 |
 | 后文各节 | Hub/Shop/Connector/收款/分期（保持原编号正文） |
 
 实现状态看 `PROGRESS.md` §3.6，不要假设本文清单已全部落地。
+
+---
+
+## 0a. 2026-11 资金口径变更（ADR 0009，覆盖下文冲突条款）
+
+> 详见 `docs/adr/0009-mall-merchant-u-coin.md`；迁移 `000109_mall_u_coin_loop`。下文 §1 口径 3/4/5、§1.1「入驻店钻石支付」、§5.3「禁止的 API」凡与本节冲突，以本节为准。
+
+| 项 | 新口径 |
+|---|---|
+| UGB 商城（`ugb_official`） | `status=ON`，独立入口（「我的」→ UGB商城），**不进周边商家 Hub**；U币 福利优先（日限额）再充值，开关 `ugb_mall_shop.allow_welfare` |
+| 周边商家（MERCHANT） | 平台内原生货架（`NATIVE_SHELF` + `shelfShopId`），**U币 仅充值池**；福利 U币 不可用（`MALL_PAID_ONLY`） |
+| 商家应付 | 下单同事务写 `ugb_mall_merchant_payable`：`payable_fen = ⌊U币 × fenPerU × (1 − commission_bps/10000)⌋`；`fenPerU` 默认 10（`UGB_MALL_FEN_PER_U`），佣金按店可改 |
+| 退款 | 后台操作：回库存、原路退回两池；应付 PENDING→REVERSED，已结算则插负数冲正行 |
+| 结算 | 后台按店汇总，线下打款后填凭证号标记 SETTLED |
+| 不做 | 个人店、商家自收（SELF）、平台人民币代收（PLATFORM）、微信收款买实物、商家持有 U币、完整商家自助后台 |
+
+C 端新增 API（均需登录）：`GET /shops/:id/products`（id 或 code）、`GET /products/:id`、`GET /orders/:id`、`GET|POST /addresses`、`PUT|DELETE /addresses/:id`、`POST /addresses/:id/default`、`GET /apply/mine`；`POST /buy` 新增 `qty`、`addressId`（金额仍服务端计）。管理端：`/api/ugb/admin/mall/{applies,shops,products,orders,payables}`（JWT + RBAC + 审计）。
 
 ---
 

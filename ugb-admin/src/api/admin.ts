@@ -24,6 +24,7 @@ export type ListParams = {
   limit?: number
   q?: string
   userId?: string
+  shopId?: string
   status?: string
 }
 
@@ -75,6 +76,19 @@ export const api = {
   clearPassword: (id: string) => apiPost(`/users/${id}/password/clear`),
   unlockDomain: (userId: string, domain: string) =>
     apiDelete(`/users/domain-locks${qs({ userId, domain })}`),
+
+  // ---------- 周边商家 / UGB 商城 ----------
+  approveMallApply: (id: string, body: { shopName?: string; commissionBps?: number; categoryTags?: string[] }) =>
+    apiPost(`/mall/applies/${id}/approve`, body),
+  rejectMallApply: (id: string, reason: string) => apiPost(`/mall/applies/${id}/reject`, { reason }),
+  patchMallShop: (id: string, body: Row) => apiPatch(`/mall/shops/${id}`, body),
+  createMallProduct: (body: Row) => apiPost<{ id: number }>('/mall/products', body),
+  patchMallProduct: (id: string, body: Row) => apiPatch(`/mall/products/${id}`, body),
+  shipMallOrder: (id: string) => apiPost(`/mall/orders/${id}/ship`),
+  refundMallOrder: (id: string, reason: string) =>
+    apiPost(`/mall/orders/${id}/refund`, { reason, confirm: true }),
+  settleMallPayables: (shopId: number, settleRef: string) =>
+    apiPost<{ count: number; totalFen: number }>('/mall/payables/settle', { shopId, settleRef }),
 
   // ---------- 资金 ----------
   welfarePool: () => apiGet<WelfarePool>('/finance/welfare-pool'),

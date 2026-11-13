@@ -2768,7 +2768,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             GameEntry("gomoku", R.drawable.ic_game_gomoku, getString(R.string.chat_game_gomoku), getString(R.string.chat_game_gomoku_hint)),
             GameEntry("cards", R.drawable.ic_game_cards, getString(R.string.chat_game_cards), getString(R.string.chat_game_cards_hint)),
             GameEntry("pool", R.drawable.ic_game_pool, getString(R.string.chat_game_pool), getString(R.string.chat_game_pool_hint)),
-            GameEntry("drawguess", R.drawable.ic_game_drawguess, getString(R.string.chat_game_drawguess), getString(R.string.chat_game_drawguess_hint)),
+            // 「你画我猜」入口换成本地「随心涂鸦」：不走邀请/对局链路，画完作为图片消息发送
+            GameEntry(DOODLE_ENTRY_ID, R.drawable.ic_game_doodle, getString(R.string.chat_game_doodle), getString(R.string.chat_game_doodle_hint)),
             GameEntry("mines", R.drawable.ic_game_mines, getString(R.string.chat_game_mines), getString(R.string.chat_game_mines_hint)),
             GameEntry("littlego", R.drawable.ic_game_littlego, getString(R.string.chat_game_littlego), getString(R.string.chat_game_littlego_hint)),
         )
@@ -2783,6 +2784,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             web.loadUrl("about:blank")
         }
         grid.adapter = GameGridAdapter(games) { entry ->
+            if (entry.id == DOODLE_ENTRY_ID) {
+                openDoodle(sheet)
+                return@GameGridAdapter
+            }
             val type = ge.mo.lin.feature.game.dual.MiniGameType.fromId(entry.id)
             if (type != null) {
                 launchMiniGameInvite(type, sheet)
@@ -2925,8 +2930,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
 
         @android.webkit.JavascriptInterface
-        fun inviteDrawGuess() {
-            runOnUiThread { if (isTrusted()) launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.DRAWGUESS, sheet) }
+        fun openDoodle() {
+            runOnUiThread { if (isTrusted()) openDoodle(sheet) }
         }
 
         @android.webkit.JavascriptInterface
@@ -2967,8 +2972,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.POOL, sheet)
                 return true
             }
-            "invite-drawguess" -> {
-                launchMiniGameInvite(ge.mo.lin.feature.game.dual.MiniGameType.DRAWGUESS, sheet)
+            "invite-doodle" -> {
+                openDoodle(sheet)
                 return true
             }
             "invite-mines" -> {
@@ -2985,6 +2990,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             }
         }
         return false
+    }
+
+    /** 一起玩 →「随心涂鸦」：关掉面板后弹半屏画板，发送走私聊图片消息。 */
+    private fun openDoodle(sheet: com.google.android.material.bottomsheet.BottomSheetDialog?) {
+        sheet?.dismiss()
+        ge.mo.lin.feature.message.doodle.DoodleSheet.show(this, lifecycleScope) { uri ->
+            sendImageMessage(uri)
+        }
     }
 
     private fun launchGomokuInvite(
@@ -5642,6 +5655,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     companion object {
+        private const val DOODLE_ENTRY_ID = "doodle"
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_PEER_NAME = "peer_name"
         const val EXTRA_PEER_ID = "peer_id"

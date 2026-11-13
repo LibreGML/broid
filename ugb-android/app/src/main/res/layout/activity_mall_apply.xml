@@ -58,6 +58,19 @@
             android:orientation="vertical"
             android:padding="20dp">
 
+            <!-- 我的入驻申请状态（待审 / 通过 / 未通过 + 原因）；无申请时隐藏 -->
+            <TextView
+                android:id="@+id/applyStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_mall_hint"
+                android:lineSpacingExtra="3dp"
+                android:padding="12dp"
+                android:textColor="#FF4A3A78"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -118,9 +131,11 @@
 
             <TextView
                 style="@style/MallApplyLabel"
-                android:text="@string/mall_apply_collect" />
+                android:text="@string/mall_apply_collect"
+                android:visibility="gone" />
             <RadioGroup
                 android:id="@+id/collectGroup"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
