@@ -158,7 +158,8 @@ func (s gormStore) ownedAvatarMedia(ctx context.Context, userID, mediaID int64) 
 	case "NORMAL":
 		return &media, nil
 	case "AUDITING":
-		return nil, errAvatarAuditing
+		// 返回 media 指针，便于引导完成时绑定审核中头像；普通资料编辑仍应拒绝。
+		return &media, errAvatarAuditing
 	case "QUARANTINE", "BLOCKED":
 		return nil, errAvatarBlocked
 	default:
@@ -947,13 +948,10 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 			}
 		}
 	}
+	// 资料引导收尾：必填头像/昵称/城市/性别/生日；交友签名·声线·交友卡片为选填。
 	if input.OnboardingCompleted != nil && *input.OnboardingCompleted {
-		nick := current.Nickname
-		if input.Nickname != nil {
-			nick = *input.Nickname
-		}
-		if strings.TrimSpace(nick) == "" {
-			return UpdatedProfile{}, errProfileInvalid
+		if err := s.ensureOnboardingCompletable(ctx, current, input); err != nil {
+			return UpdatedProfile{}, err
 		}
 	}
 	values := make(map[string]any)
@@ -1035,6 +1033,14 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 		media, err := s.store.ownedAvatarMedia(ctx, userID, *input.AvatarMediaID)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return UpdatedProfile{}, errAvatarInvalid
+		}
+		if errors.Is(err, errAvatarAuditing) {
+			// 资料引导收尾：允许绑定审核中头像，避免「开启游个伴」被安审轮询卡住。
+			allowPending := input.OnboardingCompleted != nil && *input.OnboardingCompleted
+			if !allowPending || media == nil {
+				return UpdatedProfile{}, err
+			}
+			err = nil
 		} else if err != nil {
 			return UpdatedProfile{}, err
 		}
@@ -1481,4 +1487,95 @@ func nullableInt(value *int) any {
 		return nil
 	}
 	return *value
+}
+
+// ensureOnboardingCompletable merges request + current row and rejects incomplete
+// required fields. Bio / voiceType / personaTags may be absent.
+func (s *Service) ensureOnboardingCompletable(ctx context.Context, current *legacy.User, input updateInput) error {
+	nick := strings.TrimSpace(current.Nickname)
+	if input.Nickname != nil {
+		nick = strings.TrimSpace(*input.Nickname)
+	}
+	if nick == "" {
+		return errProfileInvalid
+	}
+
+	city := ""
+	if current.City != nil {
+		city = geo.SanitizeTrendCity(*current.City)
+	}
+	if input.City != nil {
+		if *input.City == nil {
+			city = ""
+		} else {
+			city = geo.SanitizeTrendCity(**input.City)
+		}
+	}
+	if city == "" {
+		return errProfileInvalid
+	}
+
+	gender := ""
+	if current.Gender != nil {
+		gender = strings.TrimSpace(*current.Gender)
+	}
+	if input.Gender != nil {
+		if *input.Gender == nil {
+			gender = ""
+		} else {
+			gender = strings.TrimSpace(**input.Gender)
+		}
+	}
+	// 引导页只允许男/女；「其他/保密」不能用来完成首次资料。
+	if gender != "男" && gender != "女" {
+		return errProfileInvalid
+	}
+
+	hasBirthday := false
+	if input.Birthday != nil && *input.Birthday != nil && strings.TrimSpace(**input.Birthday) != "" {
+		hasBirthday = true
+	}
+	if !hasBirthday && input.BirthYear != nil && *input.BirthYear != nil {
+		hasBirthday = true
+	}
+	if !hasBirthday && current.BirthYear != nil {
+		hasBirthday = true
+	}
+	if !hasBirthday {
+		if ext, err := s.store.profileExt(ctx, current.ID); err != nil {
+			return err
+		} else if ext != nil && ext.Birthday != nil {
+			hasBirthday = true
+		}
+	}
+	if !hasBirthday {
+		return errProfileInvalid
+	}
+
+	hasAvatar := false
+	if input.AvatarMediaID != nil {
+		hasAvatar = true
+	}
+	if !hasAvatar && input.AvatarID != nil && *input.AvatarID != nil {
+		hasAvatar = true
+	}
+	// 显式清空头像不可完成引导
+	if input.AvatarID != nil && *input.AvatarID == nil && input.AvatarMediaID == nil {
+		hasAvatar = false
+	} else if !hasAvatar && current.AvatarID != nil {
+		hasAvatar = true
+	}
+	if !hasAvatar {
+		media, err := s.store.avatarMedia(ctx, current.ID)
+		if err != nil {
+			return err
+		}
+		if media != nil {
+			hasAvatar = true
+		}
+	}
+	if !hasAvatar {
+		return errProfileInvalid
+	}
+	return nil
 }

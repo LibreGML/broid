@@ -12,9 +12,9 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 聊天搜索 MD3 |
-| 本次 | 搜索聊天内容页 MD3 重构：主题搜索栏/结果卡/关键词高亮；点击跳转+主题色定位闪 |
-| 未完成 | 双号对打跟杆；Nest java；§BLOCKED；粉丝≥10 人气徽章真机补图 |
+| 阶段 | 登录 UGB 透明字标 |
+| 本次 | 高清透明底 `ic_login_logo.png`；slogan「同频的人，同路的伴」；黑蒙版保留 |
+| 未完成 | 双号对打跟杆；Nest java；§BLOCKED |
 | 下一步 | 双设备隐身/悄悄看对验 |
 | 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment |
 
@@ -72,22 +72,20 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-13 · 聊天内容搜索 MD3 重构
-- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮/数量与空态；点击回跳 `focusMessage` + ViewOverlay 主题闪
+### 1. 2026-11-13 · 登录底视频换男主面容 + 全屏铺满
+- 男主按用户参考图重生成；`login_bg_video.mp4` 仍为 **720×1280**；`LoginMainActivity` VideoView centerCrop 铺满
+- 证据 `evidence/2026-11-13/login-bg-video-v3/iter-01/`
+
+### 2. 2026-11-13 · 登录页取消默认手机号
+- `LoginByPhoneActivity`：去掉 DEBUG 预填 `18952131770`；输入框默认空
+
+### 3. 2026-11-13 · 聊天内容搜索 MD3 重构
+- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
 - 证据 `evidence/2026-11-13/chat-history-search-md3/final/`
 
-### 2. 2026-11-13 · 全站输入光标/拖拽柄跟主题
-- `ChatThemeUi.applyEditorChromeToTree` + Application/Fragment 生命周期刷树；主题 `editTextStyle`/`colorControlActivated`
+### 4. 2026-11-13 · 全站输入光标/拖拽柄跟主题
+- `ChatThemeUi.applyEditorChromeToTree` + 生命周期刷树
 - 证据 `evidence/2026-11-13/theme-editor-chrome/final/`
 
-### 3. 2026-11-13 · 首页开发者面板改连按 4 次
-- 去掉底栏长按；首页 Tab 连按 4 次弹出；相邻间隔 `ViewConfiguration.getDoubleTapTimeout()`
-- 关联 `MainActivity.noteHomeSecretTaps` · `UgbBottomTabBar` 移除 long-click
-
-### 4. 2026-11-13 · 底栏 Telegram 式滑动胶囊
-- `UgbBottomTabBar`：浮动高亮胶囊；横向 scrub 预览选中，松手再切页
-- 证据 `evidence/2026-11-13/tabbar-scrub-capsule/final/`
-
-### 5. 2026-11-13 · 礼物/一起玩同特征标签延伸
-- 撤垫色；`bg_gift_panel_sheet` 作面板本体 + `UgbSheets` 导航同白（与 `pickPersonaTags` 同机制）
-- 经验卡 `docs/ops/bottomsheet-predictive-back.md`
+### 5. 2026-11-13 · 首页开发者面板改连按 4 次
+- 首页 Tab 连按 4 次弹出；间隔 `getDoubleTapTimeout()`

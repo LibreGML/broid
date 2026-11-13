@@ -727,6 +727,11 @@ func optionalNullableString(raw json.RawMessage, max, min int) (*string, bool) {
 	if isNull(raw) {
 		return nil, true
 	}
+	// 客户端常误传 ""；对可选字段一律视为清空，避免 VALIDATION 卡死注册/资料引导。
+	var blank string
+	if json.Unmarshal(raw, &blank) == nil && strings.TrimSpace(blank) == "" {
+		return nil, true
+	}
 	value, valid := requiredString(raw, max, min)
 	if !valid {
 		return nil, false

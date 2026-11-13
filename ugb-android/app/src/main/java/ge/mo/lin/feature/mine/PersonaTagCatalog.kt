@@ -70,4 +70,11 @@ object PersonaTagCatalog {
     fun flattenDisplay(tags: List<String>): List<String> = parse(tags).flatten()
 
     fun isMbti(tag: String): Boolean = mbtiSet.contains(tag.trim())
+
+    /** 仅保留白名单标签，避免脏数据导致 PATCH 校验失败。 */
+    fun sanitize(tags: List<String>): List<String> =
+        parse(tags.filter { tag ->
+            val t = tag.trim()
+            mbtiSet.contains(t) || sportsSet.contains(t) || gamesSet.contains(t)
+        }).flatten()
 }

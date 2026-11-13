@@ -54,7 +54,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import ge.mo.lin.common.network.RecentGiftItem
+import ge.mo.lin.common.prefs.GiftBannerSeenStore
 import ge.mo.lin.common.widget.AcrylicBlurView
+import ge.mo.lin.feature.gift.GiftBannerFeed
 import ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity
 import ge.mo.lin.common.ui.UgbTip
 import coil.transform.CircleCropTransformation
@@ -242,6 +244,10 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
 
     private var profilePhotoCount: Int = 0
 
+    /**
+     * 全站礼物飘条：多房送礼汇入同一队列，按时间逐条播；
+     * 每条 recordNo 只播一次，过期事件直接丢弃，绝不循环重播历史。
+     */
     private fun startMineGiftTicker() {
         giftTickerJob?.cancel()
         binding.mineGiftBanner.animate().cancel()
@@ -249,20 +255,24 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         giftTickerJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
                 val items = runCatching {
-                    NetworkModule.api.recentGifts(limit = 8).data.items
+                    NetworkModule.api.recentGifts(limit = 20).data.items
                 }.getOrDefault(emptyList())
                 ensureActive()
-                if (items.isEmpty()) {
+                val queue = GiftBannerFeed.playable(items)
+                if (queue.isEmpty()) {
                     binding.mineGiftBanner.visibility = View.GONE
                     delay(12_000)
                     continue
                 }
-                for (item in items) {
+                for (item in queue) {
                     if (!isActive) return@launch
+                    // 开播即标记，避免中途离页后同一条再次入队
+                    if (!GiftBannerSeenStore.markSeen(item.recordNo)) continue
                     playGiftBannerOnce(item)
-                    delay(600)
+                    delay(700)
                 }
-                delay(4_000)
+                // 本批播完后空转轮询，只等新事件
+                delay(8_000)
             }
         }
     }

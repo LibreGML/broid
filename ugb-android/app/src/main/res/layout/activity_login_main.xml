@@ -22,10 +22,24 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <VideoView
+    <!-- TextureView + Matrix centerCrop：真铺满全屏（VideoView 会上下黑边） -->
+    <TextureView
         android:id="@+id/backgroundVideo"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:clickable="false"
+        android:focusable="false"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 黑蒙版：压在视频之上、控件之下，恢复原来的暗调可读性 -->
+    <View
+        android:id="@+id/backgroundScrim"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_login_video_scrim"
         android:clickable="false"
         android:focusable="false"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -68,25 +82,46 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- UGB 字标：落在顶栏与登录栈之间的剩余空间，短屏缩小而不压住按钮 -->
-    <ImageView
-        android:id="@+id/loginLogo"
+    <!-- 品牌区：透明底高清 UGB + slogan；落在顶栏与登录栈之间 -->
+    <LinearLayout
+        android:id="@+id/loginBrandBlock"
         android:layout_width="0dp"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginHorizontal="40dp"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="16dp"
-        android:adjustViewBounds="true"
-        android:contentDescription="@string/app_name"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_login_logo"
+        android:background="@android:color/transparent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
         app:layout_constraintBottom_toTopOf="@id/phoneLoginButton"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHeight_max="132dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/helpButton"
         app:layout_constraintVertical_bias="0.5"
-        app:layout_constraintWidth_max="260dp" />
+        app:layout_constraintWidth_max="260dp">
+
+        <ImageView
+            android:id="@+id/loginLogo"
+            android:layout_width="match_parent"
+            android:layout_height="88dp"
+            android:adjustViewBounds="true"
+            android:background="@null"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_login_logo" />
+
+        <TextView
+            android:id="@+id/loginSlogan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@null"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.08"
+            android:text="@string/login_brand_slogan"
+            android:textColor="#E6FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <!-- 手机登录：外层定宽，内层 wrap 真正水平居中（避免 compound drawable 偏左） -->
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -276,20 +311,20 @@
             android:layout_height="36dp"
             android:layout_marginEnd="6dp">
 
-            <CheckBox
+            <androidx.appcompat.widget.AppCompatCheckBox
                 android:id="@+id/agreementCheck"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_gravity="center"
                 android:background="@null"
-                android:button="@drawable/selector_check_green_small"
-                android:buttonTint="@null"
+                android:button="@null"
                 android:checked="false"
                 android:contentDescription="@string/agreement_prefix"
                 android:gravity="center"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
+                app:buttonCompat="@drawable/selector_login_agree_check"
                 app:buttonTint="@null" />
         </FrameLayout>
 

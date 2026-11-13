@@ -27,6 +27,7 @@ import ge.mo.lin.MainActivity
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.AvatarPresetItem
 import ge.mo.lin.common.network.EditProfileRequest
@@ -44,7 +45,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
 /**
- * 初次登录资料引导：头像 / 昵称 / 城市 / 性别 / 生日 / 交友签名 / 声线 / 交友卡片。
+ * 初次登录资料引导：头像 / 昵称 / 城市 / 性别 / 生日为必填；
+ * 交友签名 / 声线 / 交友卡片（MBTI·运动·游戏）为选填。
  * 仅 `onboardingCompleted == false` 时进入；完成后写回服务端并进主页。
  */
 class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>() {
@@ -263,6 +265,8 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
     private fun bindVoiceChips() {
         val voices = ge.mo.lin.common.util.VoiceTypes.ALL
         binding.voiceChips.isSingleSelection = true
+        // 声线选填：允许全部不选，避免 Material 默认 selectionRequired 卡住提交
+        binding.voiceChips.isSelectionRequired = false
         binding.voiceChips.removeAllViews()
         voices.forEach { label ->
             binding.voiceChips.addView(makeChip(label))
@@ -272,7 +276,9 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
             selectedVoice = if (id == null) {
                 null
             } else {
-                group.findViewById<Chip>(id)?.text?.toString()
+                ge.mo.lin.common.util.VoiceTypes.normalize(
+                    group.findViewById<Chip>(id)?.text?.toString(),
+                )
             }
             restyleChips(binding.voiceChips)
         }
@@ -320,22 +326,25 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
     }
 
     private fun selectedPersonaTags(): List<String> =
-        personaBinder?.current()?.flatten().orEmpty()
+        PersonaTagCatalog.sanitize(personaBinder?.current()?.flatten().orEmpty())
 
     private fun submit() {
         if (submitting) return
         val nickname = binding.nicknameInput.text?.toString()?.trim().orEmpty()
         val city = selectedCity?.trim().orEmpty()
-        val gender = selectedGender
-        val birthday = selectedBirthday
+        val gender = selectedGender?.trim()?.takeIf { it == "男" || it == "女" }
+        val birthday = selectedBirthday?.trim()?.takeIf { it.isNotEmpty() }
         val bio = binding.bioInput.text?.toString()?.trim().orEmpty()
-        val voice = selectedVoice
+        val voice = ge.mo.lin.common.util.VoiceTypes.normalize(selectedVoice)
         val tags = selectedPersonaTags()
         when {
-            !avatarChosen -> {
+            !avatarChosen || (selectedPresetId.isNullOrBlank() && pendingGalleryUri == null) -> {
                 UgbTip.show(binding.root, R.string.onboarding_need_avatar); return
             }
             nickname.isBlank() -> {
+                UgbTip.show(binding.root, R.string.onboarding_need_nickname); return
+            }
+            nickname.length > 16 -> {
                 UgbTip.show(binding.root, R.string.onboarding_need_nickname); return
             }
             ge.mo.lin.common.security.SensitiveWords.contains(this, nickname) -> {
@@ -344,41 +353,43 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
             city.isBlank() -> {
                 UgbTip.show(binding.root, R.string.onboarding_need_city); return
             }
-            gender.isNullOrBlank() -> {
+            gender == null -> {
                 UgbTip.show(binding.root, R.string.onboarding_need_gender); return
             }
-            birthday.isNullOrBlank() -> {
+            birthday == null -> {
                 UgbTip.show(binding.root, R.string.onboarding_need_birthday); return
             }
             !ge.mo.lin.common.util.AgeBounds.containsIso(birthday) -> {
                 UgbTip.show(binding.root, R.string.birthday_age_range_tip); return
             }
-            bio.isBlank() -> {
-                UgbTip.show(binding.root, R.string.onboarding_need_bio); return
-            }
-            voice.isNullOrBlank() -> {
-                UgbTip.show(binding.root, R.string.onboarding_need_voice); return
-            }
-            tags.isEmpty() -> {
-                UgbTip.show(binding.root, R.string.onboarding_need_persona); return
-            }
         }
-        if (ge.mo.lin.common.security.SensitiveWords.contains(this, bio)) {
+        // 交友签名 / 声线 / 交友卡片均为选填；仅有内容时做敏感词校验
+        if (bio.isNotBlank() && ge.mo.lin.common.security.SensitiveWords.contains(this, bio)) {
             UgbTip.show(binding.root, R.string.onboarding_sensitive_blocked)
             return
+        }
+        for (tag in tags) {
+            if (ge.mo.lin.common.security.SensitiveWords.contains(this, tag)) {
+                UgbTip.show(binding.root, R.string.onboarding_sensitive_blocked)
+                return
+            }
         }
         submitting = true
         binding.submitButton.isEnabled = false
         binding.submitButton.alpha = 0.7f
         lifecycleScope.launch {
             runCatching {
-                var avatarId: String? = selectedPresetId
+                var avatarId: String? = selectedPresetId?.trim()?.takeIf { it.isNotEmpty() }
                 var avatarMediaId: String? = null
                 val gallery = pendingGalleryUri
                 if (gallery != null) {
-                    avatarMediaId = uploadAvatar(gallery)
+                    UgbTip.show(binding.root, R.string.onboarding_avatar_auditing)
+                    avatarMediaId = uploadOnboardingAvatar(gallery)
                     avatarId = null
+                } else if (avatarId.isNullOrBlank()) {
+                    error(getString(R.string.onboarding_need_avatar))
                 }
+                // 必填字段一律显式带上；选填只在有有效值时下发，杜绝 "" 触发服务端校验失败
                 api.updateMe(
                     EditProfileRequest(
                         nickname = nickname,
@@ -387,9 +398,9 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
                         city = city,
                         gender = gender,
                         birthday = birthday,
-                        bio = bio,
+                        bio = bio.takeIf { it.isNotBlank() },
                         voiceType = voice,
-                        personaTags = tags,
+                        personaTags = tags.takeIf { it.isNotEmpty() },
                         onboardingCompleted = true,
                     ),
                 )
@@ -404,12 +415,20 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
                 submitting = false
                 binding.submitButton.isEnabled = true
                 binding.submitButton.alpha = 1f
-                UgbTip.error(this@ProfileOnboardingActivity, ApiErrorMapper.message(it))
+                if (it is MediaAuditWait.FailedException) {
+                    MediaAuditWait.tipFailure(this@ProfileOnboardingActivity, it)
+                } else {
+                    UgbTip.error(this@ProfileOnboardingActivity, ApiErrorMapper.message(it))
+                }
             }
         }
     }
 
-    private suspend fun uploadAvatar(uri: Uri): String {
+    /**
+     * 相册头像：先短轮询安审；超时仍返回 mediaId，由服务端在 onboardingCompleted 时允许绑定审核中头像。
+     * 驳回则抛错，不允许用违规图完成引导。
+     */
+    private suspend fun uploadOnboardingAvatar(uri: Uri): String {
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error(getString(R.string.edit_avatar_unreadable))
         val cache = File(cacheDir, "onboard_${System.currentTimeMillis()}.jpg")
@@ -420,7 +439,22 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
             cache.asRequestBody("image/jpeg".toMediaType()),
         )
         val kindBody = "avatar".toRequestBody("text/plain".toMediaType())
-        return api.uploadMedia(part, kindBody).data.id
+        val uploaded = api.uploadMedia(part, kindBody).data
+        if (uploaded.auditStatus.equals("PASS", true)) return uploaded.id
+        if (uploaded.auditStatus.equals("BLOCK", true)) {
+            throw MediaAuditWait.FailedException(
+                MediaAuditWait.blockMessage("avatar", uploaded.auditReason),
+            )
+        }
+        val audited = MediaAuditWait.await(api, uploaded.id, timeoutMs = 20_000L)
+        return when (audited.status) {
+            "PASS" -> uploaded.id
+            "BLOCK" -> throw MediaAuditWait.FailedException(
+                MediaAuditWait.blockMessage("avatar", audited.reason),
+            )
+            // 超时 / 仍在审：带着 mediaId 继续提交，服务端引导收尾放行
+            else -> uploaded.id
+        }
     }
 
     private class PresetAdapter(

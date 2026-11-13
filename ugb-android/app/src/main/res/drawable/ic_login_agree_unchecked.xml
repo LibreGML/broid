@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 登录协议：未选 = 白描边空心圆 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M10,1.25C5.17,1.25 1.25,5.17 1.25,10S5.17,18.75 10,18.75 18.75,14.83 18.75,10 14.83,1.25 10,1.25z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#B3FFFFFF" />
+</vector>
