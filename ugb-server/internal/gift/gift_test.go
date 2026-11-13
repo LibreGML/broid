@@ -406,10 +406,13 @@ func TestGiftRecentRoute(t *testing.T) {
 	store := newFakeStore()
 	title := "倾城之恋"
 	nickname := "忽晚"
+	now := time.Now().UTC()
 	// Fake store already mimics gormStore.RecentRecords (OPEN+PUBLIC only).
 	store.recent = []RecentRecordRow{
-		{ID: 2, RecordNo: "r2", RoomID: 9007199254740993, RoomTitle: &title, SenderUserID: 3, SenderNickname: &nickname, GiftName: "星愿", GiftCount: 1, CreatedAt: time.Unix(1789000000, 0).UTC()},
-		{ID: 1, RecordNo: "r1", RoomID: 12, GiftName: "玫瑰", GiftCount: 3, CreatedAt: time.Unix(1788999000, 0).UTC()},
+		{ID: 2, RecordNo: "r2", RoomID: 9007199254740993, RoomTitle: &title, SenderUserID: 3, SenderNickname: &nickname, GiftName: "星愿", GiftCount: 1, CreatedAt: now.Add(-time.Minute)},
+		{ID: 1, RecordNo: "r1", RoomID: 12, GiftName: "玫瑰", GiftCount: 3, CreatedAt: now.Add(-2 * time.Minute)},
+		// Stale row must be dropped by recentGiftMaxAge even if store returns it.
+		{ID: 3, RecordNo: "r-old", RoomID: 99, GiftName: "过期玫瑰", GiftCount: 1, CreatedAt: now.Add(-3 * time.Hour)},
 	}
 	membership := &fakeMembership{active: true, roomOpen: true, receiverOK: true}
 	router := giftRouter(t, giftService(store, membership), membership)
@@ -434,6 +437,23 @@ func TestGiftRecentRoute(t *testing.T) {
 	if first.RoomID != "9007199254740993" || first.RoomTitle != "倾城之恋" ||
 		first.SenderNickname != "忽晚" || first.GiftName != "星愿" || first.GiftCount != 1 || !first.Joinable {
 		t.Fatalf("recent item mismatch: %+v", first)
+	}
+
+	recorder = httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/ugb/gift/recent?limit=8", nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("fresh recent status=%d", recorder.Code)
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(envelope.Data.Items) != 2 {
+		t.Fatalf("stale gift must be filtered, got %s", recorder.Body.String())
+	}
+	for _, item := range envelope.Data.Items {
+		if item.RecordNo == "r-old" {
+			t.Fatalf("stale gift leaked: %+v", item)
+		}
 	}
 
 	store.recent = nil

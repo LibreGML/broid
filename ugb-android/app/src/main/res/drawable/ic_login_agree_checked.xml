@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 登录协议：选中 = 主题色实心圆 + 白勾（禁止方块） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="@color/login_accent"
+        android:pathData="M10,0C4.48,0 0,4.48 0,10s4.48,10 10,10 10,-4.48 10,-10S15.52,0 10,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.4,13.6L5.2,10.4 6.3,9.3 8.4,11.4 13.7,6.1 14.8,7.2z" />
+</vector>
