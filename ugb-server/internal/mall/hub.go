@@ -245,10 +245,11 @@ func toDescriptor(shop *ugb.MallShop) ShopDescriptor {
 // normalizeConnectorParams 把任意 connector.type 收敛为客户端已知的 openIn 原语，
 // 保证「只改库/只改后端」即可接入新店与新类型，无需发 App。
 func normalizeConnectorParams(shop *ugb.MallShop, params ConnectorParams) ConnectorParams {
-	if params.ShelfShopID == "" && shop.Kind == kindOfficial {
+	// 原生货架：UGB 商城与入驻商家（MERCHANT + NATIVE_SHELF）都按 shopId 打开平台内货架。
+	if params.ShelfShopID == "" && (shop.Kind == kindOfficial || shop.ConnectorType == connNativeShelf) {
 		params.ShelfShopID = strconv.FormatInt(shop.ID, 10)
 	}
-	if params.EntryURL == "" && shop.ConnectorType == connNativeShelf {
+	if params.EntryURL == "" && shop.ConnectorType == connNativeShelf && shop.Kind == kindOfficial {
 		params.EntryURL = "file:///android_asset/h5/mall.html"
 	}
 	openIn := strings.ToUpper(strings.TrimSpace(params.OpenIn))
@@ -329,8 +330,12 @@ func badgesFor(shop *ugb.MallShop) (badge, collectLabel string) {
 		badge = "实例"
 	case kindComingSoon:
 		badge = "即将开业"
+	case kindMerchant:
+		badge = "入驻商家"
 	}
 	switch shop.CollectMode {
+	case collectWallet:
+		collectLabel = "U币兑换"
 	case collectSelf:
 		collectLabel = "品牌直营"
 	case collectPlatform:

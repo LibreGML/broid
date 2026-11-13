@@ -12,10 +12,10 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 登录 UGB 透明字标 |
-| 本次 | 高清透明底 `ic_login_logo.png`；slogan「同频的人，同路的伴」；黑蒙版保留 |
-| 未完成 | 双号对打跟杆；Nest java；§BLOCKED |
-| 下一步 | 双设备隐身/悄悄看对验 |
+| 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署） |
+| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性） |
+| 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED |
+| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算 |
 | 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment |
 
 ---
@@ -72,20 +72,23 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-13 · 登录底视频换男主面容 + 全屏铺满
-- 男主按用户参考图重生成；`login_bg_video.mp4` 仍为 **720×1280**；`LoginMainActivity` VideoView centerCrop 铺满
-- 证据 `evidence/2026-11-13/login-bg-video-v3/iter-01/`
+### 1. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
+- 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
+- Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
+- Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
+- 未部署、未真机（业主本次明确不要）
 
-### 2. 2026-11-13 · 登录页取消默认手机号
-- `LoginByPhoneActivity`：去掉 DEBUG 预填 `18952131770`；输入框默认空
+### 2. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+- 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
+- 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
 
-### 3. 2026-11-13 · 聊天内容搜索 MD3 重构
+### 3. 2026-11-13 · 登录底视频/字标与取消默认手机号
+- `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
+
+### 4. 2026-11-13 · 聊天内容搜索 MD3 重构
 - `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
 - 证据 `evidence/2026-11-13/chat-history-search-md3/final/`
 
-### 4. 2026-11-13 · 全站输入光标/拖拽柄跟主题
+### 5. 2026-11-13 · 全站输入光标/拖拽柄跟主题
 - `ChatThemeUi.applyEditorChromeToTree` + 生命周期刷树
 - 证据 `evidence/2026-11-13/theme-editor-chrome/final/`
-
-### 5. 2026-11-13 · 首页开发者面板改连按 4 次
-- 首页 Tab 连按 4 次弹出；间隔 `getDoubleTapTimeout()`

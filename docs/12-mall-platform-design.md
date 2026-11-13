@@ -16,6 +16,7 @@
 
 | 锚点 | 内容 |
 |---|---|
+| §0a | **2026-11 资金口径变更（ADR 0009，优先于下文冲突条款）** |
 | §0b | 一句话目标 |
 | 后文各节 | Hub/Shop/Connector/收款/分期（保持原编号正文） |
 
@@ -23,9 +24,26 @@
 
 ---
 
+## 0a. 2026-11 资金口径变更（ADR 0009，覆盖下文冲突条款）
+
+> 详见 `docs/adr/0009-mall-merchant-u-coin.md`；迁移 `000109_mall_u_coin_loop`。下文 §1 口径 3/4/5、§1.1「入驻店钻石支付」、§5.3「禁止的 API」凡与本节冲突，以本节为准。
+
+| 项 | 新口径 |
+|---|---|
+| UGB 商城（`ugb_official`） | `status=ON`，独立入口（「我的」→ UGB商城），**不进周边商家 Hub**；U币 福利优先（日限额）再充值，开关 `ugb_mall_shop.allow_welfare` |
+| 周边商家（MERCHANT） | 平台内原生货架（`NATIVE_SHELF` + `shelfShopId`），**U币 仅充值池**；福利 U币 不可用（`MALL_PAID_ONLY`） |
+| 商家应付 | 下单同事务写 `ugb_mall_merchant_payable`：`payable_fen = ⌊U币 × fenPerU × (1 − commission_bps/10000)⌋`；`fenPerU` 默认 10（`UGB_MALL_FEN_PER_U`），佣金按店可改 |
+| 退款 | 后台操作：回库存、原路退回两池；应付 PENDING→REVERSED，已结算则插负数冲正行 |
+| 结算 | 后台按店汇总，线下打款后填凭证号标记 SETTLED |
+| 不做 | 个人店、商家自收（SELF）、平台人民币代收（PLATFORM）、微信收款买实物、商家持有 U币、完整商家自助后台 |
+
+C 端新增 API（均需登录）：`GET /shops/:id/products`（id 或 code）、`GET /products/:id`、`GET /orders/:id`、`GET|POST /addresses`、`PUT|DELETE /addresses/:id`、`POST /addresses/:id/default`、`GET /apply/mine`；`POST /buy` 新增 `qty`、`addressId`（金额仍服务端计）。管理端：`/api/ugb/admin/mall/{applies,shops,products,orders,payables}`（JWT + RBAC + 审计）。
+
+---
+
 ## 0b. 一句话目标
 
-把现有单体 H5 周边店，升级为 **「商城中枢 Mall Hub + 多店铺 Shop + 可插拔 Connector」** 的品牌馆联盟：用户在 **UGB 商城（官方货架）与周边商家店** 一律用 **U 币**购买；平台按约定把应付算成 **人民币** 结算给周边商家。Hub **不展示官方店**（`ugb_official` 可作遗留货架 API 占位，`status=OFF`）；首版以多主题**实例接入店**（`DEMO`，可 SQL 热删）+ **商家入驻申请**（`POST /api/ugb/mall/apply`）为主。
+把现有单体 H5 周边店，升级为 **「商城中枢 Mall Hub + 多店铺 Shop + 可插拔 Connector」** 的品牌馆联盟：用户在 **UGB 商城（官方货架）与周边商家店** 一律用 **U 币**购买；平台按约定把应付算成 **人民币** 结算给周边商家。Hub **不展示官方店**（`ugb_official` 独立入口、`status=ON`，见 §0a）；首版以多主题**实例接入店**（`DEMO`，可 SQL 热删）+ **商家入驻申请**（`POST /api/ugb/mall/apply`）为主。
 
 ---
 

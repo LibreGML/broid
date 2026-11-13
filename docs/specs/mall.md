@@ -17,6 +17,7 @@
 |---|---|
 | Hub / 店壳 / 入驻申请 Activity | DONE（壳） |
 | Hub API `/api/ugb/mall/*` | PARTIAL（按 docs/12 继续） |
+| U币 闭环（UGB 商城 / 周边商家货架、地址簿、订单、退款、商家应付结算） | 见 docs/12 §0a · ADR 0009 |
 
 ## 验证
 

@@ -15,14 +15,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yougeban/ugb-server/internal/securejson"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/yougeban/ugb-server/internal/notice"
-	"github.com/yougeban/ugb-server/internal/securityops"
 	"github.com/yougeban/ugb-server/internal/server"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
-	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
 const (
@@ -41,13 +38,18 @@ type ProductItem struct {
 	PriceDiamond int64  `json:"priceDiamond"` // 同 priceU
 	Sold         int    `json:"sold"`
 	Stock        int    `json:"stock"`
+	SoldOut      bool   `json:"soldOut"`
+	ShopID       string `json:"shopId"`
+	Description  string `json:"description,omitempty"`
 }
 
-// BuyRequest purchases one product with U币.
+// BuyRequest purchases a product with U币. 金额由服务端按 productId × qty 计价，客户端不传金额。
 type BuyRequest struct {
 	RequestID string `json:"requestId,omitempty"`
 	ProductID string `json:"productId"`
 	PayWith   string `json:"payWith"` // diamond | u（仅 U币）
+	Qty       int    `json:"qty,omitempty"`
+	AddressID string `json:"addressId,omitempty"`
 }
 
 // BuyResult is the post-purchase snapshot.
@@ -56,10 +58,21 @@ type BuyResult struct {
 	OrderNo        string `json:"orderNo"`
 	ProductID      string `json:"productId"`
 	Title          string `json:"title"`
+	Qty            int    `json:"qty"`
 	PayCurrency    string `json:"payCurrency"`
 	Amount         int64  `json:"amount"`
+	WelfareDebit   int64  `json:"welfareDebit"`
+	PaidDebit      int64  `json:"paidDebit"`
+	ShopID         string `json:"shopId"`
+	ShopName       string `json:"shopName"`
+	ShopKind       string `json:"shopKind"`
+	Status         string `json:"status"`
+	StatusLabel    string `json:"statusLabel"`
 	BalanceU       int64  `json:"balanceU"`
 	BalanceDiamond int64  `json:"balanceDiamond"`
+	BalanceWelfare int64  `json:"balanceWelfare"`
+	BalancePaid    int64  `json:"balancePaid"`
+	Replayed       bool   `json:"replayed"`
 }
 
 // OrderItem is one row in「我的订单」.
@@ -69,22 +82,35 @@ type OrderItem struct {
 	ProductID      string `json:"productId"`
 	Title          string `json:"title"`
 	IconURL        string `json:"iconUrl"`
+	Qty            int    `json:"qty"`
 	PayCurrency    string `json:"payCurrency"`
 	Amount         int64  `json:"amount"`
+	WelfareDebit   int64  `json:"welfareDebit"`
+	PaidDebit      int64  `json:"paidDebit"`
 	Status         string `json:"status"`
+	StatusLabel    string `json:"statusLabel"`
+	ShopID         string `json:"shopId"`
+	ShopName       string `json:"shopName"`
+	ShopKind       string `json:"shopKind"`
+	IsOfficial     bool   `json:"isOfficial"`
 	ReceiverName   string `json:"receiverName"`
 	ReceiverPhone  string `json:"receiverPhone"`
 	ReceiverRegion string `json:"receiverRegion"`
 	ReceiverDetail string `json:"receiverDetail"`
+	RefundReason   string `json:"refundReason,omitempty"`
+	ShippedAt      string `json:"shippedAt,omitempty"`
+	RefundedAt     string `json:"refundedAt,omitempty"`
 	CreatedAt      string `json:"createdAt"`
 }
 
-// Address is the default shipping address.
+// Address is a shipping address (legacy single-address API ignores ID/IsDefault).
 type Address struct {
-	Name   string `json:"name"`
-	Phone  string `json:"phone"`
-	Region string `json:"region"`
-	Detail string `json:"detail"`
+	ID        string `json:"id,omitempty"`
+	Name      string `json:"name"`
+	Phone     string `json:"phone"`
+	Region    string `json:"region"`
+	Detail    string `json:"detail"`
+	IsDefault bool   `json:"isDefault"`
 }
 
 type serviceError struct {
@@ -107,17 +133,6 @@ var (
 type Store interface {
 	Transact(ctx context.Context, fn func(Store) error) error
 	ListProducts(ctx context.Context, shopID int64) ([]ugb.MallProduct, error)
-	FindProductForUpdate(ctx context.Context, id int64) (*ugb.MallProduct, error)
-	BumpSold(ctx context.Context, id int64) error
-	EnsureWallet(ctx context.Context, userID int64) error
-	DeductDiamond(ctx context.Context, userID, amount int64) (bool, error)
-	WalletBalance(ctx context.Context, userID int64) (diamond int64, err error)
-	WriteDiamondLedger(ctx context.Context, userID, delta, balance int64, title string) error
-	InsertOrder(ctx context.Context, order *ugb.MallOrder) error
-	ListOrders(ctx context.Context, userID int64, limit int) ([]ugb.MallOrder, error)
-	ProductIcon(ctx context.Context, productID int64) (string, error)
-	GetAddress(ctx context.Context, userID int64) (*ugb.MallAddress, error)
-	UpsertAddress(ctx context.Context, addr *ugb.MallAddress) error
 	ListHubShops(ctx context.Context) ([]ugb.MallShop, error)
 	FindShopByID(ctx context.Context, id int64) (*ugb.MallShop, error)
 	FindShopByCode(ctx context.Context, code string) (*ugb.MallShop, error)
@@ -200,115 +215,14 @@ func (s gormStore) InsertMerchantApply(ctx context.Context, row *ugb.MallMerchan
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
-func (s gormStore) FindProductForUpdate(ctx context.Context, id int64) (*ugb.MallProduct, error) {
-	var row ugb.MallProduct
-	err := s.db.WithContext(ctx).
-		Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("id = ? AND status = ?", id, "ACTIVE").
-		Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &row, nil
-}
-
-func (s gormStore) BumpSold(ctx context.Context, id int64) error {
-	res := s.db.WithContext(ctx).Exec(
-		`UPDATE ugb_mall_product SET sold = sold + 1, stock = GREATEST(stock - 1, 0), updated_at = NOW(3)
-		 WHERE id = ? AND stock > 0`, id,
-	)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected != 1 {
-		return errProductSoldOut
-	}
-	return nil
-}
-
-func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
-	return ugb.EnsureWallet(ctx, s.db, userID)
-}
-
-func (s gormStore) DeductDiamond(ctx context.Context, userID, amount int64) (bool, error) {
-	res := s.db.WithContext(ctx).Exec(
-		`UPDATE ugb_wallet SET balance_diamond = balance_diamond - ?, updated_at = NOW(3)
-		 WHERE user_id = ? AND balance_diamond >= ?`,
-		amount, userID, amount,
-	)
-	return res.RowsAffected == 1, res.Error
-}
-
-func (s gormStore) WalletBalance(ctx context.Context, userID int64) (int64, error) {
-	var diamond int64
-	err := s.db.WithContext(ctx).
-		Table("ugb_wallet").
-		Select("balance_diamond").
-		Where("user_id = ?", userID).
-		Scan(&diamond).Error
-	return diamond, err
-}
-
-func (s gormStore) WriteDiamondLedger(ctx context.Context, userID, delta, balance int64, title string) error {
-	if active, err := securityops.AssetsEnabled(s.db.WithContext(ctx)); err != nil {
-		return err
-	} else if active {
-		return nil
-	}
-	return s.db.WithContext(ctx).Exec(
-		`INSERT INTO ugb_diamond_ledger (user_id, title, delta, balance_after, biz_type) VALUES (?, ?, ?, ?, ?)`,
-		userID, title, delta, balance, "MALL_BUY",
-	).Error
-}
-
-func (s gormStore) InsertOrder(ctx context.Context, order *ugb.MallOrder) error {
-	return s.db.WithContext(ctx).Create(order).Error
-}
-
-func (s gormStore) ListOrders(ctx context.Context, userID int64, limit int) ([]ugb.MallOrder, error) {
-	if limit <= 0 || limit > 50 {
-		limit = 30
-	}
-	var rows []ugb.MallOrder
-	err := s.db.WithContext(ctx).
-		Where("user_id = ?", userID).
-		Order("created_at DESC").
-		Limit(limit).
-		Find(&rows).Error
-	return rows, err
-}
-
-func (s gormStore) ProductIcon(ctx context.Context, productID int64) (string, error) {
-	var icon string
-	err := s.db.WithContext(ctx).Raw(`SELECT icon_url FROM ugb_mall_product WHERE id = ?`, productID).Scan(&icon).Error
-	return icon, err
-}
-
-func (s gormStore) GetAddress(ctx context.Context, userID int64) (*ugb.MallAddress, error) {
-	var row ugb.MallAddress
-	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &row, nil
-}
-
-func (s gormStore) UpsertAddress(ctx context.Context, addr *ugb.MallAddress) error {
-	addr.UpdatedAt = time.Now().UTC()
-	return s.db.WithContext(ctx).Save(addr).Error
-}
-
 // Service carries mall business logic.
 type Service struct {
 	store      Store
+	db         *gorm.DB
 	notices    *notice.Publisher
 	adminToken string
+	fenPerU    int64
+	defaultBps int
 }
 
 // SetNotices attaches personal inbox fan-out (optional).
@@ -317,238 +231,65 @@ func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 // SetAdminToken gates POST /admin/demos/clear via X-Ugb-Mall-Admin.
 func (s *Service) SetAdminToken(token string) { s.adminToken = strings.TrimSpace(token) }
 
-// NewService wires the mall service.
-func NewService(store Store) *Service { return &Service{store: store} }
+// SetSettlement configures U币→分 rate (UGB_MALL_FEN_PER_U) and default commission for new merchant shops
+// (UGB_MALL_DEFAULT_COMMISSION_BPS). Non-positive fenPerU keeps the default.
+func (s *Service) SetSettlement(fenPerU int64, defaultBps int) {
+	if fenPerU > 0 {
+		s.fenPerU = fenPerU
+	}
+	s.defaultBps = clampBps(defaultBps)
+}
 
-// Catalog returns active products for the official WALLET shop only.
+// FenPerU exposes the active rate (admin summary).
+func (s *Service) FenPerU() int64 { return s.fenPerU }
+
+// NewService wires the mall service.
+func NewService(store Store) *Service {
+	svc := &Service{store: store, fenPerU: DefaultFenPerU}
+	if gs, ok := store.(gormStore); ok {
+		svc.db = gs.db
+	}
+	return svc
+}
+
+// Catalog returns active products for the official UGB 商城 (legacy H5 / old clients).
 func (s *Service) Catalog(ctx context.Context) ([]ProductItem, error) {
 	officialID, err := s.OfficialShopID(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if officialID <= 0 {
+		return []ProductItem{}, nil
 	}
 	rows, err := s.store.ListProducts(ctx, officialID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]ProductItem, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, ProductItem{
-			ID:           strconv.FormatInt(r.ID, 10),
-			SKU:          r.SKU,
-			Title:        r.Title,
-			Subtitle:     r.Subtitle,
-			IconURL:      r.IconURL,
-			PriceU:       r.PriceDiamond,
-			PriceDiamond: r.PriceDiamond,
-			Sold:         r.Sold,
-			Stock:        r.Stock,
-		})
+	for i := range rows {
+		out = append(out, toProductItem(&rows[i], false))
 	}
 	return out, nil
 }
 
-// Buy deducts U币 and creates a PAID order (official WALLET shop only).
-func (s *Service) Buy(ctx context.Context, userID int64, req BuyRequest) (BuyResult, error) {
-	rawID := req.RequestID
-	requestID, idErr := securityops.RequireRequestID(rawID)
-	if idErr != nil {
-		return BuyResult{}, &serviceError{status: 400, code: "VALIDATION_FAILED", message: "请求标识不能为空"}
+func toProductItem(r *ugb.MallProduct, withDesc bool) ProductItem {
+	item := ProductItem{
+		ID:           strconv.FormatInt(r.ID, 10),
+		SKU:          r.SKU,
+		Title:        r.Title,
+		Subtitle:     r.Subtitle,
+		IconURL:      r.IconURL,
+		PriceU:       r.PriceDiamond,
+		PriceDiamond: r.PriceDiamond,
+		Sold:         r.Sold,
+		Stock:        r.Stock,
+		SoldOut:      r.Stock <= 0,
+		ShopID:       strconv.FormatInt(r.ShopID, 10),
 	}
-
-	productID, err := strconv.ParseInt(strings.TrimSpace(req.ProductID), 10, 64)
-	if err != nil || productID <= 0 {
-		return BuyResult{}, errProductNotFound
+	if withDesc {
+		item.Description = r.Description
 	}
-	payWith := strings.ToUpper(strings.TrimSpace(req.PayWith))
-	if payWith == "" || payWith == "U" || payWith == "UCOIN" {
-		payWith = payDiamond
-	}
-	if payWith != payDiamond {
-		return BuyResult{}, errPayMethod
-	}
-	officialID, err := s.OfficialShopID(ctx)
-	if err != nil {
-		return BuyResult{}, err
-	}
-	if officialID <= 0 {
-		return BuyResult{}, errProductNotFound
-	}
-	var result BuyResult
-	err = s.store.Transact(ctx, func(store Store) error {
-		settle := func(operationID int64) (BuyResult, error) {
-			err := func() error {
-				if err := store.EnsureWallet(ctx, userID); err != nil {
-					return err
-				}
-				product, err := store.FindProductForUpdate(ctx, productID)
-				if err != nil {
-					return err
-				}
-				if product == nil {
-					return errProductNotFound
-				}
-				if product.ShopID != officialID {
-					return errProductNotFound
-				}
-				if product.Stock <= 0 {
-					return errProductSoldOut
-				}
-				amount := product.PriceDiamond
-				if amount <= 0 {
-					return errProductNotFound
-				}
-				gs, isGorm := store.(gormStore)
-				var diamond int64
-				if isGorm {
-					spend, derr := walletpkg.Spend(ctx, gs.db, userID, amount, walletpkg.DayKey(time.Now()), "MALL_BUY", requestID, &operationID)
-					if errors.Is(derr, walletpkg.ErrInsufficient) {
-						return errBalanceShort
-					}
-					if derr != nil {
-						return derr
-					}
-					diamond = spend.TotalAfter()
-				} else {
-					ok, derr := store.DeductDiamond(ctx, userID, amount)
-					if derr != nil {
-						return derr
-					}
-					if !ok {
-						return errBalanceShort
-					}
-					var err error
-					diamond, err = store.WalletBalance(ctx, userID)
-					if err != nil {
-						return err
-					}
-					if err := store.WriteDiamondLedger(ctx, userID, -amount, diamond, "周边商家·"+product.Title); err != nil {
-						return err
-					}
-				}
-				if err := store.BumpSold(ctx, product.ID); err != nil {
-					return err
-				}
-				addr, _ := store.GetAddress(ctx, userID)
-				now := time.Now().UTC()
-				order := &ugb.MallOrder{
-					OrderNo:      newOrderNo(),
-					UserID:       userID,
-					ShopID:       officialID,
-					ProductID:    product.ID,
-					ProductTitle: product.Title,
-					PayCurrency:  payWith,
-					PayChannel:   collectWallet,
-					Amount:       amount,
-					Status:       statusPaid,
-					CreatedAt:    now,
-					UpdatedAt:    now,
-				}
-				if addr != nil {
-					order.ReceiverName = addr.Name
-					order.ReceiverPhone = addr.Phone
-					order.ReceiverRegion = addr.Region
-					order.ReceiverDetail = addr.Detail
-				}
-				if err := store.InsertOrder(ctx, order); err != nil {
-					return err
-				}
-				result = BuyResult{
-					OrderID:        strconv.FormatInt(order.ID, 10),
-					OrderNo:        order.OrderNo,
-					ProductID:      strconv.FormatInt(product.ID, 10),
-					Title:          product.Title,
-					PayCurrency:    payWith,
-					Amount:         amount,
-					BalanceU:       diamond,
-					BalanceDiamond: diamond,
-				}
-				return nil
-			}()
-			return result, err
-		}
-		var operationErr error
-		if gs, ok := store.(gormStore); ok {
-			result, operationErr = securityops.Execute(gs.db.WithContext(ctx), userID, "BUY", requestID, req, settle)
-		} else {
-			result, operationErr = settle(0)
-		}
-		if errors.Is(operationErr, securityops.ErrConflict) {
-			return &serviceError{status: 409, code: "IDEMPOTENCY_CONFLICT", message: "请求标识已用于其它操作"}
-		}
-		return operationErr
-	})
-	if err != nil {
-		return BuyResult{}, err
-	}
-	if s.notices != nil {
-		s.notices.Notify(ctx, notice.Event{
-			UserID: userID, Category: ugb.CategoryAsset, EventType: ugb.EventMallOrder,
-			Title: "商城订单", Content: fmt.Sprintf("已购买「%s」", result.Title),
-			RefType: "mall", RefID: result.OrderID,
-		})
-	}
-	return result, nil
-}
-
-// Orders lists the caller's recent mall orders.
-func (s *Service) Orders(ctx context.Context, userID int64) ([]OrderItem, error) {
-	rows, err := s.store.ListOrders(ctx, userID, 30)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]OrderItem, 0, len(rows))
-	for _, r := range rows {
-		icon, _ := s.store.ProductIcon(ctx, r.ProductID)
-		out = append(out, OrderItem{
-			ID:             strconv.FormatInt(r.ID, 10),
-			OrderNo:        r.OrderNo,
-			ProductID:      strconv.FormatInt(r.ProductID, 10),
-			Title:          r.ProductTitle,
-			IconURL:        icon,
-			PayCurrency:    r.PayCurrency,
-			Amount:         r.Amount,
-			Status:         r.Status,
-			ReceiverName:   r.ReceiverName,
-			ReceiverPhone:  r.ReceiverPhone,
-			ReceiverRegion: r.ReceiverRegion,
-			ReceiverDetail: r.ReceiverDetail,
-			CreatedAt:      r.CreatedAt.UTC().Format(time.RFC3339Nano),
-		})
-	}
-	return out, nil
-}
-
-// GetAddress returns the saved shipping address (may be empty).
-func (s *Service) GetAddress(ctx context.Context, userID int64) (Address, error) {
-	row, err := s.store.GetAddress(ctx, userID)
-	if err != nil {
-		return Address{}, err
-	}
-	if row == nil {
-		return Address{}, nil
-	}
-	return Address{Name: row.Name, Phone: row.Phone, Region: row.Region, Detail: row.Detail}, nil
-}
-
-// SaveAddress upserts the default shipping address.
-func (s *Service) SaveAddress(ctx context.Context, userID int64, addr Address) (Address, error) {
-	name := strings.TrimSpace(addr.Name)
-	phone := strings.TrimSpace(addr.Phone)
-	region := strings.TrimSpace(addr.Region)
-	detail := strings.TrimSpace(addr.Detail)
-	if name == "" || phone == "" || detail == "" {
-		return Address{}, errAddressInvalid
-	}
-	if err := s.store.UpsertAddress(ctx, &ugb.MallAddress{
-		UserID: userID,
-		Name:   name,
-		Phone:  phone,
-		Region: region,
-		Detail: detail,
-	}); err != nil {
-		return Address{}, err
-	}
-	return Address{Name: name, Phone: phone, Region: region, Detail: detail}, nil
+	return item
 }
 
 func newOrderNo() string {
@@ -570,11 +311,20 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.GET("/hub", h.hub)
 	group.GET("/shops/:id", h.shopDetail)
 	group.POST("/apply", h.apply)
+	group.GET("/apply/mine", h.myApplies)
+	group.GET("/shops/:id/products", h.shopProducts)
+	group.GET("/products/:id", h.productDetail)
 	group.GET("/catalog", h.catalog)
 	group.POST("/buy", h.buy)
 	group.GET("/orders", h.orders)
+	group.GET("/orders/:id", h.orderDetail)
 	group.GET("/address", h.getAddress)
 	group.PUT("/address", h.saveAddress)
+	group.GET("/addresses", h.listAddresses)
+	group.POST("/addresses", h.createAddress)
+	group.PUT("/addresses/:id", h.updateAddress)
+	group.DELETE("/addresses/:id", h.deleteAddress)
+	group.POST("/addresses/:id/default", h.defaultAddress)
 	group.POST("/platform/orders", h.platformPayCreate)
 
 	// 运营接口：仅 X-Ugb-Mall-Admin，不要求用户 JWT（便于服务端/脚本直接改封面等）
@@ -671,3 +421,6 @@ func writeServiceError(c *gin.Context, err error) {
 	}
 	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 }
+
+// WriteError maps mall business errors to the standard envelope (used by the admin console handlers).
+func WriteError(c *gin.Context, err error) { writeServiceError(c, err) }

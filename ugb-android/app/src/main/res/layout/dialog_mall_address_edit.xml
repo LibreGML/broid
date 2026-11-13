@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <EditText
+        android:id="@+id/editName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints="name"
+        android:hint="@string/mall_address_name_hint"
+        android:inputType="textPersonName"
+        android:maxLength="32" />
+
+    <EditText
+        android:id="@+id/editPhone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints="phone"
+        android:hint="@string/mall_address_phone_hint"
+        android:inputType="phone"
+        android:maxLength="20" />
+
+    <EditText
+        android:id="@+id/editRegion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints="postalAddress"
+        android:hint="@string/mall_address_region_hint"
+        android:inputType="text"
+        android:maxLength="64" />
+
+    <EditText
+        android:id="@+id/editDetail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints="postalAddress"
+        android:hint="@string/mall_address_detail_hint"
+        android:inputType="textMultiLine"
+        android:maxLength="120" />
+
+    <CheckBox
+        android:id="@+id/editDefault"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/mall_address_as_default" />
+</LinearLayout>

@@ -36,10 +36,39 @@ class MallApplyActivity : BaseActivity<ActivityMallApplyBinding>() {
         ViewCompat.requestApplyInsets(binding.root)
         binding.backButton.setOnClickListener { finish() }
         binding.submitButton.setOnClickListener { submit() }
+        loadMyApplies()
+    }
+
+    private var hasPending = false
+
+    /** 我的申请状态：待审核 / 已通过 / 未通过（附原因）。 */
+    private fun loadMyApplies() {
+        lifecycleScope.launch {
+            val items = runCatching { api.mallMyApplies().data.items }.getOrNull() ?: return@launch
+            val latest = items.firstOrNull()
+            hasPending = items.any { it.status == "PENDING" || it.status == "CONTACTED" }
+            if (latest == null) {
+                binding.applyStatusText.visibility = android.view.View.GONE
+                return@launch
+            }
+            val lines = buildList {
+                add(getString(R.string.mall_apply_status_title))
+                add(getString(R.string.mall_apply_status_fmt, latest.brandName, latest.statusLabel.ifBlank { latest.status }))
+                if (latest.status == "REJECTED" && latest.rejectReason.isNotBlank()) {
+                    add(getString(R.string.mall_apply_reject_fmt, latest.rejectReason))
+                }
+            }
+            binding.applyStatusText.text = lines.joinToString("\n")
+            binding.applyStatusText.visibility = android.view.View.VISIBLE
+        }
     }
 
     private fun submit() {
         if (submitting) return
+        if (hasPending) {
+            UgbTip.show(this, R.string.mall_apply_pending_block)
+            return
+        }
         val brand = binding.brandInput.text?.toString().orEmpty().trim()
         val contact = binding.contactInput.text?.toString().orEmpty().trim()
         val phone = binding.phoneInput.text?.toString().orEmpty().trim()

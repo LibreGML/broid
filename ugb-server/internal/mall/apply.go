@@ -69,6 +69,17 @@ func (s *Service) SubmitApply(ctx context.Context, userID int64, req ApplyReques
 		return ApplyResult{}, &serviceError{http.StatusBadRequest, "VALIDATION_FAILED", "备注最多400字"}
 	}
 
+	if s.db != nil {
+		var pending int64
+		if err := s.db.WithContext(ctx).Model(&ugb.MallMerchantApply{}).
+			Where("user_id = ? AND status IN ?", userID, []string{"PENDING", "CONTACTED"}).Count(&pending).Error; err != nil {
+			return ApplyResult{}, err
+		}
+		if pending > 0 {
+			return ApplyResult{}, &serviceError{http.StatusConflict, "MALL_APPLY_PENDING", "你已有待审核的入驻申请，请耐心等待"}
+		}
+	}
+
 	now := time.Now().UTC()
 	row := &ugb.MallMerchantApply{
 		UserID:       userID,
