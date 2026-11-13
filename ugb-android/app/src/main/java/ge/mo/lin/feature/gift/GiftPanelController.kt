@@ -206,7 +206,13 @@ class GiftPanelController(
                 }
             }
 
-            GiftPanelLayout.attach(sheet, panel, activity)
+            GiftPanelLayout.attach(
+                sheet,
+                panel,
+                activity,
+                sheetBgRes = R.drawable.bg_gift_panel_sheet,
+                sheetFill = GiftPanelLayout.GIFT_SHEET_FILL,
+            )
             sheet.setOnDismissListener { sheetJob.cancel() }
             sheet.show()
         }

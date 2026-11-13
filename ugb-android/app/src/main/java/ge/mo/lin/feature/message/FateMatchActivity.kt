@@ -174,16 +174,17 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         sheetBinding.optionMale.setOnClickListener { pick("男") }
         sheetBinding.optionFemale.setOnClickListener { pick("女") }
         sheet.setContentView(sheetBinding.root)
-        UgbSheets.edgeToEdge(sheet)
+        // 雾面深色面板：导航栏用实色近似，避免预测返回透明合成露黑
+        val fateFill = 0xFF0A1528.toInt()
+        UgbSheets.edgeToEdge(sheet, fateFill)
         UgbSheets.padContentForNavigationBar(sheetBinding.root)
         sheet.setOnDismissListener {
             genderSheet = null
-            UgbSheets.clearGestureReserve(sheet)
         }
         genderSheet = sheet
         sheet.show()
         applyFateBackdropBlur(sheet.window, radiusPx = 72)
-        UgbSheets.clearGestureReserve(sheet)
+        UgbSheets.clearGestureReserve(sheet, fateFill)
     }
 
     private fun render() {

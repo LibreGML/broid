@@ -1,9 +1,15 @@
 package ge.mo.lin.feature.mine
 
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
@@ -12,6 +18,7 @@ import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.VipPrivacyPrefs
 import ge.mo.lin.common.network.VipPrivacyUpdateRequest
+import ge.mo.lin.common.prefs.ChatThemePalette
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.common.ui.VipGate
 import ge.mo.lin.databinding.ActivityPrivacySettingsBinding
@@ -19,17 +26,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** 隐私设置；在线隐身 / 隐藏人气 / 允许查看粉丝需会员且以服务端为准. */
+/** 隐私设置；在线隐身 / 隐藏人气 / 允许查看粉丝需会员且以服务端为准；界面严格跟随聊天主题。 */
 class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
     private val api = NetworkModule.api
     private var syncing = false
     private val updateMutex = Mutex()
     private var lastGoodPrefs: VipPrivacyPrefs? = null
+    private var appliedThemeId: String? = null
+
+    override val fitsSystemWindowInsets = false
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityPrivacySettingsBinding.inflate(inflater)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams.also { it.height = bars.top }
@@ -38,6 +54,7 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
         }
         ViewCompat.requestApplyInsets(binding.root)
         binding.backButton.setOnClickListener { finish() }
+        applyPrivacyTheme(force = true)
         bindVipSwitch(
             binding.switchHidePopularity,
             gateMessage = R.string.vip_gate_hide_popularity,
@@ -54,7 +71,80 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
 
     override fun onResume() {
         super.onResume()
+        applyPrivacyTheme(force = false)
         refreshFromServer()
+    }
+
+    /** 页底 / 顶栏 / 卡片 / 文案 / 开关严格跟「聊天设置」主题。 */
+    private fun applyPrivacyTheme(force: Boolean) {
+        val theme = ChatThemePalette.current()
+        if (!force && theme.id == appliedThemeId) return
+        appliedThemeId = theme.id
+        val density = resources.displayMetrics.density
+        val lightBars = ColorUtils.calculateLuminance(theme.pageBg) > 0.55
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+
+        binding.privacyRoot.setBackgroundColor(theme.pageBg)
+        binding.statusBarSpace.setBackgroundColor(Color.WHITE)
+        binding.topBar.setBackgroundColor(Color.WHITE)
+        binding.titleText.setTextColor(theme.ink)
+
+        binding.backButton.setImageResource(R.drawable.ic_about_back)
+        binding.backButton.imageTintList = ColorStateList.valueOf(theme.ink)
+        binding.backButton.background = null
+        binding.backButton.setBackgroundResource(0)
+        binding.backButton.foreground = RippleDrawable(
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(theme.accent, 0x40)),
+            null,
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFFFFFFFF.toInt())
+            },
+        )
+
+        val radius = 12f * density
+        val stroke = (1f * density).toInt().coerceAtLeast(1)
+        fun cardBg() = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = radius
+            setStroke(stroke, ColorUtils.setAlphaComponent(theme.border, 0xCC))
+        }
+        binding.cardMain.background = cardBg()
+        binding.cardOnline.background = cardBg()
+        binding.dividerMain.setBackgroundColor(ColorUtils.setAlphaComponent(theme.border, 0xAA))
+
+        binding.titleHidePopularity.setTextColor(theme.ink)
+        binding.titleShowFans.setTextColor(theme.ink)
+        binding.titleHideOnline.setTextColor(theme.ink)
+        binding.hintHidePopularity.setTextColor(theme.hint)
+        binding.hintShowFans.setTextColor(theme.hint)
+        binding.hintHideOnline.setTextColor(theme.hint)
+
+        val trackTint = ColorStateList(
+            arrayOf(
+                intArrayOf(android.R.attr.state_checked),
+                intArrayOf(-android.R.attr.state_checked),
+            ),
+            intArrayOf(theme.accent, 0xFFC8C8C8.toInt()),
+        )
+        val thumbTint = ColorStateList(
+            arrayOf(
+                intArrayOf(android.R.attr.state_checked),
+                intArrayOf(-android.R.attr.state_checked),
+            ),
+            intArrayOf(Color.WHITE, 0xFFF5F5F5.toInt()),
+        )
+        listOf(
+            binding.switchHidePopularity,
+            binding.switchShowFans,
+            binding.switchHideOnline,
+        ).forEach { sw ->
+            sw.trackTintList = trackTint
+            sw.thumbTintList = thumbTint
+        }
     }
 
     private fun bindVipSwitch(

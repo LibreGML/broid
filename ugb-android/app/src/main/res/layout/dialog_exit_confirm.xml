@@ -55,7 +55,7 @@
             android:layout_height="match_parent"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_next_step_btn"
+            android:background="@drawable/shape_login_primary_btn"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="@string/exit_stay"

@@ -38,6 +38,7 @@
 | Ready 失败 | `ugb-server` 健康检查 | `scripts\diagnose\ready-check.ps1` | 查迁移 floor、DB/Redis 连通（`.env` 键） |
 | 聊天发不出 / 6014 | TIM 未登录 | 确认 `common/realtime` 登录态 | `docs/05-tuikit-integration.md`；`memory/pitfalls.md` |
 | 消息删除无动画 | `ChatSandView` / 0×0 气泡 | 复现删除；看是否瞬间消失 | `docs/specs/chat-im.md`；pitfalls |
+| BottomSheet 按住返回底变黑 / 悬空 | Dialog `navigationBarColor` 透明 + 预测返回合成 | 左缘滑入按住不松；看底是否纯黑 | **`docs/ops/bottomsheet-predictive-back.md`** · `UgbSheets`（导航栏=面板色，show 后重钉） |
 | 语聊房进不去 / RTC | party + TRTC | ready 正常但进房失败 → R02 | `docs/specs/voiceroom.md`；`docs/13` R02 |
 | 支付失败 | `internal/pay` + 微信证书 | 查 `UGB_WECHAT_PAY_*` 是否启用；资质 B3 | `docs/specs/wallet-pay.md`；`docs/ops/credentials-ledger.md` |
 | 图片 / 私有媒体 404 | 媒体鉴权 / 归属 | 对比公开 vs 私有 URL | `docs/13` R09；upload handlers |

@@ -39,7 +39,9 @@ object PayBottomSheet {
         val binding = BottomSheetPayBinding.inflate(LayoutInflater.from(activity))
         val sheet = UgbSheets.dialog(activity)
         sheet.setContentView(binding.root)
-        UgbSheets.edgeToEdge(sheet)
+        // 支付 Sheet 深色面板；导航栏必须同色，否则预测返回露系统黑/白断层
+        val payFill = 0xFF141418.toInt()
+        UgbSheets.edgeToEdge(sheet, payFill)
         UgbSheets.padContentForNavigationBar(binding.paySheetRoot)
 
         binding.paySheetTitle.setText(R.string.pay_sheet_title)
@@ -167,9 +169,10 @@ object PayBottomSheet {
 
         sheet.setOnShowListener {
             expandFully(sheet)
-            UgbSheets.clearGestureReserve(sheet)
+            UgbSheets.clearGestureReserve(sheet, payFill)
         }
         sheet.show()
+        UgbSheets.clearGestureReserve(sheet, payFill)
     }
 
     private fun expandFully(sheet: com.google.android.material.bottomsheet.BottomSheetDialog) {

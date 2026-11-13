@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 主壳悬浮底栏 |
-| 本次 | 「我的」滑到底底栏下方发黑：mine 滚动根+tabContent 铺白；真机 192.168.0.167:41235 PASS |
+| 阶段 | 聊天搜索 MD3 |
+| 本次 | 搜索聊天内容页 MD3 重构：主题搜索栏/结果卡/关键词高亮；点击跳转+主题色定位闪 |
 | 未完成 | 双号对打跟杆；Nest java；§BLOCKED；粉丝≥10 人气徽章真机补图 |
 | 下一步 | 双设备隐身/悄悄看对验 |
-| 坑 | 人气 Lv≥10 起显；查库失败时对外显示离线/不记访客/不写已读 |
+| 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment |
 
 ---
 
@@ -72,22 +72,22 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-13 · 我的页底栏下发黑
-- mine 滚动根与 tabContent 铺白，滑到底不再透黑；真机 `192.168.0.167:41235`
-- 证据 `evidence/2026-11-13/mine-tabbar-black/final/`
+### 1. 2026-11-13 · 聊天内容搜索 MD3 重构
+- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮/数量与空态；点击回跳 `focusMessage` + ViewOverlay 主题闪
+- 证据 `evidence/2026-11-13/chat-history-search-md3/final/`
 
-### 2. 2026-11-12 · 底栏选中横向宽胶囊
-- 选中高亮改为 Telegram 式横向 stadium（左右加宽、宽>高），完整包住图标+文案
-- 证据 `evidence/2026-11-12/floating-tabbar/iter-04`
+### 2. 2026-11-13 · 全站输入光标/拖拽柄跟主题
+- `ChatThemeUi.applyEditorChromeToTree` + Application/Fragment 生命周期刷树；主题 `editTextStyle`/`colorControlActivated`
+- 证据 `evidence/2026-11-13/theme-editor-chrome/final/`
 
-### 3. 2026-11-12 · 悬浮大圆角底栏
-- 主壳底栏改为悬浮胶囊（半高圆角裁切亚克力）；左右 18dp、底边导航安全区+10dp；选中淡粉紫胶囊
-- 证据 `evidence/2026-11-12/floating-tabbar/iter-01`
+### 3. 2026-11-13 · 首页开发者面板改连按 4 次
+- 去掉底栏长按；首页 Tab 连按 4 次弹出；相邻间隔 `ViewConfiguration.getDoubleTapTimeout()`
+- 关联 `MainActivity.noteHomeSecretTaps` · `UgbBottomTabBar` 移除 long-click
 
-### 4. 2026-11-12 · 会员审计收口
-- 粉丝列表加载前默认不可进；匿名/隐身/悄悄看查库失败不泄；聊天背景需有效会员；admin 隐私走 SetPrivacy；presence 本人不过滤隐身
-- release `20261112-150603-ca1e6311` · ready
+### 4. 2026-11-13 · 底栏 Telegram 式滑动胶囊
+- `UgbBottomTabBar`：浮动高亮胶囊；横向 scrub 预览选中，松手再切页
+- 证据 `evidence/2026-11-13/tabbar-scrub-capsule/final/`
 
-### 5. 2026-11-12 · 会员体系全面加固
-- 隐私部分 upsert；闪照 fail-closed；TIM 仅明确非 quietly 才 markC2C；隐私开关 Mutex
-- release `20261112-145958-6d468ece`；证据 `evidence/2026-11-12/vip-harden/final/`
+### 5. 2026-11-13 · 礼物/一起玩同特征标签延伸
+- 撤垫色；`bg_gift_panel_sheet` 作面板本体 + `UgbSheets` 导航同白（与 `pickPersonaTags` 同机制）
+- 经验卡 `docs/ops/bottomsheet-predictive-back.md`

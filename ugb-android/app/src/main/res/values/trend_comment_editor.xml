@@ -1,16 +1,11 @@
 <resources>
+    <!-- 评论区文案/链点色保留；输入光标/拖拽柄改跟全局聊天主题 -->
     <color name="trend_comment_blue">#237FA5</color>
     <style name="ThemeOverlay.Ugb.TrendCommentEditor" parent="">
-        <item name="colorAccent">@color/trend_comment_blue</item>
-        <item name="android:colorAccent">@color/trend_comment_blue</item>
-        <item name="colorControlActivated">@color/trend_comment_blue</item>
-        <item name="android:colorControlActivated">@color/trend_comment_blue</item>
+        <item name="colorAccent">@color/chat_editor_indicator</item>
+        <item name="android:colorAccent">@color/chat_editor_indicator</item>
+        <item name="colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:colorControlActivated">@color/chat_editor_indicator</item>
     </style>
-    <style name="Widget.Ugb.TrendCommentEditor" parent="Widget.AppCompat.EditText">
-        <item name="android:textCursorDrawable">@drawable/trend_comment_cursor</item>
-        <item name="android:textSelectHandle">@drawable/trend_comment_handle</item>
-        <item name="android:textSelectHandleLeft">@drawable/trend_comment_handle_left</item>
-        <item name="android:textSelectHandleRight">@drawable/trend_comment_handle_right</item>
-        <item name="android:textColorHighlight">#40237FA5</item>
-    </style>
+    <style name="Widget.Ugb.TrendCommentEditor" parent="Widget.Ugb.AppEditText" />
 </resources>

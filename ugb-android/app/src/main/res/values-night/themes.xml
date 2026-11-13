@@ -11,6 +11,13 @@
         <item name="colorPrimary">#FF2AC8B2</item>
         <item name="colorPrimaryContainer">#FFE6FAF7</item>
         <item name="colorSecondary">#FF2AC8B2</item>
+        <item name="colorAccent">@color/chat_editor_indicator</item>
+        <item name="android:colorAccent">@color/chat_editor_indicator</item>
+        <item name="colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:textColorHighlight">@color/chat_editor_selection</item>
+        <item name="editTextStyle">@style/Widget.Ugb.AppEditText</item>
+        <item name="android:editTextStyle">@style/Widget.Ugb.AppEditText</item>
     </style>
 
     <style name="Theme.Ugbandroid" parent="Base.Theme.Ugbandroid" />

@@ -4,25 +4,26 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
-import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import ge.mo.lin.R
+import ge.mo.lin.common.ui.UgbSheets
+import com.google.android.material.R as MaterialR
 
 /**
  * 礼物 / 一起玩 BottomSheet：
- * - show 前按内容定高，禁止弹出后再改高度（避免中央跳变）
- * - 清掉 Material 手势 inset padding，亚克力铺满到手势条；内容用 padding/spacer 抬高
- * - 面板内内容禁止纵向滑动
+ * - 与资料编辑「特征标签」同机制：面板本体白底圆角延伸到屏底，导航栏同色（`UgbSheets`）
+ * - show 前按内容定高；清手势 inset；内容用 padding 抬高
+ * - 亚克力仅为叠层，不在透明面板下另垫一层
+ * - 经验卡：`docs/ops/bottomsheet-predictive-back.md`
  */
 object GiftPanelLayout {
     private const val COLS = 4
@@ -42,13 +43,11 @@ object GiftPanelLayout {
         val rowH = (ROW_DP * density).toInt()
         val maxH = (MAX_DP * density).toInt()
         val strokePad = (4 * density).toInt()
-        // 目录固定 12 礼：始终按 3x4 定高，避免少礼时面板塌缩
         val rows = when {
             giftCount <= 0 -> 1
             giftCount >= COLS * FIXED_ROWS -> FIXED_ROWS
             else -> (giftCount + COLS - 1) / COLS
         }.coerceAtMost(FIXED_ROWS)
-        // 末行额外 strokePad，避免选中描边贴底被裁
         val h = (rows * rowH + strokePad).coerceAtMost(maxH + strokePad).coerceAtLeast(rowH)
         val lp = host.layoutParams ?: return
         if (lp.height != h) {
@@ -61,7 +60,6 @@ object GiftPanelLayout {
         }
     }
 
-    /** 最后一行 item 底边 inset，给选中描边留空，且不被下方赠送栏盖住。 */
     private fun applyGiftGridBottomPad(rv: RecyclerView, giftCount: Int, padPx: Int) {
         while (rv.itemDecorationCount > 0) {
             rv.removeItemDecorationAt(0)
@@ -85,7 +83,6 @@ object GiftPanelLayout {
         )
     }
 
-    /** 一起玩首页 3 列网格，按行定高并计入间距。 */
     fun sizeGameGrid(host: View, gameCount: Int) {
         val density = host.resources.displayMetrics.density
         val rowH = (GAME_ROW_DP * density).toInt()
@@ -106,7 +103,6 @@ object GiftPanelLayout {
         host.findViewById<RecyclerView>(R.id.gameGrid)?.let { lockRecycler(it) }
     }
 
-    /** 不可纵向滑动的网格 LayoutManager。 */
     fun fixedGrid(context: Context, spanCount: Int): GridLayoutManager {
         return object : GridLayoutManager(context, spanCount) {
             override fun canScrollVertically(): Boolean = false
@@ -141,7 +137,6 @@ object GiftPanelLayout {
         web.overScrollMode = View.OVER_SCROLL_NEVER
         ViewCompat.setNestedScrollingEnabled(web, false)
         web.setOnTouchListener { _, event ->
-            // 吞掉 MOVE，禁止 WebView 内滚动；点击仍走 DOWN/UP
             event.actionMasked == MotionEvent.ACTION_MOVE
         }
     }
@@ -170,7 +165,6 @@ object GiftPanelLayout {
 
     fun navInset(activity: Activity): Int {
         val density = activity.resources.displayMetrics.density
-        // 手势条指示器区域，冷启动 insets 未就绪时保底 16dp（勿过大以免「假悬空」）
         val floor = (16 * density).toInt()
         val decor = activity.window?.decorView
         val fromCompat = decor?.let {
@@ -206,16 +200,37 @@ object GiftPanelLayout {
         }
     }
 
+    /** 礼物面板实色（与 `bg_gift_panel_sheet` / frost 一致）。 */
+    const val GIFT_SHEET_FILL = 0xFFF7F5FA.toInt()
+
+    /** 一起玩面板实色（与 `bg_chat_game_panel_sheet` / frost 一致，浅紫）。 */
+    const val GAME_SHEET_FILL = 0xFFE8D8FF.toInt()
+
     /**
-     * setContentView 之后、show 之前调用：锁死高度，清手势避让，贴底展开。
+     * 与特征标签同机制：只有**一块**面板 View 画到底。
+     * - [panel] 与 [design_bottom_sheet] 共用同一 [sheetBgRes]（同一 drawable，不是底下再垫一层）
+     * - 导航栏同色，仅作预测返回合成兜底；禁止 Material 异形底/描边制造分界线
      */
-    fun attach(sheet: BottomSheetDialog, panel: View, activity: Activity) {
+    fun attach(
+        sheet: BottomSheetDialog,
+        panel: View,
+        activity: Activity,
+        sheetBgRes: Int = R.drawable.bg_gift_panel_sheet,
+        sheetFill: Int = GIFT_SHEET_FILL,
+    ) {
         sheet.setContentView(panel)
-        val bottom = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            ?: return
-        bottom.setBackgroundColor(Color.TRANSPARENT)
+        // 唯一面板底色画在内容根上（含 nav padding 区域）
+        panel.setBackgroundResource(sheetBgRes)
+
+        val bottom = sheet.findViewById<View>(MaterialR.id.design_bottom_sheet) ?: return
+        // 去掉 Material 第二层形状/阴影，避免「面板压在另一层上」
         bottom.outlineProvider = null
-        (bottom.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
+        bottom.elevation = 0f
+        bottom.stateListAnimator = null
+        (bottom.parent as? View)?.apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            elevation = 0f
+        }
 
         val width = activity.resources.displayMetrics.widthPixels
         panel.measure(
@@ -224,7 +239,6 @@ object GiftPanelLayout {
         )
         val contentH = panel.measuredHeight.coerceAtLeast(1)
 
-        // 面板铺满 sheet，避免 sheet 比内容高时底下透出遮罩缝
         panel.layoutParams = (panel.layoutParams ?: ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -233,54 +247,59 @@ object GiftPanelLayout {
             it.height = ViewGroup.LayoutParams.MATCH_PARENT
         }
 
-        val lp = bottom.layoutParams
-        lp.height = contentH
-        bottom.layoutParams = lp
+        // design_bottom_sheet 只是同一面板的窗口宿主：同 drawable、同高度，贴窗底
+        unifyPanelSurface(bottom, contentH, sheetBgRes)
 
         val behavior = sheet.behavior
         behavior.isFitToContents = true
         behavior.skipCollapsed = true
-        // 面板高度已锁死：禁止拖拽下滑（内容区也不可滑）
         behavior.isDraggable = false
         behavior.isGestureInsetBottomIgnored = true
         behavior.peekHeight = contentH
+        behavior.expandedOffset = 0
+
+        UgbSheets.edgeToEdge(sheet, sheetFill)
         stripSystemGesturePadding(bottom)
+        // edgeToEdge 可能把 bottom 刷成纯色；立刻改回与 panel 同一 drawable
+        unifyPanelSurface(bottom, contentH, sheetBgRes)
 
-        sheet.window?.let { win ->
-            WindowCompat.setDecorFitsSystemWindows(win, false)
-            @Suppress("DEPRECATION")
-            win.navigationBarColor = Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            win.statusBarColor = Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                win.isNavigationBarContrastEnforced = false
-            }
-        }
-
-        // show 前就 Expanded，避免先 Collapsed/半屏再下落
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
 
         sheet.setOnShowListener {
+            UgbSheets.clearGestureReserve(sheet, sheetFill)
+            unifyPanelSurface(bottom, contentH, sheetBgRes)
             stripSystemGesturePadding(bottom)
-            if (bottom.layoutParams.height != contentH) {
-                bottom.layoutParams = bottom.layoutParams.also { it.height = contentH }
-            }
+            bottom.translationY = 0f
             behavior.isFitToContents = true
             behavior.skipCollapsed = true
             behavior.isDraggable = false
             behavior.isGestureInsetBottomIgnored = true
             behavior.peekHeight = contentH
+            behavior.expandedOffset = 0
             behavior.state = BottomSheetBehavior.STATE_EXPANDED
             bottom.post {
+                UgbSheets.clearGestureReserve(sheet, sheetFill)
+                unifyPanelSurface(bottom, contentH, sheetBgRes)
                 stripSystemGesturePadding(bottom)
-                if (bottom.paddingBottom != 0) {
-                    bottom.setPadding(0, 0, 0, 0)
-                }
+                bottom.translationY = 0f
             }
         }
     }
 
-    /** Material 即使 isGestureInsetBottomIgnored 也可能已写下 padding，强制清零并拦截后续 insets。 */
+    /**
+     * 窗口宿主与内容根必须是同一块面板皮：同 drawable、无 elevation、高度锁死。
+     * 不是「底下再铺一层别的容器」。
+     */
+    private fun unifyPanelSurface(bottom: View, contentH: Int, sheetBgRes: Int) {
+        bottom.setBackgroundResource(sheetBgRes)
+        bottom.backgroundTintList = null
+        bottom.elevation = 0f
+        bottom.stateListAnimator = null
+        if (bottom.layoutParams.height != contentH) {
+            bottom.layoutParams = bottom.layoutParams.also { it.height = contentH }
+        }
+    }
+
     private fun stripSystemGesturePadding(bottom: View) {
         bottom.setPadding(0, 0, 0, 0)
         (bottom.layoutParams as? ViewGroup.MarginLayoutParams)?.let { mlp ->

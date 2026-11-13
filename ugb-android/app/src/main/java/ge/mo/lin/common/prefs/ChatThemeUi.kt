@@ -180,10 +180,6 @@ object ChatThemeUi {
         return src.mutate().also { DrawableCompat.setTint(it, color) }
     }
 
-    /**
-     * 输入框光标 + 选区拖拽柄跟聊天主题。XML 里写死紫色，切天蓝等主题时必须运行时 tint。
-     * API 29+ 可直接赋值；更低版本依赖 [android.R.attr.colorControlActivated]（聊天 Activity 主题已绑默认紫）。
-     */
     /** 贴表情条 chip：本人反应用主题 accent 半透明，未选中保持浅底。 */
     fun reactionChipBackground(
         theme: ChatThemePalette = current(),
@@ -213,6 +209,10 @@ object ChatThemeUi {
             )
         }
 
+    /**
+     * 输入框光标 + 选区拖拽柄跟聊天主题。
+     * API 29+ 直接 tint 赋值；更低版本依赖主题 [android.R.attr.colorControlActivated]。
+     */
     fun applyEditorChrome(edit: android.widget.EditText, theme: ChatThemePalette = current()) {
         edit.highlightColor = theme.editorSelection
         if (android.os.Build.VERSION.SDK_INT < 29) return
@@ -225,6 +225,20 @@ object ChatThemeUi {
         edit.setTextSelectHandle(tinted(R.drawable.chat_editor_handle))
         edit.setTextSelectHandleLeft(tinted(R.drawable.chat_editor_handle_left))
         edit.setTextSelectHandleRight(tinted(R.drawable.chat_editor_handle_right))
+    }
+
+    /** 遍历视图树，给所有 [android.widget.EditText]（含搜索框 / TextInput）刷主题光标与拖拽柄。 */
+    fun applyEditorChromeToTree(root: View?, theme: ChatThemePalette = current()) {
+        when (root) {
+            null -> return
+            is android.widget.EditText -> applyEditorChrome(root, theme)
+            is android.webkit.WebView -> return
+            is ViewGroup -> {
+                for (i in 0 until root.childCount) {
+                    applyEditorChromeToTree(root.getChildAt(i), theme)
+                }
+            }
+        }
     }
 
     fun tipCapsule(theme: ChatThemePalette = current(), density: Float): GradientDrawable =

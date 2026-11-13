@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:startColor="#FF3FD0E8" android:endColor="#FF3FDCA0" android:angle="0" />
-    <corners android:radius="24dp" />
-</shape>
+<!-- 与登录主按钮同色：蓝 → 浅紫 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape>
+            <gradient
+                android:angle="0"
+                android:endColor="#B39BB8E8"
+                android:startColor="#B3A8D4F5" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:angle="0"
+                android:endColor="@color/login_btn_end"
+                android:startColor="@color/login_btn_start" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</selector>

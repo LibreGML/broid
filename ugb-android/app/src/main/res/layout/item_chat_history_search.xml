@@ -1,31 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/resultCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/bg_chat_history_search_result"
     android:clickable="true"
     android:focusable="true"
-    android:orientation="vertical"
-    android:paddingHorizontal="16dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
     android:paddingVertical="12dp">
 
     <TextView
-        android:id="@+id/senderName"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:id="@+id/avatarBadge"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:gravity="center"
         android:includeFontPadding="false"
-        android:textColor="#FF8B93A7"
-        android:textSize="12sp"
-        tools:text="昵称 · 昨天 12:00" />
-
-    <TextView
-        android:id="@+id/contentText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:includeFontPadding="false"
-        android:textColor="#FF181818"
+        android:textColor="#FFFFFFFF"
         android:textSize="15sp"
-        tools:text="聊天内容" />
+        android:textStyle="bold"
+        tools:background="#FF8068BA"
+        tools:text="用" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/senderName"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#FF1C1B1F"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                tools:text="用户3" />
+
+            <TextView
+                android:id="@+id/timeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:textColor="#991C1B1F"
+                android:textSize="12sp"
+                tools:text="昨天 08:32" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/contentText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="2dp"
+            android:maxLines="3"
+            android:textColor="#FF3D3647"
+            android:textSize="14sp"
+            tools:text="台球邀请\nugb_pool: 1" />
+    </LinearLayout>
 </LinearLayout>

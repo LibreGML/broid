@@ -36,6 +36,7 @@
 | 目录宪法 | `docs/conventions/vibe-layout.md` |
 | 工程坐标摘要 | `docs/conventions/project-map.md` |
 | 质量杠 / 圆角 / 返回 / 顶栏 | `docs/conventions/ai-quality-bar.md` |
+| BottomSheet / 预测返回 / 底黑条 / 手势导航 Sheet | `docs/ops/bottomsheet-predictive-back.md` · `common/ui/UgbSheets.kt` |
 | 零干预 | `docs/workflow/ai-full-automation.md` |
 | Android 真机闭环 | `docs/workflow/android-autonomous-loop.md` · `scripts/android/` |
 | 服务端自部署 | `docs/workflow/server-autodeploy.md` · `scripts/deploy/deploy-server.ps1` |

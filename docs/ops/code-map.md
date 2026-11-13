@@ -38,6 +38,7 @@
 | TIM | `common/realtime` | Tim 封装客户端 | IM 登录发送 |
 | 主题 | `common/prefs` | `ChatThemePalette` `ChatThemeUi` | 聊天与跟随页染色 |
 | UI 基建 | `ui/common` `common/ui` | `UgbDialog` `UgbTip` | 全局弹窗/提示 |
+| BottomSheet 按住返回底黑 | `common/ui` · `feature/mine` | `UgbSheets` · `GiftPanelLayout` · `EditUserInfoActivity.pickPersonaTags` | 经验卡 `docs/ops/bottomsheet-predictive-back.md` |
 | Web/H5 | `feature/web` + `assets/h5` | `WebViewActivity` | 协议/会员等 H5 |
 | 通话 UI | `ugb-android/tuicallkit/` | vendored | 音视频通话 |
 | 语聊 UI 组件 | `ugb-android/tuilivekit/` | vendored | 房内组件 |

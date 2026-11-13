@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 裁剪轮廓用；实色由代码/bg_*_panel_sheet 设到面板根上 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@android:color/transparent" />
+    <solid android:color="#00000000" />
     <corners
         android:topLeftRadius="24dp"
-        android:topRightRadius="24dp" />
+        android:topRightRadius="24dp"
+        android:bottomLeftRadius="0dp"
+        android:bottomRightRadius="0dp" />
 </shape>

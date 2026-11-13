@@ -13,6 +13,22 @@
         <item name="colorPrimary">#FF2AC8B2</item>
         <item name="colorPrimaryContainer">#FFE6FAF7</item>
         <item name="colorSecondary">#FF2AC8B2</item>
+        <!-- 全局输入光标/拖拽柄默认跟聊天主题指示色；运行时再按 ChatThemePalette tint -->
+        <item name="colorAccent">@color/chat_editor_indicator</item>
+        <item name="android:colorAccent">@color/chat_editor_indicator</item>
+        <item name="colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:colorControlActivated">@color/chat_editor_indicator</item>
+        <item name="android:textColorHighlight">@color/chat_editor_selection</item>
+        <item name="editTextStyle">@style/Widget.Ugb.AppEditText</item>
+        <item name="android:editTextStyle">@style/Widget.Ugb.AppEditText</item>
+    </style>
+
+    <style name="Widget.Ugb.AppEditText" parent="Widget.AppCompat.EditText">
+        <item name="android:textCursorDrawable">@drawable/chat_editor_cursor</item>
+        <item name="android:textSelectHandle">@drawable/chat_editor_handle</item>
+        <item name="android:textSelectHandleLeft">@drawable/chat_editor_handle_left</item>
+        <item name="android:textSelectHandleRight">@drawable/chat_editor_handle_right</item>
+        <item name="android:textColorHighlight">@color/chat_editor_selection</item>
     </style>
 
     <style name="Theme.Ugbandroid" parent="Base.Theme.Ugbandroid" />
@@ -137,10 +153,16 @@
         <item name="gestureInsetBottomIgnored">true</item>
     </style>
 
+    <!-- 礼物/一起玩：禁止 Material 再画一层异形底（会与面板本体叠出分界线）；手势 inset 与主 Sheet 一致 -->
     <style name="Widget.Ugb.GiftSheet" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="shapeAppearance">@style/ShapeAppearanceOverlay.Ugb.MsgSheet</item>
+        <item name="shapeAppearance">@null</item>
+        <item name="shapeAppearanceOverlay">@null</item>
         <item name="backgroundTint">@android:color/transparent</item>
         <item name="android:background">@android:color/transparent</item>
+        <item name="android:elevation">0dp</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+        <item name="paddingTopSystemWindowInsets">false</item>
+        <item name="gestureInsetBottomIgnored">true</item>
     </style>
 
     <style name="Widget.Ugb.FateSheet" parent="Widget.Material3.BottomSheet.Modal">

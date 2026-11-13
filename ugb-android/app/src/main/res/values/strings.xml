@@ -171,6 +171,17 @@
     <string name="family_search_empty">未找到相关聊天记录</string>
     <string name="chat_search_history_hint">搜索聊天内容</string>
     <string name="chat_search_empty">未找到相关聊天记录</string>
+    <string name="chat_search_idle_title">搜索聊天记录</string>
+    <string name="chat_search_idle_hint">输入关键词，快速定位历史消息</string>
+    <string name="chat_search_empty_title">没有找到相关内容</string>
+    <string name="chat_search_empty_hint">试试更短的关键词，或换个说法</string>
+    <string name="chat_search_clear">清除</string>
+    <string name="chat_search_result_count">找到 %1$d 条相关记录</string>
+    <string name="chat_search_sender_me">我</string>
+    <string name="chat_search_sender_peer">对方</string>
+    <string name="chat_search_sender_user">用户%1$s</string>
+    <string name="chat_search_time_today">今天 %1$s</string>
+    <string name="chat_search_time_yesterday">昨天 %1$s</string>
     <string name="family_leave">退出群聊</string>
     <string name="family_leave_confirm">确定退出该群聊？</string>
     <string name="family_kick">移出群聊</string>

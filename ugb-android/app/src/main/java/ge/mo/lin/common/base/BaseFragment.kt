@@ -9,6 +9,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.viewbinding.ViewBinding
+import ge.mo.lin.common.prefs.ChatThemeUi
 import ge.mo.lin.common.ui.UgbMotion
 
 abstract class BaseFragment<VB : ViewBinding> : Fragment() {
@@ -32,9 +33,15 @@ abstract class BaseFragment<VB : ViewBinding> : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        view.post { ChatThemeUi.applyEditorChromeToTree(view) }
         if (contentEnterMotion && savedInstanceState == null) {
             view.post { UgbMotion.playContentEnter(view) }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view?.let { v -> v.post { ChatThemeUi.applyEditorChromeToTree(v) } }
     }
 
     override fun onDestroyView() {
