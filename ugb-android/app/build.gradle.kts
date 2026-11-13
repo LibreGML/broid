@@ -149,8 +149,8 @@ android {
         applicationId = "ge.mo.lin"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0-20261111-1123"
+        versionCode = 2
+        versionName = "1.0-20261113-1735"
 
         buildConfigField("String", "UGB_API_BASE_URL", "\"https://minip.jsxzygb.com/ugb-api\"")
         buildConfigField("boolean", "UGB_TLS_PIN_ENFORCE", tlsEnforce.toString())
