@@ -1649,7 +1649,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 message.type.equals("VOICE", true) -> getString(R.string.chat_preview_voice)
             else -> {
                 val core = ChatQuoteFormat.plainBody(message.content)
-                sanitizePreview(core).ifBlank { core }
+                val cleaned = sanitizePreview(core).ifBlank { core }
+                ChatLimitedMarkdown.flattenForPreview(cleaned).toString()
             }
         }
         quoteAuthorDraft = when {
@@ -4516,6 +4517,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
 
         inner class MsgHolder(view: View, val mine: Boolean) : RecyclerView.ViewHolder(view) {
+            private val mdExtraTextTag = "chat_md_extra_text"
             private val messageColumn: View? = view.findViewById(R.id.messageColumn)
             private val messageText: TextView = view.findViewById(R.id.messageText)
             private val quoteBlock: View? = view.findViewById(R.id.quoteBlock)
@@ -4558,10 +4560,175 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 messageText.background = null
             }
 
+            /** 普通文本气泡：恢复主题气泡底 + 内边距。 */
+            private fun applyNormalBubbleChrome() {
+                outgoingBubble?.bareContent = false
+                outgoingBubble?.background = outgoingTextBackground
+                syncBubbleTheme()
+            }
+
+            /** MD 表格消息：去掉外层大气泡，只保留表格自身卡片。 */
+            private fun applyTableBareChrome() {
+                outgoingBubble?.bareContent = true
+                outgoingBubble?.background = null
+            }
+
             private fun hideTextColumn() {
+                clearMarkdownSegmentViews()
                 quoteBlock?.visibility = View.GONE
                 messageText.visibility = View.GONE
+                messageText.setOnClickListener(null)
+                messageText.setOnLongClickListener(null)
+                messageColumn?.setOnClickListener(null)
+                messageColumn?.setOnLongClickListener(null)
                 messageColumn?.visibility = View.GONE
+                // 图片/语音等非文本：恢复默认气泡度量，避免复用脏状态
+                outgoingBubble?.bareContent = false
+            }
+
+            private fun clearMarkdownSegmentViews() {
+                val col = messageColumn as? ViewGroup ?: return
+                var i = col.childCount - 1
+                while (i >= 0) {
+                    val child = col.getChildAt(i)
+                    val tag = child.tag
+                    if (tag == ChatMarkdownTableView.VIEW_TAG || tag == mdExtraTextTag) {
+                        col.removeViewAt(i)
+                    }
+                    i--
+                }
+            }
+
+            private fun bindMarkdownSegments(
+                display: String,
+                longPress: (View) -> Boolean,
+                multiClick: (View) -> Unit,
+                multiSelect: Boolean,
+                message: ChatMessage,
+                onMessageClickInMulti: (String) -> Unit,
+                onMessageDoubleTap: (ChatMessage) -> Unit,
+            ) {
+                clearMarkdownSegmentViews()
+                val density = itemView.resources.displayMetrics.density
+                val col = messageColumn as? LinearLayout
+                val segs = ChatLimitedMarkdown.segments(display, outgoing = mine, density = density)
+                val hasTable = segs.any { it is ChatLimitedMarkdown.Segment.Table }
+                if (!hasTable || col == null) {
+                    applyNormalBubbleChrome()
+                    col?.setOnClickListener(null)
+                    col?.setOnLongClickListener(null)
+                    messageText.visibility = View.VISIBLE
+                    messageText.text = ChatLimitedMarkdown.render(
+                        display,
+                        outgoing = mine,
+                        density = density,
+                    )
+                    bindTapGestures(
+                        messageText,
+                        multiSelect,
+                        message,
+                        onMessageClickInMulti,
+                        onMessageDoubleTap,
+                        onLong = { longPress(messageText) },
+                    ) { }
+                    return
+                }
+                // 含 GFM 表：不套彩色大气泡，表格自带白底主题表头
+                applyTableBareChrome()
+                messageText.visibility = View.GONE
+                messageText.text = ""
+                messageText.setOnClickListener(null)
+                messageText.setOnLongClickListener(null)
+                val maxW = (280f * density).toInt()
+                // 无外层气泡后，旁白文字统一用深色字（表身也是白底风格）
+                val textColor = chatTheme.ink
+                var added = 0
+                for (seg in segs) {
+                    when (seg) {
+                        is ChatLimitedMarkdown.Segment.Text -> {
+                            if (seg.content.isBlank()) continue
+                            val tv = ChatMessageTextView(itemView.context).apply {
+                                tag = mdExtraTextTag
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                )
+                                maxWidth = maxW
+                                setTextColor(textColor)
+                                textSize = 16f
+                                setLineSpacing(3f * density, 1f)
+                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                text = seg.content
+                            }
+                            col.addView(tv)
+                            added++
+                            bindTapGestures(
+                                tv,
+                                multiSelect,
+                                message,
+                                onMessageClickInMulti,
+                                onMessageDoubleTap,
+                                onLong = { longPress(tv) },
+                            ) { }
+                        }
+                        is ChatLimitedMarkdown.Segment.Table -> {
+                            if (seg.data.headers.isEmpty() || seg.data.rows.isEmpty()) continue
+                            val scroll = ChatMarkdownTableView.wrap(
+                                context = itemView.context,
+                                data = seg.data,
+                                outgoing = mine,
+                                theme = chatTheme,
+                                maxWidthPx = maxW,
+                            )
+                            col.addView(scroll)
+                            added++
+                            scroll.setOnLongClickListener { longPress(scroll) }
+                            scroll.setOnClickListener { multiClick(it) }
+                            scroll.getChildAt(0)?.let { table ->
+                                table.isLongClickable = true
+                                table.setOnLongClickListener { longPress(scroll) }
+                            }
+                        }
+                    }
+                }
+                if (added == 0) {
+                    clearMarkdownSegmentViews()
+                    applyNormalBubbleChrome()
+                    messageText.visibility = View.VISIBLE
+                    messageText.text = display
+                    bindTapGestures(
+                        messageText,
+                        multiSelect,
+                        message,
+                        onMessageClickInMulti,
+                        onMessageDoubleTap,
+                        onLong = { longPress(messageText) },
+                    ) { }
+                    return
+                }
+                col.isClickable = true
+                col.isLongClickable = true
+                col.setOnLongClickListener { longPress(col) }
+                col.setOnClickListener { multiClick(it) }
+            }
+
+            private fun textAnchor(): View {
+                if (messageText.isVisible) return messageText
+                val col = messageColumn as? ViewGroup
+                if (col != null) {
+                    for (i in 0 until col.childCount) {
+                        val c = col.getChildAt(i)
+                        if (c.isVisible && (
+                                c.tag == ChatMarkdownTableView.VIEW_TAG ||
+                                    c.tag == mdExtraTextTag
+                                )
+                        ) {
+                            return c
+                        }
+                    }
+                    if (col.isVisible) return col
+                }
+                return messageText
             }
 
             private fun bindQuoteCard(
@@ -4592,7 +4759,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 quoteAuthor?.text = parsed.author
                     ?.ifBlank { null }
                     ?: itemView.context.getString(R.string.chat_quote_peer_fallback)
-                quoteBody?.text = ChatLimitedMarkdown.render(
+                quoteBody?.text = ChatLimitedMarkdown.flattenForPreview(
                     sanitizeChatText(parsed.quote).ifBlank { "…" },
                     outgoing = mine,
                     density = itemView.resources.displayMetrics.density,
@@ -4714,9 +4881,19 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     )
                 }
                 val longPress: (View) -> Boolean = { anchor ->
+                    val inMarkdownExtras = (messageColumn as? ViewGroup)?.let { col ->
+                        (0 until col.childCount).any { idx ->
+                            val c = col.getChildAt(idx)
+                            c === anchor && (
+                                c.tag == ChatMarkdownTableView.VIEW_TAG ||
+                                    c.tag == mdExtraTextTag
+                                )
+                        }
+                    } == true
                     val surface = outgoingBubble?.takeIf {
                         anchor === messageText || anchor === voiceBubble ||
-                            anchor === quoteBlock || anchor === messageColumn
+                            anchor === quoteBlock || anchor === messageColumn ||
+                            inMarkdownExtras
                     }
                     onMessageLongPress(message, surface ?: anchor, imageUrl)
                     true
@@ -4950,24 +5127,19 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     voiceBubble?.visibility = View.GONE
                     voiceWave?.setPlaying(false)
                     messageColumn?.visibility = View.VISIBLE
-                    messageText.visibility = View.VISIBLE
                     bindQuoteCard(parsedQuote, longPress, multiClick)
                     resetTextBackground()
                     messageText.setTextColor(if (mine) 0xFFFFFFFF.toInt() else 0xFF181818.toInt())
-                    // 仅渲染 **粗体** / ~~删除线~~ / ```代码块```；其余语法当纯文本
-                    messageText.text = ChatLimitedMarkdown.render(
-                        display,
-                        outgoing = mine,
-                        density = itemView.resources.displayMetrics.density,
+                    // ** / ~~ / ``` / 严门禁 GFM 表；表用独立 View，其余 Span
+                    bindMarkdownSegments(
+                        display = display,
+                        longPress = longPress,
+                        multiClick = multiClick,
+                        multiSelect = multiSelect,
+                        message = message,
+                        onMessageClickInMulti = onMessageClickInMulti,
+                        onMessageDoubleTap = onMessageDoubleTap,
                     )
-                    bindTapGestures(
-                        messageText,
-                        multiSelect,
-                        message,
-                        onMessageClickInMulti,
-                        onMessageDoubleTap,
-                        onLong = { longPress(messageText) },
-                    ) { }
                 }
                 if (mine && message.deliveryStatus == "LOCAL_FAILED") {
                     val failedBubble = android.graphics.drawable.GradientDrawable().apply {
@@ -4977,8 +5149,20 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     if (outgoingBubble != null) outgoingBubble.background = failedBubble
                     else messageText.background = failedBubble
                     messageText.setTextColor(0xFF9D3346.toInt())
-                    messageText.setOnClickListener {
+                    val retry = View.OnClickListener {
                         if (multiSelect) onMessageClickInMulti(message.id) else onRetry(message.clientMessageId)
+                    }
+                    messageText.setOnClickListener(retry)
+                    if (!messageText.isVisible) {
+                        messageColumn?.setOnClickListener(retry)
+                        (messageColumn as? ViewGroup)?.let { col ->
+                            for (i in 0 until col.childCount) {
+                                val c = col.getChildAt(i)
+                                if (c.tag == ChatMarkdownTableView.VIEW_TAG || c.tag == mdExtraTextTag) {
+                                    c.setOnClickListener(retry)
+                                }
+                            }
+                        }
                     }
                 }
                 readStatus?.setOnClickListener {
@@ -4991,7 +5175,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         ?: flashInviteCard?.takeIf { it.isVisible }
                         ?: messageImage?.takeIf { it.isVisible }
                         ?: voiceBubble?.takeIf { it.isVisible }
-                        ?: messageText
+                        ?: textAnchor()
                     longPress(anchor)
                 }
                 itemView.setOnClickListener {

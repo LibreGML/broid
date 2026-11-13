@@ -407,9 +407,17 @@ class ChatHistorySearchActivity : BaseActivity<ActivityChatHistorySearchBinding>
 
         fun searchablePreview(msg: ChatMessage): String {
             val text = searchableText(msg)
-            return text.ifBlank {
+            val raw = text.ifBlank {
                 val content = msg.content.trim()
                 if (content.isNotBlank() && !content.contains("://")) content else "[消息]"
+            }
+            // 表格降级为一行摘要，避免搜索列表高度爆炸
+            return if (ChatLimitedMarkdown.looksLike(raw) &&
+                ChatLimitedMarkdown.tableBlocks(raw).isNotEmpty()
+            ) {
+                ChatLimitedMarkdown.flattenForPreview(raw).toString()
+            } else {
+                raw
             }
         }
 
