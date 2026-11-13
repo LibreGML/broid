@@ -882,7 +882,7 @@ func (h handler) privacyGet(c *gin.Context) {
 		return
 	}
 	if h.service.db == nil {
-		h.write(c, PrivacyPrefs{}, nil)
+		response.Error(c, http.StatusServiceUnavailable, "INTERNAL_ERROR", "服务暂时不可用")
 		return
 	}
 	prefs, err := LoadPrivacy(c.Request.Context(), h.service.db, me)
@@ -890,7 +890,9 @@ func (h handler) privacyGet(c *gin.Context) {
 }
 
 type privacyPutBody struct {
-	HideOnline *bool `json:"hideOnline"`
+	HideOnline     *bool `json:"hideOnline"`
+	HidePopularity *bool `json:"hidePopularity"`
+	AllowViewFans  *bool `json:"allowViewFans"`
 }
 
 func (h handler) privacyPut(c *gin.Context) {
@@ -899,7 +901,8 @@ func (h handler) privacyPut(c *gin.Context) {
 		return
 	}
 	var body privacyPutBody
-	if err := securejson.Bind(c, &body); err != nil || body.HideOnline == nil {
+	if err := securejson.Bind(c, &body); err != nil ||
+		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil) {
 		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "参数不正确")
 		return
 	}
@@ -907,6 +910,6 @@ func (h handler) privacyPut(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
 		return
 	}
-	prefs, err := SetHideOnline(c.Request.Context(), h.service.db, me, *body.HideOnline)
+	prefs, err := SetPrivacy(c.Request.Context(), h.service.db, me, body.HideOnline, body.HidePopularity, body.AllowViewFans)
 	h.write(c, prefs, err)
 }

@@ -1,23 +1,18 @@
 package ge.mo.lin.feature.message
 
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.tencent.mmkv.MMKV
 import ge.mo.lin.common.network.ApiErrorMapper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -185,15 +180,9 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
                 ),
             )
         }
-        binding.notifyBannerAction.setOnClickListener { openNotificationSettings() }
-        binding.notifyBannerClose.setOnClickListener {
-            MMKV.defaultMMKV().encode(KEY_NOTIFY_BANNER_DISMISSED, true)
-            binding.notifyBanner.visibility = View.GONE
-        }
         binding.friendsEmptyAction.setOnClickListener {
             MainActivity.openTab(requireContext(), MainActivity.TAB_FRIEND)
         }
-        refreshNotifyBanner()
         bindEntryBadges()
         // 聊天/好友 指示条切换：好友=我的关注列表（真实 Follow 表）。
         binding.chatTab.setOnClickListener { switchTab(ListMode.CHAT) }
@@ -274,7 +263,6 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
         if (listMode == ListMode.CHAT && !useWarmData) {
             scheduleConversationRefresh()
         }
-        refreshNotifyBanner()
         refreshEntryBadges()
     }
 
@@ -296,14 +284,6 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("feed_message_mode", listMode.name)
         super.onSaveInstanceState(outState)
-    }
-
-    /** 系统消息推送未开且用户未关闭引导条时展示底部玻璃引导条。 */
-    private fun refreshNotifyBanner() {
-        val dismissed = MMKV.defaultMMKV().decodeBool(KEY_NOTIFY_BANNER_DISMISSED, false)
-        val enabled = NotificationManagerCompat.from(requireContext()).areNotificationsEnabled()
-        binding.notifyBanner.visibility =
-            if (!dismissed && !enabled) View.VISIBLE else View.GONE
     }
 
     /** 入口角标：按服务端最新公告 id vs 本地已读水位（点进即清，有新消息再亮）。 */
@@ -445,20 +425,6 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
                 }
             }
         }
-    }
-
-    private fun openNotificationSettings() {
-        val ctx = requireContext()
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
-        }
-        startActivity(intent)
-    }
-
-    private companion object {
-        const val KEY_NOTIFY_BANNER_DISMISSED = "message_notify_banner_dismissed"
     }
 
     private fun switchTab(mode: ListMode) {

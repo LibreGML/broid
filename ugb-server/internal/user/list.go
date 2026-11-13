@@ -168,6 +168,14 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 		return UserList{}, err
 	}
 
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	live := map[int64]bool{}
+	if s.presence != nil {
+		live = s.presence.OnlineMany(ctx, ids)
+	}
 	items := make([]DiscoverUser, 0, len(rows))
 	for _, row := range rows {
 		following, ferr := s.store.isFollowing(ctx, viewerID, row.ID)
@@ -187,14 +195,17 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 		if path := strings.TrimSpace(deref(row.UploadAvatarPath)); path != "" {
 			avatarURL = strPtr(upload.PublicURL(path))
 		}
+		rawOnline := false
+		if s.presence != nil {
+			rawOnline = live[row.ID]
+		} else {
+			rawOnline = row.LastActiveAt != nil && s.now().Sub(*row.LastActiveAt) < onlineWindow
+		}
 		items = append(items, DiscoverUser{
 			ID: strconv.FormatInt(row.ID, 10), PublicID: row.PublicID, Nickname: row.Nickname,
 			AvatarURL: avatarURL, Bio: row.Bio, City: row.City, Gender: row.Gender, Age: age,
 			Zodiac: sign, Interests: parseList(row.InterestsJSON),
-			Online: vip.AppearsOnline(
-				ctx, s.db, row.ID,
-				row.LastActiveAt != nil && s.now().Sub(*row.LastActiveAt) < onlineWindow,
-			),
+			Online:     vip.AppearsOnline(ctx, s.db, row.ID, rawOnline),
 			Following: following,
 		})
 	}

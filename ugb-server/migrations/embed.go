@@ -5,7 +5,8 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 107
+	LatestVersion uint = 108
+	// Schema 108: ugb_vip_privacy hide_popularity + allow_view_fans.
 	// Schema 107: WAITING created_at >10m → EXPIRED (align InviteTTL).
 	// Schema 106: force-close dual sessions older than 30m; retire open fight games.
 	// Schema 105: re-clean dual open sessions by created_at (104 ALTER bumped updated_at).
@@ -32,7 +33,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 107
+	MaxRuntimeVersion   uint = 108
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

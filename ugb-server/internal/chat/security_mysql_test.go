@@ -181,7 +181,8 @@ func TestMySQLChatAuthorization(t *testing.T) {
 		for _, conv := range []int64{1, 999} {
 			_, e := svc.Messages(ctx, conv, 30, 0, 30)
 			expectMissing(e)
-			expectMissing(svc.MarkConversationRead(ctx, conv, 30))
+			_, e = svc.MarkConversationRead(ctx, conv, 30)
+			expectMissing(e)
 			pin := true
 			expectMissing(svc.UpdateSettings(ctx, conv, 30, ConversationSettings{Pinned: &pin}))
 			expectMissing(svc.Hide(ctx, conv, 30))

@@ -18,15 +18,18 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
+import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.FollowUserItem
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.ScrollFadeReveal
+import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityFansAttentionBinding
 import kotlinx.coroutines.launch
 
 /** 关注 / 粉丝列表，对齐 CUCU FansAttentionActivity。 */
 class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
     private val api = NetworkModule.api
+    private val sessions = NetworkModule.sessions
     private val adapter = FollowAdapter(
         onOpen = { user ->
             startActivity(
@@ -37,6 +40,7 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
         onToggle = { user, done -> toggleFollow(user, done) },
     )
     private var showFollowing = true
+    private var targetUserId: String = ""
     private var fadeReveal: ScrollFadeReveal? = null
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityFansAttentionBinding.inflate(inflater)
@@ -44,6 +48,9 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showFollowing = intent.getBooleanExtra(EXTRA_SHOW_FOLLOWING, true)
+        targetUserId = intent.getStringExtra(EXTRA_USER_ID).orEmpty().ifBlank {
+            sessions.userId.orEmpty()
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams.also { it.height = bars.top }
@@ -62,9 +69,11 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
             // 引导去交友 Tab：回主页即可。
             finish()
         }
-        // 进入关注/粉丝列表即标记已读，我的页红角标随之消失。
-        lifecycleScope.launch {
-            runCatching { api.markFansRead() }
+        // 仅本人列表进入时标记已读，我的页红角标随之消失。
+        if (targetUserId == sessions.userId) {
+            lifecycleScope.launch {
+                runCatching { api.markFansRead() }
+            }
         }
         selectTab(showFollowing)
     }
@@ -101,8 +110,14 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
 
     private fun loadList() {
         lifecycleScope.launch {
+            val self = targetUserId.isBlank() || targetUserId == sessions.userId
             runCatching {
-                if (showFollowing) api.myFollowing() else api.myFollowers()
+                when {
+                    self && showFollowing -> api.myFollowing()
+                    self -> api.myFollowers()
+                    showFollowing -> api.userFollowing(targetUserId)
+                    else -> api.userFollowers(targetUserId)
+                }
             }.onSuccess { list ->
                 adapter.submit(list, followingMode = showFollowing)
                 binding.emptyPanel.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -113,6 +128,7 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
                 binding.emptyPanel.visibility = View.VISIBLE
                 binding.userList.visibility = View.GONE
                 fadeReveal?.onDataChanged()
+                UgbTip.show(this@FansAttentionActivity, ApiErrorMapper.message(it))
             }
         }
     }
@@ -190,11 +206,13 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
 
     companion object {
         const val EXTRA_SHOW_FOLLOWING = "show_following"
+        const val EXTRA_USER_ID = "user_id"
 
-        fun open(context: Context, showFollowing: Boolean) {
+        fun open(context: Context, showFollowing: Boolean, userId: String? = null) {
             context.startActivity(
                 Intent(context, FansAttentionActivity::class.java)
-                    .putExtra(EXTRA_SHOW_FOLLOWING, showFollowing),
+                    .putExtra(EXTRA_SHOW_FOLLOWING, showFollowing)
+                    .putExtra(EXTRA_USER_ID, userId),
             )
         }
     }

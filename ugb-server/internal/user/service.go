@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"regexp"
 	"strconv"
@@ -21,10 +22,17 @@ import (
 	"gorm.io/gorm"
 )
 
-const onlineWindow = 5 * time.Minute
+// onlineWindow is fallback-only when Redis presence is unavailable.
+const onlineWindow = 2 * time.Minute
 
 // maxPhotos caps the 形象照片 gallery per user (reference copy: 最多上传6张).
 const maxPhotos = 6
+
+// livePresence is Redis foreground presence (optional; tests leave it nil).
+type livePresence interface {
+	Online(ctx context.Context, userID int64) bool
+	OnlineMany(ctx context.Context, ids []int64) map[int64]bool
+}
 
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
@@ -618,11 +626,12 @@ func (s gormStore) unblock(ctx context.Context, blockerID, blockedID int64) erro
 }
 
 type Service struct {
-	store   store
-	db      *gorm.DB
-	now     func() time.Time
-	geo     geo.Config
-	notices *notice.Publisher
+	store    store
+	db       *gorm.DB
+	now      func() time.Time
+	geo      geo.Config
+	notices  *notice.Publisher
+	presence livePresence
 }
 
 func New(db *gorm.DB, geoCfg geo.Config) *Service {
@@ -637,6 +646,17 @@ func New(db *gorm.DB, geoCfg geo.Config) *Service {
 // SetNotices attaches personal inbox fan-out (optional).
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+// SetPresence wires real-time Redis presence for Profile.Online / discover dots.
+func (s *Service) SetPresence(p livePresence) { s.presence = p }
+
+// rawOnline prefers live Redis presence; falls back to recent lastActiveAt only if presence is unset.
+func (s *Service) rawOnline(ctx context.Context, userID int64, lastActiveAt *time.Time) bool {
+	if s.presence != nil {
+		return s.presence.Online(ctx, userID)
+	}
+	return lastActiveAt != nil && s.now().Sub(*lastActiveAt) < onlineWindow
+}
+
 func (s *Service) Me(ctx context.Context, userID int64) (Me, error) {
 	row, err := s.currentUser(ctx, userID)
 	if err != nil {
@@ -646,6 +666,8 @@ func (s *Service) Me(ctx context.Context, userID int64) (Me, error) {
 	if err != nil {
 		return Me{}, err
 	}
+	// 本人始终看真实在线（在线隐身只对他人生效）。
+	profile.Online = s.rawOnline(ctx, row.ID, row.LastActiveAt)
 	return Me{
 		Profile: profile, Phone: maskPhone(row.Phone), Role: row.Role, Status: row.Status,
 		IDCard: nil, PendingProfile: nil,
@@ -765,6 +787,43 @@ func (s *Service) Following(ctx context.Context, userID int64) ([]FollowUser, er
 // Followers lists the callers' followers.
 func (s *Service) Followers(ctx context.Context, userID int64) ([]FollowUser, error) {
 	return s.store.followList(ctx, userID, "followers")
+}
+
+// PeerFollowing lists target's following for viewer when allowed.
+func (s *Service) PeerFollowing(ctx context.Context, viewerID, targetID int64) ([]FollowUser, error) {
+	if err := s.ensureFansListVisible(ctx, viewerID, targetID); err != nil {
+		return nil, err
+	}
+	return s.store.followList(ctx, targetID, "following")
+}
+
+// PeerFollowers lists target's followers for viewer when allowed.
+func (s *Service) PeerFollowers(ctx context.Context, viewerID, targetID int64) ([]FollowUser, error) {
+	if err := s.ensureFansListVisible(ctx, viewerID, targetID); err != nil {
+		return nil, err
+	}
+	return s.store.followList(ctx, targetID, "followers")
+}
+
+func (s *Service) ensureFansListVisible(ctx context.Context, viewerID, targetID int64) error {
+	if targetID <= 0 {
+		return errNotFound
+	}
+	if viewerID == targetID {
+		return nil
+	}
+	// 对方拉黑我：与主页同口径不可访问.
+	theyBlockedMe, err := s.store.blockedOneWay(ctx, targetID, viewerID)
+	if err != nil {
+		return err
+	}
+	if theyBlockedMe {
+		return errBlocked
+	}
+	if !vip.AllowViewFansActive(ctx, s.db, targetID) {
+		return errRelationPrivate
+	}
+	return nil
 }
 
 // Follow follows one target user (idempotent). Self-follow is rejected.
@@ -1052,7 +1111,7 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 	return UpdatedProfile{Profile: profile, ProfileModeration: nil}, nil
 }
 
-func (s *Service) Profile(ctx context.Context, viewerID, targetID int64) (PublicProfile, error) {
+func (s *Service) Profile(ctx context.Context, viewerID, targetID int64, recordVisit bool) (PublicProfile, error) {
 	// 仅「对方拉黑我」时隐藏主页；我拉黑对方仍可打开以便移除黑名单。
 	theyBlockedMe, err := s.store.blockedOneWay(ctx, targetID, viewerID)
 	if err != nil {
@@ -1080,6 +1139,9 @@ func (s *Service) Profile(ctx context.Context, viewerID, targetID int64) (Public
 	profile, err := s.view(ctx, row)
 	if err != nil {
 		return PublicProfile{}, err
+	}
+	if viewerID == targetID {
+		profile.Online = s.rawOnline(ctx, row.ID, row.LastActiveAt)
 	}
 	posts, err := s.store.posts(ctx, targetID)
 	if err != nil {
@@ -1111,10 +1173,13 @@ func (s *Service) Profile(ctx context.Context, viewerID, targetID int64) (Public
 	if err != nil {
 		return PublicProfile{}, err
 	}
-	// 他人主页打开即记访客（自己看自己不算）。会员「匿名访问」：不写访客、不通知。
-	if viewerID > 0 && viewerID != targetID {
-		anonymous, _ := vip.MemberActive(ctx, s.db, viewerID)
-		if !anonymous {
+	// 仅显式 recordVisit 时记访客（主页打开）；聊天等旁路不留痕。
+	// 会员「匿名访问」：不写访客、不通知。MemberActive 查库失败则跳过记访（不因抖动去匿名化）。
+	if recordVisit && viewerID > 0 && viewerID != targetID {
+		anonymous, aerr := vip.MemberActive(ctx, s.db, viewerID)
+		if aerr != nil {
+			slog.Warn("anonymous visit membership lookup failed; skip visit write", "viewerId", viewerID, "err", aerr)
+		} else if !anonymous {
 			if err := s.store.recordProfileVisit(ctx, targetID, viewerID, s.now()); err == nil && s.notices != nil {
 				nick := s.notices.Nickname(ctx, viewerID)
 				s.notices.Notify(ctx, notice.Event{
@@ -1126,10 +1191,15 @@ func (s *Service) Profile(ctx context.Context, viewerID, targetID int64) (Public
 			}
 		}
 	}
+	popLevel := vip.PopularityLevel(followers)
+	if viewerID != targetID && vip.HidePopularityActive(ctx, s.db, targetID) {
+		popLevel = 0
+	}
+	fansVisible := viewerID == targetID || vip.AllowViewFansActive(ctx, s.db, targetID)
 	return PublicProfile{
 		Profile: profile, DistanceLabel: distance, Posts: wirePosts, Photos: photoList.Items,
 		FollowersCount: followers, FollowingCount: following, IsFollowing: isFollowing,
-		BlockedByMe: iBlocked,
+		BlockedByMe: iBlocked, PopularityLevel: popLevel, FansListVisible: fansVisible,
 	}, nil
 }
 
@@ -1319,7 +1389,7 @@ func (s *Service) view(ctx context.Context, row *legacy.User) (Profile, error) {
 		OnboardingCompleted: row.OnboardingCompleted,
 		Online: vip.AppearsOnline(
 			ctx, s.db, row.ID,
-			row.LastActiveAt != nil && s.now().Sub(*row.LastActiveAt) < onlineWindow,
+			s.rawOnline(ctx, row.ID, row.LastActiveAt),
 		),
 		Verified: row.RealNameEncrypted != nil && *row.RealNameEncrypted != "" && row.IDCardEncrypted != nil && *row.IDCardEncrypted != "",
 		IsNewbie: isNewbieSince(row.CreatedAt, s.now()),

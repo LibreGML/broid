@@ -59,29 +59,47 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- 卡片1：对齐 CUCU layout_activity_privacy_set 首卡 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/shape_white_r12"
                 android:orientation="vertical"
-                android:showDividers="middle">
+                android:paddingBottom="8dp">
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="60dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="60dp"
                     android:paddingStart="16dp"
-                    android:paddingEnd="15dp">
+                    android:paddingTop="10dp"
+                    android:paddingEnd="15dp"
+                    android:paddingBottom="10dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_gravity="start|center_vertical"
-                        android:includeFontPadding="false"
-                        android:text="@string/privacy_hide_popularity"
-                        android:textColor="#FF333333"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:layout_marginEnd="60dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_hide_popularity"
+                            android:textColor="#FF333333"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_hide_popularity_hint"
+                            android:textColor="#FF999999"
+                            android:textSize="12sp" />
+                    </LinearLayout>
 
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchHidePopularity"
@@ -101,19 +119,38 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="60dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="60dp"
                     android:paddingStart="16dp"
-                    android:paddingEnd="15dp">
+                    android:paddingTop="10dp"
+                    android:paddingEnd="15dp"
+                    android:paddingBottom="10dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_gravity="start|center_vertical"
-                        android:includeFontPadding="false"
-                        android:text="@string/privacy_allow_view_fans"
-                        android:textColor="#FF333333"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:layout_marginEnd="60dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_allow_view_fans"
+                            android:textColor="#FF333333"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_allow_view_fans_hint"
+                            android:textColor="#FF999999"
+                            android:textSize="12sp" />
+                    </LinearLayout>
 
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchShowFans"
@@ -125,42 +162,6 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- 卡片2：MBTI -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/shape_white_r12"
-                android:orientation="vertical">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="15dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="start|center_vertical"
-                        android:includeFontPadding="false"
-                        android:text="@string/privacy_show_mbti"
-                        android:textColor="#FF333333"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <androidx.appcompat.widget.SwitchCompat
-                        android:id="@+id/switchMbti"
-                        android:layout_width="50dp"
-                        android:layout_height="29dp"
-                        android:layout_gravity="end|center_vertical"
-                        android:checked="true"
-                        android:thumb="@drawable/switch_thumb"
-                        app:track="@drawable/switch_track_selector" />
-                </FrameLayout>
-            </LinearLayout>
-
-            <!-- 卡片3：会员 · 在线隐身 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -171,9 +172,12 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="60dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="60dp"
                     android:paddingStart="16dp"
-                    android:paddingEnd="15dp">
+                    android:paddingTop="10dp"
+                    android:paddingEnd="15dp"
+                    android:paddingBottom="10dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"

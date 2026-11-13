@@ -358,6 +358,12 @@
     <string name="vip_gate_video">开通会员即可视频通话（一方开通就行）</string>
     <string name="vip_gate_chat_bg">开通会员后可设置当前聊天背景</string>
     <string name="vip_gate_hide_online">开通会员后可开启在线隐身</string>
+    <string name="vip_gate_hide_popularity">开通会员后可隐藏人气等级</string>
+    <string name="vip_gate_allow_view_fans">开通会员后可允许他人查看关注与粉丝</string>
+    <string name="privacy_hide_popularity_hint">开启后他人看不到你的人气等级</string>
+    <string name="privacy_allow_view_fans_hint">开启后他人可查看你的关注与粉丝列表</string>
+    <string name="privacy_fans_list_private">对方未公开关注与粉丝列表</string>
+    <string name="profile_popularity_level">人气 Lv.%1$d</string>
     <string name="privacy_hide_online">在线隐身</string>
     <string name="privacy_hide_online_hint">开启后对他人显示为离线</string>
     <string name="recharge_records">U币记录</string>
