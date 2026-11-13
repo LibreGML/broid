@@ -16,6 +16,17 @@ class OutgoingMessageLayout @JvmOverloads constructor(
     private var insetX = 0
     private var insetY = 0
 
+    /**
+     * MD 表格等自带卡片外观的内容：去掉气泡内边距，外层只包一层尺寸。
+     * 配合 [background]=null 即可「直接出表、不套大气泡」。
+     */
+    var bareContent: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     val hasMessageContent: Boolean
         get() = (0 until childCount).any { getChildAt(it).visibility != GONE }
 
@@ -28,14 +39,16 @@ class OutgoingMessageLayout @JvmOverloads constructor(
         }
         val limit = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED)
             (280 * d).toInt() else min(MeasureSpec.getSize(widthMeasureSpec), (280 * d).toInt())
-        val horizontal = (15 * d).toInt()
-        val vertical = (10 * d).toInt()
+        val horizontal = if (bareContent) 0 else (15 * d).toInt()
+        val vertical = if (bareContent) 0 else (10 * d).toInt()
         val fixedHeight = c.layoutParams?.height ?: LayoutParams.WRAP_CONTENT
         c.measure(MeasureSpec.makeMeasureSpec((limit - 2 * horizontal).coerceAtLeast(0), MeasureSpec.AT_MOST),
             if (fixedHeight >= 0) MeasureSpec.makeMeasureSpec(fixedHeight, MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-        val width = min(limit, max((48 * d).toInt(), c.measuredWidth + 2 * horizontal))
-        val height = max((44 * d).toInt(), c.measuredHeight + 2 * vertical)
+        val minW = if (bareContent) 0 else (48 * d).toInt()
+        val minH = if (bareContent) 0 else (44 * d).toInt()
+        val width = min(limit, max(minW, c.measuredWidth + 2 * horizontal))
+        val height = max(minH, c.measuredHeight + 2 * vertical)
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec))
         insetX = ((measuredWidth - c.measuredWidth) / 2).coerceAtLeast(0)
         insetY = ((measuredHeight - c.measuredHeight) / 2).coerceAtLeast(0)
