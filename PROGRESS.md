@@ -13,9 +13,9 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署） |
-| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」 |
+| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性） |
 | 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED |
-| 下一步 | 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算 |
+| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算 |
 | 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment |
 
 ---
@@ -78,18 +78,17 @@
 - Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
 - 未部署、未真机（业主本次明确不要）
 
-### 2. 2026-11-13 · 聊天内容搜索 MD3 重构
-- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮/数量与空态；点击回跳 `focusMessage` + ViewOverlay 主题闪
+### 2. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+- 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
+- 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
+
+### 3. 2026-11-13 · 登录底视频/字标与取消默认手机号
+- `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
+
+### 4. 2026-11-13 · 聊天内容搜索 MD3 重构
+- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
 - 证据 `evidence/2026-11-13/chat-history-search-md3/final/`
 
-### 3. 2026-11-13 · 全站输入光标/拖拽柄跟主题
-- `ChatThemeUi.applyEditorChromeToTree` + Application/Fragment 生命周期刷树；主题 `editTextStyle`/`colorControlActivated`
+### 5. 2026-11-13 · 全站输入光标/拖拽柄跟主题
+- `ChatThemeUi.applyEditorChromeToTree` + 生命周期刷树
 - 证据 `evidence/2026-11-13/theme-editor-chrome/final/`
-
-### 4. 2026-11-13 · 首页开发者面板改连按 4 次
-- 去掉底栏长按；首页 Tab 连按 4 次弹出；相邻间隔 `ViewConfiguration.getDoubleTapTimeout()`
-- 关联 `MainActivity.noteHomeSecretTaps` · `UgbBottomTabBar` 移除 long-click
-
-### 5. 2026-11-13 · 底栏 Telegram 式滑动胶囊
-- `UgbBottomTabBar`：浮动高亮胶囊；横向 scrub 预览选中，松手再切页
-- 证据 `evidence/2026-11-13/tabbar-scrub-capsule/final/`

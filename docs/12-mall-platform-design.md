@@ -5,7 +5,8 @@
 > **最后更新**: 2026-11-13  
 > **状态**: 最新（实现进度以 PROGRESS 为准）  
 > **可信度**: 高  
-> **约束**: `AGENTS.md` + `docs/conventions/ai-manual.md` + `docs/07` + `docs/08`
+> **约束**: `AGENTS.md` + `docs/conventions/ai-manual.md` + `docs/07` + `docs/08`  
+> **收款口径**: 见 ADR `0009`（推翻旧「仅官方扣钻 / 入驻店人民币」）
 
 开篇三句：商城唯一权威正文。任何商城任务先读本文。读完按本文规格实施，勿另起冲突草稿。
 
@@ -42,7 +43,7 @@ C 端新增 API（均需登录）：`GET /shops/:id/products`（id 或 code）�
 
 ## 0b. 一句话目标
 
-把现有单体 H5 周边店，升级为 **「商城中枢 Mall Hub + 多店铺 Shop + 可插拔 Connector + 按店收款模式」** 的松耦合品牌馆联盟：Hub **不展示官方店**（`ugb_official` 仅作遗留货架/钻银 API 占位，`status=OFF`）；首版以多主题**实例接入店**（`DEMO`，可 SQL 热删）+ **商家入驻申请**（`POST /api/ugb/mall/apply`）为主；钻石仅 `WALLET` 官方货架；入驻店可商家自收或平台代收（按店配置）。
+把现有单体 H5 周边店，升级为 **「商城中枢 Mall Hub + 多店铺 Shop + 可插拔 Connector」** 的品牌馆联盟：用户在 **UGB 商城（官方货架）与周边商家店** 一律用 **U 币**购买；平台按约定把应付算成 **人民币** 结算给周边商家。Hub **不展示官方店**（`ugb_official` 独立入口、`status=ON`，见 §0a）；首版以多主题**实例接入店**（`DEMO`，可 SQL 热删）+ **商家入驻申请**（`POST /api/ugb/mall/apply`）为主。
 
 ---
 
@@ -50,20 +51,23 @@ C 端新增 API（均需登录）：`GET /shops/:id/products`（id 或 code）�
 
 | # | 规则 |
 |---|---|
-| 1 | 中枢负责：**店目录、跳转、角标**；不是统一淘宝式交易中台（代收为按店可选能力）。 |
+| 1 | 中枢负责：**店目录、跳转、角标**；交易侧统一 **U 币扣款**，不是多套收银台。 |
 | 2 | **演示店纯数据**：增删改不发版 App；禁止客户端硬编码 `demo_*`。 |
-| 3 | **钻石 / 银币**仅 `collectMode=WALLET`（官方店）；**禁止**入驻店扣钻。 |
-| 4 | 入驻店默认 **`SELF`（商家自收）**；商务谈妥后该店可改为 **`PLATFORM`（平台代收人民币再结算）**。 |
-| 5 | **代收 ≠ 钻石**；代收走微信/支付宝等人民币通道。 |
+| 3 | **用户侧货币唯一：U 币**（历史文案「钻石/银币」仅兼容旧 API/字段，新产品与 UI 一律 U 币）。**UGB 官方货架与周边商家联营货架均走钱包扣 U 币**。 |
+| 4 | **周边商家结算货币：人民币**。用户扣 U 币成功后，平台记「应付商家」人民币（汇率/佣金服务端定价），按结算单打款；商家不碰用户钱包、不收 U 币。 |
+| 5 | **充值仍走微信等真钱通道**（用户买 U 币）；**买货不走商家页内微信/支付宝**。旧「平台人民币代收再结算」口径作废，由「U 币购货 + 人民币结商家」替代。 |
 | 6 | 导航**不得遮挡**店内主内容（顶栏占位；店切换用 BottomSheet）。 |
 | 7 | 新增打开方式 = 新 Connector 适配器；新增店 = 一行配置。 |
 | 8 | yougeban 只读；商城表一律 `ugb_mall_*`。 |
+| 9 | **计价与结算仅服务端**：U 币标价、汇率、佣金、应付分；禁止客户端传结算金额。 |
+| 10 | **福利池 / 赠币**默认不可用于周边商家联营实物（或须含足够 paid 池）；官方店规则可单独配置，但须在下单接口显式校验。 |
 
 ### 1.1 明确不做
 
 - 个人店 / 低门槛开店平台  
-- 入驻店钻石支付  
-- 强制所有店代收或全部自收  
+- 入驻店「商家自收人民币」作为默认联营路径（`SELF` 仅遗留外链演示，新签商家不走）  
+- 入驻店让用户直接微信/支付宝付给商家或付给平台购货（购货只扣 U 币）  
+- 商家账户直接持有/提现 U 币  
 - 首版不做完整商家后台（可用 SQL / 简易 admin / 内部接口）  
 - 不修改 yougeban 任何文件  
 
@@ -94,18 +98,19 @@ flowchart TB
   Merchant --> Shop
   Shop --> Connector[Connector打开方式]
   Shop --> Collect[collectMode收款]
-  Shop --> Product[Product仅WALLET或PLATFORM联营]
+  Shop --> Product[Product平台货架U币购]
+  UserPay[用户付U币] --> Collect
   Collect --> WALLET
-  Collect --> SELF
-  Collect --> PLATFORM
   Collect --> NONE
+  Settle[平台人民币结商家] --> Merchant
+  WALLET --> Settle
 ```
 
-- **Merchant**：ToB 主体（执照、合同、入驻金）。演示店可 `merchant_id=NULL`。  
+- **Merchant**：ToB 主体（执照、合同、入驻金、人民币结算账户）。演示店可 `merchant_id=NULL`。  
 - **Shop**：C 端可见的「一家店」；中枢只渲染 Shop 列表。  
 - **Connector**：怎么打开（与收款正交）。  
-- **collectMode**：谁收钱。  
-- **Product / Order（平台侧）**：仅官方 WALLET 与（P2）PLATFORM 联营货架使用。
+- **collectMode**：用户怎么付钱；联营卖货店以 `WALLET`（扣 U 币）为准。  
+- **Product / Order（平台侧）**：官方货架与周边商家联营货架均平台侧下单；用户扣 U 币；`kind=MERCHANT` 订单额外生成人民币应付。
 
 ### 3.2 Shop.kind
 
@@ -144,22 +149,22 @@ one|mall_wallet）、annerText、ccentColor。
 
 ### 3.4 collectMode（收款，按店）
 
-| 值 | 谁收银 | 钻石 | 平台支付单 |
+| 值 | 用户怎么付钱 | 商家怎么收钱 | 说明 |
 |---|---|---|---|
-| `WALLET` | ugb 钱包钻/银 | 是 | 否（钱包扣款） |
-| `SELF` | 商家页内 | 否 | 否 |
-| `PLATFORM` | 平台微信/支付宝 | 否 | 是 |
-| `NONE` | 无 | 否 | 否 |
+| `WALLET` | 扣 U 币（钱包） | 官方：平台自留；商家联营：平台按单记人民币应付再结算 | **默认且主路径** |
+| `PLATFORM` | **同 `WALLET`（别名/兼容）** | 同商家联营结算 | 历史名「人民币代收」**已废**；读库遇 `PLATFORM` 按 U 币购货 + 人民币结商家处理 |
+| `SELF` | 不在平台扣款 | 商家页内自收（遗留） | **新签商家禁用**；仅旧外链/演示 |
+| `NONE` | 无 | 无 | 演示逛逛 / 即将开业 |
 
 **合法组合校验（服务端 SaveShop 时强制）：**
 
 | connector | 允许的 collectMode |
 |---|---|
-| `NATIVE_SHELF` | 仅 `WALLET` |
-| `PLATFORM_H5` | `NONE`（演示）或 `PLATFORM`（联营页） |
-| `EXTERNAL_H5` / `EXTERNAL_BROWSER` | `SELF`（默认）或极少 `NONE` |
+| `NATIVE_SHELF` | 仅 `WALLET`（官方或原生联营货架） |
+| `PLATFORM_H5` | `NONE`（纯演示）或 `WALLET` / `PLATFORM`（联营卖货，语义见上） |
+| `EXTERNAL_H5` / `EXTERNAL_BROWSER` | 遗留可 `SELF`/`NONE`；**新店禁止**用 `SELF` 卖货 |
 | `NONE` | 仅 `NONE` |
-| 其它 | 实现该 Connector 时在校验表补齐 |
+| 其它 | 实现该 Connector 时在校验表补齐；卖货默认必须能落到 U 币扣款 |
 
 ### 3.5 Shop Descriptor（C 端唯一店模型）
 
@@ -172,7 +177,7 @@ one|mall_wallet）、annerText、ccentColor。
   "code": "ugb_official",
   "kind": "OFFICIAL",
   "name": "UGB官方周边店",
-  "slogan": "钻石兑换实物周边",
+  "slogan": "U币兑换实物周边",
   "logoUrl": "https://...",
   "coverUrl": "https://...",
   "categoryTags": ["官方", "周边"],
@@ -199,8 +204,9 @@ one|mall_wallet）、annerText、ccentColor。
 角标文案（客户端也可本地映射）：
 
 - `kind=DEMO` → 「演示」  
-- `collectMode=SELF` → 「品牌直营」  
-- `collectMode=PLATFORM` → 「平台担保」  
+- `collectMode=WALLET` 且 `kind=MERCHANT` → 「U币购买 · 平台结算」  
+- `collectMode=PLATFORM` → 同联营（兼容旧值，文案同 WALLET 商家）  
+- `collectMode=SELF` → 「品牌直营」（遗留）  
 - `kind=COMING_SOON` → 「即将开业」
 
 ---
@@ -247,7 +253,7 @@ CREATE TABLE `ugb_mall_shop` (
   `is_seed` TINYINT(1) NOT NULL DEFAULT 0,
   `sort_order` INT NOT NULL DEFAULT 100,
   `collect_mode` VARCHAR(16) NOT NULL,
-  -- WALLET | SELF | PLATFORM | NONE
+  -- WALLET（主：U币购）| PLATFORM（兼容=WALLET联营）| SELF（遗留）| NONE
   `connector_type` VARCHAR(32) NOT NULL,
   `connector_params` JSON NOT NULL,
   -- {"entryUrl":"...","shelfShopId":"1",...}
@@ -280,26 +286,38 @@ CREATE TABLE `ugb_mall_settlement_order` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-#### `ugb_mall_platform_payment`（PLATFORM 代收，P2）
+#### `ugb_mall_merchant_payable`（商家货款应付，P2；人民币分）
+
+用户 U 币购货成功后，对 `kind=MERCHANT`（及商务约定的联营 DEMO）生成应付；**不是**用户微信代收单。
 
 ```sql
-CREATE TABLE `ugb_mall_platform_payment` (
+CREATE TABLE `ugb_mall_merchant_payable` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
   `shop_id` BIGINT NOT NULL,
-  `user_id` BIGINT NOT NULL,
+  `merchant_id` BIGINT NOT NULL,
   `order_id` BIGINT NOT NULL,
-  `channel` VARCHAR(16) NOT NULL,
-  -- WECHAT | ALIPAY
+  `user_id` BIGINT NOT NULL,
+  `u_coin_spent` BIGINT NOT NULL,
+  -- 本单扣 U 币数量（服务端账）
   `amount_fen` BIGINT NOT NULL,
-  `status` VARCHAR(32) NOT NULL DEFAULT 'CREATED',
-  -- CREATED | PAID | FAILED | REFUNDED
-  `provider_trade_no` VARCHAR(64) NOT NULL DEFAULT '',
+  -- 应付商家人民币分 = f(u_coin, rate, commission)
+  `rate_bp` INT NOT NULL DEFAULT 0,
+  -- 记账时汇率快照（基点或约定单位，实现时定）
+  `commission_bp` INT NOT NULL DEFAULT 0,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+  -- PENDING | SETTLED | REVERSED
+  `settled_at` DATETIME(3) NULL,
+  `remark` VARCHAR(255) NOT NULL DEFAULT '',
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  KEY `ugb_mall_pp_shop_user_idx` (`shop_id`, `user_id`)
+  UNIQUE KEY `ugb_mall_payable_order_uk` (`order_id`),
+  KEY `ugb_mall_payable_merchant_idx` (`merchant_id`, `status`),
+  KEY `ugb_mall_payable_shop_idx` (`shop_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
+
+> **废止**：原草案 `ugb_mall_platform_payment`（用户侧微信/支付宝**购货**代收）不再作为商城主路径。用户充值 U 币仍走既有钱包支付通道；购货只扣 U 币。若库中已有空代收表可保留不删，**新代码勿依赖其完成购货**。
 
 ### 4.2 既有表演进
 
@@ -365,12 +383,13 @@ Hub 查询条件：`status='ON' AND deleted_at IS NULL`，按 `sort_order ASC, i
 
 ```
 ugb-server/internal/mall/
-  mall.go              -- 保留：官方货架 Catalog/Buy/Orders/Address（收窄为官方 shop）
+  mall.go              -- 货架 Catalog/Buy/Orders/Address（演进为多店 U 币；兼容旧官方路径）
   hub.go               -- Hub / ShopDetail
   shop_store.go        -- shop/merchant 持久化
   opener_validate.go   -- connector+collectMode 校验
   admin.go             -- P1：内部增删店、清演示、确认入驻金（需管理鉴权或临时内网）
-  platform_pay.go      -- P2：代收
+  wallet_buy.go        -- P2：多店 U 币下单（官方+商家）
+  merchant_settle.go   -- P2：人民币应付 / 结算确认
   ticket.go            -- P2：shop_ticket SSO（可选）
 ```
 
@@ -380,8 +399,8 @@ ugb-server/internal/mall/
 ShopDirectory.ListHub(ctx) []ShopDescriptor
 ShopDirectory.Get(ctx, id) ShopDescriptor
 ShopOpener  -- 客户端侧；服务端只下发 descriptor
-PaymentPort.ChargeWallet / ChargePlatform  -- 仅 WALLET / PLATFORM
-SettlementPort  -- 入驻金 + 代收应付
+PaymentPort.ChargeWallet  -- 用户购货只扣 U 币（官方+联营商家）
+SettlementPort  -- 入驻金（ToB）+ 商家货款人民币应付
 ```
 
 ### 5.3 C 端 API
@@ -423,19 +442,19 @@ SettlementPort  -- 入驻金 + 代收应付
 
 #### `POST /api/ugb/mall/apply`
 
-商家入驻申请（需登录）。Body：`brandName` / `contactName` / `contactPhone` / `category` / `city` / `collectPref`（`SELF|PLATFORM|UNSURE`）/ `remark`。落库 `ugb_mall_merchant_apply`，返回 `{ id, status:"PENDING" }`。
+商家入驻申请（需登录）。Body：`brandName` / `contactName` / `contactPhone` / `category` / `city` / `collectPref`（建议 `WALLET|UNSURE`；兼容旧值 `PLATFORM`=`WALLET` 联营；`SELF` 仅遗留勿引导）/ `remark`。落库 `ugb_mall_merchant_apply`，返回 `{ id, status:"PENDING" }`。审批通过的卖货店默认 `collectMode=WALLET`（U 币购 + 人民币结商家）。
 
 #### `GET /api/ugb/mall/shops/:id`
 
 返回单个 `ShopDescriptor`；不存在或已删 → `404 SHOP_NOT_FOUND`。
 
-#### 官方货架（兼容，遗留钻银 API；Hub 不入口）
+#### 货架购买（用户侧一律 U 币；Hub 对官方可不入口）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/catalog` | 仅 `shop_id=官方` 且 ACTIVE |
-| POST | `/buy` | 仅官方商品；`payWith=diamond\|silver` |
-| GET | `/orders` | 可先仍返回用户全部平台订单；P2 起带 `shopId` |
+| GET | `/catalog` | 按 `shopId` 过滤 ACTIVE 商品；缺省可仍仅官方（兼容） |
+| POST | `/buy` | **官方与联营商家商品均可**；扣 U 币（兼容旧 `payWith=diamond\|silver` 映射到 U 币池规则）；商家单同时写 `ugb_mall_merchant_payable` |
+| GET | `/orders` | 用户平台订单；带 `shopId` |
 | GET/PUT | `/address` | 不变 |
 
 #### P1 运营（建议挂 `/api/ugb/mall/admin/*`，强鉴权）
@@ -451,27 +470,29 @@ SettlementPort  -- 入驻金 + 代收应付
 
 若暂无 admin：P0/P1 允许用 migration/SQL，但行为必须与上表语义一致。
 
-#### P2 代收（仅 `collectMode=PLATFORM`）
+#### P2 商家结算（人民币应付；用户侧无微信购货单）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/platform/orders` | 创建代收订单 |
-| POST | `/platform/orders/:id/pay` | 拉起渠道 |
-| GET | `/platform/orders/:id` | 查询 |
+| GET | `/admin/payables` | 应付列表（强鉴权） |
+| POST | `/admin/payables/:id/settle` | 确认已打款人民币 |
+| POST | `/admin/payables/:id/reverse` | 售后冲正（与退 U 币流程联动） |
 
-未开通代收的 shop → `403 COLLECT_MODE_FORBIDDEN`。
+`collectMode` 非卖货（`NONE`/`SELF` 遗留）的店 → 禁止走平台 `/buy` 扣币 → `403 COLLECT_MODE_FORBIDDEN`。
 
 #### 禁止的 API
 
-- 任何「对 MERCHANT/DEMO 扣钻石」的接口  
+- 用户购货拉起微信/支付宝付给商家或「平台代收购货」的新接口（充值 U 币通道除外）  
+- 把 U 币直接打入商家账户的接口  
 
 ### 5.4 Go 模型补充
 
-在 `internal/store/mysql/ugb/` 增加 `MallShop`、`MallMerchant` 等，`TableName()` 映射上表；**禁止 AutoMigrate 盲改生产**，一律 migration。
+在 `internal/store/mysql/ugb/` 增加 `MallShop`、`MallMerchant`、`MallMerchantPayable` 等，`TableName()` 映射上表；**禁止 AutoMigrate 盲改生产**，一律 migration。
 
-### 5.5 Catalog 改造要点
+### 5.5 Catalog / Buy 改造要点
 
-`ListProducts` 增加 `shop_id` 条件；Buy 时校验 product.shop_id == official。  
+`ListProducts` 按 `shop_id` 过滤。  
+`Buy`：校验商品所属店为可卖货（`WALLET`/`PLATFORM` 兼容）；扣用户 U 币；写订单；若店为商家联营则同事务写 `ugb_mall_merchant_payable`。  
 `shop_id=0` 历史数据在 migration 中已刷到官方。
 
 ---
@@ -584,7 +605,7 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 1. [ ] 新建 migration：merchant/shop 表 + product/order 加 `shop_id` + 种子 3 店 + 刷 product.shop_id  
 2. [ ] Model `MallShop` 等  
 3. [ ] `GET /hub`、`GET /shops/:id`  
-4. [ ] `Catalog`/`Buy` 限制官方 `shop_id`  
+4. [ ] `Catalog`/`Buy`：官方可买；商家联营扣 U 币路径可分期，但**不得**再实现「禁止入驻扣币」
 5. [ ] 本地 `go build` / `go vet`；部署生产 migration + 重启 ugb-server（遵 docs/07 §11）  
 6. [ ] curl 验证 hub 返回 3 店  
 
@@ -602,23 +623,23 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 **P0 验收**
 
 - Hub 非空；演示可 SQL 删除且不发版  
-- 官方钻/银购买成功  
+- 官方 U 币购买成功  
 - 无硬编码 demo code  
 
-### P1 — 招商与自收店
+### P1 — 招商与联营店（U 币）
 
 1. [ ] 入驻金表 + 确认到账改 merchant/shop  
-2. [ ] admin 或文档化 SQL：建 MERCHANT + EXTERNAL_H5 + SELF  
-3. [ ] Opener 支持 EXTERNAL_H5 / EXTERNAL_BROWSER  
+2. [ ] admin 或文档化 SQL：建 MERCHANT + `collectMode=WALLET`（U 币购）  
+3. [ ] Opener 支持 PLATFORM_H5 / 原生货架进商家店  
 4. [ ] 清演示 API 或后台按钮  
 5. [ ] coming soon 卡  
 
-### P2 — 平台代收
+### P2 — 多店 U 币购 + 人民币结商家
 
-1. [ ] `collectMode=PLATFORM` 下单/支付表  
-2. [ ] 微信/支付宝适配器（受 `PROGRESS.md` 阻塞则先 mock 渠道 + 真状态机）  
-3. [ ] 结算字段 / 应付商家  
-4. [ ] 非 PLATFORM 店调用代收 API → 403  
+1. [ ] 商家商品 catalog/buy 扣 U 币（与官方同 PaymentPort.ChargeWallet）  
+2. [ ] `ugb_mall_merchant_payable` + 汇率/佣金配置  
+3. [ ] admin 应付列表 / 确认打款 / 冲正  
+4. [ ] 非卖货店调用 `/buy` → 403；退款与 payable 状态机对齐  
 
 ### P3 — 生态 Connector
 
@@ -633,13 +654,13 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 | ID | 步骤 | 期望 |
 |---|---|---|
 | T1 | 打开周边商家 | Hub 见官方+2演示 |
-| T2 | 点官方店 → 买一件钻 | 订单成功，余额减 |
-| T3 | 点演示店 | 进入演示 H5，无真实扣款 |
+| T2 | 点官方店 → 买一件 U 币商品 | 订单成功，U 币余额减 |
+| T3 | 点演示店 | 进入演示 H5；未开通卖货则无真实扣款 |
 | T4 | SQL 清全部 DEMO 后杀进程重进 | Hub 仅官方（或官方+真商） |
 | T5 | INSERT 新 DEMO 后下拉/重进 | 新卡出现，无发版 |
 | T6 | 点 COMING_SOON | Toast 即将开业 |
-| T7 | （P1）SELF 外链店 | WebView 打开商家 URL，平台无支付单 |
-| T8 | （P2）PLATFORM 店支付 | 平台支付单；WALLET 店不受影响 |
+| T7 | （P1）遗留 SELF 外链店 | WebView 打开商家 URL，平台无扣币 |
+| T8 | （P2）商家联营店 U 币下单 | 扣 U 币成功 + 生成人民币 payable；无用户微信购货单 |
 | T9 | 未知 connector type | 升级提示，不崩溃 |
 
 ---
@@ -648,7 +669,8 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 
 - 演示静态资源：优先 `assets/h5`；生产可同步到现有静态目录（若已有 ugb static）。  
 - 入驻金档位：配置项或表 `tier_code`，**不写死 500000000 分**；示例档 `TIER_5M`。  
-- 支付开关：PLATFORM 渠道受 `PROGRESS.md` 阻塞表；未就绪时 collectMode 可配但支付返回「渠道未开通」。  
+- U 币购货依赖钱包扣款就绪；**商家人民币打款**可运营线下确认（admin settle），不阻塞用户下单记账。  
+- 汇率 / 佣金：配置项或表，**禁止**写死在客户端。  
 
 ---
 
@@ -658,7 +680,8 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 |---|---|
 | `AGENTS.md` | 总铁律；商城任务额外必读**本文** |
 | `docs/07` / `08` | 部署、migration、共享库红线 |
-| `PROGRESS.md` §阻塞 | 微信/支付宝代收采购阻塞 |
+| `PROGRESS.md` §阻塞 | 钱包充值通道等；**购货不再依赖商家侧微信代收采购** |
+| `docs/adr/0009` | U 币购货 + 人民币结商家（推翻旧收款口径） |
 | `PROGRESS.md` | 每阶段收口更新指针与证据路径 |
 | 旧 plan 文件 | **作废**，不以之开发 |
 
@@ -682,10 +705,11 @@ suspend fun mallShop(@Path("id") id: String): ApiEnvelope<ShopDescriptor>
 | Hub | 商城中枢页 |
 | Shop | 一家店 |
 | Connector | 打开方式适配 |
-| collectMode | 收款模式 |
-| WALLET | 官方钻银 |
-| SELF | 商家自收 |
-| PLATFORM | 平台代收 |
+| collectMode | 用户侧收款模式 |
+| WALLET | U 币扣款（官方自留 / 商家则平台人民币结算） |
+| SELF | 商家自收（遗留，新签禁用） |
+| PLATFORM | 兼容别名：按 WALLET 联营处理（旧「人民币代收」废止） |
+| payable | 商家货款人民币应付单 |
 | DEMO | 演示店 kind |
 | Descriptor | 下发给客户端的店 JSON |
 

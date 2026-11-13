@@ -309,9 +309,9 @@ class VoiceRoomRecommendFragment : BaseFragment<FragmentVoiceRoomRecommendBindin
     }
 
     private fun renderGiftBanner(records: List<ge.mo.lin.common.network.RecentGiftItem>) {
-        // Always keep the strip visible: real joinable gift, or civility placeholder.
+        // 始终保留条带占位；只展示 2h 内新鲜送礼，过期回落文明提示，避免几天前事件一直挂着。
         binding.giftBanner.visibility = View.VISIBLE
-        val latest = records.firstOrNull { it.roomId.isNotBlank() }
+        val latest = ge.mo.lin.feature.gift.GiftBannerFeed.latestFresh(records)
         if (latest == null) {
             binding.giftBannerText.text = getString(R.string.home_gift_banner_placeholder)
             binding.giftBannerWatch.visibility = View.GONE
