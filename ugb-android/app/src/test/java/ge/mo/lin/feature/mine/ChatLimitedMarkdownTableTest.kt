@@ -227,4 +227,13 @@ class ChatLimitedMarkdownTableTest {
         assertNotNull(t)
         assertEquals(listOf("A", "B"), t!!.first.rawHeaders)
     }
+
+    @Test
+    fun spoilerLooksLikeGate() {
+        assertTrue(ChatLimitedMarkdown.looksLike("答案是 ||42||"))
+        assertTrue(ChatLimitedMarkdown.looksLike("||秘密||"))
+        // 单个 | 不成遮罩入口
+        assertFalse(ChatLimitedMarkdown.looksLike("进度 3|5"))
+        assertFalse(ChatLimitedMarkdown.looksLike("普通消息没有标记"))
+    }
 }

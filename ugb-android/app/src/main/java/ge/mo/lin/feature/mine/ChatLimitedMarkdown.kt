@@ -17,8 +17,9 @@ import android.text.style.TypefaceSpan
  * **仅支持**：
  * 1. 粗体：`**文字**`
  * 2. 删除线：`~~文字~~`
- * 3. 代码块：\`\`\` … \`\`\`
- * 4. GFM 表格（严门禁，失败整块回退纯文本）
+ * 3. 剧透遮罩：`||文字||`（点按揭开）
+ * 4. 代码块：\`\`\` … \`\`\`
+ * 5. GFM 表格（严门禁，失败整块回退纯文本）
  *
  * 发送侧仍发原文；仅接收/展示端渲染。
  */
@@ -45,6 +46,7 @@ object ChatLimitedMarkdown {
         if (raw.isEmpty()) return false
         return raw.contains("**") ||
             raw.contains("~~") ||
+            raw.contains("||") ||
             raw.contains("```") ||
             looksLikeSepLine.containsMatchIn(raw)
     }
@@ -201,7 +203,7 @@ object ChatLimitedMarkdown {
     ): List<Segment> {
         if (text.isEmpty()) return emptyList()
         if (!looksLikeSepLine.containsMatchIn(text)) {
-            return listOf(Segment.Text(renderInlineOnly(text)))
+            return listOf(Segment.Text(renderInlineOnly(text, outgoing)))
         }
         val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val segs = ArrayList<Segment>()
@@ -211,12 +213,12 @@ object ChatLimitedMarkdown {
             val table = tryParseTable(lines, i)
             if (table != null) {
                 if (buf.isNotEmpty()) {
-                    segs.add(Segment.Text(renderInlineOnly(buf.joinToString("\n"))))
+                    segs.add(Segment.Text(renderInlineOnly(buf.joinToString("\n"), outgoing)))
                     buf.clear()
                 }
                 val (data, next) = table
-                val headers = data.rawHeaders.map { renderInlineOnly(it) }
-                val rows = data.rawRows.map { row -> row.map { renderInlineOnly(it) } }
+                val headers = data.rawHeaders.map { renderInlineOnly(it, outgoing) }
+                val rows = data.rawRows.map { row -> row.map { renderInlineOnly(it, outgoing) } }
                 segs.add(
                     Segment.Table(
                         TableData(headers = headers, aligns = data.aligns, rows = rows),
@@ -229,7 +231,7 @@ object ChatLimitedMarkdown {
             }
         }
         if (buf.isNotEmpty()) {
-            segs.add(Segment.Text(renderInlineOnly(buf.joinToString("\n"))))
+            segs.add(Segment.Text(renderInlineOnly(buf.joinToString("\n"), outgoing)))
         }
         return segs
     }
@@ -289,8 +291,32 @@ object ChatLimitedMarkdown {
         if (t.length < 3) return null
         if (!t.startsWith('|') || !t.endsWith('|')) return null
         val inner = t.substring(1, t.length - 1)
-        // 允许空单元格，按 | 切；列数门禁留给 tryParseTable（避免超列行被当成「表结束」）
-        val parts = inner.split('|').map { it.trim().trimEnd('\r') }
+        // 先保护 ||遮罩||，避免单元格内双竖线被当成列分隔
+        val held = ArrayList<String>()
+        val masked = buildString {
+            var i = 0
+            while (i < inner.length) {
+                if (inner.startsWith("||", i)) {
+                    val close = inner.indexOf("||", i + 2)
+                    if (close >= 0) {
+                        val token = "\uE000${held.size}\uE001"
+                        held.add(inner.substring(i, close + 2))
+                        append(token)
+                        i = close + 2
+                        continue
+                    }
+                }
+                append(inner[i])
+                i++
+            }
+        }
+        val parts = masked.split('|').map { cell ->
+            var c = cell.trim().trimEnd('\r')
+            held.forEachIndexed { idx, raw ->
+                c = c.replace("\uE000${idx}\uE001", raw)
+            }
+            c
+        }
         if (parts.size < MIN_COLS) return null
         return parts
     }
@@ -334,16 +360,16 @@ object ChatLimitedMarkdown {
                 continue
             }
             val nextFence = raw.indexOf("```", i).let { if (it < 0) n else it }
-            appendInline(out, raw, i, nextFence)
+            appendInline(out, raw, i, nextFence, outgoing)
             i = nextFence
         }
         return out
     }
 
-    private fun renderInlineOnly(s: String): CharSequence {
-        if (!s.contains("**") && !s.contains("~~")) return s
+    private fun renderInlineOnly(s: String, outgoing: Boolean): CharSequence {
+        if (!s.contains("**") && !s.contains("~~") && !s.contains("||")) return s
         val out = SpannableStringBuilder()
-        appendInline(out, s, 0, s.length)
+        appendInline(out, s, 0, s.length, outgoing)
         return out
     }
 
@@ -437,15 +463,53 @@ object ChatLimitedMarkdown {
         )
     }
 
-    private fun appendInline(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
+    private fun appendInline(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
         var i = from
         while (i < to) {
             when {
+                s.startsWith("||", i) -> {
+                    val close = findClose(s, i + 2, "||", to)
+                    when {
+                        close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
+                            val innerStart = out.length
+                            // 遮罩内允许粗体/删除线，不再嵌套遮罩
+                            appendBoldAndStrike(out, s, i + 2, close)
+                            if (out.length > innerStart) {
+                                val plain = out.subSequence(innerStart, out.length).toString()
+                                out.setSpan(
+                                    ChatSpoilerSpan(
+                                        particleRgb = ChatSpoilerSpan.particleRgb(outgoing),
+                                        plainText = plain,
+                                    ),
+                                    innerStart,
+                                    out.length,
+                                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                            }
+                            i = close + 2
+                        }
+                        // 成对但无有效内容（空/纯空白）：整段当字面量，避免只吞一个 | 误匹配后续 ||
+                        close >= 0 -> {
+                            out.append(s, i, close + 2)
+                            i = close + 2
+                        }
+                        else -> {
+                            out.append(s[i])
+                            i++
+                        }
+                    }
+                }
                 s.startsWith("**", i) -> {
                     val close = findClose(s, i + 2, "**", to)
                     if (close >= 0) {
                         val innerStart = out.length
-                        appendStrikeOnly(out, s, i + 2, close)
+                        appendStrikeAndSpoiler(out, s, i + 2, close, outgoing)
                         if (out.length > innerStart) {
                             out.setSpan(
                                 StyleSpan(Typeface.BOLD),
@@ -464,7 +528,7 @@ object ChatLimitedMarkdown {
                     val close = findClose(s, i + 2, "~~", to)
                     if (close >= 0) {
                         val innerStart = out.length
-                        appendBoldOnly(out, s, i + 2, close)
+                        appendBoldAndSpoiler(out, s, i + 2, close, outgoing)
                         if (out.length > innerStart) {
                             out.setSpan(
                                 StrikethroughSpan(),
@@ -488,14 +552,212 @@ object ChatLimitedMarkdown {
     }
 
     private fun findClose(s: String, openEnd: Int, marker: String, to: Int): Int {
+        // openEnd 起即可闭合（|||| → 空内容对），勿要求 c > openEnd 否则会吞到更后面的 ||
         var from = openEnd
         while (from < to) {
             val c = s.indexOf(marker, from)
             if (c < 0 || c >= to) return -1
-            if (c > openEnd) return c
+            if (c >= openEnd) return c
             from = c + 1
         }
         return -1
+    }
+
+    /** 遮罩内容至少 1 个非空白字符，且同段内（不含换行）。 */
+    private fun hasSpoilerContent(s: String, from: Int, to: Int): Boolean {
+        if (to <= from) return false
+        if (to - from > MAX_SPOILER_CHARS) return false
+        var any = false
+        for (i in from until to) {
+            val ch = s[i]
+            if (ch == '\n' || ch == '\r') return false
+            if (!ch.isWhitespace()) any = true
+        }
+        return any
+    }
+
+    private fun appendBoldAndStrike(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
+        var i = from
+        while (i < to) {
+            when {
+                s.startsWith("**", i) -> {
+                    val close = findClose(s, i + 2, "**", to)
+                    if (close >= 0) {
+                        val start = out.length
+                        appendStrikeOnly(out, s, i + 2, close)
+                        if (out.length > start) {
+                            out.setSpan(
+                                StyleSpan(Typeface.BOLD),
+                                start,
+                                out.length,
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                        }
+                        i = close + 2
+                    } else {
+                        out.append(s[i])
+                        i++
+                    }
+                }
+                s.startsWith("~~", i) -> {
+                    val close = findClose(s, i + 2, "~~", to)
+                    if (close >= 0) {
+                        val start = out.length
+                        appendBoldOnly(out, s, i + 2, close)
+                        if (out.length > start) {
+                            out.setSpan(
+                                StrikethroughSpan(),
+                                start,
+                                out.length,
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                        }
+                        i = close + 2
+                    } else {
+                        out.append(s[i])
+                        i++
+                    }
+                }
+                else -> {
+                    out.append(s[i])
+                    i++
+                }
+            }
+        }
+    }
+
+    private fun appendBoldAndSpoiler(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
+        var i = from
+        while (i < to) {
+            when {
+                s.startsWith("||", i) -> {
+                    val close = findClose(s, i + 2, "||", to)
+                    when {
+                        close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
+                            val start = out.length
+                            appendBoldOnly(out, s, i + 2, close)
+                            if (out.length > start) {
+                                val plain = out.subSequence(start, out.length).toString()
+                                out.setSpan(
+                                    ChatSpoilerSpan(
+                                        particleRgb = ChatSpoilerSpan.particleRgb(outgoing),
+                                        plainText = plain,
+                                    ),
+                                    start,
+                                    out.length,
+                                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                            }
+                            i = close + 2
+                        }
+                        close >= 0 -> {
+                            out.append(s, i, close + 2)
+                            i = close + 2
+                        }
+                        else -> {
+                            out.append(s[i])
+                            i++
+                        }
+                    }
+                }
+                s.startsWith("**", i) -> {
+                    val close = findClose(s, i + 2, "**", to)
+                    if (close >= 0) {
+                        val start = out.length
+                        out.append(s, i + 2, close)
+                        if (out.length > start) {
+                            out.setSpan(
+                                StyleSpan(Typeface.BOLD),
+                                start,
+                                out.length,
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                        }
+                        i = close + 2
+                    } else {
+                        out.append(s[i])
+                        i++
+                    }
+                }
+                else -> {
+                    out.append(s[i])
+                    i++
+                }
+            }
+        }
+    }
+
+    private fun appendStrikeAndSpoiler(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
+        var i = from
+        while (i < to) {
+            when {
+                s.startsWith("||", i) -> {
+                    val close = findClose(s, i + 2, "||", to)
+                    when {
+                        close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
+                            val start = out.length
+                            appendStrikeOnly(out, s, i + 2, close)
+                            if (out.length > start) {
+                                val plain = out.subSequence(start, out.length).toString()
+                                out.setSpan(
+                                    ChatSpoilerSpan(
+                                        particleRgb = ChatSpoilerSpan.particleRgb(outgoing),
+                                        plainText = plain,
+                                    ),
+                                    start,
+                                    out.length,
+                                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                            }
+                            i = close + 2
+                        }
+                        close >= 0 -> {
+                            out.append(s, i, close + 2)
+                            i = close + 2
+                        }
+                        else -> {
+                            out.append(s[i])
+                            i++
+                        }
+                    }
+                }
+                s.startsWith("~~", i) -> {
+                    val close = findClose(s, i + 2, "~~", to)
+                    if (close >= 0) {
+                        val start = out.length
+                        out.append(s, i + 2, close)
+                        if (out.length > start) {
+                            out.setSpan(
+                                StrikethroughSpan(),
+                                start,
+                                out.length,
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                        }
+                        i = close + 2
+                    } else {
+                        out.append(s[i])
+                        i++
+                    }
+                }
+                else -> {
+                    out.append(s[i])
+                    i++
+                }
+            }
+        }
     }
 
     private fun appendBoldOnly(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
@@ -551,6 +813,7 @@ object ChatLimitedMarkdown {
     private const val MIN_COLS = 2
     private const val MAX_COLS = 6
     private const val MAX_DATA_ROWS = 20
+    private const val MAX_SPOILER_CHARS = 200
     private const val RADIUS_DP = 8f
     private const val PAD_H_DP = 12f
     private const val PAD_V_DP = 16f
