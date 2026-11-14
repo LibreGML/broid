@@ -4618,11 +4618,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     col?.setOnClickListener(null)
                     col?.setOnLongClickListener(null)
                     messageText.visibility = View.VISIBLE
+                    (messageText as? ChatMessageTextView)?.spoilerOwnerMessage = message
                     messageText.text = ChatLimitedMarkdown.render(
                         display,
                         outgoing = mine,
                         density = density,
-                    )
+                    ).withSpoilerPersistState(message)
                     bindTapGestures(
                         messageText,
                         multiSelect,
@@ -4658,7 +4659,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 textSize = 16f
                                 setLineSpacing(3f * density, 1f)
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                text = seg.content
+                                spoilerOwnerMessage = message
+                                text = seg.content.withSpoilerPersistState(message, "seg$added")
                             }
                             col.addView(tv)
                             added++
@@ -4679,6 +4681,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 outgoing = mine,
                                 theme = chatTheme,
                                 maxWidthPx = maxW,
+                                message = message,
                             )
                             col.addView(scroll)
                             added++
@@ -4806,7 +4809,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 view.isLongClickable = true
                 view.setOnClickListener(null)
                 view.setOnLongClickListener(null)
-                view.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+                view.setOnTouchListener { v, event ->
+                    // 遮罩揭开必须优先于气泡单击/双击手势，否则看起来像「瞬间打开、没有过渡」
+                    if (v is ChatMessageTextView && v.onSpoilerTouch(event)) {
+                        return@setOnTouchListener true
+                    }
+                    detector.onTouchEvent(event)
+                }
             }
 
             fun bind(

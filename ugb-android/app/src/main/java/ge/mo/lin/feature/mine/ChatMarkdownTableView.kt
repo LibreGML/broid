@@ -21,8 +21,8 @@ import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import ge.mo.lin.common.network.ChatMessage
 import ge.mo.lin.common.prefs.ChatThemePalette
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -53,6 +53,8 @@ class ChatMarkdownTableView @JvmOverloads constructor(
     }
     var boundTableWidthPx: Int = 0
         private set
+    private var spoilerOwnerMessage: ChatMessage? = null
+    private var spoilerRowIndex: Int = -1
 
     init {
         orientation = VERTICAL
@@ -125,8 +127,10 @@ class ChatMarkdownTableView @JvmOverloads constructor(
         outgoing: Boolean,
         theme: ChatThemePalette = ChatThemePalette.current(),
         maxViewportWidthPx: Int = 0,
+        message: ChatMessage? = null,
     ) {
         removeAllViews()
+        spoilerOwnerMessage = message
         if (data.headers.isEmpty() || data.rows.isEmpty()) return
         val cols = data.headers.size.coerceIn(2, 6)
         val headers = data.headers.take(cols)
@@ -181,6 +185,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
         boundTableWidthPx = tableWidth
         minimumWidth = tableWidth
 
+        spoilerRowIndex = -1
         addDataRow(
             cells = headers,
             aligns = aligns,
@@ -191,12 +196,14 @@ class ChatMarkdownTableView @JvmOverloads constructor(
             hairW = hairW,
             padH = padH,
             textSp = headerSp,
+            rowIndex = -1,
         )
         addView(
             View(context).apply { setBackgroundColor(style.divider) },
             LayoutParams(tableWidth, hairW),
         )
         rows.forEachIndexed { index, row ->
+            spoilerRowIndex = index
             addDataRow(
                 cells = row,
                 aligns = aligns,
@@ -207,6 +214,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
                 hairW = hairW,
                 padH = padH,
                 textSp = bodySp,
+                rowIndex = index,
             )
             if (index < rows.lastIndex) {
                 addView(
@@ -215,6 +223,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
                 )
             }
         }
+        spoilerRowIndex = -1
     }
 
     private fun measureMaxContentColWidth(
@@ -257,6 +266,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
         hairW: Int,
         padH: Int,
         textSp: Float,
+        rowIndex: Int,
     ) {
         val padV = (10f * density).toInt()
         val row = LinearLayout(context).apply {
@@ -285,8 +295,15 @@ class ChatMarkdownTableView @JvmOverloads constructor(
                 )
             }
             val colW = colWidths.getOrElse(index) { (68f * density).toInt() }
-            val tv = TextView(context).apply {
-                text = cell
+            val tv = ChatMessageTextView(context).apply {
+                val owner = spoilerOwnerMessage
+                spoilerOwnerMessage = owner
+                val scope = if (header) "th$index" else "td${rowIndex}_$index"
+                text = if (owner != null) {
+                    cell.withSpoilerPersistState(owner, scope)
+                } else {
+                    cell
+                }
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
                 setTextColor(if (header) style.headerText else style.text)
                 if (header) {
@@ -330,6 +347,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
             outgoing: Boolean,
             theme: ChatThemePalette = ChatThemePalette.current(),
             maxWidthPx: Int,
+            message: ChatMessage? = null,
         ): HorizontalScrollView {
             val table = ChatMarkdownTableView(context)
             table.bind(
@@ -337,6 +355,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
                 outgoing = outgoing,
                 theme = theme,
                 maxViewportWidthPx = maxWidthPx.coerceAtLeast(1),
+                message = message,
             )
             val tableWidth = table.boundTableWidthPx.coerceAtLeast(1)
             val density = context.resources.displayMetrics.density
