@@ -1497,7 +1497,6 @@ data class ConversationItem(
     val otherAvatarUrl: String? = null,
     val lastMessage: String = "",
     val imGroupId: String = "",
-    val familyId: String = "",
 )
 
 @Serializable

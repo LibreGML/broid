@@ -198,7 +198,7 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         selectedTab = when (tab) {
             TAB_FOLLOW -> TAB_FOLLOW
             TAB_CITY -> TAB_CITY
-            else -> TAB_TREND // 旧版「圈子」等恢复时落到动态
+            else -> TAB_TREND
         }
         val follow = selectedTab == TAB_FOLLOW
         val trend = selectedTab == TAB_TREND

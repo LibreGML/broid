@@ -85,9 +85,13 @@ class ChatSettingActivity : BaseActivity<ActivityChatSettingBinding>() {
         val peerAvatar = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty()
         val convType = intent.getStringExtra(EXTRA_CONV_TYPE).orEmpty()
         binding.peerName.text = peerName
+        if (convType.equals("FAMILY", ignoreCase = true)) {
+            UgbTip.show(binding.root, "圈子功能已下线")
+            finish()
+            return
+        }
         binding.peerIdText.text = when {
             peerId.isNotBlank() -> getString(R.string.chat_setting_id_fmt, peerId)
-            convType.equals("FAMILY", ignoreCase = true) -> getString(R.string.chat_setting_family)
             else -> getString(R.string.chat_setting_id_fmt, "—")
         }
         if (peerId.isNotBlank()) {

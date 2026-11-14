@@ -145,15 +145,6 @@ object TimChatClient {
         return sendMessage(msg, peerImUserId, null)
     }
 
-    suspend fun sendTextGroup(groupId: String, text: String, cloudCustomData: String): String =
-        sendMessage(
-            V2TIMManager.getMessageManager().createTextMessage(text).also {
-                it.cloudCustomData = cloudCustomData
-            },
-            null,
-            groupId,
-        )
-
     suspend fun markC2CRead(peerImUserId: String) = suspendCancellableCoroutine { cont ->
         V2TIMManager.getMessageManager().markC2CMessageAsRead(
             peerImUserId,

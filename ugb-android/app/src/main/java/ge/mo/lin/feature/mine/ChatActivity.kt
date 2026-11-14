@@ -84,17 +84,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private val conversationId: String by lazy { intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty() }
     private var peerId: String = ""
     private var peerImUserId: String = ""
-    private var timGroupId: String = ""
     private var convType: String = ""
-    private var familyId: String = ""
     private var refreshJob: Job? = null
     /** 对方真实前台在线（资料/presence 批量），禁止用「最近消息时间」冒充。 */
     private var peerOnline: Boolean = false
     private var presencePollJob: Job? = null
-    private val isGroupChat: Boolean
-        get() = convType.equals("FAMILY", ignoreCase = true) ||
-            convType.equals("GROUP", ignoreCase = true) ||
-            timGroupId.isNotBlank()
     /** True when the list is pinned near the latest message. */
     private var atBottom: Boolean = true
     /** Main-thread source of truth; ListAdapter.currentList can lag behind queued diffs. */
@@ -220,7 +214,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         onVideoClick = { url, poster -> openChatVideo(url, poster) },
         onRetry = { id -> retryOptimisticMessage(id) },
         onReactionToggle = { message, emoji -> toggleMessageReaction(message, emoji) },
+        onTaskToggle = { message, index -> toggleTaskListItem(message, index) },
     )
+    /** 任务清单勾选进行中，防连点重复提交。 */
+    private val taskToggleBusy = HashSet<String>()
     /** 进房预检进行中：防止连点叠多个对局 Activity 导致 chat↔game 闪烁。 */
     private var openingDualInvite = false
     private var peerAvatarUrl: String = ""
@@ -272,9 +269,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
         peerAvatarUrl = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty()
         convType = intent.getStringExtra(EXTRA_CONV_TYPE).orEmpty()
-        timGroupId = intent.getStringExtra(EXTRA_IM_GROUP_ID).orEmpty()
-        familyId = intent.getStringExtra(EXTRA_FAMILY_ID).orEmpty()
-        if (isGroupChat) {
+        // 圈子（FAMILY）已彻底下线：旧入口/深链直接关闭
+        if (convType.equals("FAMILY", ignoreCase = true) ||
+            !intent.getStringExtra("family_id").isNullOrBlank() ||
+            !intent.getStringExtra("im_group_id").isNullOrBlank()
+        ) {
             UgbTip.show(binding.root, "圈子功能已下线")
             finish()
             return
@@ -343,16 +342,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             radiusDp = 52f,
             downsample = 4f,
         )
-        // 群公告：内层圆角裁切亚克力；雾度/描边跟主题走（ChatThemeApplier），不用 elevation 垫白条。
-        val announceRadius = 14f * resources.displayMetrics.density
-        binding.groupAnnouncementCard.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, announceRadius)
-            }
-        }
-        binding.groupAnnouncementCard.clipToOutline = true
-        binding.groupAnnouncementBar.elevation = 0f
-        ChatThemeApplier.applyGroupAnnouncement(binding, ChatThemePalette.current())
         binding.backButton.setOnClickListener { finish() }
         binding.peerEntry.setOnClickListener { openPeerProfile() }
         binding.moreButton.setOnClickListener {
@@ -378,7 +367,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         binding.chatHeaderActions.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             constrainPeerTitleWidth()
         }
-        binding.groupAnnouncementBar.visibility = View.GONE
 
         binding.messageList.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messageList.adapter = adapter
@@ -417,7 +405,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         loadPeerAndHistory()
         bindTimSession()
         loadUserStickers()
-        loadGroupAnnouncement()
         consumeFocusMessageExtra(intent)
     }
 
@@ -435,7 +422,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         super.onResume()
         applyChatBackground()
         applyChatTheme()
-        loadGroupAnnouncement()
         startPresencePolling()
     }
 
@@ -611,14 +597,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     /** 消息可滚入顶/底亚克力下方；IME 抬升计入底 padding，避免键盘遮挡末条。 */
     private fun syncMessageListChromePadding() {
-        val announce = binding.groupAnnouncementBar
-        val announceExtra = if (announce.isVisible && announce.height > 0) {
-            val lp = announce.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-            announce.height + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
-        } else {
-            0
-        }
-        val top = binding.topChrome.height.coerceAtLeast(0) + announceExtra
+        val top = binding.topChrome.height.coerceAtLeast(0)
         val chromeH = binding.bottomChrome.height.coerceAtLeast(0)
         val imeLift = (binding.bottomChrome.layoutParams as? android.view.ViewGroup.MarginLayoutParams)
             ?.bottomMargin?.coerceAtLeast(0) ?: 0
@@ -1078,6 +1057,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 renderList(card?.profile, card?.trends.orEmpty(), rows)
                 editSubmitting = false
                 cancelEditMessage()
+                // 编辑接口不推 TIM：唤醒对方立刻拉最新正文（含任务清单勾选）
+                notifyPeerMessageRefresh(updated.id)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1088,6 +1069,120 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 editSubmitting = false
                 if (!isDestroyed) syncEditUi()
             }
+        }
+    }
+
+    /**
+     * 任务清单勾选：仅发送方可点。
+     * - 本地先乐观更新勾选（busy 期间禁止软刷新回滚）
+     * - edit 成功后以服务端为准，并 TIM 轻量唤醒对方立刻拉历史
+     * - 失败则强制拉历史恢复
+     */
+    private fun toggleTaskListItem(message: ChatMessage, index: Int) {
+        if (conversationId.isBlank() || isDestroyed) return
+        if (message.senderId != sessions.userId) return
+        if (message.id.isBlank() || message.id.startsWith("local:")) return
+        if (message.deliveryStatus.startsWith("LOCAL_")) return
+        if (index < 0) return
+        if (!taskToggleBusy.add(message.id)) return
+        val source = ChatTaskList.normalize(message.content)
+        if (ChatTaskList.parsePure(source) == null) {
+            taskToggleBusy.remove(message.id)
+            return
+        }
+        val toggled = ChatTaskList.toggle(source, index)
+        if (toggled == null) {
+            taskToggleBusy.remove(message.id)
+            return
+        }
+        // 与编辑消息一致：先本地脱敏，且脱敏后仍须是合法清单
+        val masked = ge.mo.lin.common.security.SensitiveWords.mask(this, toggled)
+        val next = when {
+            ChatTaskList.parsePure(masked) != null -> ChatTaskList.normalize(masked)
+            else -> toggled
+        }
+        if (next == source) {
+            taskToggleBusy.remove(message.id)
+            return
+        }
+        val revision = runCatching {
+            org.json.JSONObject(message.contentJson).optLong("editedRevision", 0)
+        }.getOrDefault(0L).coerceAtLeast(0L)
+        val origin = sessions.snapshot()
+        // 乐观更新：发送方立刻看到勾选
+        applyLocalTaskListContent(message.id, next, provisionalRevision = revision + 1)
+        chatRowsVersion++
+        lifecycleScope.launch {
+            try {
+                val updated = ge.mo.lin.common.network.SessionIntent.run(origin) {
+                    api.editChatText(
+                        conversationId,
+                        message.id,
+                        ge.mo.lin.common.network.ChatEditRequest(next, revision),
+                    ).data
+                }
+                if (sessions.snapshot().generation != origin.generation || isDestroyed) return@launch
+                val card = latestChatRows.filterIsInstance<ChatRow.PeerCard>().firstOrNull()
+                val rows = latestChatRows.filterIsInstance<ChatRow.Message>()
+                    .map { if (it.message.id == updated.id) updated else it.message }
+                renderList(card?.profile, card?.trends.orEmpty(), rows)
+                // 唤醒对方会话立刻 refresh（编辑接口本身不推 TIM）
+                notifyPeerMessageRefresh(updated.id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // 先解锁，否则 refresh 会被 busy 短路，乐观态无法回滚
+                taskToggleBusy.remove(message.id)
+                if (sessions.snapshot().generation == origin.generation && !isDestroyed) {
+                    UgbTip.show(binding.root, ApiErrorMapper.message(error))
+                    refreshMessagesFromServer(scroll = false)
+                }
+            } finally {
+                taskToggleBusy.remove(message.id)
+            }
+        }
+    }
+
+    private fun applyLocalTaskListContent(
+        messageId: String,
+        text: String,
+        provisionalRevision: Long,
+    ) {
+        val updated = latestChatRows.map { row ->
+            if (row !is ChatRow.Message || row.message.id != messageId) return@map row
+            val json = runCatching {
+                org.json.JSONObject(row.message.contentJson.ifBlank { "{}" }).apply {
+                    put("text", text)
+                    put("editedRevision", provisionalRevision.coerceAtLeast(1L))
+                    put(
+                        "editedAt",
+                        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+                            .format(Date()),
+                    )
+                }.toString()
+            }.getOrDefault(row.message.contentJson)
+            row.copy(message = row.message.copy(content = text, contentJson = json))
+        }
+        latestChatRows = updated
+        adapter.submitList(updated.toList())
+    }
+
+    /** 轻量自定义消息：只为触发对方 onRecv → 拉历史；不落库气泡。仅单聊 C2C。 */
+    private suspend fun notifyPeerMessageRefresh(messageId: String) {
+        if (messageId.isBlank() || peerImUserId.isBlank()) return
+        val payload = org.json.JSONObject()
+            .put("type", "ugb_chat_refresh")
+            .put("messageId", messageId)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+        runCatching {
+            TimChatClient.sendCustomC2C(
+                peerImUserId,
+                payload,
+                "ugb_chat_refresh",
+                "",
+            )
         }
     }
 
@@ -1305,12 +1400,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 "AUDIO", "VOICE" -> req.text
                 else -> req.text
             }
-            when {
-                prepared.groupId.isNotBlank() ->
-                    TimChatClient.sendTextGroup(prepared.groupId, display, envelope)
-                prepared.peerImUserId.isNotBlank() ->
-                    TimChatClient.sendTextC2C(prepared.peerImUserId, display, envelope)
-            }
+            // 产品仅单聊：忽略服务端遗留 groupId，一律 C2C
+            check(prepared.peerImUserId.isNotBlank()) { "缺少腾讯 IM 对端账号" }
+            TimChatClient.sendTextC2C(prepared.peerImUserId, display, envelope)
             runCatching {
                 api.chatDelivered(
                     target.conversationId,
@@ -2503,7 +2595,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         return runCatching {
             val prepared = api.chatOutbound(conversationId, request).data
             if (prepared.peerImUserId.isNotBlank()) peerImUserId = prepared.peerImUserId
-            if (prepared.groupId.isNotBlank()) timGroupId = prepared.groupId
             // A previous SDK delivery/receipt may have succeeded although its response was lost.
             // Reuse the server's authoritative SENT row without sending a second TIM message.
             if (prepared.message.deliveryStatus.equals("SENT", true) ||
@@ -2530,17 +2621,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 }
                 else -> request.text.ifBlank { prepared.message.content }
             }
-            val timMsgId = when {
-                prepared.groupId.isNotBlank() || timGroupId.isNotBlank() -> {
-                    val gid = prepared.groupId.ifBlank { timGroupId }
-                    timGroupId = gid
-                    TimChatClient.sendTextGroup(gid, displayText, envelope)
-                }
-                prepared.peerImUserId.isNotBlank() -> {
-                    TimChatClient.sendTextC2C(prepared.peerImUserId, displayText, envelope)
-                }
-                else -> error("缺少腾讯 IM 对端账号")
-            }
+            check(prepared.peerImUserId.isNotBlank()) { "缺少腾讯 IM 对端账号" }
+            val timMsgId = TimChatClient.sendTextC2C(prepared.peerImUserId, displayText, envelope)
             runCatching {
                 api.chatDelivered(
                     conversationId,
@@ -2612,18 +2694,26 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun bindTimSession() {
         TimChatClient.ensureListener(
             onIncoming = { incoming ->
+                // 仅单聊：忽略一切群消息推送
                 val relevant = when {
-                    timGroupId.isNotBlank() && incoming.isGroup && incoming.groupId == timGroupId -> true
-                    !incoming.isGroup && peerImUserId.isNotBlank() &&
+                    incoming.isGroup -> false
+                    peerImUserId.isNotBlank() &&
                         (incoming.peerImUserId == peerImUserId || incoming.peerImUserId.isBlank()) -> true
-                    peerImUserId.isBlank() && !incoming.isGroup -> true
+                    peerImUserId.isBlank() -> true
                     else -> false
                 }
                 if (!relevant) return@ensureListener
+                val isRefreshPing = incoming.msgType.equals("ugb_chat_refresh", ignoreCase = true)
                 runOnUiThread {
                     lifecycleScope.launch {
-                        markLocalRead()
+                        // 刷新信令不是聊天内容，不记已读；短延迟后拉两次，吃掉落库时序差
+                        if (!isRefreshPing) markLocalRead()
+                        if (isRefreshPing) delay(120)
                         refreshMessagesFromServer(scroll = false)
+                        if (isRefreshPing) {
+                            delay(700)
+                            refreshMessagesFromServer(scroll = false)
+                        }
                     }
                 }
             },
@@ -2663,7 +2753,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
             while (coroutineContext.isActive) {
-                delay(5_000)
+                // 略加快：编辑/清单勾选依赖拉历史，5s 体感偏慢
+                delay(2_500)
                 adapter.refreshPendingDeliveryLabels()
                 refreshMessagesFromServer(scroll = false)
             }
@@ -2674,10 +2765,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private suspend fun refreshMessagesFromServer(scroll: Boolean) {
         if (conversationId.isBlank() || deletingMessages.isNotEmpty()) return
+        // 勾选/编辑提交中禁止软刷新覆盖本地态，避免「点了又弹回」
+        if (taskToggleBusy.isNotEmpty() || editSubmitting) return
         val requestedAtVersion = chatRowsVersion
         runCatching { api.chatMessages(conversationId) }
             .onSuccess { page ->
                 if (deletingMessages.isNotEmpty() || requestedAtVersion != chatRowsVersion) return@onSuccess
+                if (taskToggleBusy.isNotEmpty() || editSubmitting) return@onSuccess
                 val msgs = page.data.items
                 val currentMsgs = latestChatRows.filterIsInstance<ChatRow.Message>().map { it.message }
                 val knownIds = currentMsgs.map { it.id }.toHashSet()
@@ -2693,8 +2787,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     (msgs.isNotEmpty() && currentMsgs.isNotEmpty() && msgs.last().id != currentMsgs.last().id)
                 val sameDelivery = msgs.map { it.deliveryStatus } == currentMsgs.map { it.deliveryStatus }
                 val sameContent = msgs.map { it.contentJson } == currentMsgs.map { it.contentJson }
+                val sameBody = msgs.map { it.content } == currentMsgs.map { it.content }
                 val sameReactions = msgs.map { it.reactions } == currentMsgs.map { it.reactions }
-                if (!sameIds || !sameRead || !sameDelivery || !sameContent || !sameReactions) {
+                if (!sameIds || !sameRead || !sameDelivery || !sameContent || !sameBody || !sameReactions) {
                     val card = latestChatRows.filterIsInstance<ChatRow.PeerCard>().firstOrNull()
                     val newCount = (msgs.size - currentMsgs.size).coerceAtLeast(if (grew) 1 else 0)
                     renderList(card?.profile, card?.trends.orEmpty(), msgs) {
@@ -3738,7 +3833,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     /** 顶栏在线：仅真实 presence；离线显示「离线」。 */
     private fun applyHeaderOnlineStatus(online: Boolean = peerOnline) {
-        if (isGroupChat) return
         peerOnline = online
         binding.onlineDot.isVisible = online
         binding.onlineStatus.text = getString(
@@ -3748,7 +3842,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private fun startPresencePolling() {
         presencePollJob?.cancel()
-        if (isGroupChat || peerId.isBlank()) return
+        if (peerId.isBlank()) return
         presencePollJob = lifecycleScope.launch {
             while (isActive) {
                 refreshPeerPresence()
@@ -3758,7 +3852,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     private suspend fun refreshPeerPresence() {
-        if (peerId.isBlank() || isGroupChat) return
+        if (peerId.isBlank()) return
         val online = runCatching {
             api.presenceBatch(peerId).data.items.firstOrNull { it.id == peerId }?.online
         }.getOrNull()
@@ -3815,7 +3909,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         messages.joinToString("|") { "${it.id}:${it.deliveryStatus}:${it.content}:${it.readAt.orEmpty()}" }
 
     private fun resolvePeerIdFrom(messages: List<ChatMessage>) {
-        if (peerId.isNotBlank() || isGroupChat) return
+        if (peerId.isNotBlank()) return
         val me = sessions.userId
         peerId = messages.asReversed()
             .firstOrNull { it.senderId.isNotBlank() && it.senderId != me }
@@ -3842,15 +3936,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 myAvatarUrl = me.avatarUrl.orEmpty()
             }
 
-            if (isGroupChat) {
-                val title = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty()
-                if (title.isNotBlank()) binding.peerName.text = title
-                binding.peerHeaderAvatar.visibility = View.GONE
-                binding.onlineDot.isVisible = false
-                binding.onlineStatus.text = getString(R.string.family_group_subtitle)
-            } else {
-                binding.peerHeaderAvatar.visibility = View.GONE
-            }
+            binding.peerHeaderAvatar.visibility = View.GONE
 
             val cachedItems = ChatHistoryWarmCache.peek(conversationId)?.items
             val paintedFromCache = !cachedItems.isNullOrEmpty()
@@ -3901,8 +3987,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             } else if (!paintedFromCache) {
                 binding.historySkeleton.root.isVisible = false
             }
-
-            if (isGroupChat) return@launch
 
             // Profile / trends must not block the first message paint.
             val profile = if (peerId.isNotBlank()) {
@@ -3964,13 +4048,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         afterCommit: (() -> Unit)? = null,
     ) {
         val rows = mutableListOf<ChatRow>()
-        if (!isGroupChat) {
-            rows += ChatRow.PeerCard(
-                profile = profile,
-                avatarUrl = peerAvatarUrl,
-                trends = trends,
-            )
-        }
+        rows += ChatRow.PeerCard(
+            profile = profile,
+            avatarUrl = peerAvatarUrl,
+            trends = trends,
+        )
         rows += ChatRow.SafetyTip
         var lastBucket: String? = null
         messages.forEach { confirmed ->
@@ -4228,12 +4310,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
-    /** 圈子已下线：公告条恒隐藏。 */
-    private fun loadGroupAnnouncement() {
-        binding.groupAnnouncementBar.isVisible = false
-        binding.root.post { syncMessageListChromePadding() }
-    }
-
     private fun openPeerProfile() {
         if (peerId.isBlank()) return
         UserProfileActivity.start(this, peerId)
@@ -4297,6 +4373,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         private val onVideoClick: (String, String?) -> Unit,
         private val onRetry: (String) -> Unit,
         private val onReactionToggle: (ChatMessage, String) -> Unit,
+        private val onTaskToggle: (ChatMessage, Int) -> Unit,
     ) : ListAdapter<ChatRow, RecyclerView.ViewHolder>(DIFF) {
         var peerAvatarUrl: String = ""
         var myAvatarUrl: String = ""
@@ -4538,9 +4615,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             private val readStatus: TextView? = view.findViewById(R.id.readStatus)
             private val reactionStrip: ViewGroup? = view.findViewById(R.id.reactionStrip)
             private val outgoingBubble: ge.mo.lin.common.ui.OutgoingMessageLayout? = view.findViewById(R.id.outgoingBubble)
+            private val linkPreview: ChatLinkPreviewView? = view.findViewById(R.id.linkPreview)
             private val avatar: ImageView = view.findViewById(R.id.avatar)
             private val selectCheck: ImageView? = view.findViewById(R.id.selectCheck)
             private var boundMessageKey: String? = null
+            private var linkPreviewGeneration: Int = 0
             private val outgoingTextBackground = ge.mo.lin.common.ui.OutgoingBubbleDrawable(
                 view.context,
                 incoming = !mine,
@@ -4576,6 +4655,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             private fun hideTextColumn() {
                 clearMarkdownSegmentViews()
                 quoteBlock?.visibility = View.GONE
+                linkPreview?.visibility = View.GONE
+                linkPreviewGeneration++
                 messageText.visibility = View.GONE
                 messageText.setOnClickListener(null)
                 messageText.setOnLongClickListener(null)
@@ -4586,17 +4667,140 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 outgoingBubble?.bareContent = false
             }
 
+            private fun openHttpsUrl(url: String) {
+                val safe = ge.mo.lin.common.security.ExternalImageUrlPolicy.httpsUrl(url) ?: return
+                runCatching {
+                    itemView.context.startActivity(
+                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse(safe)),
+                    )
+                }
+            }
+
+            private fun applyHttpsLinks(cs: CharSequence): CharSequence {
+                val underline = if (mine) 0xFFFFFFFF.toInt() else chatTheme.accent
+                return ChatHttpsLinks.linkify(cs, underlineColor = underline)
+            }
+
+            private fun bindLinkPreviewCard(
+                display: String,
+                message: ChatMessage,
+                multiSelect: Boolean,
+                onMessageClickInMulti: (String) -> Unit,
+            ) {
+                val card = linkPreview ?: return
+                val url = ChatHttpsLinks.firstHttpsUrl(display)
+                if (url == null) {
+                    card.visibility = View.GONE
+                    linkPreviewGeneration++
+                    return
+                }
+                val messageKey = message.clientMessageId.ifBlank { message.id }
+                val gen = ++linkPreviewGeneration
+                val cached = ChatLinkPreviewStore.peek(url)
+                if (cached != null && cached.hasUsefulContent) {
+                    card.bind(cached, outgoing = mine, accent = chatTheme.accent)
+                    card.visibility = View.VISIBLE
+                } else {
+                    card.visibility = View.GONE
+                }
+                card.setOnClickListener {
+                    if (multiSelect) onMessageClickInMulti(message.id)
+                    else openHttpsUrl(card.previewUrl.ifBlank { url })
+                }
+                card.setOnLongClickListener {
+                    onMessageLongPress(message, card, null)
+                    true
+                }
+                playbackScope.launch {
+                    val result = ChatLinkPreviewStore.load(url)
+                    if (gen != linkPreviewGeneration) return@launch
+                    if (boundMessageKey != messageKey) return@launch
+                    if (result != null && result.hasUsefulContent) {
+                        card.bind(result, outgoing = mine, accent = chatTheme.accent)
+                        card.visibility = View.VISIBLE
+                    } else if (cached == null) {
+                        card.visibility = View.GONE
+                    }
+                }
+            }
+
             private fun clearMarkdownSegmentViews() {
                 val col = messageColumn as? ViewGroup ?: return
                 var i = col.childCount - 1
                 while (i >= 0) {
                     val child = col.getChildAt(i)
                     val tag = child.tag
-                    if (tag == ChatMarkdownTableView.VIEW_TAG || tag == mdExtraTextTag) {
+                    if (tag == ChatMarkdownTableView.VIEW_TAG ||
+                        tag == mdExtraTextTag ||
+                        tag == ChatTaskListView.VIEW_TAG
+                    ) {
                         col.removeViewAt(i)
                     }
                     i--
                 }
+            }
+
+            private fun bindTaskListCard(
+                data: ChatTaskList.Data,
+                message: ChatMessage,
+                longPress: (View) -> Boolean,
+                multiSelect: Boolean,
+                onMessageClickInMulti: (String) -> Unit,
+            ) {
+                linkPreview?.visibility = View.GONE
+                linkPreviewGeneration++
+                applyTableBareChrome()
+                messageText.visibility = View.GONE
+                messageText.text = ""
+                messageText.setOnClickListener(null)
+                messageText.setOnLongClickListener(null)
+                val col = messageColumn as? LinearLayout ?: return
+                col.visibility = View.VISIBLE
+                // 清掉表格/markdown 附加，保留已有任务卡以便原地 rebind（减少闪烁）
+                var existingCard: ChatTaskListView? = null
+                var i = col.childCount - 1
+                while (i >= 0) {
+                    val child = col.getChildAt(i)
+                    when (child.tag) {
+                        ChatTaskListView.VIEW_TAG ->
+                            existingCard = child as? ChatTaskListView
+                        ChatMarkdownTableView.VIEW_TAG, mdExtraTextTag ->
+                            col.removeViewAt(i)
+                    }
+                    i--
+                }
+                val maxW = (280f * itemView.resources.displayMetrics.density).toInt()
+                // 仅发送方且消息已落库时可点；接收方只读，杜绝双边并发
+                val canToggle = mine &&
+                    !multiSelect &&
+                    message.senderId == myUserId &&
+                    !message.id.startsWith("local:") &&
+                    !message.deliveryStatus.startsWith("LOCAL_")
+                // 展示用：对每项文案单独脱敏，不破坏 checkbox 结构
+                val displayData = ChatTaskList.Data(
+                    items = data.items.map { item ->
+                        val masked = sanitizeChatText(item.text).ifBlank { item.text }
+                        item.copy(text = masked)
+                    },
+                )
+                val card = existingCard ?: ChatTaskListView(itemView.context).also { col.addView(it) }
+                card.layoutParams = LinearLayout.LayoutParams(maxW, LinearLayout.LayoutParams.WRAP_CONTENT)
+                card.bind(
+                    data = displayData,
+                    accentColor = chatTheme.accent,
+                    interactive = canToggle,
+                    onToggle = { index ->
+                        when {
+                            multiSelect -> onMessageClickInMulti(message.id)
+                            canToggle -> onTaskToggle(message, index)
+                        }
+                    },
+                    onLong = { longPress(card) },
+                )
+                col.isClickable = true
+                col.isLongClickable = true
+                col.setOnLongClickListener { longPress(col) }
+                col.setOnClickListener { if (multiSelect) onMessageClickInMulti(message.id) }
             }
 
             private fun bindMarkdownSegments(
@@ -4619,11 +4823,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     col?.setOnLongClickListener(null)
                     messageText.visibility = View.VISIBLE
                     (messageText as? ChatMessageTextView)?.spoilerOwnerMessage = message
-                    messageText.text = ChatLimitedMarkdown.render(
-                        display,
-                        outgoing = mine,
-                        density = density,
-                    ).withSpoilerPersistState(message)
+                    messageText.text = applyHttpsLinks(
+                        ChatLimitedMarkdown.render(
+                            display,
+                            outgoing = mine,
+                            density = density,
+                        ).withSpoilerPersistState(message),
+                    )
+                    bindLinkPreviewCard(display, message, multiSelect, onMessageClickInMulti)
                     bindTapGestures(
                         messageText,
                         multiSelect,
@@ -4636,6 +4843,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 }
                 // 含 GFM 表：不套彩色大气泡，表格自带白底主题表头
                 applyTableBareChrome()
+                linkPreview?.visibility = View.GONE
+                linkPreviewGeneration++
                 messageText.visibility = View.GONE
                 messageText.text = ""
                 messageText.setOnClickListener(null)
@@ -4660,7 +4869,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 setLineSpacing(3f * density, 1f)
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                 spoilerOwnerMessage = message
-                                text = seg.content.withSpoilerPersistState(message, "seg$added")
+                                text = applyHttpsLinks(
+                                    seg.content.withSpoilerPersistState(message, "seg$added"),
+                                )
                             }
                             col.addView(tv)
                             added++
@@ -4698,7 +4909,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     clearMarkdownSegmentViews()
                     applyNormalBubbleChrome()
                     messageText.visibility = View.VISIBLE
-                    messageText.text = display
+                    messageText.text = applyHttpsLinks(display)
+                    bindLinkPreviewCard(display, message, multiSelect, onMessageClickInMulti)
                     bindTapGestures(
                         messageText,
                         multiSelect,
@@ -4723,7 +4935,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         val c = col.getChildAt(i)
                         if (c.isVisible && (
                                 c.tag == ChatMarkdownTableView.VIEW_TAG ||
-                                    c.tag == mdExtraTextTag
+                                    c.tag == mdExtraTextTag ||
+                                    c.tag == ChatTaskListView.VIEW_TAG
                                 )
                         ) {
                             return c
@@ -4790,7 +5003,18 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     object : GestureDetector.SimpleOnGestureListener() {
                         override fun onDown(e: MotionEvent): Boolean = true
                         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                            if (multiSelect) onMessageClickInMulti(message.id) else onSingle()
+                            if (multiSelect) {
+                                onMessageClickInMulti(message.id)
+                                return true
+                            }
+                            if (view is ChatMessageTextView) {
+                                val url = view.httpsUrlAt(e.x, e.y)
+                                if (!url.isNullOrBlank()) {
+                                    openHttpsUrl(url)
+                                    return true
+                                }
+                            }
+                            onSingle()
                             return true
                         }
                         override fun onDoubleTap(e: MotionEvent): Boolean {
@@ -4895,7 +5119,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                             val c = col.getChildAt(idx)
                             c === anchor && (
                                 c.tag == ChatMarkdownTableView.VIEW_TAG ||
-                                    c.tag == mdExtraTextTag
+                                    c.tag == mdExtraTextTag ||
+                                    c.tag == ChatTaskListView.VIEW_TAG
                                 )
                         }
                     } == true
@@ -5139,16 +5364,31 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     bindQuoteCard(parsedQuote, longPress, multiClick)
                     resetTextBackground()
                     messageText.setTextColor(if (mine) 0xFFFFFFFF.toInt() else 0xFF181818.toInt())
-                    // ** / ~~ / ``` / 严门禁 GFM 表；表用独立 View，其余 Span
-                    bindMarkdownSegments(
-                        display = display,
-                        longPress = longPress,
-                        multiClick = multiClick,
-                        multiSelect = multiSelect,
-                        message = message,
-                        onMessageClickInMulti = onMessageClickInMulti,
-                        onMessageDoubleTap = onMessageDoubleTap,
-                    )
+                    // 纯任务列表：按原文结构识别（避免脱敏改字导致与 toggle 不一致）
+                    val taskData = if (parsedQuote == null) {
+                        ChatTaskList.parsePure(contentCore)
+                    } else {
+                        null
+                    }
+                    if (taskData != null) {
+                        bindTaskListCard(
+                            data = taskData,
+                            message = message,
+                            longPress = longPress,
+                            multiSelect = multiSelect,
+                            onMessageClickInMulti = onMessageClickInMulti,
+                        )
+                    } else {
+                        bindMarkdownSegments(
+                            display = display,
+                            longPress = longPress,
+                            multiClick = multiClick,
+                            multiSelect = multiSelect,
+                            message = message,
+                            onMessageClickInMulti = onMessageClickInMulti,
+                            onMessageDoubleTap = onMessageDoubleTap,
+                        )
+                    }
                 }
                 if (mine && message.deliveryStatus == "LOCAL_FAILED") {
                     val failedBubble = android.graphics.drawable.GradientDrawable().apply {
@@ -5167,7 +5407,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         (messageColumn as? ViewGroup)?.let { col ->
                             for (i in 0 until col.childCount) {
                                 val c = col.getChildAt(i)
-                                if (c.tag == ChatMarkdownTableView.VIEW_TAG || c.tag == mdExtraTextTag) {
+                                if (c.tag == ChatMarkdownTableView.VIEW_TAG ||
+                                    c.tag == mdExtraTextTag ||
+                                    c.tag == ChatTaskListView.VIEW_TAG
+                                ) {
                                     c.setOnClickListener(retry)
                                 }
                             }
@@ -5354,7 +5597,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         else -> "你好呀～"
                     }
                 }
-                return ge.mo.lin.common.security.SensitiveWords.mask(itemView.context, t)
+                val masked = ge.mo.lin.common.security.SensitiveWords.mask(itemView.context, t)
+                // 历史气泡：敏感词曾把 https:// 削成 s://，展示前还原以便链接/摘要
+                return ge.mo.lin.common.security.SensitiveWords.repairBrokenHttpsSchemes(masked)
             }
 
             private fun fitInviteCardWidth(card: View) {
@@ -5854,8 +6099,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         const val EXTRA_PEER_ID = "peer_id"
         const val EXTRA_PEER_AVATAR = "peer_avatar"
         const val EXTRA_CONV_TYPE = "conv_type"
-        const val EXTRA_IM_GROUP_ID = "im_group_id"
-        const val EXTRA_FAMILY_ID = "family_id"
         const val EXTRA_CONVERSATION_MUTED = "conversation_muted"
         const val EXTRA_FOCUS_MESSAGE_ID = "focus_message_id"
         /** 私聊一次可选图片+视频总数上限。 */

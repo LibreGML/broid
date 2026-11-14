@@ -249,7 +249,7 @@ func (s *Service) Relation(ctx context.Context, viewerID, peerID int64) (Relatio
 	return view, nil
 }
 
-// AreFriends exposes mutual-follow check for other packages (family invite gate).
+// AreFriends exposes mutual-follow check for other packages.
 func (s *Service) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	return s.store.AreFriends(ctx, a, b)
 }
