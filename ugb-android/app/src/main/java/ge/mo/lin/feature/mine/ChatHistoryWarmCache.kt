@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Process-scoped warm cache for chat history so ChatActivity can paint immediately
@@ -52,6 +53,17 @@ object ChatHistoryWarmCache {
     fun peek(conversationId: String): Entry? {
         if (conversationId.isBlank()) return null
         synchronized(lock) { return entries[conversationId] }
+    }
+
+    /**
+     * 点击会话时常与 prefetch 竞速：先 peek，若仍在飞则短暂等待，尽量首屏不空白。
+     */
+    suspend fun awaitWarm(conversationId: String, timeoutMs: Long = 480L): Entry? {
+        if (conversationId.isBlank()) return null
+        peek(conversationId)?.takeIf { it.items.isNotEmpty() }?.let { return it }
+        val job = synchronized(lock) { inFlight[conversationId] } ?: return peek(conversationId)
+        withTimeoutOrNull(timeoutMs) { job.join() }
+        return peek(conversationId)
     }
 
     fun put(conversationId: String, items: List<ChatMessage>) {

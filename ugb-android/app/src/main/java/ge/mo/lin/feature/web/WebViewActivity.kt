@@ -99,15 +99,13 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         }
         val darkChrome = url.contains("vip.html") ||
             url.contains("pretty.html")
-        val immersiveChrome = darkChrome || url.contains("mbti.html") ||
-            url.contains("gift_announce.html") || url.contains("mall.html")
+        val immersiveChrome = darkChrome || url.contains("mbti.html") || url.contains("mall.html")
         if (immersiveChrome) {
             binding.backButton.visibility = View.GONE
             binding.titleText.visibility = View.GONE
             binding.titleDivider.visibility = View.GONE
             val bg = when {
                 url.contains("pretty.html") -> 0xFFC9A8FF.toInt()
-                url.contains("gift_announce.html") -> 0xFFFFFFFF.toInt()
                 url.contains("mall.html") -> 0xFFF6F0FF.toInt()
                 url.contains("mbti.html") -> 0xFF1B1340.toInt()
                 else -> 0xFF0A0A0A.toInt()
@@ -340,31 +338,6 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         titleExtra = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         binding.titleText.text = titleExtra
         loadApprovedPage(intent.getStringExtra(EXTRA_URL).orEmpty())
-    }
-
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action != android.view.KeyEvent.ACTION_DOWN) {
-            return super.dispatchKeyEvent(event)
-        }
-        if (ge.mo.lin.BuildConfig.DEBUG && activeGrant?.page?.asset == "h5/earnings.html" && activeGrant?.permits(WebCapability.EXCHANGE) == true) {
-            when (event.keyCode) {
-                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    binding.webView.evaluateJavascript(
-                        "if(typeof openSheet==='function'){openSheet();}",
-                        null,
-                    )
-                    return true
-                }
-                android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
-                    binding.webView.evaluateJavascript(
-                        "if(typeof doExchange==='function'){doExchange();}",
-                        null,
-                    )
-                    return true
-                }
-            }
-        }
-        return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {

@@ -68,6 +68,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
     )
     private val adapter = ConversationAdapter(
         onClick = { item ->
+            // 点击瞬间预热历史，进 Chat 时尽量暖命中，否则也会立刻出骨架
             ge.mo.lin.feature.mine.ChatHistoryWarmCache.prefetch(item.conversationId)
             startActivity(
                 android.content.Intent(requireContext(), ge.mo.lin.feature.mine.ChatActivity::class.java)
@@ -618,6 +619,10 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
                     } else {
                         finishMessageFeed(list.map { it.conversationId }, state.error == null, ListMode.CHAT)
                     }
+                }
+                // 预热前几条会话历史，点进时首屏更稳
+                list.take(6).forEach {
+                    ge.mo.lin.feature.mine.ChatHistoryWarmCache.prefetch(it.conversationId)
                 }
             }
             maybeSilenceNonFollowing(list)

@@ -47,7 +47,7 @@ object DualGameSession {
                 MiniGameType.GOMOKU -> api.gomokuGame(gameId).data.status
                 MiniGameType.LITTLEGO -> api.littleGoGame(gameId).data.status
                 MiniGameType.MINES -> api.minesGame(gameId).data.status
-                MiniGameType.FIGHT -> api.fightGame(gameId).data.status
+                MiniGameType.FIGHT -> error("fight removed")
                 MiniGameType.POOL -> api.poolGame(gameId).data.status
                 MiniGameType.DRAWGUESS -> api.drawGuessGame(gameId).data.status
                 MiniGameType.CARDS, MiniGameType.GUANDAN, MiniGameType.GUANDAN_PARTY ->
@@ -63,7 +63,7 @@ object DualGameSession {
                 MiniGameType.GOMOKU -> api.gomokuLeave(gameId)
                 MiniGameType.LITTLEGO -> api.littleGoLeave(gameId)
                 MiniGameType.MINES -> api.minesLeave(gameId)
-                MiniGameType.FIGHT -> api.fightLeave(gameId)
+                MiniGameType.FIGHT -> Unit // 玩法已下线，无 leave API
                 MiniGameType.POOL -> api.poolLeave(gameId)
                 MiniGameType.DRAWGUESS -> api.drawGuessLeave(gameId)
                 MiniGameType.CARDS, MiniGameType.GUANDAN, MiniGameType.GUANDAN_PARTY -> Unit

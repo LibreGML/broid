@@ -20,8 +20,8 @@ object WebUrlPolicy {
     const val ASSET_PREFIX = "file:///android_asset/h5/"
     private val pages = setOf(
         "agreement.html", "privacy.html", "live_protocol.html", "info_collection.html", "sdk_share.html",
-        "faq.html", "gift_announce.html", "mbti.html",
-        "earnings.html", "vip.html", "mall.html", "mall_demo_shop.html",
+        "faq.html", "mbti.html",
+        "vip.html", "mall.html", "mall_demo_shop.html",
         "shop_wine.html", "shop_toy.html", "shop_plush.html", "shop_guohuo.html", "im_game.html",
         "littlego_tutorial.html",
     )
@@ -61,7 +61,6 @@ object WebUrlPolicy {
             val query = if (name == "im_game.html" && u.rawQuery == "embed=1") "?embed=1" else ""
             val caps = mutableSetOf(WebCapability.CLOSE)
             when (name) {
-                "earnings.html" -> caps.addAll(setOf(WebCapability.WALLET, WebCapability.NAVIGATION))
                 "vip.html" -> caps.addAll(setOf(WebCapability.PROFILE, WebCapability.WALLET, WebCapability.VIP, WebCapability.VIP_BUY, WebCapability.NAVIGATION))
                 "mall.html" -> caps.addAll(setOf(WebCapability.WALLET, WebCapability.MALL, WebCapability.MALL_BUY, WebCapability.ADDRESS, WebCapability.NAVIGATION))
                 "im_game.html" -> caps.add(WebCapability.GAME)

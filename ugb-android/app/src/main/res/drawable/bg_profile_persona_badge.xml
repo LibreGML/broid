@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 兜底中性；运行时按 ChatThemePalette 着色 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#FFF3F4F6" />
-    <corners android:radius="12dp" />
-</shape>

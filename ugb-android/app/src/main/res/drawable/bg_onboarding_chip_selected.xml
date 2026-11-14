@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 兜底；运行时按 ChatTheme accent 着色 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#FF8068BA" />
-    <corners android:radius="16dp" />
-</shape>

@@ -319,10 +319,7 @@ func main() {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
-				fight.Register(router, fight.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
-					identity := auth.CurrentUser(c)
-					return identity.ID, identity.ID > 0
-				})
+				fight.Register(router, authService.RequireAuth())
 				pool.Register(router, pool.New(mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
