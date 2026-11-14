@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 对照 CUCU 图查看器快评芯片：白 10% 底 + 圆角 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="15dp" />
-    <solid android:color="#19FFFFFF" />
-</shape>

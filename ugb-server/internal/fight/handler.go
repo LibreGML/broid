@@ -9,10 +9,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// Register freezes 标枪对决: removed from 一起玩; historical invites must not enter.
-func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
-	_ = service
-	_ = currentUser
+// Register keeps /api/ugb/fight routes as Gone stubs so old clients/deep-links
+// get a stable 410 instead of 404. The gameplay engine was removed.
+func Register(router *gin.Engine, authMiddleware gin.HandlerFunc) {
 	group := router.Group("/api/ugb/fight")
 	group.Use(authMiddleware, minigame.RevisionMiddleware())
 	group.POST("/invite", removed)

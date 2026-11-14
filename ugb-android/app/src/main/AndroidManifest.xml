@@ -159,18 +159,10 @@
             android:theme="@style/Theme.Ugbandroid.Guandan"
             android:windowLayoutInDisplayCutoutMode="shortEdges" />
         <activity
-            android:name=".feature.game.fight.FightActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
             android:name=".feature.game.drawguess.DrawGuessActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".feature.login.LoginResourceProbeActivity"
-            android:exported="false" />
         <activity
             android:name=".feature.login.LoginByPhoneActivity"
             android:exported="false"

@@ -798,6 +798,7 @@
     <string name="chat_emoji_delete">删除</string>
     <string name="chat_sticker_sent">表情已发送</string>
     <string name="chat_scroll_to_bottom">跳到最新消息</string>
+    <string name="chat_history_loading">正在加载聊天记录…</string>
     <string name="chat_action_copy">复制</string>
     <string name="chat_action_forward">转发</string>
     <string name="chat_action_delete">删除</string>
@@ -965,30 +966,7 @@
     <string name="cards_no_last_play">暂无上一手</string>
     <string name="cards_last_me">我</string>
     <string name="cards_last_play">%1$s 出了 %2$s</string>
-
-    <string name="fight_title">标枪对决</string>
-    <string name="fight_my_hp">我的血量</string>
-    <string name="fight_peer_hp">对方血量</string>
-    <string name="fight_my_hp_value">我的血量 %1$d</string>
-    <string name="fight_peer_hp_value">对方 %1$d</string>
-    <string name="fight_round">第 %1$d 回合</string>
-    <string name="fight_move_punch">投</string>
-    <string name="fight_move_kick">刺</string>
-    <string name="fight_move_guard">挡</string>
-    <string name="fight_move_ult">标枪</string>
-    <string name="fight_pick_move">后拉调力，松手投掷</string>
-    <string name="fight_pick_move_arena">实时对决 · 随时后拉松手出手</string>
-    <string name="fight_waiting_practice">等待对方进入…</string>
-    <string name="fight_waiting_host">等待对方进入…</string>
     <string name="cards_table_waiting">掼蛋牌桌已就绪，等待对方入座…</string>
-    <string name="fight_fighter_me">我方</string>
-    <string name="fight_move_locked">本轮已出手，等待对方…</string>
-    <string name="fight_peer_aiming">对方还在瞄准…你也可继续投</string>
-    <string name="fight_waiting_peer_throw">实时对决进行中</string>
-    <string name="fight_phase_flying">标枪飞行中…</string>
-    <string name="fight_legacy_rematch">旧版对局已失效，请再来一局</string>
-    <string name="fight_locked_or_waiting">对局未开始或已结束</string>
-    <string name="fight_reloading">装填中，稍等再投</string>
 
     <string name="drawguess_title">你画我猜</string>
     <string name="drawguess_score">比分 %1$d : %2$d</string>

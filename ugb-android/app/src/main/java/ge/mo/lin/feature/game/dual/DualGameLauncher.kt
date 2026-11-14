@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import ge.mo.lin.feature.game.GomokuActivity
 import ge.mo.lin.feature.game.drawguess.DrawGuessActivity
-import ge.mo.lin.feature.game.fight.FightActivity
 import ge.mo.lin.feature.game.guandan.GuandanLobbyActivity
 import ge.mo.lin.feature.game.littlego.LittleGoActivity
 import ge.mo.lin.feature.game.mines.MinesActivity
@@ -33,10 +32,8 @@ object DualGameLauncher {
             MiniGameType.GUANDAN_PARTY -> GuandanLobbyActivity.intent(
                 context, conversationId = conversationId, peerId = peerId, partyId = gameId,
             )
-            // 标枪已下线：保留 stub Intent 供深层链接；FightActivity.onCreate 立即 finish。
-            MiniGameType.FIGHT -> FightActivity.intent(
-                context, gameId, conversationId, peerId, peerName, peerAvatar,
-            )
+            // 标枪 Activity/引擎已移除；调用方须先拦截并提示下线。
+            MiniGameType.FIGHT -> error("fight removed")
             MiniGameType.POOL -> PoolGameActivity.intent(
                 context, gameId, conversationId, peerId, peerName, peerAvatar,
             )

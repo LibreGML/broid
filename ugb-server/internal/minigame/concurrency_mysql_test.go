@@ -3,9 +3,6 @@ package minigame_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/gin-gonic/gin"
-	"github.com/yougeban/ugb-server/internal/minigame"
-	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
@@ -15,7 +12,6 @@ import (
 	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/cards"
 	"github.com/yougeban/ugb-server/internal/drawguess"
-	"github.com/yougeban/ugb-server/internal/fight"
 	"github.com/yougeban/ugb-server/internal/gomoku"
 	"github.com/yougeban/ugb-server/internal/littlego"
 	"github.com/yougeban/ugb-server/internal/mines"
@@ -58,7 +54,7 @@ func gameAdapter[T any](invite func(context.Context, int64, int64, int64) (*T, e
 	}, accept: adapt(accept), get: adapt(get), resign: adapt(resign)}
 }
 
-func TestMySQLAllSixGamesSerializeAcceptPollingAndResign(t *testing.T) {
+func TestMySQLActiveGamesSerializeAcceptPollingAndResign(t *testing.T) {
 	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
 	if raw == "" {
 		t.Skip("isolated MySQL not configured")
@@ -90,7 +86,7 @@ func TestMySQLAllSixGamesSerializeAcceptPollingAndResign(t *testing.T) {
 	}
 	sql, _ := db.DB()
 	defer sql.Close()
-	if err := db.AutoMigrate(&legacy.User{}, &ugb.GomokuGame{}, &ugb.LittleGoGame{}, &ugb.MinesGame{}, &ugb.CardsGame{}, &ugb.FightGame{}, &ugb.DrawGuessGame{}); err != nil {
+	if err := db.AutoMigrate(&legacy.User{}, &ugb.GomokuGame{}, &ugb.LittleGoGame{}, &ugb.MinesGame{}, &ugb.CardsGame{}, &ugb.DrawGuessGame{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{101, 102} {
@@ -98,13 +94,12 @@ func TestMySQLAllSixGamesSerializeAcceptPollingAndResign(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	g, lg, m, c, f, d := gomoku.New(db), littlego.New(db), mines.New(db), cards.New(db), fight.New(db), drawguess.New(db)
+	g, lg, m, c, d := gomoku.New(db), littlego.New(db), mines.New(db), cards.New(db), drawguess.New(db)
 	cases := map[string]gameHarness{
 		"gomoku":    gameAdapter(g.Invite, g.Accept, g.Get, g.Resign),
 		"littlego":  gameAdapter(lg.Invite, lg.Accept, lg.Get, lg.Resign),
 		"mines":     gameAdapter(m.Invite, m.Accept, m.Get, m.Resign),
 		"cards":     gameAdapter(c.Invite, c.Accept, c.Get, c.Resign),
-		"fight":     gameAdapter(f.Invite, f.Accept, f.Get, f.Resign),
 		"drawguess": gameAdapter(d.Invite, d.Accept, func(ctx context.Context, me, id int64) (*drawguess.GameView, error) { return d.Get(ctx, me, id, 0) }, d.Resign),
 	}
 	ctx := context.Background()
@@ -162,72 +157,4 @@ func TestMySQLAllSixGamesSerializeAcceptPollingAndResign(t *testing.T) {
 			}
 		})
 	}
-	t.Run("fight simultaneous throw and private 404", func(t *testing.T) {
-		invited, err := f.Invite(ctx, 101, 102, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		id, err := strconv.ParseInt(invited.ID, 10, 64)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := f.Accept(ctx, 102, id); err != nil {
-			t.Fatal(err)
-		}
-		gin.SetMode(gin.TestMode)
-		router := gin.New()
-		router.POST("/action", minigame.RevisionMiddleware(), func(c *gin.Context) {
-			actor, _ := strconv.ParseInt(c.GetHeader("X-Test-Actor"), 10, 64)
-			_, err := f.Throw(c.Request.Context(), actor, id, 42, 0.7)
-			if err != nil {
-				if domain, ok := err.(*minigame.Error); ok {
-					c.Status(domain.Status)
-				} else {
-					c.Status(500)
-				}
-				return
-			}
-			c.Status(200)
-		})
-		call := func(actor int64, revision string) int {
-			r := httptest.NewRequest("POST", "/action", nil)
-			r.Header.Set("X-Test-Actor", strconv.FormatInt(actor, 10))
-			if revision != "" {
-				r.Header.Set("X-Game-Revision", revision)
-			}
-			w := httptest.NewRecorder()
-			router.ServeHTTP(w, r)
-			return w.Code
-		}
-		if status := call(999, "2000-01-01T00:00:00Z"); status != 404 {
-			t.Fatalf("revision exposed private game: %d", status)
-		}
-		// Both may throw in the same volley.
-		var wg sync.WaitGroup
-		statuses := make(chan int, 2)
-		for _, actor := range []int64{101, 102} {
-			wg.Add(1)
-			go func(actor int64) { defer wg.Done(); statuses <- call(actor, "") }(actor)
-		}
-		wg.Wait()
-		close(statuses)
-		ok := 0
-		for status := range statuses {
-			if status != 200 {
-				t.Fatalf("simultaneous throw rejected: %d", status)
-			}
-			ok++
-		}
-		if ok != 2 {
-			t.Fatalf("want 2 ok throws, got %d", ok)
-		}
-		next, err := f.Get(ctx, 101, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if next.Status != "PLAYING" && next.Status != "FINISHED" && next.Status != "DRAW" {
-			t.Fatalf("unexpected status: %+v", next)
-		}
-	})
-
 }

@@ -734,31 +734,6 @@ interface ApiService {
     @POST("api/ugb/guandan/{id}/hosting")
     suspend fun guandanHosting(@Path("id") id: String, @Body request: GuandanHostingRequest): ApiEnvelope<GuandanGame>
 
-    @POST("api/ugb/fight/invite")
-    suspend fun inviteFight(@Body request: GomokuInviteRequest): ApiEnvelope<FightInviteResult>
-
-    @GET("api/ugb/fight/{id}")
-    suspend fun fightGame(@Path("id") id: String): ApiEnvelope<FightGame>
-
-    @POST("api/ugb/fight/{id}/accept")
-    suspend fun acceptFight(@Path("id") id: String): ApiEnvelope<FightGame>
-
-    @POST("api/ugb/fight/{id}/throw")
-    suspend fun fightThrow(
-        @Path("id") id: String,
-        @Body request: FightThrowRequest,
-        @Header("X-Game-Revision") revision: String? = null,
-    ): ApiEnvelope<FightGame>
-
-    @POST("api/ugb/fight/{id}/resign")
-    suspend fun fightResign(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<FightGame>
-
-    @POST("api/ugb/fight/{id}/rematch")
-    suspend fun fightRematch(@Path("id") id: String, @Header("X-Game-Revision") revision: String? = null): ApiEnvelope<FightGame>
-
-    @POST("api/ugb/fight/{id}/leave")
-    suspend fun fightLeave(@Path("id") id: String): ApiEnvelope<FightGame>
-
     @POST("api/ugb/pool/invite")
     suspend fun invitePool(@Body request: GomokuInviteRequest): ApiEnvelope<PoolInviteResult>
 
@@ -1496,7 +1471,6 @@ data class ConversationItem(
     val otherNickname: String = "",
     val otherAvatarUrl: String? = null,
     val lastMessage: String = "",
-    val imGroupId: String = "",
 )
 
 @Serializable
@@ -1806,61 +1780,6 @@ data class CardsPlayRequest(val cardId: String)
 @Serializable
 data class CardsInviteResult(
     val game: CardsGame = CardsGame(),
-    val inviteText: String = "",
-)
-
-@Serializable
-data class FightThrowPoint(
-    val x: Double = 0.0,
-    val y: Double = 0.0,
-)
-
-@Serializable
-data class FightLastThrow(
-    val throwerUserId: String = "",
-    val angleDeg: Double = 0.0,
-    val power: Double = 0.0,
-    val hitZone: String = "",
-    val damage: Int = 0,
-    val path: List<FightThrowPoint> = emptyList(),
-    val flightMs: Long = 0,
-    val thrownAt: String = "",
-)
-
-@Serializable
-data class FightGame(
-    val id: String = "",
-    val conversationId: String = "",
-    val hostUserId: String = "",
-    val guestUserId: String = "",
-    val turnUserId: String = "",
-    val status: String = "",
-    val winnerUserId: String? = null,
-    val hostHp: Int = 0,
-    val guestHp: Int = 0,
-    val round: Int = 0,
-    val phase: String = "",
-    val aimDeadline: String = "",
-    val matchDeadline: String = "",
-    val canThrow: Boolean = false,
-    val schemaOk: Boolean = true,
-    val lastThrow: FightLastThrow? = null,
-    val lastHostThrow: FightLastThrow? = null,
-    val lastGuestThrow: FightLastThrow? = null,
-    val myMoveLocked: Boolean = false,
-    val roundDeadline: String = "",
-    val updatedAt: String = "",
-)
-
-@Serializable
-data class FightThrowRequest(
-    val angleDeg: Double,
-    val power: Double,
-)
-
-@Serializable
-data class FightInviteResult(
-    val game: FightGame = FightGame(),
     val inviteText: String = "",
 )
 

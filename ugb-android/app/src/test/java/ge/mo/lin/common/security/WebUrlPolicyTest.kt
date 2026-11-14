@@ -35,19 +35,19 @@ class WebUrlPolicyTest {
     }
 
     @Test
-    fun vipMallEarningsAndReadOnlyPagesHaveSeparateCapabilities() {
+    fun vipMallAndReadOnlyPagesHaveSeparateCapabilities() {
         val vip = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}vip.html")!!)
         val mall = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}mall.html")!!)
-        val earn = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}earnings.html")!!)
         val faq = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}faq.html")!!)
         assertTrue(vip.permits(WebCapability.VIP_BUY))
         assertFalse(vip.permits(WebCapability.ADDRESS))
         assertTrue(mall.permits(WebCapability.ADDRESS))
         assertFalse(mall.permits(WebCapability.EXCHANGE))
-        assertTrue(earn.permits(WebCapability.EXCHANGE))
-        assertFalse(earn.permits(WebCapability.MALL_BUY))
+        assertTrue(mall.permits(WebCapability.MALL_BUY))
         assertTrue(faq.permits(WebCapability.CLOSE))
         assertFalse(faq.permits(WebCapability.WALLET))
+        assertNull(WebUrlPolicy.page("${prefix}earnings.html"))
+        assertNull(WebUrlPolicy.page("${prefix}gift_announce.html"))
     }
 
     @Test
@@ -68,7 +68,7 @@ class WebUrlPolicyTest {
         assertFalse(WebUrlPolicy.resourceAllowed(page, "file:///data/data/ge.mo.lin/token.png", false))
         assertFalse(WebUrlPolicy.resourceAllowed(page, "content://photos/image.png", false))
         assertFalse(WebUrlPolicy.resourceAllowed(page, "http://cdn.example.test/image.png", false))
-        assertTrue(WebUrlPolicy.resourceAllowed(page, "${prefix}img/vip_badge_locked.png", false))
+        assertTrue(WebUrlPolicy.resourceAllowed(page, "${prefix}img/mall_cup.webp", false))
         assertTrue(WebUrlPolicy.resourceAllowed(page, "https://cdn.example.test/avatar/0", false))
         val orders = WebUrlPolicy.page("${prefix}mall.html#orders")!!
         assertTrue(WebUrlPolicy.resourceAllowed(orders, "${prefix}mall.html", true))
@@ -86,7 +86,7 @@ class WebUrlPolicyTest {
         listOf("ugb-game://invite-cards-evil", "ugb-game://invite-cards/path", "ugb-game://invite-cards?token=x", "ugb://recharge-evil", "ugb://user@recharge").forEach {
             assertNull(WebUrlPolicy.action(it, game = it.startsWith("ugb-game:")))
         }
-        assertTrue(WebUrlPolicy.actionAllowed(WebUrlPolicy.page("${prefix}earnings.html")!!, "mall"))
+        assertTrue(WebUrlPolicy.actionAllowed(WebUrlPolicy.page("${prefix}mall.html")!!, "mall"))
         assertEquals("edit_profile", WebUrlPolicy.action("ugb://edit_profile"))
         assertFalse(WebUrlPolicy.actionAllowed(WebUrlPolicy.page("${prefix}faq.html")!!, "recharge"))
     }

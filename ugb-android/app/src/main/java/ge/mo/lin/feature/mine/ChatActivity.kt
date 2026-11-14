@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
@@ -13,6 +14,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import ge.mo.lin.common.prefs.ChatPrefs
 import ge.mo.lin.common.prefs.ChatThemePalette
 import android.widget.ImageView
@@ -57,6 +59,7 @@ import ge.mo.lin.databinding.ActivityChatBinding
 import ge.mo.lin.feature.trend.UploadProgressView
 import ge.mo.lin.feature.trend.UploadState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -218,6 +221,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     )
     /** 任务清单勾选进行中，防连点重复提交。 */
     private val taskToggleBusy = HashSet<String>()
+    /** 首屏是否已用暖缓存/网络画出消息（避免重复闪骨架）。 */
+    private var historyInitialPaintDone = false
+    private var historySkeletonPulse: ValueAnimator? = null
     /** 进房预检进行中：防止连点叠多个对局 Activity 导致 chat↔game 闪烁。 */
     private var openingDualInvite = false
     private var peerAvatarUrl: String = ""
@@ -402,6 +408,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         setupMessageActionsUi()
         applyChatBackground()
         applyChatTheme(force = true)
+        // 进页立刻：有暖缓存先画，否则马上出骨架，避免「空白等网络」
+        prepareInitialHistoryPaint()
         loadPeerAndHistory()
         bindTimSession()
         loadUserStickers()
@@ -1793,6 +1801,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     override fun onDestroy() {
         refreshJob?.cancel()
+        stopHistorySkeletonPulse()
         sandEffects.toList().forEach { it.dispose() }
         sandEffects.clear()
         giftEffectPlayer.release()
@@ -3316,10 +3325,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     /**
-     * 台球/标枪横屏局：独立 task 启动，Chat 留在原竖屏任务栈，
+     * 台球等横屏局：独立 task 启动，Chat 留在原竖屏任务栈，
      * 避免系统因方向切换拆掉聊天页；退出由对局页 REORDER_TO_FRONT 回 Chat。
      */
     private fun startDualGameActivity(type: ge.mo.lin.feature.game.dual.MiniGameType, gameId: String) {
+        if (type == ge.mo.lin.feature.game.dual.MiniGameType.FIGHT) {
+            UgbTip.show(binding.root, R.string.chat_game_fight_removed)
+            return
+        }
         val intent = ge.mo.lin.feature.game.dual.DualGameLauncher.intent(
             this,
             type = type,
@@ -3924,38 +3937,112 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         trends: List<TrendItem>,
         scrollToTail: Boolean,
     ) {
+        historyInitialPaintDone = messages.isNotEmpty() || historyInitialPaintDone
         renderList(profile, trends, messages) {
-            binding.historySkeleton.root.isVisible = false
+            hideHistorySkeleton()
             if (scrollToTail) scrollToBottom(force = true)
         }
     }
 
+    /** 同步首屏：暖缓存立刻出消息；否则立刻出骨架，绝不干等网络。 */
+    private fun prepareInitialHistoryPaint() {
+        binding.peerHeaderAvatar.visibility = View.GONE
+        val cached = ChatHistoryWarmCache.peek(conversationId)?.items
+        if (!cached.isNullOrEmpty()) {
+            resolvePeerIdFrom(cached)
+            paintHistory(
+                messages = cached,
+                profile = null,
+                trends = emptyList(),
+                scrollToTail = true,
+            )
+        } else {
+            showHistorySkeleton()
+        }
+    }
+
+    private fun showHistorySkeleton() {
+        if (isDestroyed) return
+        val sk = binding.historySkeleton.root
+        sk.animate().cancel()
+        sk.alpha = 1f
+        sk.isVisible = true
+        startHistorySkeletonPulse()
+        binding.root.post { syncMessageListChromePadding() }
+    }
+
+    private fun hideHistorySkeleton() {
+        val sk = binding.historySkeleton.root
+        if (!sk.isVisible) {
+            stopHistorySkeletonPulse()
+            return
+        }
+        stopHistorySkeletonPulse()
+        sk.animate().cancel()
+        sk.animate()
+            .alpha(0f)
+            .setDuration(160L)
+            .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+            .withEndAction {
+                sk.isVisible = false
+                sk.alpha = 1f
+            }
+            .start()
+    }
+
+    private fun startHistorySkeletonPulse() {
+        stopHistorySkeletonPulse()
+        val sk = binding.historySkeleton.root
+        historySkeletonPulse = ValueAnimator.ofFloat(0.55f, 1f).apply {
+            duration = 900L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+            addUpdateListener { sk.alpha = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    private fun stopHistorySkeletonPulse() {
+        historySkeletonPulse?.cancel()
+        historySkeletonPulse = null
+    }
+
     private fun loadPeerAndHistory() {
         lifecycleScope.launch {
-            runCatching { api.currentUser() }.onSuccess { me ->
-                myAvatarUrl = me.avatarUrl.orEmpty()
-            }
-
             binding.peerHeaderAvatar.visibility = View.GONE
 
-            val cachedItems = ChatHistoryWarmCache.peek(conversationId)?.items
-            val paintedFromCache = !cachedItems.isNullOrEmpty()
-            if (paintedFromCache) {
-                resolvePeerIdFrom(cachedItems!!)
-                paintHistory(
-                    messages = cachedItems,
-                    profile = null,
-                    trends = emptyList(),
-                    scrollToTail = true,
-                )
-            } else {
-                binding.historySkeleton.root.isVisible = true
+            // 与消息页 prefetch 竞速：短暂等暖缓存，能则先画再拉全量
+            if (!historyInitialPaintDone) {
+                val warm = ChatHistoryWarmCache.awaitWarm(conversationId)
+                val warmItems = warm?.items
+                if (!warmItems.isNullOrEmpty()) {
+                    resolvePeerIdFrom(warmItems)
+                    paintHistory(
+                        messages = warmItems,
+                        profile = null,
+                        trends = emptyList(),
+                        scrollToTail = true,
+                    )
+                } else {
+                    showHistorySkeleton()
+                }
             }
 
             val requestedAtVersion = chatRowsVersion
-            val historyResult = runCatching { api.chatMessages(conversationId) }
+            val cachedItems = ChatHistoryWarmCache.peek(conversationId)?.items
+            val paintedFromCache = historyInitialPaintDone && !cachedItems.isNullOrEmpty()
+
+            // 历史与 /me 并行，骨架不再被 currentUser 挡住
+            val historyDeferred = async { runCatching { api.chatMessages(conversationId) } }
+            val meDeferred = async { runCatching { api.currentUser() } }
+            meDeferred.await().onSuccess { me ->
+                myAvatarUrl = me.avatarUrl.orEmpty()
+            }
+
+            val historyResult = historyDeferred.await()
             historyResult.onFailure {
-                binding.historySkeleton.root.isVisible = false
+                if (!historyInitialPaintDone) hideHistorySkeleton()
                 UgbTip.show(binding.root, ApiErrorMapper.message(it))
             }
             val networkHistory = historyResult.getOrNull()?.data?.items
@@ -3982,10 +4069,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         scrollToTail = true,
                     )
                 } else {
-                    binding.historySkeleton.root.isVisible = false
+                    hideHistorySkeleton()
                 }
-            } else if (!paintedFromCache) {
-                binding.historySkeleton.root.isVisible = false
+            } else if (!historyInitialPaintDone) {
+                hideHistorySkeleton()
             }
 
             // Profile / trends must not block the first message paint.
