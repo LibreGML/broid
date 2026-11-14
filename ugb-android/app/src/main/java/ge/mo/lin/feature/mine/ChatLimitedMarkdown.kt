@@ -18,8 +18,9 @@ import android.text.style.TypefaceSpan
  * 1. 粗体：`**文字**`
  * 2. 删除线：`~~文字~~`
  * 3. 剧透遮罩：`||文字||`（点按揭开）
- * 4. 代码块：\`\`\` … \`\`\`
- * 5. GFM 表格（严门禁，失败整块回退纯文本）
+ * 4. 行内代码：\`文字\`（成对、不跨行；内部不再解析其它标记）
+ * 5. 代码块：\`\`\` … \`\`\`
+ * 6. GFM 表格（严门禁，失败整块回退纯文本）
  *
  * 发送侧仍发原文；仅接收/展示端渲染。
  */
@@ -48,7 +49,15 @@ object ChatLimitedMarkdown {
             raw.contains("~~") ||
             raw.contains("||") ||
             raw.contains("```") ||
+            hasPairedBacktick(raw) ||
             looksLikeSepLine.containsMatchIn(raw)
+    }
+
+    /** 至少两枚 ` 才进解析，单反引号不当 Markdown，避免误伤。 */
+    private fun hasPairedBacktick(raw: String): Boolean {
+        val first = raw.indexOf('`')
+        if (first < 0) return false
+        return raw.indexOf('`', first + 1) >= 0
     }
 
     fun hasTable(raw: String): Boolean =
@@ -367,7 +376,9 @@ object ChatLimitedMarkdown {
     }
 
     private fun renderInlineOnly(s: String, outgoing: Boolean): CharSequence {
-        if (!s.contains("**") && !s.contains("~~") && !s.contains("||")) return s
+        if (!s.contains("**") && !s.contains("~~") && !s.contains("||") && !hasPairedBacktick(s)) {
+            return s
+        }
         val out = SpannableStringBuilder()
         appendInline(out, s, 0, s.length, outgoing)
         return out
@@ -463,6 +474,78 @@ object ChatLimitedMarkdown {
         )
     }
 
+    /**
+     * 尝试消费一行内代码 \`…\`。
+     * @return 消费后的新下标；未识别则 null（含三反引号开头，留给字面量/` ``` ` 上层）
+     */
+    private fun tryAppendInlineCode(
+        out: SpannableStringBuilder,
+        s: String,
+        i: Int,
+        to: Int,
+        outgoing: Boolean,
+    ): Int? {
+        if (i >= to || s[i] != '`') return null
+        // 三反引号不是行内代码
+        if (i + 2 < to && s[i + 1] == '`' && s[i + 2] == '`') return null
+        val close = findInlineCodeClose(s, i + 1, to)
+        return when {
+            close >= 0 && hasInlineCodeContent(s, i + 1, close) -> {
+                val start = out.length
+                // 内部一律字面量，不再解析 ** / ~~ / ||
+                out.append(s, i + 1, close)
+                applyInlineCodeSpans(out, start, out.length, outgoing, s.substring(i + 1, close))
+                close + 1
+            }
+            // 成对但无有效内容：整段当字面量，避免吞掉单个 ` 误配后面的 `
+            close >= 0 -> {
+                out.append(s, i, close + 1)
+                close + 1
+            }
+            else -> null
+        }
+    }
+
+    private fun findInlineCodeClose(s: String, openEnd: Int, to: Int): Int {
+        var i = openEnd
+        while (i < to) {
+            when (s[i]) {
+                '\n', '\r' -> return -1 // 不跨行
+                '`' -> return i
+            }
+            i++
+        }
+        return -1
+    }
+
+    private fun hasInlineCodeContent(s: String, from: Int, to: Int): Boolean {
+        if (to <= from) return false
+        if (to - from > MAX_INLINE_CODE_CHARS) return false
+        var any = false
+        for (j in from until to) {
+            val ch = s[j]
+            if (ch == '\n' || ch == '\r') return false
+            if (!ch.isWhitespace()) any = true
+        }
+        return any
+    }
+
+    private fun applyInlineCodeSpans(
+        out: SpannableStringBuilder,
+        start: Int,
+        end: Int,
+        outgoing: Boolean,
+        code: String,
+    ) {
+        if (end <= start) return
+        out.setSpan(
+            ChatInlineCodeSpan(ChatInlineCodeSpan.backgroundColor(outgoing), code),
+            start,
+            end,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+    }
+
     private fun appendInline(
         out: SpannableStringBuilder,
         s: String,
@@ -472,14 +555,19 @@ object ChatLimitedMarkdown {
     ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             when {
                 s.startsWith("||", i) -> {
                     val close = findClose(s, i + 2, "||", to)
                     when {
                         close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
                             val innerStart = out.length
-                            // 遮罩内允许粗体/删除线，不再嵌套遮罩
-                            appendBoldAndStrike(out, s, i + 2, close)
+                            // 遮罩内允许粗体/删除线/行内代码，不再嵌套遮罩
+                            appendBoldAndStrike(out, s, i + 2, close, outgoing)
                             if (out.length > innerStart) {
                                 val plain = out.subSequence(innerStart, out.length).toString()
                                 out.setSpan(
@@ -544,6 +632,7 @@ object ChatLimitedMarkdown {
                     }
                 }
                 else -> {
+                    // 未配对的单个 ` 走这里当字面量
                     out.append(s[i])
                     i++
                 }
@@ -576,15 +665,26 @@ object ChatLimitedMarkdown {
         return any
     }
 
-    private fun appendBoldAndStrike(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
+    private fun appendBoldAndStrike(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             when {
                 s.startsWith("**", i) -> {
                     val close = findClose(s, i + 2, "**", to)
                     if (close >= 0) {
                         val start = out.length
-                        appendStrikeOnly(out, s, i + 2, close)
+                        appendStrikeOnly(out, s, i + 2, close, outgoing)
                         if (out.length > start) {
                             out.setSpan(
                                 StyleSpan(Typeface.BOLD),
@@ -603,7 +703,7 @@ object ChatLimitedMarkdown {
                     val close = findClose(s, i + 2, "~~", to)
                     if (close >= 0) {
                         val start = out.length
-                        appendBoldOnly(out, s, i + 2, close)
+                        appendBoldOnly(out, s, i + 2, close, outgoing)
                         if (out.length > start) {
                             out.setSpan(
                                 StrikethroughSpan(),
@@ -635,13 +735,18 @@ object ChatLimitedMarkdown {
     ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             when {
                 s.startsWith("||", i) -> {
                     val close = findClose(s, i + 2, "||", to)
                     when {
                         close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
                             val start = out.length
-                            appendBoldOnly(out, s, i + 2, close)
+                            appendBoldOnly(out, s, i + 2, close, outgoing)
                             if (out.length > start) {
                                 val plain = out.subSequence(start, out.length).toString()
                                 out.setSpan(
@@ -670,7 +775,7 @@ object ChatLimitedMarkdown {
                     val close = findClose(s, i + 2, "**", to)
                     if (close >= 0) {
                         val start = out.length
-                        out.append(s, i + 2, close)
+                        tryAppendInlineCodeRange(out, s, i + 2, close, outgoing)
                         if (out.length > start) {
                             out.setSpan(
                                 StyleSpan(Typeface.BOLD),
@@ -702,13 +807,18 @@ object ChatLimitedMarkdown {
     ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             when {
                 s.startsWith("||", i) -> {
                     val close = findClose(s, i + 2, "||", to)
                     when {
                         close >= 0 && hasSpoilerContent(s, i + 2, close) -> {
                             val start = out.length
-                            appendStrikeOnly(out, s, i + 2, close)
+                            appendStrikeOnly(out, s, i + 2, close, outgoing)
                             if (out.length > start) {
                                 val plain = out.subSequence(start, out.length).toString()
                                 out.setSpan(
@@ -737,7 +847,7 @@ object ChatLimitedMarkdown {
                     val close = findClose(s, i + 2, "~~", to)
                     if (close >= 0) {
                         val start = out.length
-                        out.append(s, i + 2, close)
+                        tryAppendInlineCodeRange(out, s, i + 2, close, outgoing)
                         if (out.length > start) {
                             out.setSpan(
                                 StrikethroughSpan(),
@@ -760,14 +870,45 @@ object ChatLimitedMarkdown {
         }
     }
 
-    private fun appendBoldOnly(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
+    /** 仅解析行内代码，其余字面量（用于粗体/删除线叶节点）。 */
+    private fun tryAppendInlineCodeRange(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
+            out.append(s[i])
+            i++
+        }
+    }
+
+    private fun appendBoldOnly(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
+        var i = from
+        while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             if (s.startsWith("**", i)) {
                 val close = findClose(s, i + 2, "**", to)
                 if (close >= 0) {
                     val start = out.length
-                    out.append(s, i + 2, close)
+                    tryAppendInlineCodeRange(out, s, i + 2, close, outgoing)
                     if (out.length > start) {
                         out.setSpan(
                             StyleSpan(Typeface.BOLD),
@@ -785,14 +926,25 @@ object ChatLimitedMarkdown {
         }
     }
 
-    private fun appendStrikeOnly(out: SpannableStringBuilder, s: String, from: Int, to: Int) {
+    private fun appendStrikeOnly(
+        out: SpannableStringBuilder,
+        s: String,
+        from: Int,
+        to: Int,
+        outgoing: Boolean,
+    ) {
         var i = from
         while (i < to) {
+            val afterCode = tryAppendInlineCode(out, s, i, to, outgoing)
+            if (afterCode != null) {
+                i = afterCode
+                continue
+            }
             if (s.startsWith("~~", i)) {
                 val close = findClose(s, i + 2, "~~", to)
                 if (close >= 0) {
                     val start = out.length
-                    out.append(s, i + 2, close)
+                    tryAppendInlineCodeRange(out, s, i + 2, close, outgoing)
                     if (out.length > start) {
                         out.setSpan(
                             StrikethroughSpan(),
@@ -814,6 +966,7 @@ object ChatLimitedMarkdown {
     private const val MAX_COLS = 6
     private const val MAX_DATA_ROWS = 20
     private const val MAX_SPOILER_CHARS = 200
+    private const val MAX_INLINE_CODE_CHARS = 200
     private const val RADIUS_DP = 8f
     private const val PAD_H_DP = 12f
     private const val PAD_V_DP = 16f

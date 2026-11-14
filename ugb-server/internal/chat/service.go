@@ -495,7 +495,6 @@ type ConversationItem struct {
 	OtherNickname  string     `json:"otherNickname"`
 	OtherAvatarURL string     `json:"otherAvatarUrl,omitempty"`
 	ImGroupID      string     `json:"imGroupId,omitempty"`
-	FamilyID       string     `json:"familyId,omitempty"`
 }
 
 // ConversationList is the client conversation list page.
@@ -538,12 +537,7 @@ func (s *Service) List(ctx context.Context, userID int64) (ConversationList, err
 		if row.ImGroupID != nil {
 			item.ImGroupID = strings.TrimSpace(*row.ImGroupID)
 		}
-		if row.DirectKey != nil {
-			key := strings.TrimSpace(*row.DirectKey)
-			if strings.HasPrefix(key, "family:") {
-				item.FamilyID = strings.TrimPrefix(key, "family:")
-			}
-		}
+		// 圈子已下线：不再解析 family: directKey / FamilyID
 		item.LastMessage = formatConversationPreview(row.LastMsgType, row.LastMsgContent)
 		items = append(items, item)
 	}
@@ -938,7 +932,10 @@ func (s *Service) SoftDeleteMessages(ctx context.Context, conversationID, userID
 		}
 		owner := false
 		if typ != "DIRECT" {
-			if typ == "FAMILY" || typ != "GROUP" {
+			if strings.EqualFold(typ, "FAMILY") {
+				return &Error{http.StatusGone, "FAMILY_RETIRED", "圈子功能已下线"}
+			}
+			if typ != "GROUP" {
 				return chatMissing()
 			}
 			role, e := tx.ConversationMemberRole(ctx, conversationID, userID)

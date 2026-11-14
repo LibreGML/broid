@@ -601,10 +601,10 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
             if (conversationList.adapter !== adapter) {
                 conversationList.adapter = adapter
             }
+            // 圈子 FAMILY 已下线：列表侧永久过滤，避免旧数据回显
             val list = state.items.filterNot {
                 it.conversationId.startsWith("ugb_special_") ||
-                    it.type.equals("FAMILY", true) ||
-                    it.type.equals("GROUP", true)
+                    it.type.equals("FAMILY", true)
             }
             if (state.loading && list.isEmpty()) feedLoading?.setLoading(true)
             adapter.submitList(list) {
@@ -781,7 +781,7 @@ private class ConversationAdapter(
     }
 }
 
-/** 展示标题：单聊优先对方昵称，群聊/其他用会话标题；ID 全程字符串不重映射。 */
+/** 展示标题：单聊优先对方昵称，其他用会话标题；ID 全程字符串不重映射。 */
 private fun ConversationItem.displayTitle(): String = when {
     otherNickname.isNotBlank() -> otherNickname
     title.isNotBlank() -> title

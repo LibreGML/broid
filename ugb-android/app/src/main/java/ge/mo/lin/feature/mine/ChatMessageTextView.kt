@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * 私聊正文：代码块 + Telegram 风格剧透（颗粒运动 + 揭开散开过渡）。
+ * 私聊正文：代码块 / 行内代码点按复制 + Telegram 风格剧透。
  */
 class ChatMessageTextView @JvmOverloads constructor(
     context: Context,
@@ -332,18 +332,19 @@ class ChatMessageTextView @JvmOverloads constructor(
                 if (hotspots.isEmpty() && activeSpoilers.isEmpty() && revealSpan == null) {
                     recomputeDecor()
                 }
-                downHotspot = hotspotAt(event.x, event.y)
-                if (downHotspot != null) {
-                    downSpoiler = null
-                    parent?.requestDisallowInterceptTouchEvent(true)
-                    return true
-                }
+                // 未揭开剧透优先于复制，避免 ||`code`|| 点到复制
                 downSpoiler = spoilerAt(event.x, event.y)
                 if (downSpoiler != null && revealSpan == null) {
+                    downHotspot = null
                     parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
                 downSpoiler = null
+                downHotspot = hotspotAt(event.x, event.y)
+                if (downHotspot != null) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
                 return false
             }
             MotionEvent.ACTION_UP -> {
@@ -527,7 +528,45 @@ class ChatMessageTextView @JvmOverloads constructor(
         val spanned = text as? Spanned ?: return
         if (spanned.isEmpty()) return
         recomputeCodeBlocks(layout, spanned)
+        recomputeInlineCodeHotspots(layout, spanned)
         recomputeSpoilers(layout, spanned)
+    }
+
+    /** 行内代码整段可点复制（无图标）；未揭开剧透覆盖时不注册，避免抢揭开。 */
+    private fun recomputeInlineCodeHotspots(layout: Layout, spanned: Spanned) {
+        val spans = spanned.getSpans(0, spanned.length, ChatInlineCodeSpan::class.java)
+        if (spans.isEmpty()) return
+        val density = resources.displayMetrics.density
+        val pad = 3f * density
+        for (span in spans) {
+            val start = spanned.getSpanStart(span)
+            val end = spanned.getSpanEnd(span)
+            if (start < 0 || end <= start) continue
+            val covering = spanned.getSpans(start, end, ChatSpoilerSpan::class.java)
+            if (covering.any { !it.isFullyRevealed }) continue
+            val line = layout.getLineForOffset(start)
+            val left = layout.getPrimaryHorizontal(start)
+            val spanW = span.getSize(paint, spanned, start, end, null).toFloat()
+                .coerceAtLeast(2f * density)
+            val right = left + spanW
+            val baseline = layout.getLineBaseline(line).toFloat()
+            val fm = paint.fontMetrics
+            // 与 ChatInlineCodeSpan 绘制盒大致对齐（等宽略缩小，此处略放宽便于点按）
+            val top = baseline + fm.ascent - pad
+            val bottom = baseline + fm.descent + pad
+            if (right <= left || bottom <= top) continue
+            hotspots.add(
+                CopyHotspot(
+                    hit = RectF(
+                        totalPaddingLeft + left,
+                        totalPaddingTop + top,
+                        totalPaddingLeft + right,
+                        totalPaddingTop + bottom,
+                    ),
+                    code = span.code,
+                ),
+            )
+        }
     }
 
     private fun recomputeCodeBlocks(layout: Layout, spanned: Spanned) {
@@ -699,6 +738,24 @@ class ChatMessageTextView @JvmOverloads constructor(
             (offset + 1).coerceAtMost(spanned.length),
             ChatSpoilerSpan::class.java,
         ).firstOrNull { !it.isFullyRevealed }
+    }
+
+    /** 点按位置上的 HTTPS 链接（供气泡手势打开浏览器）。 */
+    fun httpsUrlAt(x: Float, y: Float): String? {
+        val layout = layout ?: return null
+        val spanned = text as? Spanned ?: return null
+        if (spanned.isEmpty()) return null
+        val lx = (x - totalPaddingLeft).coerceAtLeast(0f)
+        val ly = (y - totalPaddingTop).coerceAtLeast(0f)
+        val line = layout.getLineForVertical(ly.toInt())
+        if (ly < layout.getLineTop(line) || ly > layout.getLineBottom(line)) return null
+        val offset = layout.getOffsetForHorizontal(line, lx).coerceIn(0, spanned.length)
+        val spans = spanned.getSpans(
+            (offset - 1).coerceAtLeast(0),
+            (offset + 1).coerceAtMost(spanned.length),
+            ChatHttpsUrlSpan::class.java,
+        )
+        return spans.firstOrNull()?.url
     }
 
     private fun copyCode(code: String) {
