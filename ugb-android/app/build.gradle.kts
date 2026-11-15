@@ -132,11 +132,12 @@ androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(generateTlsResources, GenerateTlsResources::outputDirectory)
 }
 
-/** 正式签名：`ugb-android/keystore.properties` + `app/ugb-release.jks`（容灾仓跟踪）。 */
+/** 正式签名：`ugb-android/keystore.properties` + `app/ugb-release.jks`（永不进 Git；CD 从 Secrets 注入）。 */
+val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    require(f.exists()) { "Missing ugb-android/keystore.properties for release signing" }
-    f.inputStream().use { load(it) }
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -180,14 +181,16 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val storeRel = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
-            require(storeRel.isNotEmpty()) { "keystore.properties missing storeFile" }
-            storeFile = rootProject.file(storeRel)
-            storePassword = keystoreProperties.getProperty("storePassword")
-            keyAlias = keystoreProperties.getProperty("keyAlias")
-            keyPassword = keystoreProperties.getProperty("keyPassword")
-            require(storeFile?.exists() == true) { "Release keystore missing: ${storeFile?.absolutePath}" }
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                val storeRel = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+                require(storeRel.isNotEmpty()) { "keystore.properties missing storeFile" }
+                storeFile = rootProject.file(storeRel)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                require(storeFile?.exists() == true) { "Release keystore missing: ${storeFile?.absolutePath}" }
+            }
         }
     }
 
@@ -199,7 +202,12 @@ android {
             optimization {
                 enable = true
             }
-            signingConfig = signingConfigs.getByName("release")
+            // CI (no Secrets file) configures with debug signing; CD injects keystore for assembleRelease.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         create("releaseValidation") {
             initWith(getByName("release"))
