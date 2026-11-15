@@ -174,9 +174,9 @@
 
                         <ge.mo.lin.common.ui.VipCrownArtView
                             android:id="@+id/crownArt"
-                            android:layout_width="64dp"
-                            android:layout_height="64dp"
-                            android:layout_marginStart="2dp"
+                            android:layout_width="72dp"
+                            android:layout_height="72dp"
+                            android:layout_marginStart="0dp"
                             android:contentDescription="@null" />
                     </LinearLayout>
 

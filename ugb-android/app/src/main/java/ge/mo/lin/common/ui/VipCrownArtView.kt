@@ -4,13 +4,13 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
@@ -18,7 +18,8 @@ import android.view.animation.LinearInterpolator
 import ge.mo.lin.R
 
 /**
- * 会员皇冠：未开通灰态；开通后按钻级着色，并带同色光晕呼吸。
+ * 精细皇冠素材 + 钻级染色光晕。
+ * 蓝/红/金/紫开通后亮起对应颜色。
  */
 class VipCrownArtView @JvmOverloads constructor(
     context: Context,
@@ -27,37 +28,31 @@ class VipCrownArtView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private val density = resources.displayMetrics.density
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val softGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val coreGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val crownPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val crownBloomPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    private var crownBitmap: Bitmap? = null
-    private var tintedCrown: Bitmap? = null
+    private val crownBitmap: Bitmap? = runCatching {
+        BitmapFactory.decodeResource(resources, R.drawable.icon_vip_crown)
+            ?: BitmapFactory.decodeResource(resources, R.drawable.icon_vip)
+    }.getOrNull()
+
+    private val dst = RectF()
     private var active = false
-    private var glowColor = Color.parseColor("#8E8A84")
+    private var accent = Color.parseColor("#8E8A84")
     private var pulse = 1f
     private var pulseAnim: ValueAnimator? = null
 
     init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-        crownBitmap = runCatching {
-            BitmapFactory.decodeResource(resources, R.drawable.icon_vip)
-        }.getOrNull()
-        softGlowPaint.maskFilter = BlurMaskFilter(14f * density, BlurMaskFilter.Blur.NORMAL)
-        coreGlowPaint.maskFilter = BlurMaskFilter(6f * density, BlurMaskFilter.Blur.NORMAL)
-        crownBloomPaint.maskFilter = BlurMaskFilter(4f * density, BlurMaskFilter.Blur.NORMAL)
-        applyVisual(active = false, tier = "")
+        setLayerType(LAYER_TYPE_HARDWARE, null)
+        applyTier(false, null)
     }
 
     fun setMembership(active: Boolean, tier: String?) {
-        val nextActive = active
-        val nextColor = tierColor(nextActive, tier)
-        if (this.active == nextActive && glowColor == nextColor) return
-        this.active = nextActive
-        glowColor = nextColor
-        rebuildTintedCrown()
+        val next = accentFor(active, tier)
+        if (this.active == active && accent == next) return
+        this.active = active
+        applyTier(active, tier)
         syncPulse()
         invalidate()
     }
@@ -74,75 +69,65 @@ class VipCrownArtView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val radius = minOf(width, height) / 2f
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w < 2f || h < 2f) return
+        val cx = w * 0.5f
+        val cy = h * 0.52f
+        val s = minOf(w, h)
 
+        drawAura(canvas, cx, cy, s)
+
+        val bmp = crownBitmap ?: return
+        val size = s * if (active) 0.78f else 0.70f
+        dst.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
+
+        if (active) {
+            // 同色柔光描边，增强贵气
+            bloomPaint.colorFilter = PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN)
+            bloomPaint.alpha = (90 + 40 * pulse).toInt().coerceIn(0, 255)
+            val grow = 1.04f + 0.02f * pulse
+            val bw = size * grow
+            val bloom = RectF(cx - bw / 2f, cy - bw / 2f, cx + bw / 2f, cy + bw / 2f)
+            canvas.drawBitmap(bmp, null, bloom, bloomPaint)
+        }
+
+        // 灰度精细皇冠 × 钻级色
+        crownPaint.colorFilter = PorterDuffColorFilter(
+            if (active) accent else Color.parseColor("#9A968F"),
+            PorterDuff.Mode.MULTIPLY,
+        )
+        crownPaint.alpha = if (active) 255 else 160
+        canvas.drawBitmap(bmp, null, dst, crownPaint)
+    }
+
+    private fun drawAura(canvas: Canvas, cx: Float, cy: Float, s: Float) {
+        val r = s * 0.48f
         if (active) {
             val breath = 0.88f + 0.12f * pulse
-            val outer = radius * (1.05f + 0.06f * pulse)
-            // 外层大光晕
-            glowPaint.shader = RadialGradient(
+            auraPaint.shader = RadialGradient(
                 cx,
-                cy,
-                outer,
+                cy - s * 0.04f,
+                r * (1.15f + 0.06f * pulse),
                 intArrayOf(
-                    Color.argb((230 * breath).toInt().coerceIn(0, 255), Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
-                    Color.argb((140 * breath).toInt().coerceIn(0, 255), Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
-                    Color.argb((40 * breath).toInt().coerceIn(0, 255), Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
+                    alpha(accent, 0.58f * breath),
+                    alpha(accent, 0.28f * breath),
+                    alpha(accent, 0.08f * breath),
                     Color.TRANSPARENT,
                 ),
-                floatArrayOf(0f, 0.28f, 0.62f, 1f),
+                floatArrayOf(0f, 0.35f, 0.68f, 1f),
                 Shader.TileMode.CLAMP,
             )
-            canvas.drawCircle(cx, cy, outer, glowPaint)
-
-            // 内层高光核
-            softGlowPaint.color = Color.argb(
-                (200 * breath).toInt().coerceIn(0, 255),
-                Color.red(glowColor),
-                Color.green(glowColor),
-                Color.blue(glowColor),
-            )
-            canvas.drawCircle(cx, cy, radius * 0.48f, softGlowPaint)
-
-            // 更亮的芯
-            coreGlowPaint.color = Color.argb(
-                (160 * breath).toInt().coerceIn(0, 255),
-                minOf(255, Color.red(glowColor) + 40),
-                minOf(255, Color.green(glowColor) + 30),
-                minOf(255, Color.blue(glowColor) + 40),
-            )
-            canvas.drawCircle(cx, cy, radius * 0.28f, coreGlowPaint)
+            canvas.drawCircle(cx, cy - s * 0.04f, r * (1.15f + 0.06f * pulse), auraPaint)
         } else {
-            glowPaint.shader = RadialGradient(
-                cx,
-                cy,
-                radius * 0.85f,
-                intArrayOf(0x332A2A32, Color.TRANSPARENT),
-                floatArrayOf(0f, 1f),
+            auraPaint.shader = RadialGradient(
+                cx, cy, r * 0.9f,
+                intArrayOf(0x223A3A42, Color.TRANSPARENT),
+                null,
                 Shader.TileMode.CLAMP,
             )
-            canvas.drawCircle(cx, cy, radius * 0.85f, glowPaint)
+            canvas.drawCircle(cx, cy, r * 0.9f, auraPaint)
         }
-
-        val bmp = tintedCrown ?: crownBitmap ?: return
-        val size = (minOf(width, height) * if (active) 0.58f else 0.52f).toInt().coerceAtLeast(1)
-        val left = cx - size / 2f
-        val top = cy - size / 2f
-        // 皇冠本体也带一点同色外发光
-        if (active) {
-            crownBloomPaint.colorFilter = PorterDuffColorFilter(glowColor, PorterDuff.Mode.SRC_IN)
-            crownBloomPaint.alpha = 180
-            canvas.drawBitmap(bmp, null, android.graphics.RectF(left, top, left + size, top + size), crownBloomPaint)
-        }
-        crownPaint.alpha = if (active) 255 else 140
-        canvas.drawBitmap(
-            bmp,
-            null,
-            android.graphics.RectF(left, top, left + size, top + size),
-            crownPaint,
-        )
     }
 
     private fun syncPulse() {
@@ -150,10 +135,11 @@ class VipCrownArtView @JvmOverloads constructor(
         pulseAnim = null
         if (!active || !isAttachedToWindow) {
             pulse = 1f
+            invalidate()
             return
         }
         pulseAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2200L
+            duration = 2400L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             interpolator = LinearInterpolator()
@@ -165,32 +151,21 @@ class VipCrownArtView @JvmOverloads constructor(
         }
     }
 
-    private fun rebuildTintedCrown() {
-        tintedCrown?.takeIf { it !== crownBitmap }?.recycle()
-        tintedCrown = null
-        val src = crownBitmap ?: return
-        val out = src.copy(Bitmap.Config.ARGB_8888, true) ?: return
-        val c = Canvas(out)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.colorFilter = PorterDuffColorFilter(glowColor, PorterDuff.Mode.SRC_IN)
-        c.drawBitmap(src, 0f, 0f, p)
-        tintedCrown = out
+    private fun applyTier(active: Boolean, tier: String?) {
+        accent = accentFor(active, tier)
     }
 
-    private fun applyVisual(active: Boolean, tier: String) {
-        this.active = active
-        glowColor = tierColor(active, tier)
-        rebuildTintedCrown()
-    }
-
-    private fun tierColor(active: Boolean, tier: String?): Int {
+    private fun accentFor(active: Boolean, tier: String?): Int {
         if (!active) return Color.parseColor("#8E8A84")
         return when (tier.orEmpty().uppercase()) {
-            "PURPLE" -> Color.parseColor("#C084FF")
-            "GOLD", "SVIP" -> Color.parseColor("#FFD56A")
-            "RED", "VIP" -> Color.parseColor("#FF6B6B")
-            "BLUE" -> Color.parseColor("#5BA8FF")
-            else -> Color.parseColor("#D4B896")
+            "PURPLE" -> Color.parseColor("#D8B4FE")
+            "GOLD", "SVIP" -> Color.parseColor("#FDE68A")
+            "RED", "VIP" -> Color.parseColor("#FDA4AF")
+            "BLUE" -> Color.parseColor("#7DD3FC")
+            else -> Color.parseColor("#E8D5A8")
         }
     }
+
+    private fun alpha(color: Int, a: Float): Int =
+        Color.argb((a * 255).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
 }
