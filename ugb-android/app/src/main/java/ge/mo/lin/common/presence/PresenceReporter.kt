@@ -19,12 +19,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * **仅前台 = 在线**：有 Activity RESUMED 才心跳；一切非前台（回桌面 / 切走 / 划掉但仍被
  * OEM 保活在后台）立刻 leave。进程是否存活与在线无关。
  *
- * 服务端 TTL 约 20s；心跳间隔须更短。用 [foreground]+[epoch] 消除 leave 与在途心跳竞态。
+ * 心跳/TTL 对齐主流 IM：约 30s 心跳、服务端 TTL 约 90s。
+ * 用 [foreground]+[epoch] 消除 leave 与在途心跳竞态。
  */
 object PresenceReporter {
-    /** 须明显小于服务端 presence.TTL（20s）。 */
-    private const val INTERVAL_MS = 7_000L
-    private const val MIN_BEAT_GAP_MS = 1_500L
+    /** 须明显小于服务端 presence.TTL（90s）；约 30s 为 WhatsApp/Telegram 类常见保活节奏。 */
+    private const val INTERVAL_MS = 30_000L
+    private const val MIN_BEAT_GAP_MS = 8_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val epoch = AtomicInteger(0)
