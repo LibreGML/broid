@@ -50,12 +50,9 @@ jobs:
       - name: Install Go 1.26.10
         run: |
           set -euo pipefail
-          chmod +x scripts/ci/ensure-packages.sh
+          chmod +x scripts/ci/ensure-packages.sh scripts/ci/install-go.sh
           bash scripts/ci/ensure-packages.sh ca-certificates curl tar
-          curl -fsSL "https://go.dev/dl/go1.26.10.linux-amd64.tar.gz" -o /tmp/go.tgz
-          rm -rf /usr/local/go
-          tar -C /usr/local -xzf /tmp/go.tgz
-          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          bash scripts/ci/install-go.sh
           export PATH="/usr/local/go/bin:$PATH"
           go version
 
