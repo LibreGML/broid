@@ -290,18 +290,20 @@ func main() {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
-				im.RegisterCallback(router, imService, chatService, im.AutoReplyDeps{
+				autoReplyDeps := im.AutoReplyDeps{
 					DB:       mysql.GORM(),
 					Redis:    redis.Client(),
 					Prefix:   redis.KeyPrefix(),
 					Presence: presenceTracker,
 					Social:   social.NewService(social.New(mysql.GORM())),
+					Chat:     chatService,
 					IM:       imService,
-				})
+				}
+				im.RegisterCallback(router, imService, chatService, autoReplyDeps)
 				im.RegisterOutbound(router, imService, chatService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
-				})
+				}, autoReplyDeps)
 				sticker.Register(router, sticker.NewService(sticker.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0

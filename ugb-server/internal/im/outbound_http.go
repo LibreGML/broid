@@ -1,6 +1,7 @@
 package im
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -15,17 +16,22 @@ import (
 	"github.com/yougeban/ugb-server/internal/securejson"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/vip"
 )
 
 type outboundHandler struct {
 	im          *Service
 	chat        *chat.Service
+	autoReply   AutoReplyDeps
 	currentUser CurrentUserID
 }
 
 // RegisterOutbound mounts authenticated prepare-outbound + read APIs used by TIM clients.
-func RegisterOutbound(router *gin.Engine, imService *Service, chatService *chat.Service, requireAuth gin.HandlerFunc, currentUser CurrentUserID) {
+func RegisterOutbound(router *gin.Engine, imService *Service, chatService *chat.Service, requireAuth gin.HandlerFunc, currentUser CurrentUserID, autoReply ...AutoReplyDeps) {
 	h := &outboundHandler{im: imService, chat: chatService, currentUser: currentUser}
+	if len(autoReply) > 0 {
+		h.autoReply = autoReply[0]
+	}
 	group := router.Group("/api/conversations")
 	group.Use(requireAuth)
 	group.POST("/:id/messages/outbound", h.outbound)
@@ -125,6 +131,15 @@ func (h outboundHandler) outbound(c *gin.Context) {
 	peerIm := ""
 	if prepared.PeerUserID > 0 {
 		peerIm = h.im.WireUserID(prepared.PeerUserID)
+	}
+	// TIM AfterSend callback is often not configured in console; fire auto-reply
+	// when the outbound prepare succeeds for DIRECT C2C (cooldown dedupes races).
+	if prepared.ConvType == "DIRECT" && prepared.PeerUserID > 0 &&
+		!strings.HasPrefix(strings.TrimSpace(prepared.Message.Content), vip.AutoReplyPrefix) &&
+		!strings.HasPrefix(strings.TrimSpace(req.Text), vip.AutoReplyPrefix) {
+		fromID, toID := userID, prepared.PeerUserID
+		slog.Info("auto-reply enqueue", "from", fromID, "to", toID, "via", "outbound")
+		go h.autoReply.MaybeAutoReply(context.Background(), fromID, toID)
 	}
 	response.Data(c, http.StatusOK, gin.H{
 		"message":      prepared.Message,
