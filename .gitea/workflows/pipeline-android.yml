@@ -28,7 +28,7 @@ jobs:
   ci:
     name: ci-android
     runs-on: ugb-linux
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
       - name: Setup Android SDK
         run: |
           set -euo pipefail
-          chmod +x scripts/ci/setup-android-sdk.sh
+          chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
           bash scripts/ci/setup-android-sdk.sh
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
@@ -50,7 +50,7 @@ jobs:
   deploy:
     name: cd-android-apk
     needs: ci
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ugb-linux
     timeout-minutes: 90
     concurrency:
@@ -63,7 +63,7 @@ jobs:
       - name: Setup Android SDK
         run: |
           set -euo pipefail
-          chmod +x scripts/ci/setup-android-sdk.sh
+          chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
           bash scripts/ci/setup-android-sdk.sh
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
