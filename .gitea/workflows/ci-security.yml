@@ -16,9 +16,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+        run: |
+          set -euo pipefail
+          SERVER_URL="${GITHUB_SERVER_URL:-http://git.zgugb.com:3001}"
+          REPO="${GITHUB_REPOSITORY}"
+          SHA="${GITHUB_SHA}"
+          TOKEN="${GITHUB_TOKEN:-}"
+          BASE="${SERVER_URL%/}"
+          if [[ -n "$TOKEN" ]]; then
+            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
+          else
+            AUTH_URL="$BASE"
+          fi
+          git init
+          git remote add origin "${AUTH_URL}/${REPO}.git"
+          git fetch --depth 1 origin "$SHA"
+          git checkout --force FETCH_HEAD
+          git log -1 --oneline
 
       - name: Secret scan
         run: |
@@ -29,7 +43,6 @@ jobs:
       - name: Block oversized binaries in git
         run: |
           set -euo pipefail
-          # Fail if tracked files look like accidental APK/AAB/keystore blobs
           bad="$(git ls-files -z | xargs -0 -I{} sh -c 'test -f "$1" || exit 0; sz=$(wc -c <"$1"); if [ "$sz" -gt 5242880 ]; then case "$1" in *.apk|*.aab|*.jks|*.keystore|*.zip) echo "$1";; esac; fi' _ {} || true)"
           if [ -n "$bad" ]; then
             echo "Refusing large binary artifacts in git:"
