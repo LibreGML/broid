@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Point Gradle wrapper + dependency repos at CN mirrors for CI speed/reliability.
 set -euo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# When sourced from another cwd (e.g. ugb-android/), BASH_SOURCE may be relative — absolutize first.
+_SRC="${BASH_SOURCE[0]}"
+case "$_SRC" in
+  /*) ;;
+  *) _SRC="$(pwd)/$_SRC" ;;
+esac
+SCRIPT_DIR="$(cd "$(dirname "$_SRC")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 mkdir -p "$HOME/.gradle"
 cat >"$HOME/.gradle/init.gradle" <<'EOF'

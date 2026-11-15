@@ -93,6 +93,17 @@ ssh -i /etc/ugb-ci/prod_deploy_key root@124.220.198.219 'hostname'
 
 `app.ini` 需 `[actions] ENABLED = true`（已启用）。
 
+### 6.1 内网镜像与代理（中国大陆）
+
+| 用途 | 配置 |
+|---|---|
+| Docker Hub | 宿主机 `/etc/docker/daemon.json` → `registry-mirrors`（腾讯云 / DaoCloud 等）；`gai.conf` 优先 IPv4 |
+| Go modules | `GOPROXY=https://goproxy.cn,direct`（`verify-server.sh` / `Dockerfile.ugb`） |
+| npm | CI 用国内 Node 安装源；`npm ci` 可走默认或项目 `.npmrc` |
+| Gradle / Maven | `scripts/ci/setup-gradle-mirrors.sh`（Aliyun + Tencent Gradle 发行版） |
+
+CI 镜像门禁需能拉 `golang:1.26.10-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。
+
 ## 7. 轮换
 
 1. 生成新 SSH 密钥并写入生产 `authorized_keys`
