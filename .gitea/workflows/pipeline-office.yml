@@ -54,10 +54,9 @@ jobs:
       - name: Install Node 22
         run: |
           set -euo pipefail
-          chmod +x scripts/ci/ensure-packages.sh
-          bash scripts/ci/ensure-packages.sh ca-certificates curl gnupg
-          curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-          bash scripts/ci/ensure-packages.sh nodejs
+          chmod +x scripts/ci/ensure-packages.sh scripts/ci/install-node22.sh
+          bash scripts/ci/ensure-packages.sh ca-certificates curl xz-utils
+          bash scripts/ci/install-node22.sh
 
       - name: Verify office
         run: |
@@ -97,10 +96,9 @@ jobs:
       - name: Install Node 22
         run: |
           set -euo pipefail
-          chmod +x scripts/ci/ensure-packages.sh
-          bash scripts/ci/ensure-packages.sh ca-certificates curl gnupg
-          curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-          bash scripts/ci/ensure-packages.sh nodejs
+          chmod +x scripts/ci/ensure-packages.sh scripts/ci/install-node22.sh
+          bash scripts/ci/ensure-packages.sh ca-certificates curl xz-utils
+          bash scripts/ci/install-node22.sh
 
       - name: Deploy office
         env:
