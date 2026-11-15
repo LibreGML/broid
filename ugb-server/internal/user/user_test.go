@@ -202,7 +202,7 @@ func (f *fakeStore) unfollow(context.Context, int64, int64) error { return nil }
 
 func testUser(now time.Time) *legacy.User {
 	publicID, bio, city := "YG10000001", "简介", "上海"
-	lastActive := now.Add(-time.Minute)
+	lastActive := now.Add(-10 * time.Second)
 	return &legacy.User{
 		ID: 9007199254740993, PublicID: &publicID, Phone: "13800138000", Nickname: "旅行者小游",
 		Role: "USER", Status: "ACTIVE", Bio: &bio, City: &city, InterestsJSON: `["旅行"]`, PurposesJSON: `["同城聊天"]`,

@@ -31,7 +31,7 @@ interface ApiService {
     @POST("api/ugb/security/risk")
     suspend fun reportRisk(@Body request: ClientRiskReport): ApiEnvelope<ClientRiskResult>
 
-    /** 前台心跳：刷新 Redis 在线 TTL（真实在线，非消息时间推断）。 */
+    /** 前台心跳：刷新 Redis 在线 TTL（约 30s；真实在线，非消息时间推断）。 */
     @POST("api/ugb/presence/heartbeat")
     suspend fun presenceHeartbeat(): ApiEnvelope<PresenceHeartbeatResult>
 
