@@ -319,7 +319,7 @@
     <string name="vip_status_inactive">未开通</string>
     <string name="vip_status_days">%1$s · 剩余%2$d天</string>
     <string name="vip_status_permanent">%1$s · 永久</string>
-    <string name="vip_gift_rule">开通赠币：每个钻级只送一次。续费同档不再送；升到更高档会再送。任一钻级开通即可解锁全部会员权益。</string>
+    <string name="vip_gift_rule">每个钻级仅首次开通赠币；续费同档不送，升档再送。任一钻级均可解锁全部权益。</string>
     <string name="vip_section_plans">选择钻级</string>
     <string name="vip_section_perks">全部权益</string>
     <string name="vip_plans_empty">套餐加载失败，下拉返回重试</string>

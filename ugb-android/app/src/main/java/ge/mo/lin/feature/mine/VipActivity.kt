@@ -16,7 +16,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import ge.mo.lin.R
@@ -60,11 +60,16 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
             planAdapter.setSelectedId(plan.id)
             refreshBuyLabel()
         }
-        binding.planList.layoutManager =
-            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.planList.layoutManager = GridLayoutManager(this, 2)
         binding.planList.adapter = planAdapter
         binding.planList.itemAnimator = null
-        binding.planList.setHasFixedSize(true)
+        binding.planList.isNestedScrollingEnabled = false
+        binding.planList.clipToPadding = false
+        binding.planList.clipChildren = false
+        binding.planPanel.clipChildren = false
+        binding.planPanel.clipToPadding = false
+        binding.vipScroll.clipChildren = false
+        binding.vipScroll.clipToPadding = false
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(
@@ -74,16 +79,10 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
                 it.height = bars.top
             }
             binding.statusBarSpace.requestLayout()
-            val topChromeH = bars.top + dp(52)
-            binding.scrollTopSpacer.layoutParams = binding.scrollTopSpacer.layoutParams.also {
-                it.height = topChromeH
-            }
-            binding.scrollTopSpacer.requestLayout()
             binding.navBarSpace.layoutParams = binding.navBarSpace.layoutParams.also {
                 it.height = bars.bottom + dp(8)
             }
             binding.navBarSpace.requestLayout()
-            binding.vipBottomBar.post { syncBottomSpacer() }
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
@@ -104,15 +103,6 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         super.onResume()
         if (::planAdapter.isInitialized && planAdapter.currentList.isNotEmpty()) {
             refreshQuiet()
-        }
-    }
-
-    private fun syncBottomSpacer() {
-        val h = binding.vipBottomBar.height.coerceAtLeast(dp(140))
-        if (binding.scrollBottomSpacer.layoutParams.height != h) {
-            binding.scrollBottomSpacer.layoutParams =
-                binding.scrollBottomSpacer.layoutParams.also { it.height = h }
-            binding.scrollBottomSpacer.requestLayout()
         }
     }
 
@@ -144,7 +134,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
 
                 override fun updateDrawState(ds: android.text.TextPaint) {
                     ds.isUnderlineText = false
-                    ds.color = 0xFFE8D5A8.toInt()
+                    ds.color = 0xFFD4B896.toInt()
                 }
             },
             start,
@@ -152,7 +142,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
         span.setSpan(
-            ForegroundColorSpan(0xFFE8D5A8.toInt()),
+            ForegroundColorSpan(0xFFD4B896.toInt()),
             start,
             start + link.length,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -213,20 +203,20 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         vipActive = active
         val tier = st?.tier.orEmpty()
         VipBadge.bind(binding.vipBadge, active, tier)
-        binding.crownArt.alpha = if (active) 1f else 0.42f
+        binding.crownArt.alpha = if (active) 0.9f else 0.4f
         binding.crownArt.setColorFilter(
             when {
-                !active -> 0xFFC9C3B8.toInt()
-                tier.equals("PURPLE", true) -> 0xFFD0A8FF.toInt()
-                tier.equals("GOLD", true) || tier.equals("SVIP", true) -> 0xFFFFE08A.toInt()
-                tier.equals("RED", true) || tier.equals("VIP", true) -> 0xFFFF8A8A.toInt()
-                else -> 0xFF7EB8FF.toInt()
+                !active -> 0xFF8E8A84.toInt()
+                tier.equals("PURPLE", true) -> 0xFFC9A8EF.toInt()
+                tier.equals("GOLD", true) || tier.equals("SVIP", true) -> 0xFFD4B896.toInt()
+                tier.equals("RED", true) || tier.equals("VIP", true) -> 0xFFE8A0A0.toInt()
+                else -> 0xFF8EB4E0.toInt()
             },
         )
         if (active) {
             val status = requireNotNull(st)
             binding.statusTag.background = getDrawable(R.drawable.bg_vip_status_on)
-            binding.statusTag.setTextColor(0xFFE8D5A8.toInt())
+            binding.statusTag.setTextColor(0xFFD4B896.toInt())
             binding.statusTag.text = when {
                 status.permanent || tier.equals("PURPLE", true) ->
                     getString(R.string.vip_status_permanent, status.tierLabel.ifBlank { getString(R.string.vip_badge_purple) })
@@ -240,7 +230,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
             }
         } else {
             binding.statusTag.background = getDrawable(R.drawable.bg_vip_status_off)
-            binding.statusTag.setTextColor(0xFF9A9488.toInt())
+            binding.statusTag.setTextColor(0xFF8E8A84.toInt())
             binding.statusTag.setText(R.string.vip_status_inactive)
         }
         val perks = st?.privileges.orEmpty().ifEmpty { fallbackPrivileges(active) }
@@ -335,12 +325,12 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
             row.perkDesc.text = perk.desc.ifBlank { getString(R.string.vip_perk_desc_fallback) }
             if (perk.unlocked) {
                 row.perkState.setText(R.string.vip_perk_unlocked)
-                row.perkState.setTextColor(0xFF7DCEA0.toInt())
-                row.root.alpha = 1f
+                row.perkState.setTextColor(0xFF6FBF8F.toInt())
+                row.perkState.setBackgroundResource(R.drawable.bg_vip_perk_state_on)
             } else {
                 row.perkState.setText(R.string.vip_perk_locked)
-                row.perkState.setTextColor(0xFF7A7468.toInt())
-                row.root.alpha = 0.92f
+                row.perkState.setTextColor(0xFF8E8A84.toInt())
+                row.perkState.setBackgroundResource(R.drawable.bg_vip_perk_state_off)
             }
             container.addView(row.root)
         }
@@ -451,8 +441,9 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
                 binding.planCard.setBackgroundResource(
                     if (selected) R.drawable.bg_vip_plan_selected else R.drawable.bg_vip_plan,
                 )
-                binding.root.scaleX = if (selected) 1.02f else 1f
-                binding.root.scaleY = if (selected) 1.02f else 1f
+                binding.planName.setTextColor(if (selected) 0xFFFFF6E8.toInt() else 0xFFF2F0EB.toInt())
+                binding.planPrice.setTextColor(if (selected) 0xFFE2C7A0.toInt() else 0xFFD4B896.toInt())
+                binding.planCheck.visibility = if (selected) View.VISIBLE else View.GONE
             }
         }
 
