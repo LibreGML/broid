@@ -203,16 +203,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         vipActive = active
         val tier = st?.tier.orEmpty()
         VipBadge.bind(binding.vipBadge, active, tier)
-        binding.crownArt.alpha = if (active) 0.9f else 0.4f
-        binding.crownArt.setColorFilter(
-            when {
-                !active -> 0xFF8E8A84.toInt()
-                tier.equals("PURPLE", true) -> 0xFFC9A8EF.toInt()
-                tier.equals("GOLD", true) || tier.equals("SVIP", true) -> 0xFFD4B896.toInt()
-                tier.equals("RED", true) || tier.equals("VIP", true) -> 0xFFE8A0A0.toInt()
-                else -> 0xFF8EB4E0.toInt()
-            },
-        )
+        binding.crownArt.setMembership(active, tier)
         if (active) {
             val status = requireNotNull(st)
             binding.statusTag.background = getDrawable(R.drawable.bg_vip_status_on)
