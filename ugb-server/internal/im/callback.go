@@ -19,13 +19,17 @@ import (
 )
 
 type callbackHandler struct {
-	im   *Service
-	chat *chat.Service
+	im        *Service
+	chat      *chat.Service
+	autoReply AutoReplyDeps
 }
 
 // RegisterCallback mounts the unauthenticated Tencent IM console webhook.
-func RegisterCallback(router *gin.Engine, imService *Service, chatService *chat.Service) {
+func RegisterCallback(router *gin.Engine, imService *Service, chatService *chat.Service, autoReply ...AutoReplyDeps) {
 	h := &callbackHandler{im: imService, chat: chatService}
+	if len(autoReply) > 0 {
+		h.autoReply = autoReply[0]
+	}
 	router.POST("/api/integrations/im/callback", h.receive)
 	router.GET("/api/integrations/im/callback", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true, "service": "ugb-im-callback"})
@@ -163,7 +167,45 @@ func (h callbackHandler) afterSend(ctx context.Context, command string, body map
 		}
 		to = strconv.FormatInt(receiver, 10)
 	}
-	return h.chat.ConfirmProviderDelivery(ctx, actor, conv, id, env.ClientMessageID, env.ContentHash, env.Target, group, to, asString(body["GroupId"]), firstString(asString(body["MsgKey"]), asString(body["MsgId"])), time.Now().UTC())
+	if err := h.chat.ConfirmProviderDelivery(ctx, actor, conv, id, env.ClientMessageID, env.ContentHash, env.Target, group, to, asString(body["GroupId"]), firstString(asString(body["MsgKey"]), asString(body["MsgId"])), time.Now().UTC()); err != nil {
+		return err
+	}
+	if !group && to != "" {
+		receiverID, _ := strconv.ParseInt(to, 10, 64)
+		text := extractTIMText(body)
+		// Skip if the inbound message itself is an auto-reply (prevent A↔B loops).
+		if receiverID > 0 && !strings.HasPrefix(strings.TrimSpace(text), "［自动回复］") {
+			go h.autoReply.MaybeAutoReply(context.Background(), actor, receiverID)
+		}
+	}
+	return nil
+}
+
+func extractTIMText(body map[string]any) string {
+	raw, ok := body["MsgBody"]
+	if !ok {
+		return ""
+	}
+	arr, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	for _, item := range arr {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if asString(m["MsgType"]) != "TIMTextElem" {
+			continue
+		}
+		content, _ := m["MsgContent"].(map[string]any)
+		if content == nil {
+			continue
+		}
+		b.WriteString(asString(content["Text"]))
+	}
+	return b.String()
 }
 
 func (h callbackHandler) afterReadReport(ctx context.Context, body map[string]any) error {

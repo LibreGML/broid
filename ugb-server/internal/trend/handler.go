@@ -24,6 +24,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group := router.Group("/api/ugb/trends")
 	group.Use(authMiddleware)
 	group.GET("", h.feed)
+	group.GET("/quota", h.quota)
 	group.GET("/topics", h.topics)
 	group.GET("/topic", h.topicFeed)
 	group.GET("/topic-info", h.topicInfo)
@@ -139,6 +140,20 @@ func (h handler) topicInfo(c *gin.Context) {
 		return
 	}
 	response.Data(c, http.StatusOK, info)
+}
+
+func (h handler) quota(c *gin.Context) {
+	userID, ok := h.identity(c)
+	if !ok {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return
+	}
+	quota, err := h.service.Quota(c.Request.Context(), userID)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, quota)
 }
 
 func (h handler) publish(c *gin.Context) {

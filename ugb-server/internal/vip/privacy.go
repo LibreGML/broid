@@ -17,6 +17,7 @@ type PrivacyPrefs struct {
 	HideOnline     bool `json:"hideOnline"`
 	HidePopularity bool `json:"hidePopularity"`
 	AllowViewFans  bool `json:"allowViewFans"`
+	BlockShare     bool `json:"blockShare"`
 	// QuietRead is always true while membership is active (悄悄看消息 · 不发已读).
 	QuietRead bool `json:"quietRead"`
 	Active    bool `json:"active"`
@@ -44,17 +45,18 @@ func LoadPrivacy(ctx context.Context, db *gorm.DB, userID int64) (PrivacyPrefs, 
 	out.HideOnline = row.HideOnline
 	out.HidePopularity = row.HidePopularity
 	out.AllowViewFans = row.AllowViewFans
+	out.BlockShare = row.BlockShare
 	return out, nil
 }
 
 // SetPrivacy persists member privacy toggles. Enabling any flag requires active membership.
 // Turning flags off is allowed even when expired (cleanup before/after expiry).
 // Only provided fields are written (partial upsert) to avoid concurrent toggles wiping siblings.
-func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hidePopularity, allowViewFans *bool) (PrivacyPrefs, error) {
+func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hidePopularity, allowViewFans, blockShare *bool) (PrivacyPrefs, error) {
 	if db == nil || userID <= 0 {
 		return PrivacyPrefs{}, &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "参数不正确"}
 	}
-	if hideOnline == nil && hidePopularity == nil && allowViewFans == nil {
+	if hideOnline == nil && hidePopularity == nil && allowViewFans == nil && blockShare == nil {
 		return PrivacyPrefs{}, &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "参数不正确"}
 	}
 	active, err := MemberActive(ctx, db, userID)
@@ -63,7 +65,8 @@ func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hide
 	}
 	enabling := (hideOnline != nil && *hideOnline) ||
 		(hidePopularity != nil && *hidePopularity) ||
-		(allowViewFans != nil && *allowViewFans)
+		(allowViewFans != nil && *allowViewFans) ||
+		(blockShare != nil && *blockShare)
 	if enabling && !active {
 		return PrivacyPrefs{}, &Error{Status: 402, Code: "VIP_REQUIRED", Message: "开通会员后可使用该隐私能力"}
 	}
@@ -83,6 +86,10 @@ func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hide
 		row.AllowViewFans = *allowViewFans
 		assignments["allow_view_fans"] = *allowViewFans
 	}
+	if blockShare != nil {
+		row.BlockShare = *blockShare
+		assignments["block_share"] = *blockShare
+	}
 	err = db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.Assignments(assignments),
@@ -95,7 +102,7 @@ func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hide
 
 // SetHideOnline persists 在线隐身. Non-members are rejected when enabling.
 func SetHideOnline(ctx context.Context, db *gorm.DB, userID int64, hide bool) (PrivacyPrefs, error) {
-	return SetPrivacy(ctx, db, userID, &hide, nil, nil)
+	return SetPrivacy(ctx, db, userID, &hide, nil, nil, nil)
 }
 
 // AppearsOnline is false when the user is an active member with hide_online on.
@@ -144,6 +151,17 @@ func AllowViewFansActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 		return false
 	}
 	return prefs.Active && prefs.AllowViewFans
+}
+
+// BlockShareActive is true when an active member enabled content protection.
+// Lookup errors fail closed (true) so peers cannot share while status is unknown.
+func BlockShareActive(ctx context.Context, db *gorm.DB, userID int64) bool {
+	prefs, err := LoadPrivacy(ctx, db, userID)
+	if err != nil {
+		slog.Warn("vip block share lookup failed", "userId", userID, "err", err)
+		return true
+	}
+	return prefs.Active && prefs.BlockShare
 }
 
 // PopularityLevel maps follower count to a display tier (人气 Lv.N).

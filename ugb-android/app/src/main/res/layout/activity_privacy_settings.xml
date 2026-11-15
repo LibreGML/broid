@@ -222,6 +222,148 @@
                         android:thumb="@drawable/switch_thumb"
                         app:track="@drawable/switch_track_selector" />
                 </FrameLayout>
+
+                <View
+                    android:id="@+id/dividerOnline"
+                    android:layout_width="match_parent"
+                    android:layout_height="0.5dp"
+                    android:layout_marginStart="15dp"
+                    android:layout_marginEnd="15dp"
+                    android:background="#FFE8E8E8" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="60dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="15dp"
+                    android:paddingBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:layout_marginEnd="60dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/titleBlockShare"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_block_share"
+                            android:textColor="#FF333333"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/hintBlockShare"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_block_share_hint"
+                            android:textColor="#FF999999"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchBlockShare"
+                        android:layout_width="50dp"
+                        android:layout_height="29dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:thumb="@drawable/switch_thumb"
+                        app:track="@drawable/switch_track_selector" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardAutoReply"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/shape_white_r12"
+                android:orientation="vertical"
+                android:paddingBottom="12dp">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="60dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="15dp"
+                    android:paddingBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:layout_marginEnd="60dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/titleAutoReply"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_auto_reply"
+                            android:textColor="#FF333333"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/hintAutoReply"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:includeFontPadding="false"
+                            android:text="@string/privacy_auto_reply_hint"
+                            android:textColor="#FF999999"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchAutoReply"
+                        android:layout_width="50dp"
+                        android:layout_height="29dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:thumb="@drawable/switch_thumb"
+                        app:track="@drawable/switch_track_selector" />
+                </FrameLayout>
+
+                <EditText
+                    android:id="@+id/autoReplyInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/shape_f4f8fb_r12"
+                    android:gravity="top|start"
+                    android:hint="@string/privacy_auto_reply_placeholder"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:maxLength="100"
+                    android:minHeight="88dp"
+                    android:padding="12dp"
+                    android:textColor="#FF333333"
+                    android:textColorHint="#FFBBBBBB"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/autoReplySave"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/privacy_auto_reply_save"
+                    android:textColor="#FF2F6BFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

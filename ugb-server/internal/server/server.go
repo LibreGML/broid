@@ -102,6 +102,7 @@ func (s *Server) mountIPRateLimits(router *gin.Engine) {
 		{"/api/auth", 60},
 		{"/api/ugb/cs/ai/stream", 8},
 		{"/api/ugb/cs", 30},
+		{"/api/ugb/office/download-click", 30},
 	}
 	if s.redisClient != nil {
 		for _, spec := range specs {

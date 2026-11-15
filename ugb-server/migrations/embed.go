@@ -5,7 +5,10 @@ import "embed"
 
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 109
+	LatestVersion uint = 112
+	// Schema 112: vip block_share + ugb_vip_auto_reply (禁分享 / 离线自动回复).
+	// Schema 111: ugb_office_download_ip (官网下载按唯一 IP 计数).
+	// Schema 110: ugb_office_counter (官网 Android 下载点击持久化计数).
 	// Schema 109: mall U-coin loop (merchant payable, multi-address, order snapshot, apply review, ugb_official ON).
 	// Schema 108: ugb_vip_privacy hide_popularity + allow_view_fans.
 	// Schema 107: WAITING created_at >10m → EXPIRED (align InviteTTL).
@@ -34,7 +37,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 109
+	MaxRuntimeVersion   uint = 112
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

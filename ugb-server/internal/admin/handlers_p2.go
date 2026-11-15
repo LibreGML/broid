@@ -51,13 +51,14 @@ func (h handler) patchVipPrivacy(c *gin.Context) {
 		HideOnline     *bool `json:"hideOnline"`
 		HidePopularity *bool `json:"hidePopularity"`
 		AllowViewFans  *bool `json:"allowViewFans"`
+		BlockShare     *bool `json:"blockShare"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.UserID <= 0 ||
-		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil) {
+		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil && body.BlockShare == nil) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 userId 与至少一个隐私字段")
 		return
 	}
-	prefs, err := vip.SetPrivacy(c.Request.Context(), h.svc.db, body.UserID, body.HideOnline, body.HidePopularity, body.AllowViewFans)
+	prefs, err := vip.SetPrivacy(c.Request.Context(), h.svc.db, body.UserID, body.HideOnline, body.HidePopularity, body.AllowViewFans, body.BlockShare)
 	if err != nil {
 		var ve *vip.Error
 		if errors.As(err, &ve) {

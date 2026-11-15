@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { brand, heroChips, heroCopy } from "../data/site";
+import { DownloadButton } from "./DownloadButton";
 import "./HeroStage.css";
 
 const HeroParticleOrb = lazy(() =>
@@ -88,14 +89,7 @@ export function HeroStage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35, duration: 0.5 }}
           >
-            <a
-              className="btn"
-              href={brand.downloadUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {brand.downloadLabel}
-            </a>
+            <DownloadButton />
             <a className="btn btn-ghost" href="#devices">
               看真机
             </a>

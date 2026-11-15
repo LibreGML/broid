@@ -8,9 +8,11 @@ import android.view.LayoutInflater
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.databinding.ActivityWriteTextBinding
+import kotlinx.coroutines.launch
 
 /** 写文字（page027）：便签式文本创作，下一步进入发布页真实发布。 */
 class WriteTextActivity : BaseActivity<ActivityWriteTextBinding>() {
@@ -44,10 +46,12 @@ class WriteTextActivity : BaseActivity<ActivityWriteTextBinding>() {
         })
         binding.nextButton.setOnClickListener {
             val text = binding.contentInput.text?.toString()?.trim().orEmpty()
-            if (text.isNotEmpty()) {
+            if (text.isEmpty()) return@setOnClickListener
+            lifecycleScope.launch {
+                if (!TrendQuotaGate.ensureCanPublish(this@WriteTextActivity)) return@launch
                 // 跳过「选择配图」，直接进入发布动态页。
                 startActivity(
-                    Intent(this, TrendPostActivity::class.java)
+                    Intent(this@WriteTextActivity, TrendPostActivity::class.java)
                         .putExtra(TrendPostActivity.EXTRA_TEXT, text),
                 )
             }

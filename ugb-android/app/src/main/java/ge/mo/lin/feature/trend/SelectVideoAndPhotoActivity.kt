@@ -278,9 +278,17 @@ class SelectVideoAndPhotoActivity : BaseActivity<ActivitySelectVideoPhotoBinding
     }
 
     private fun goTrendPost() {
-        startActivity(Intent(this, TrendPostActivity::class.java).putStringArrayListExtra(
-            TrendPostActivity.EXTRA_IMAGE_URIS, ArrayList(selected.map { it.toString() })))
-        finish()
+        lifecycleScope.launch {
+            if (!TrendQuotaGate.ensureCanPublish(this@SelectVideoAndPhotoActivity)) return@launch
+            startActivity(
+                Intent(this@SelectVideoAndPhotoActivity, TrendPostActivity::class.java)
+                    .putStringArrayListExtra(
+                        TrendPostActivity.EXTRA_IMAGE_URIS,
+                        ArrayList(selected.map { it.toString() }),
+                    ),
+            )
+            finish()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

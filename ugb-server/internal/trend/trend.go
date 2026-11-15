@@ -22,7 +22,10 @@ import (
 	"github.com/yougeban/ugb-server/internal/sensitive"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 	"github.com/yougeban/ugb-server/internal/upload"
+	"github.com/yougeban/ugb-server/internal/vip"
 )
+
+const FreeTrendLimit = 20
 
 var (
 	errTrendText      = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "动态内容不能为空且不超过 2000 字"}
@@ -32,6 +35,8 @@ var (
 	errComment        = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "评论内容不能为空且不超过 200 字"}
 	errMediaPending   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_PENDING", message: "图片仍在审核中，请稍候再发布"}
 	errMediaBlocked   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_BLOCKED", message: "图片未通过审核，请更换后重试"}
+	errTrendLimit     = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_LIMIT_REACHED", message: "普通用户最多保留 20 条动态，请先删除后再发或开通会员"}
+	errTrendCleanup   = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_CLEANUP_REQUIRED", message: "会员已到期，动态超过 20 条，请先清理到 20 条以内或续费会员"}
 
 	trendPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	trendManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -73,6 +78,8 @@ type Store interface {
 	InsertComment(ctx context.Context, comment *ugb.TrendComment) error
 	BumpCounters(ctx context.Context, trendID int64, likes, comments int) error
 	DeleteComment(ctx context.Context, actor, trendID, commentID int64) error
+	// CountActiveByUser counts NORMAL trends for quota (includes audit-pending content still NORMAL).
+	CountActiveByUser(ctx context.Context, userID int64) (int64, error)
 	Transact(ctx context.Context, fn func(Store) error) error
 }
 
@@ -149,8 +156,85 @@ func (s gormStore) feed(ctx context.Context, beforeID int64, limit int, filter f
 	if filter.Hot {
 		query = query.Order("t.likes_count DESC")
 	}
-	err := query.Order("t.id DESC").Limit(limit).Find(&rows).Error
-	return rows, err
+	// Public discover/city feed: light VIP freshness boost (not hard pin).
+	// Author / topic feeds stay pure chronological / hot.
+	if !filter.Hot && filter.AuthorID == 0 && filter.Topic == "" {
+		query = query.
+			Joins("LEFT JOIN ugb_vip_membership vm ON vm.user_id = t.user_id").
+			Order(`CASE
+				WHEN t.created_at > (UTC_TIMESTAMP(3) - INTERVAL 7 DAY)
+				 AND (
+					(UPPER(TRIM(vm.tier)) = 'PURPLE' AND vm.expire_at IS NULL)
+					OR (vm.expire_at IS NOT NULL AND vm.expire_at > UTC_TIMESTAMP(3))
+				 )
+				THEN TIMESTAMPADD(MINUTE, 45, t.created_at)
+				ELSE t.created_at
+			END DESC`).
+			Order("t.id DESC")
+	} else {
+		query = query.Order("t.id DESC")
+	}
+	fetch := limit
+	if !filter.Hot && filter.AuthorID == 0 && filter.Topic == "" && limit > 0 {
+		fetch = limit * 2
+		if fetch > 100 {
+			fetch = 100
+		}
+	}
+	err := query.Limit(fetch).Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if fetch > limit {
+		rows = applyVipAuthorCooldownoldown(rows, limit)
+	}
+	return rows, nil
+}
+
+func applyVipAuthorCooldownoldown(rows []FeedRow, limit int) []FeedRow {
+	if limit <= 0 || len(rows) <= limit {
+		if len(rows) > limit && limit > 0 {
+			return rows[:limit]
+		}
+		return rows
+	}
+	out := make([]FeedRow, 0, limit)
+	authorBoosted := map[int64]int{}
+	for _, row := range rows {
+		if len(out) >= limit {
+			break
+		}
+		// Soft cap: at most 2 early slots per author on a page to avoid one VIP flooding.
+		if authorBoosted[row.UserID] >= 2 && len(out) < limit/2 {
+			continue
+		}
+		out = append(out, row)
+		authorBoosted[row.UserID]++
+	}
+	if len(out) < limit {
+		seen := map[int64]struct{}{}
+		for _, row := range out {
+			seen[row.ID] = struct{}{}
+		}
+		for _, row := range rows {
+			if len(out) >= limit {
+				break
+			}
+			if _, ok := seen[row.ID]; ok {
+				continue
+			}
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (s gormStore) CountActiveByUser(ctx context.Context, userID int64) (int64, error) {
+	var count int64
+	err := s.db.WithContext(ctx).Table("ugb_trend").
+		Where("user_id = ? AND status = ?", userID, "NORMAL").
+		Count(&count).Error
+	return count, err
 }
 
 // TopicInfo returns (trend count, ops description) for one topic.
@@ -490,6 +574,57 @@ func NewService(store Store) *Service { return &Service{store: store} }
 // SetNotices attaches personal inbox fan-out (optional).
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+func (s *Service) gormDB() *gorm.DB {
+	if gs, ok := s.store.(gormStore); ok {
+		return gs.db
+	}
+	return nil
+}
+
+// Quota describes free-tier trend capacity for the publisher.
+type Quota struct {
+	Limit         int   `json:"limit"`
+	Used          int64 `json:"used"`
+	Remaining     int64 `json:"remaining"`
+	VipActive     bool  `json:"vipActive"`
+	CanPublish    bool  `json:"canPublish"`
+	NeedsCleanup  bool  `json:"needsCleanup"`
+	Unlimited     bool  `json:"unlimited"`
+}
+
+func (s *Service) Quota(ctx context.Context, userID int64) (Quota, error) {
+	used, err := s.store.CountActiveByUser(ctx, userID)
+	if err != nil {
+		return Quota{}, err
+	}
+	active := false
+	if db := s.gormDB(); db != nil {
+		active, err = vip.MemberActive(ctx, db, userID)
+		if err != nil {
+			return Quota{}, err
+		}
+	}
+	out := Quota{
+		Limit:     FreeTrendLimit,
+		Used:      used,
+		VipActive: active,
+		Unlimited: active,
+	}
+	if active {
+		out.Remaining = -1
+		out.CanPublish = true
+		return out, nil
+	}
+	remaining := int64(FreeTrendLimit) - used
+	if remaining < 0 {
+		remaining = 0
+	}
+	out.Remaining = remaining
+	out.NeedsCleanup = used > int64(FreeTrendLimit)
+	out.CanPublish = used < int64(FreeTrendLimit)
+	return out, nil
+}
+
 func toItems(rows []FeedRow, viewerID int64, store Store) []TrendItem {
 	likedMap := map[int64]bool{}
 	followingMap := map[int64]bool{}
@@ -705,6 +840,16 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 	}
 	if sensitive.ContainsDefault(content) {
 		return TrendItem{}, errTrendSensitive
+	}
+	quota, err := s.Quota(ctx, userID)
+	if err != nil {
+		return TrendItem{}, err
+	}
+	if !quota.CanPublish {
+		if quota.NeedsCleanup {
+			return TrendItem{}, errTrendCleanup
+		}
+		return TrendItem{}, errTrendLimit
 	}
 	if mediaJSON != "" {
 		var references []string

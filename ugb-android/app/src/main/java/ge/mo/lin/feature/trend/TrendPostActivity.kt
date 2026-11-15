@@ -43,6 +43,7 @@ import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.MediaUploadItem
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.TrendPublishRequest
+import ge.mo.lin.common.network.TrendQuota
 import ge.mo.lin.databinding.ActivityTrendPostBinding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,6 +103,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
     private var voiceLevelPulse: Runnable? = null
     private var voiceTouchStartY = 0f
     private var voiceCancelArmed = false
+    private var latestQuota: TrendQuota? = null
 
     private val pickImage = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -223,6 +225,28 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         binding.addVoiceRow.setOnClickListener { openVoiceSheet() }
         binding.voiceClearButton.setOnClickListener { clearAttachedVoice() }
         renderVoiceChip()
+        refreshQuotaHint()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshQuotaHint()
+    }
+
+    private fun refreshQuotaHint() {
+        lifecycleScope.launch {
+            val quota = TrendQuotaGate.fetch() ?: return@launch
+            latestQuota = quota
+            binding.quotaHint.visibility = View.VISIBLE
+            binding.quotaHint.text = TrendQuotaGate.remainingLabel(this@TrendPostActivity, quota)
+            binding.quotaHint.setTextColor(
+                when {
+                    quota.needsCleanup || !quota.canPublish -> 0xFFFF3E4E.toInt()
+                    quota.unlimited || quota.vipActive -> 0xFF2F6BFF.toInt()
+                    else -> 0xFF888A8F.toInt()
+                },
+            )
+        }
     }
 
     private fun openMediaPicker() {
@@ -634,21 +658,27 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             UgbTip.show(binding.root, ge.mo.lin.common.security.SensitiveWords.TIP_BLOCKED)
             return
         }
-        if (!LocationHelper.hasPermission(this) && !askedLocationThisDraft) {
-            askedLocationThisDraft = true
-            // Gate double-tap while the system permission sheet is up.
-            publishing = true
-            binding.publishButton.isEnabled = false
-            locationPermission.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ),
-            )
-            return
+        lifecycleScope.launch {
+            if (!TrendQuotaGate.ensureCanPublish(this@TrendPostActivity)) {
+                refreshQuotaHint()
+                return@launch
+            }
+            if (!LocationHelper.hasPermission(this@TrendPostActivity) && !askedLocationThisDraft) {
+                askedLocationThisDraft = true
+                // Gate double-tap while the system permission sheet is up.
+                publishing = true
+                binding.publishButton.isEnabled = false
+                locationPermission.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ),
+                )
+                return@launch
+            }
+            // Denied once: still try profile-city fallback inside publishAfterLocationReady.
+            publishAfterLocationReady(alreadyPublishing = false)
         }
-        // Denied once: still try profile-city fallback inside publishAfterLocationReady.
-        publishAfterLocationReady(alreadyPublishing = false)
     }
 
     /**
@@ -724,7 +754,10 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             } catch (error: Exception) {
                 publishing = false
                 binding.publishButton.isEnabled = true
-                UgbTip.show(binding.root, ApiErrorMapper.message(error))
+                refreshQuotaHint()
+                if (!TrendQuotaGate.handlePublishError(this@TrendPostActivity, error)) {
+                    UgbTip.show(binding.root, ApiErrorMapper.message(error))
+                }
             }
         }
     }
