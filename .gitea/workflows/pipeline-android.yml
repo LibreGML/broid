@@ -8,6 +8,7 @@ on:
       - 'scripts/build/verify-android.sh'
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
+      - 'scripts/ci/setup-gradle-mirrors.sh'
       - 'scripts/deploy/lib/**'
       - '.gitea/workflows/pipeline-android.yml'
   pull_request:
@@ -16,6 +17,7 @@ on:
       - 'scripts/build/verify-android.sh'
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
+      - 'scripts/ci/setup-gradle-mirrors.sh'
       - 'scripts/deploy/lib/**'
       - '.gitea/workflows/pipeline-android.yml'
   workflow_dispatch:
