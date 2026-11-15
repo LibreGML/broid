@@ -1270,6 +1270,8 @@ data class VipPrivilege(
     val code: String = "",
     val label: String = "",
     val icon: String = "",
+    val desc: String = "",
+    val group: String = "",
     val minTier: String = "",
     val unlocked: Boolean = false,
 )

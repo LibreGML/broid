@@ -67,6 +67,8 @@ type Privilege struct {
 	Code     string `json:"code"`
 	Label    string `json:"label"`
 	Icon     string `json:"icon"`
+	Desc     string `json:"desc,omitempty"`
+	Group    string `json:"group,omitempty"`
 	MinTier  string `json:"minTier"`
 	Unlocked bool   `json:"unlocked"`
 }
@@ -210,19 +212,23 @@ func normalizeTier(t string) string {
 }
 
 func privilegeCatalog(active bool, tier string) []Privilege {
+	// Keep in sync with real product gates (privacy / chat / trend / profile).
 	all := []Privilege{
-		{Code: "badge", Label: "尊贵标识", Icon: "♛", MinTier: tierBlue},
-		{Code: "view_visitors", Label: "谁看过我", Icon: "👤", MinTier: tierBlue},
-		{Code: "anonymous_visit", Label: "匿名访问", Icon: "🕵", MinTier: tierBlue},
-		{Code: "online_hide", Label: "在线隐身", Icon: "👻", MinTier: tierBlue},
-		{Code: "whisper_peek", Label: "悄悄看消息", Icon: "👁", MinTier: tierBlue},
-		{Code: "flash_photo", Label: "发送闪照", Icon: "📷", MinTier: tierBlue},
-		{Code: "video_call", Label: "视频通话", Icon: "📹", MinTier: tierBlue},
-		{Code: "chat_bg", Label: "设置当前聊天背景", Icon: "🖼", MinTier: tierBlue},
-		{Code: "trend_unlimited", Label: "无限动态", Icon: "✨", MinTier: tierBlue},
-		{Code: "trend_boost", Label: "动态优先显示", Icon: "⬆", MinTier: tierBlue},
-		{Code: "block_share", Label: "禁止对方分享聊天", Icon: "🛡", MinTier: tierBlue},
-		{Code: "auto_reply", Label: "离线自动回复", Icon: "💬", MinTier: tierBlue},
+		{Code: "badge", Label: "尊贵标识", Icon: "♛", Group: "身份形象", Desc: "资料与昵称旁点亮钻级皇冠，彰显会员身份", MinTier: tierBlue},
+		{Code: "view_visitors", Label: "谁看过我", Icon: "👤", Group: "身份形象", Desc: "查看全部访客记录（非会员仅可见少量）", MinTier: tierBlue},
+		{Code: "vip_templates", Label: "会员文案模板", Icon: "✍", Group: "身份形象", Desc: "发布动态时可使用会员专属文案模板", MinTier: tierBlue},
+		{Code: "anonymous_visit", Label: "匿名访问", Icon: "🕵", Group: "隐私安全", Desc: "浏览他人主页不留下访客痕迹、不通知对方", MinTier: tierBlue},
+		{Code: "online_hide", Label: "在线隐身", Icon: "👻", Group: "隐私安全", Desc: "人在 App 前台时，对外仍显示为离线", MinTier: tierBlue},
+		{Code: "whisper_peek", Label: "悄悄看消息", Icon: "👁", Group: "隐私安全", Desc: "阅读私聊不触发对方已读回执", MinTier: tierBlue},
+		{Code: "block_share", Label: "禁止对方分享聊天", Icon: "🛡", Group: "隐私安全", Desc: "禁止对方转发聊天内容，并加强防截屏保护", MinTier: tierBlue},
+		{Code: "hide_popularity", Label: "隐藏人气等级", Icon: "🌡", Group: "隐私安全", Desc: "他人主页上看不到你的人气等级", MinTier: tierBlue},
+		{Code: "allow_view_fans", Label: "关注粉丝可见控制", Icon: "🔒", Group: "隐私安全", Desc: "自主决定他人是否可查看你的关注与粉丝列表", MinTier: tierBlue},
+		{Code: "flash_photo", Label: "发送闪照", Icon: "📷", Group: "聊天互动", Desc: "发送阅后即焚闪照，看完即焚", MinTier: tierBlue},
+		{Code: "video_call", Label: "视频通话", Icon: "📹", Group: "聊天互动", Desc: "发起视频通话（双方任一开通会员即可）", MinTier: tierBlue},
+		{Code: "chat_bg", Label: "设置当前聊天背景", Icon: "🖼", Group: "聊天互动", Desc: "为指定会话自定义聊天背景图", MinTier: tierBlue},
+		{Code: "auto_reply", Label: "离线自动回复", Icon: "💬", Group: "聊天互动", Desc: "不在前台时，陌生人来信可自动回复你设定的内容", MinTier: tierBlue},
+		{Code: "trend_unlimited", Label: "无限动态", Icon: "✨", Group: "内容成长", Desc: "动态发布不受免费额度限制", MinTier: tierBlue},
+		{Code: "trend_boost", Label: "动态优先显示", Icon: "⬆", Group: "内容成长", Desc: "公域广场中会员动态获得智能优先曝光", MinTier: tierBlue},
 	}
 	cur := 0
 	if active {
