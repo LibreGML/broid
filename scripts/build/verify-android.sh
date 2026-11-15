@@ -13,10 +13,9 @@ if [[ ! -f local.properties ]]; then
   printf 'sdk.dir=%s\n' "$SDK" > local.properties
 fi
 
-ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-if [[ -f "$ROOT_DIR/scripts/ci/setup-gradle-mirrors.sh" ]]; then
+if [[ -f "$ROOT/scripts/ci/setup-gradle-mirrors.sh" ]]; then
   # shellcheck disable=SC1091
-  source "$ROOT_DIR/scripts/ci/setup-gradle-mirrors.sh"
+  source "$ROOT/scripts/ci/setup-gradle-mirrors.sh"
 fi
 
 chmod +x gradlew || true
