@@ -62,6 +62,7 @@
         <activity android:name=".feature.voiceroom.VoiceRoomSetActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.voiceroom.RoomSearchActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".feature.mine.RechargeActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".feature.mine.VipActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.mine.WalletActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.mine.DiamondRecordActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".feature.mine.CardCodeActivity" android:exported="false" android:screenOrientation="portrait" />

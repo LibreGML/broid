@@ -99,7 +99,7 @@ class CPlatformSecurityTest {
             assertEquals("true", javascript(activity,
                 "!!document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')"))
             assertEquals("true", javascript(activity,
-                "!!JSON.parse(UGB.walletMeJson()).error && !!JSON.parse(UGB.vipPurchaseJson('security-smoke-denied')).error"))
+                "!!JSON.parse(UGB.walletMeJson()).error && typeof UGB.vipPurchaseJson === 'undefined'"))
             javascript(activity, """
                 (function(){
                   window.__securityFramePwn='blocked';
@@ -114,12 +114,12 @@ class CPlatformSecurityTest {
         }
         // A business page must keep its approved scripts while rejecting injected
         // scripts too; a no-script privacy page alone cannot verify that boundary.
-        val vipIntent = Intent(context, WebViewActivity::class.java)
-            .putExtra(WebViewActivity.EXTRA_URL, "file:///android_asset/h5/vip.html")
-        withActivity(WebViewActivity::class.java, vipIntent) { activity ->
+        val mallIntent = Intent(context, WebViewActivity::class.java)
+            .putExtra(WebViewActivity.EXTRA_URL, "file:///android_asset/h5/mall.html")
+        withActivity(WebViewActivity::class.java, mallIntent) { activity ->
             awaitDocument(activity)
             assertEquals("true", javascript(activity,
-                "typeof loadVip === 'function' && typeof document.getElementById('buyBtn').onclick === 'function'"))
+                "typeof loadCatalog === 'function' && typeof openBuy === 'function'"))
             javascript(activity, """
                 (function(){
                   window.__securityInjected='blocked';

@@ -33,8 +33,7 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
     override val edgeToEdgeLightBars: Boolean
         get() {
             val u = intent?.getStringExtra(EXTRA_URL).orEmpty()
-            return !(u.contains("mbti.html") ||
-                u.contains("vip.html") || u.contains("dress.html"))
+            return !(u.contains("mbti.html") || u.contains("dress.html"))
         }
     private var url: String = ""
     private var titleExtra: String = ""
@@ -56,7 +55,7 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         }
         url = approved.url
         titleExtra = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        val edgeToEdgeH5 = url.contains("mbti.html") || url.contains("mall.html") || url.contains("vip.html")
+        val edgeToEdgeH5 = url.contains("mbti.html") || url.contains("mall.html")
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // 全面屏 H5：占位高度恒为 0，把 inset 交给页面 --safe-top/--safe-bottom
@@ -97,8 +96,7 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
                 isAppearanceLightNavigationBars = true
             }
         }
-        val darkChrome = url.contains("vip.html") ||
-            url.contains("pretty.html")
+        val darkChrome = url.contains("pretty.html")
         val immersiveChrome = darkChrome || url.contains("mbti.html") || url.contains("mall.html")
         if (immersiveChrome) {
             binding.backButton.visibility = View.GONE
@@ -158,21 +156,6 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
                         binding.root.setBackgroundColor(0xFFF6F0FF.toInt())
                         binding.webView.setBackgroundColor(0xFFF6F0FF.toInt())
                     }
-                    url.contains("vip.html") -> {
-                        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-                        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = false
-                            isAppearanceLightNavigationBars = false
-                        }
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                            window.isNavigationBarContrastEnforced = false
-                            window.isStatusBarContrastEnforced = false
-                        }
-                        window.statusBarColor = android.graphics.Color.TRANSPARENT
-                        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                        binding.root.setBackgroundColor(0xFF0B0B0F.toInt())
-                        binding.webView.setBackgroundColor(0xFF0B0B0F.toInt())
-                    }
                 }
             } else {
                 lp.topToBottom = binding.statusBarSpace.id
@@ -207,15 +190,6 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
                 if (page.asset == null || WebUrlPolicy.page(url.orEmpty())?.asset != page.asset) return
                 documentLoading = false
                 injectSafeAreaIfNeeded()
-                if (url.orEmpty().contains("vip.html")) {
-                    binding.webView.evaluateJavascript(
-                        "(function(){try{if(typeof fillUserProfile==='function')fillUserProfile();if(typeof loadVip==='function')loadVip();}catch(e){}})();",
-                        null,
-                    )
-                }
-                if (url.orEmpty().contains("vip.html")) {
-                    injectVipState()
-                }
                 // 真机自动化：确认兑换用 touchend，避免底部手势区吞掉 click
                 binding.webView.evaluateJavascript(
                     """
@@ -303,7 +277,7 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         binding.webView.settings.javaScriptEnabled = true
         binding.webView.settings.domStorageEnabled = page.asset == null
         if (page.asset != null) binding.webView.addJavascriptInterface(NativeBridge(grant), "UGB")
-        if (page.capabilities.any { it in setOf(WebCapability.EXCHANGE,WebCapability.VIP_BUY,WebCapability.MALL_BUY,WebCapability.ADDRESS) }) {
+        if (page.capabilities.any { it in setOf(WebCapability.EXCHANGE, WebCapability.MALL_BUY, WebCapability.ADDRESS) }) {
             binding.webView.protectSensitiveTouch()
         } else {
             binding.webView.setOnTouchListener(null)
@@ -417,131 +391,6 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
                 org.json.JSONObject().put("items", rows).toString()
             } catch (t: Throwable) {
                 org.json.JSONObject().put("error", WebUrlPolicy.businessError(t, "明细加载失败")).toString()
-            }
-        }
-
-        @JavascriptInterface
-        fun vipStatusJson(): String {
-            if (!allowed(WebCapability.VIP)) return denied()
-            return try {
-                val st = kotlinx.coroutines.runBlocking {
-                    ge.mo.lin.common.network.NetworkModule.api.vipStatus().data
-                }
-                // Only server active/permanent — expired rows may still report a tier name.
-                val active = st.active || st.permanent
-                // 不回传 emoji 特权图标：部分 WebView 桥接会把含 emoji 的 JSON 弄坏，导致 H5 解析失败一直显示未开通
-                val label = when {
-                    !active -> "NONE"
-                    st.tier.equals("PURPLE", ignoreCase = true) -> "PURPLE"
-                    st.tier.equals("GOLD", ignoreCase = true) || st.tier.equals("SVIP", ignoreCase = true) -> "GOLD"
-                    st.tier.equals("RED", ignoreCase = true) || st.tier.equals("VIP", ignoreCase = true) -> "RED"
-                    st.tier.equals("BLUE", ignoreCase = true) -> "BLUE"
-                    else -> st.tierLabel.ifBlank { "会员" }
-                }
-                val out = org.json.JSONObject()
-                    .put("active", active)
-                    .put("tier", st.tier)
-                    .put("tierLabel", label)
-                    .put("daysLeft", st.daysLeft)
-                    .put("privileges", org.json.JSONArray())
-                android.util.Log.i("UGB_VIP", "native bridge action")
-                out.toString()
-            } catch (t: Throwable) {
-                android.util.Log.e("UGB_VIP", "vipStatus failed")
-                org.json.JSONObject().put("error", WebUrlPolicy.businessError(t, "会员状态加载失败")).toString()
-            }
-        }
-
-        @JavascriptInterface
-        fun vipPlansJson(): String {
-            if (!allowed(WebCapability.VIP)) return denied()
-            return try {
-                val plans = kotlinx.coroutines.runBlocking {
-                    ge.mo.lin.common.network.NetworkModule.api.vipPlans().data
-                }
-                fun planArr(list: List<ge.mo.lin.common.network.VipPlan>) = org.json.JSONArray().also { arr ->
-                    list.forEach { p ->
-                                arr.put(
-                                    org.json.JSONObject()
-                                        .put("id", p.id)
-                                        .put("tier", p.tier)
-                                        .put("name", p.name)
-                                        .put("subtitle", p.subtitle)
-                                        .put("days", p.days)
-                                        .put("priceFen", if (p.priceFen > 0) p.priceFen else p.yuanAmount() * 100)
-                                        .put("priceYuan", p.yuanAmount())
-                                        .put("priceDiamond", p.giftU.takeIf { it > 0 } ?: p.priceU.takeIf { it > 0 } ?: p.priceDiamond)
-                                        .put("priceU", p.giftU.takeIf { it > 0 } ?: p.priceU.takeIf { it > 0 } ?: p.priceDiamond)
-                                        .put("giftU", p.giftU)
-                                        .put("willGift", p.willGift)
-                                        .put("giftHint", p.giftHint)
-                                        .put("tag", p.tag)
-                                        .put("recommend", p.recommend),
-                                )
-                    }
-                }
-                val all = plans.allPlans()
-                org.json.JSONObject()
-                    .put("plans", planArr(all))
-                    .put("vip", planArr(all))
-                    .put("svip", org.json.JSONArray())
-                    .toString()
-            } catch (t: Throwable) {
-                org.json.JSONObject().put("error", WebUrlPolicy.businessError(t, "会员方案加载失败")).toString()
-            }
-        }
-
-        @JavascriptInterface
-        fun vipPurchaseJson(planId: String): String {
-            // U币购会员已下线；引导走真钱 BottomSheet。
-            return org.json.JSONObject()
-                .put("error", "会员需使用微信支付购买")
-                .put("code", "VIP_CASH_ONLY")
-                .toString()
-        }
-
-        @JavascriptInterface
-        fun showVipPaySheet(payloadJson: String): String {
-            if (!allowed(WebCapability.VIP_BUY)) return denied()
-            return try {
-                val obj = org.json.JSONObject(payloadJson.orEmpty())
-                val planId = obj.optString("planId").trim()
-                if (planId.isEmpty()) {
-                    return org.json.JSONObject().put("error", "请选择套餐").toString()
-                }
-                val name = obj.optString("name").ifBlank { "会员" }
-                val subtitle = obj.optString("subtitle")
-                val fen = when {
-                    obj.optInt("priceFen") > 0 -> obj.optInt("priceFen")
-                    obj.optInt("priceYuan") > 0 -> obj.optInt("priceYuan") * 100
-                    else -> 0
-                }
-                if (fen <= 0) {
-                    return org.json.JSONObject().put("error", "套餐价格无效").toString()
-                }
-                runOnUiThread {
-                    if (!allowed(WebCapability.VIP_BUY)) return@runOnUiThread
-                    ge.mo.lin.feature.mine.PayBottomSheet.show(
-                        this@WebViewActivity,
-                        this@WebViewActivity,
-                        ge.mo.lin.feature.mine.PayBottomSheet.Request(
-                            productId = planId,
-                            title = name,
-                            subtitle = listOf(name, subtitle).filter { it.isNotBlank() }.joinToString(" · "),
-                            amountFen = fen,
-                            onPaid = {
-                                binding.webView.evaluateJavascript(
-                                    "(function(){try{if(typeof refreshAfterCashPay==='function')refreshAfterCashPay();}catch(e){}})();",
-                                    null,
-                                )
-                                injectVipState()
-                            },
-                        ),
-                    )
-                }
-                org.json.JSONObject().put("ok", true).toString()
-            } catch (t: Throwable) {
-                org.json.JSONObject().put("error", WebUrlPolicy.businessError(t, "打开付款页失败")).toString()
             }
         }
 
@@ -771,87 +620,6 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         }
     }
 
-    /** 原生拉会员态注入 H5，避免仅依赖 JS Bridge 调用时机。 */
-    private fun injectVipState() {
-        val sourceGrant = activeGrant ?: return
-        android.util.Log.i("UGB_VIP", "injectVipState start")
-        lifecycleScope.launch {
-            val st = runCatching {
-                ge.mo.lin.common.network.NetworkModule.api.vipStatus().data
-            }.onFailure {
-                android.util.Log.e("UGB_VIP", "injectVipState status failed")
-            }.getOrNull()
-            if (st == null) return@launch
-            val plans = runCatching {
-                ge.mo.lin.common.network.NetworkModule.api.vipPlans().data
-            }.getOrNull()
-            val bal = runCatching {
-                ge.mo.lin.common.network.NetworkModule.api.walletMe().data.uBalance()
-            }.getOrNull()
-            // Only server active/permanent — never treat leftover tier names as live membership.
-            val active = st.active || st.permanent
-            android.util.Log.i("UGB_VIP", "native page action")
-            val label = when {
-                !active -> "NONE"
-                st.tier.equals("PURPLE", true) -> "PURPLE"
-                st.tier.equals("GOLD", true) || st.tier.equals("SVIP", true) -> "GOLD"
-                st.tier.equals("RED", true) || st.tier.equals("VIP", true) -> "RED"
-                st.tier.equals("BLUE", true) -> "BLUE"
-                else -> st.tier.ifBlank { "VIP" }
-            }
-            val balJs = bal?.toString() ?: "null"
-            val days = st.daysLeft
-            val tagJs = when {
-                !active -> "'\\u672a\\u5f00\\u901a'"
-                st.permanent || label == "PURPLE" -> "'\\u7d2b\\u94bb \\u00b7 \\u6c38\\u4e45'"
-                days > 0 -> "'\\u4f1a\\u5458 \\u00b7 \\u5269\\u4f59${days}\\u5929'"
-                else -> "'\\u4f1a\\u5458'"
-            }
-            val btnJs = if (active) "'\\u7eed\\u8d39 / \\u5347\\u7ea7'" else "'\\u7acb\\u5373\\u5f00\\u901a'"
-            val plansJson = plans?.let { p ->
-                org.json.JSONObject()
-                    .put(
-                        "plans",
-                        org.json.JSONArray().also { arr ->
-                            p.allPlans().forEach { plan ->
-                                arr.put(
-                                    org.json.JSONObject()
-                                        .put("id", plan.id)
-                                        .put("tier", plan.tier)
-                                        .put("name", plan.name)
-                                        .put("days", plan.days)
-                                        .put("priceFen", if (plan.priceFen > 0) plan.priceFen else plan.yuanAmount() * 100)
-                                        .put("priceYuan", plan.yuanAmount())
-                                        .put("priceDiamond", plan.giftU.takeIf { it > 0 } ?: plan.priceU.takeIf { it > 0 } ?: plan.priceDiamond)
-                                        .put("giftU", plan.giftU)
-                                        .put("willGift", plan.willGift)
-                                        .put("giftHint", plan.giftHint)
-                                        .put("tag", plan.tag)
-                                        .put("recommend", plan.recommend),
-                                )
-                            }
-                        },
-                    )
-            }?.toString() ?: "null"
-            val js = """
-                (function(){
-                  try{
-                    var st={active:${if (active) "true" else "false"},tier:${org.json.JSONObject.quote(st.tier)},tierLabel:${org.json.JSONObject.quote(st.tierLabel)},daysLeft:$days,permanent:${if (st.permanent) "true" else "false"},privileges:[]};
-                    var bal=$balJs;
-                    var pl=$plansJson;
-                    if(typeof applyVipState==='function'){applyVipState(st,pl,bal);}
-                    var tag=document.getElementById('statusTag');
-                    if(tag){tag.textContent=$tagJs;tag.className='${if (active) "tag on" else "tag"}';}
-                    var btn=document.getElementById('buyBtn');
-                    if(btn){btn.textContent=$btnJs;btn.className='${if (active) "btn renew" else "btn"}';}
-                    if(typeof bal==='number'){var b=document.getElementById('balText');if(b)b.textContent=String(bal);}
-                  }catch(e){}
-                })();
-            """.trimIndent()
-            if (activeGrant === sourceGrant && sourceGrant.permits(WebCapability.CLOSE)) binding.webView.evaluateJavascript(js, null)
-        }
-    }
-
     /** 打开周边商家；已在商家页或短时间内重复调用则忽略，避免返回栈叠两层。 */
     private fun openMallPage() {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -863,7 +631,7 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
     }
 
     private fun injectSafeAreaIfNeeded() {
-        if (!url.contains("mbti.html") && !url.contains("mall.html") && !url.contains("vip.html")) {
+        if (!url.contains("mbti.html") && !url.contains("mall.html")) {
             return
         }
         val density = resources.displayMetrics.density

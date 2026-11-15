@@ -37,7 +37,7 @@
 
 | 侧 | 指针 |
 |---|---|
-| Android | `PayBottomSheet` · `RechargeActivity` · `WechatPayBridge` · `vip.html` |
+| Android | `PayBottomSheet` · `RechargeActivity` · `WechatPayBridge` · `VipActivity` |
 | Go | `internal/pay/` · `internal/vip`（现金开通履约） · `ugb_recharge_order.product_kind` |
 | 证书台账 | `docs/ops/credentials-ledger.md` §1 |
 

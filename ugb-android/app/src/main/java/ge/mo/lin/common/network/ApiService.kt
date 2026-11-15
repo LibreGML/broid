@@ -1315,10 +1315,12 @@ data class VipPlan(
 @Serializable
 data class VipPlans(
     val plans: List<VipPlan> = emptyList(),
-    val vip: List<VipPlan> = emptyList(),
-    val svip: List<VipPlan> = emptyList(),
+    /** 服务端历史字段；Go nil slice 会编成 null，必须可空. */
+    val vip: List<VipPlan>? = null,
+    val svip: List<VipPlan>? = null,
 ) {
-    fun allPlans(): List<VipPlan> = if (plans.isNotEmpty()) plans else vip + svip
+    fun allPlans(): List<VipPlan> =
+        if (plans.isNotEmpty()) plans else vip.orEmpty() + svip.orEmpty()
 }
 
 @Serializable

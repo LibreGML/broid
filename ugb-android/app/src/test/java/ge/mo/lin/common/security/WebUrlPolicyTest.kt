@@ -9,18 +9,19 @@ class WebUrlPolicyTest {
 
     @Test
     fun dataHtmlAndOpaqueSchemesNeverBecomeBusinessDocuments() {
-        listOf("data:text/html;base64,PHNjcmlwdD4=", "about:blank", "javascript:alert(1)", "intent://mall", "content://provider/file", "file:vip.html", "http://minip.jsxzygb.com/").forEach {
+        listOf("data:text/html;base64,PHNjcmlwdD4=", "about:blank", "javascript:alert(1)", "intent://mall", "content://provider/file", "file:mall.html", "http://minip.jsxzygb.com/").forEach {
             assertNull(it, WebUrlPolicy.page(it))
         }
     }
 
     @Test
     fun onlyExactCanonicalLocalPagesCanAcquireCapabilities() {
-        listOf("${prefix}../vip.html", "${prefix}%2e%2e/vip.html", "${prefix}img/../vip.html", "${prefix}vip.html/evil", "${prefix}unknown.html", "file://evil/android_asset/h5/vip.html", "${prefix}vip.html#x%27").forEach {
+        listOf("${prefix}../mall.html", "${prefix}%2e%2e/mall.html", "${prefix}img/../mall.html", "${prefix}mall.html/evil", "${prefix}unknown.html", "file://evil/android_asset/h5/mall.html", "${prefix}mall.html#x%27").forEach {
             assertNull(it, WebUrlPolicy.page(it))
         }
         assertEquals("${prefix}mall.html#orders", WebUrlPolicy.sanitize("${prefix}mall.html?token=secret#orders"))
         assertEquals("${prefix}im_game.html?embed=1", WebUrlPolicy.sanitize("${prefix}im_game.html?embed=1"))
+        assertNull(WebUrlPolicy.page("${prefix}vip.html"))
     }
 
     @Test
@@ -35,12 +36,9 @@ class WebUrlPolicyTest {
     }
 
     @Test
-    fun vipMallAndReadOnlyPagesHaveSeparateCapabilities() {
-        val vip = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}vip.html")!!)
+    fun mallAndReadOnlyPagesHaveSeparateCapabilities() {
         val mall = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}mall.html")!!)
         val faq = WebUrlPolicy.grant(WebUrlPolicy.page("${prefix}faq.html")!!)
-        assertTrue(vip.permits(WebCapability.VIP_BUY))
-        assertFalse(vip.permits(WebCapability.ADDRESS))
         assertTrue(mall.permits(WebCapability.ADDRESS))
         assertFalse(mall.permits(WebCapability.EXCHANGE))
         assertTrue(mall.permits(WebCapability.MALL_BUY))
@@ -48,6 +46,7 @@ class WebUrlPolicyTest {
         assertFalse(faq.permits(WebCapability.WALLET))
         assertNull(WebUrlPolicy.page("${prefix}earnings.html"))
         assertNull(WebUrlPolicy.page("${prefix}gift_announce.html"))
+        assertNull(WebUrlPolicy.page("${prefix}vip.html"))
     }
 
     @Test
@@ -63,8 +62,8 @@ class WebUrlPolicyTest {
 
     @Test
     fun localDocumentCannotLoadHtmlFramesOrFilesOutsideItsAssetRoot() {
-        val page = WebUrlPolicy.page("${prefix}vip.html")!!
-        assertFalse(WebUrlPolicy.resourceAllowed(page, "${prefix}mall.html", false))
+        val page = WebUrlPolicy.page("${prefix}mall.html")!!
+        assertFalse(WebUrlPolicy.resourceAllowed(page, "${prefix}faq.html", false))
         assertFalse(WebUrlPolicy.resourceAllowed(page, "file:///data/data/ge.mo.lin/token.png", false))
         assertFalse(WebUrlPolicy.resourceAllowed(page, "content://photos/image.png", false))
         assertFalse(WebUrlPolicy.resourceAllowed(page, "http://cdn.example.test/image.png", false))
