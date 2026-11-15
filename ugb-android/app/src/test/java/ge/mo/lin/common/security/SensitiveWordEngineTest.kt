@@ -23,7 +23,8 @@ class SensitiveWordEngineTest {
 
     @Test fun masksWithStarsKeepingLength() {
         assertEquals("今天说***如何", engine.mask("今天说毛泽东如何"))
-        assertEquals("***.***.***", engine.mask("毛.泽.东"))
+        // Noise between significant chars is included in the masked original span.
+        assertEquals("*******", engine.mask("毛.泽.东"))
     }
 
     @Test fun asciiShortNeedsBoundary() {

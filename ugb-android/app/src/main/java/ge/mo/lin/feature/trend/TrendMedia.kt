@@ -14,18 +14,21 @@ internal object TrendMedia {
     }.getOrDefault(emptyList())
 
     fun parts(raw: String, apiBase: String): TrendMediaParts {
-        val resolved = parseUrls(raw).mapNotNull { TrendMediaSourcePolicy.remote(it, apiBase) }
-        val audio = resolved.firstOrNull(::isAudio)
-        val rest = resolved.filterNot(::isAudio)
-        val visuals = if (rest.firstOrNull()?.let(::isVideo) == true) {
-            // Never promote the poster/another item after rejecting a leading video,
-            // or reinterpret a third item as the poster after rejecting the second.
-            val video = rest.first()
-            val poster = rest.getOrNull(1)?.takeIf(::isImage)
-            listOfNotNull(video, poster)
-        } else {
-            rest
+        val parsed = parseUrls(raw)
+        val remotes = parsed.map { TrendMediaSourcePolicy.remote(it, apiBase) }
+        val audio = remotes.filterNotNull().firstOrNull(::isAudio)
+        val leadRaw = parsed.firstOrNull()
+        // Honor raw slot structure: a rejected leading video must not fall back to later posters/images,
+        // and a rejected poster slot must not promote a third URL into the poster position.
+        if (leadRaw != null && isVideo(leadRaw)) {
+            val video = remotes.firstOrNull() ?: return TrendMediaParts(emptyList(), audio)
+            val poster = parsed.getOrNull(1)
+                ?.takeIf(::isImage)
+                ?.let { remotes.getOrNull(1) }
+                ?.takeIf(::isImage)
+            return TrendMediaParts(listOfNotNull(video, poster), audio)
         }
+        val visuals = remotes.mapNotNull { url -> url?.takeUnless(::isAudio) }
         return TrendMediaParts(visuals, audio)
     }
 
