@@ -31,7 +31,7 @@ interface ApiService {
     @POST("api/ugb/security/risk")
     suspend fun reportRisk(@Body request: ClientRiskReport): ApiEnvelope<ClientRiskResult>
 
-    /** 仅 App 前台（RESUMED）心跳；后台/OEM 保活必须 leave。TTL≈20s。 */
+    /** 仅 App 前台（RESUMED）心跳（约 30s）；后台必须 leave。服务端 TTL≈90s。 */
     @POST("api/ugb/presence/heartbeat")
     suspend fun presenceHeartbeat(): ApiEnvelope<PresenceHeartbeatResult>
 

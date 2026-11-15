@@ -14,9 +14,10 @@ import (
 
 const (
 	// Online = client currently in foreground (RESUMED) and heartbeating.
-	// Background / OEM-kept process must call leave; TTL is a kill-safety net only.
-	// Client heartbeat ≈7s; keep TTL short so stale keys die fast.
-	TTL = 20 * time.Second
+	// Cadence aligns with mainstream IM (WhatsApp/Telegram/Discord-class):
+	// client heartbeat ≈30s, server TTL ≈90s (≈3× beat for mobile network slack).
+	// Background / OEM-kept process must still call leave immediately; TTL is kill-safety only.
+	TTL = 90 * time.Second
 	// Throttle MySQL lastActiveAt writes used for discovery ranking.
 	dbBumpMin = 60 * time.Second
 )

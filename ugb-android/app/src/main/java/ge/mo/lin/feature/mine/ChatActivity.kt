@@ -3911,8 +3911,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         presencePollJob = lifecycleScope.launch {
             while (isActive) {
                 refreshPeerPresence()
-                // 对齐服务端 30s TTL：聊天顶栏尽快反映离线/上线
-                delay(5_000L)
+                // 无 presence 推送时的轮询节奏：主流 IM 开聊页约 15s 量级（有推送则近实时）
+                delay(15_000L)
             }
         }
     }
