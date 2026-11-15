@@ -28,17 +28,18 @@ jobs:
   ci:
     name: ci-admin
     runs-on: ugb-linux
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: ugb-admin/package-lock.json
+      - name: Install Node 22
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/ensure-packages.sh
+          bash scripts/ci/ensure-packages.sh ca-certificates curl gnupg
+          curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+          bash scripts/ci/ensure-packages.sh nodejs
 
       - name: Verify admin
         run: |
@@ -49,9 +50,9 @@ jobs:
   deploy:
     name: cd-admin
     needs: ci
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ugb-linux
-    timeout-minutes: 20
+    timeout-minutes: 25
     concurrency:
       group: deploy-admin
       cancel-in-progress: false
@@ -59,12 +60,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: ugb-admin/package-lock.json
+      - name: Install Node 22
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/ensure-packages.sh
+          bash scripts/ci/ensure-packages.sh ca-certificates curl gnupg
+          curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+          bash scripts/ci/ensure-packages.sh nodejs
 
       - name: Deploy admin
         env:
