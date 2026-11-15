@@ -5,7 +5,8 @@ import {
   type PanInfo,
 } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { brand, deviceShots, sectionCopy } from "../data/site";
+import { deviceShots, sectionCopy } from "../data/site";
+import { DownloadButton } from "./DownloadButton";
 import "./DeviceShowcase.css";
 
 export function DeviceShowcase() {
@@ -167,14 +168,7 @@ export function DeviceShowcase() {
       </div>
 
       <div className="shell device-showcase-cta">
-        <a
-          className="btn"
-          href={brand.downloadUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {brand.downloadLabel}
-        </a>
+        <DownloadButton />
       </div>
     </section>
   );

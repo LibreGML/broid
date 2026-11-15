@@ -102,6 +102,9 @@ interface ApiService {
     @DELETE("api/users/{id}/follow")
     suspend fun unfollowUser(@Path("id") id: String): FollowResult
 
+    @GET("api/ugb/trends/quota")
+    suspend fun trendQuota(): ApiEnvelope<TrendQuota>
+
     @GET("api/ugb/trends")
     suspend fun trends(
         @Query("beforeId") beforeId: String? = null,
@@ -286,6 +289,15 @@ interface ApiService {
 
     @PUT("api/ugb/vip/privacy")
     suspend fun vipPrivacyUpdate(@Body body: VipPrivacyUpdateRequest): ApiEnvelope<VipPrivacyPrefs>
+
+    @GET("api/ugb/vip/peer-privacy")
+    suspend fun vipPeerPrivacy(@Query("userId") userId: String): ApiEnvelope<VipPeerPrivacy>
+
+    @GET("api/ugb/vip/auto-reply")
+    suspend fun vipAutoReply(): ApiEnvelope<VipAutoReplyConfig>
+
+    @PUT("api/ugb/vip/auto-reply")
+    suspend fun vipAutoReplyUpdate(@Body body: VipAutoReplyUpdateRequest): ApiEnvelope<VipAutoReplyConfig>
 
     @POST("api/ugb/gift/send")
     suspend fun giftSend(@Body request: GiftSendRequest): ApiEnvelope<GiftSendResult>
@@ -1358,6 +1370,7 @@ data class VipPrivacyPrefs(
     val hideOnline: Boolean = false,
     val hidePopularity: Boolean = false,
     val allowViewFans: Boolean = false,
+    val blockShare: Boolean = false,
     val quietRead: Boolean = false,
     val active: Boolean = false,
 )
@@ -1367,6 +1380,38 @@ data class VipPrivacyUpdateRequest(
     val hideOnline: Boolean? = null,
     val hidePopularity: Boolean? = null,
     val allowViewFans: Boolean? = null,
+    val blockShare: Boolean? = null,
+)
+
+@Serializable
+data class VipPeerPrivacy(
+    val blockShare: Boolean = false,
+)
+
+@Serializable
+data class VipAutoReplyConfig(
+    val enabled: Boolean = false,
+    val text: String = "",
+    val scope: String = "STRANGERS",
+    val active: Boolean = false,
+)
+
+@Serializable
+data class VipAutoReplyUpdateRequest(
+    val enabled: Boolean? = null,
+    val text: String? = null,
+    val scope: String? = null,
+)
+
+@Serializable
+data class TrendQuota(
+    val limit: Int = 20,
+    val used: Long = 0,
+    val remaining: Long = 20,
+    val vipActive: Boolean = false,
+    val canPublish: Boolean = true,
+    val needsCleanup: Boolean = false,
+    val unlimited: Boolean = false,
 )
 
 @Serializable

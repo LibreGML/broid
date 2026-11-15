@@ -219,6 +219,10 @@ func privilegeCatalog(active bool, tier string) []Privilege {
 		{Code: "flash_photo", Label: "发送闪照", Icon: "📷", MinTier: tierBlue},
 		{Code: "video_call", Label: "视频通话", Icon: "📹", MinTier: tierBlue},
 		{Code: "chat_bg", Label: "设置当前聊天背景", Icon: "🖼", MinTier: tierBlue},
+		{Code: "trend_unlimited", Label: "无限动态", Icon: "✨", MinTier: tierBlue},
+		{Code: "trend_boost", Label: "动态优先显示", Icon: "⬆", MinTier: tierBlue},
+		{Code: "block_share", Label: "禁止对方分享聊天", Icon: "🛡", MinTier: tierBlue},
+		{Code: "auto_reply", Label: "离线自动回复", Icon: "💬", MinTier: tierBlue},
 	}
 	cur := 0
 	if active {
@@ -498,7 +502,7 @@ func (s *Service) IsActive(ctx context.Context, userID int64) (bool, string, err
 	return st.Active, st.Tier, nil
 }
 
-// HasPrivilege is true when the user is an active member (all 8 privileges unlock together).
+// HasPrivilege is true when the user is an active member (catalog privileges unlock together).
 func (s *Service) HasPrivilege(ctx context.Context, userID int64, _ string) (bool, error) {
 	active, _, err := s.IsActive(ctx, userID)
 	return active, err
@@ -775,6 +779,9 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.GET("/video-allowed", h.videoAllowed)
 	group.GET("/privacy", h.privacyGet)
 	group.PUT("/privacy", h.privacyPut)
+	group.GET("/peer-privacy", h.peerPrivacy)
+	group.GET("/auto-reply", h.autoReplyGet)
+	group.PUT("/auto-reply", h.autoReplyPut)
 }
 
 func (h handler) uid(c *gin.Context) (int64, bool) {
@@ -893,6 +900,7 @@ type privacyPutBody struct {
 	HideOnline     *bool `json:"hideOnline"`
 	HidePopularity *bool `json:"hidePopularity"`
 	AllowViewFans  *bool `json:"allowViewFans"`
+	BlockShare     *bool `json:"blockShare"`
 }
 
 func (h handler) privacyPut(c *gin.Context) {
@@ -902,7 +910,7 @@ func (h handler) privacyPut(c *gin.Context) {
 	}
 	var body privacyPutBody
 	if err := securejson.Bind(c, &body); err != nil ||
-		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil) {
+		(body.HideOnline == nil && body.HidePopularity == nil && body.AllowViewFans == nil && body.BlockShare == nil) {
 		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "参数不正确")
 		return
 	}
@@ -910,6 +918,56 @@ func (h handler) privacyPut(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
 		return
 	}
-	prefs, err := SetPrivacy(c.Request.Context(), h.service.db, me, body.HideOnline, body.HidePopularity, body.AllowViewFans)
+	prefs, err := SetPrivacy(c.Request.Context(), h.service.db, me, body.HideOnline, body.HidePopularity, body.AllowViewFans, body.BlockShare)
 	h.write(c, prefs, err)
+}
+
+func (h handler) peerPrivacy(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	peerID, _ := strconv.ParseInt(strings.TrimSpace(c.Query("userId")), 10, 64)
+	if peerID <= 0 || peerID == me {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "userId 不合法")
+		return
+	}
+	if h.service.db == nil {
+		response.Error(c, http.StatusServiceUnavailable, "INTERNAL_ERROR", "服务暂时不可用")
+		return
+	}
+	// Fail-closed for the peer's protected content: if lookup fails, treat as blocked.
+	block := BlockShareActive(c.Request.Context(), h.service.db, peerID)
+	h.write(c, map[string]any{"blockShare": block}, nil)
+}
+
+func (h handler) autoReplyGet(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	if h.service.db == nil {
+		response.Error(c, http.StatusServiceUnavailable, "INTERNAL_ERROR", "服务暂时不可用")
+		return
+	}
+	cfg, err := LoadAutoReply(c.Request.Context(), h.service.db, me)
+	h.write(c, cfg, err)
+}
+
+func (h handler) autoReplyPut(c *gin.Context) {
+	me, ok := h.uid(c)
+	if !ok {
+		return
+	}
+	var body AutoReplyUpdate
+	if err := securejson.Bind(c, &body); err != nil {
+		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "参数不正确")
+		return
+	}
+	if h.service.db == nil {
+		response.Error(c, http.StatusServiceUnavailable, "INTERNAL_ERROR", "服务暂时不可用")
+		return
+	}
+	cfg, err := SaveAutoReply(c.Request.Context(), h.service.db, me, body)
+	h.write(c, cfg, err)
 }

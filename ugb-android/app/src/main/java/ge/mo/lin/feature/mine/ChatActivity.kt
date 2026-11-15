@@ -14,6 +14,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import ge.mo.lin.common.prefs.ChatPrefs
 import ge.mo.lin.common.prefs.ChatThemePalette
@@ -249,6 +250,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private var imeVisible: Boolean = false
     /** 当前已应用到 UI 的主题 id；偏好变更后 onResume 对比刷新。 */
     private var appliedThemeId: String? = null
+    /** 对方开启「禁止分享」：禁转发 + FLAG_SECURE。 */
+    private var peerBlockShare: Boolean = false
 
     /** 自行处理 inset：顶栏吃状态栏，底栏吃手势导航/IME，内容区可沉浸。 */
     override val fitsSystemWindowInsets = false
@@ -431,6 +434,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         applyChatBackground()
         applyChatTheme()
         startPresencePolling()
+        refreshPeerBlockShare()
     }
 
     override fun onPause() {
@@ -817,9 +821,43 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             hasImage = !imageUrl.isNullOrBlank(),
             hasLocalMedia = false,
             canEdit = canEditMessage(message),
-            canForward = canForwardMessage(message),
+            canForward = !peerBlockShare && canForwardMessage(message),
+            allowExternalShare = !peerBlockShare,
             onAction = { action -> handleMessageAction(action, message, imageUrl) },
         ).also { it.showAbove(anchor) }
+    }
+
+    private fun refreshPeerBlockShare() {
+        val target = peerId.trim()
+        if (target.isBlank() || target == sessions.userId) {
+            applyPeerBlockShare(false)
+            return
+        }
+        lifecycleScope.launch {
+            val result = runCatching { api.vipPeerPrivacy(target).data.blockShare }
+            val blocked = result.getOrDefault(false)
+            android.util.Log.i(
+                "UgbBlockShare",
+                "peer=$target blocked=$blocked ok=${result.isSuccess} err=${result.exceptionOrNull()?.message}",
+            )
+            applyPeerBlockShare(blocked)
+        }
+    }
+
+    private fun applyPeerBlockShare(blocked: Boolean) {
+        peerBlockShare = blocked
+        if (blocked) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        android.util.Log.i(
+            "UgbBlockShare",
+            "applied blocked=$blocked flags=${window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE}",
+        )
+        if (multiSelectMode) {
+            updateMultiSelectBar()
+        }
     }
 
     private fun showReactionPicker(message: ChatMessage) {
@@ -916,6 +954,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             ChatMessageActionPopup.Action.REPEAT -> plusOneMessage(message, imageUrl)
             ChatMessageActionPopup.Action.COPY_PHOTO -> copyMessage(message, imageUrl)
             ChatMessageActionPopup.Action.OPEN_EXTERNAL -> {
+                if (peerBlockShare) {
+                    UgbTip.show(binding.root, R.string.chat_peer_block_share)
+                    return
+                }
                 if (!imageUrl.isNullOrBlank()) {
                     val safeUrl = ge.mo.lin.common.security.ExternalImageUrlPolicy.httpsUrl(imageUrl)
                     if (safeUrl == null) {
@@ -1310,6 +1352,10 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     private fun forwardMessage(message: ChatMessage, imageUrl: String?) {
+        if (peerBlockShare) {
+            UgbTip.show(binding.root, R.string.chat_peer_block_share)
+            return
+        }
         if (!canForwardMessage(message)) {
             UgbTip.show(binding.root, R.string.chat_action_forward_unsupported)
             return
@@ -1537,15 +1583,21 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             selectedMessageIds.size,
         )
         val enabled = selectedMessageIds.isNotEmpty()
-        val hasForwardable = enabled && latestChatRows.filterIsInstance<ChatRow.Message>()
-            .any { it.message.id in selectedMessageIds && canForwardMessage(it.message) }
+        val hasForwardable = !peerBlockShare && enabled &&
+            latestChatRows.filterIsInstance<ChatRow.Message>()
+                .any { it.message.id in selectedMessageIds && canForwardMessage(it.message) }
         binding.multiSelectForward.isEnabled = hasForwardable
         binding.multiSelectForward.alpha = if (hasForwardable) 1f else 0.45f
+        binding.multiSelectForward.isVisible = !peerBlockShare
         binding.multiSelectDelete.isEnabled = enabled
         binding.multiSelectDelete.alpha = if (enabled) 1f else 0.45f
     }
 
     private fun forwardSelectedMessages() {
+        if (peerBlockShare) {
+            UgbTip.show(binding.root, R.string.chat_peer_block_share)
+            return
+        }
         if (selectedMessageIds.isEmpty()) return
         val selected = latestChatRows.filterIsInstance<ChatRow.Message>()
             .map { it.message }

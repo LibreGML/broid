@@ -49,8 +49,19 @@ func (f *fakeStore) TrendByID(_ context.Context, id int64) (*ugb.Trend, error) {
 func (f *fakeStore) Insert(_ context.Context, trend *ugb.Trend) error {
 	f.nextID++
 	trend.ID = f.nextID
-	f.trends[trend.ID] = trend
+	cp := *trend
+	f.trends[trend.ID] = &cp
 	return nil
+}
+
+func (f *fakeStore) CountActiveByUser(_ context.Context, userID int64) (int64, error) {
+	var n int64
+	for _, t := range f.trends {
+		if t.UserID == userID && t.Status == "NORMAL" {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (f *fakeStore) AuthorProfileCity(_ context.Context, userID int64) (string, error) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { brand, contactCopy, sectionCopy } from "../data/site";
+import { DownloadButton } from "./DownloadButton";
 import "./ContactFooter.css";
 
 export function ContactFooter() {
@@ -57,14 +58,7 @@ export function ContactFooter() {
         <p className="footer-lede">{contactCopy.body}</p>
 
         <div className="footer-download-bar">
-          <a
-            className="btn"
-            href={brand.downloadUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {brand.downloadLabel}
-          </a>
+          <DownloadButton />
         </div>
 
         <div className="footer-cta-grid footer-cta-grid-solo">

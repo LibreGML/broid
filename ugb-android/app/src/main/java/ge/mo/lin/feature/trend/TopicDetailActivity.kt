@@ -64,9 +64,13 @@ class TopicDetailActivity : BaseActivity<ActivityTopicDetailBinding>() {
         binding.tabHot.setOnClickListener { selectTab(hot = true) }
         binding.tabNew.setOnClickListener { selectTab(hot = false) }
         binding.joinButton.setOnClickListener {
-            startActivity(
-                Intent(this, TrendPostActivity::class.java).putExtra(TrendPostActivity.EXTRA_TOPIC, topic),
-            )
+            lifecycleScope.launch {
+                if (!TrendQuotaGate.ensureCanPublish(this@TopicDetailActivity)) return@launch
+                startActivity(
+                    Intent(this@TopicDetailActivity, TrendPostActivity::class.java)
+                        .putExtra(TrendPostActivity.EXTRA_TOPIC, topic),
+                )
+            }
         }
         loadTopicInfo()
         selectTab(hot = true)

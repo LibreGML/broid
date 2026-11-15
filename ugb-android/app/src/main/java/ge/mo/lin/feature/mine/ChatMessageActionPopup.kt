@@ -13,6 +13,7 @@ class ChatMessageActionPopup(
     private val hasLocalMedia: Boolean,
     private val canEdit: Boolean,
     private val canForward: Boolean = true,
+    private val allowExternalShare: Boolean = true,
     onAction: (Action) -> Unit,
 ) {
     enum class Action {
@@ -36,7 +37,9 @@ class ChatMessageActionPopup(
             if (hasImage) {
                 add(Action.COLLECT to (R.drawable.ic_chat_action_collect to R.string.chat_action_collect))
                 add(Action.COPY_PHOTO to (R.drawable.ic_chat_action_copy to R.string.chat_action_copy_photo))
-                add(Action.OPEN_EXTERNAL to (R.drawable.ic_chat_action_forward to R.string.chat_action_open_external))
+                if (allowExternalShare) {
+                    add(Action.OPEN_EXTERNAL to (R.drawable.ic_chat_action_forward to R.string.chat_action_open_external))
+                }
                 add(Action.SCAN_QR to (R.drawable.ic_chat_action_scan_qr to R.string.chat_action_scan_qr))
             }
             if (hasLocalMedia) {

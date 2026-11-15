@@ -528,7 +528,10 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
     }
 
     private fun openPublish() {
-        showTrendPublishChooser()
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (!TrendQuotaGate.ensureCanPublish(requireActivity())) return@launch
+            showTrendPublishChooser()
+        }
     }
 
     /** 发布方式：照片·视频 / 写文字 + 取消。 */

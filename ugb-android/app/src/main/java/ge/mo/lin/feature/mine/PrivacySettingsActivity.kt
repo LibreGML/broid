@@ -16,6 +16,8 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.network.VipAutoReplyConfig
+import ge.mo.lin.common.network.VipAutoReplyUpdateRequest
 import ge.mo.lin.common.network.VipPrivacyPrefs
 import ge.mo.lin.common.network.VipPrivacyUpdateRequest
 import ge.mo.lin.common.prefs.ChatThemePalette
@@ -26,12 +28,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** 隐私设置；在线隐身 / 隐藏人气 / 允许查看粉丝需会员且以服务端为准；界面严格跟随聊天主题。 */
+/** 隐私设置；会员隐私开关与离线自动回复。 */
 class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
     private val api = NetworkModule.api
     private var syncing = false
     private val updateMutex = Mutex()
     private var lastGoodPrefs: VipPrivacyPrefs? = null
+    private var lastAutoReply: VipAutoReplyConfig? = null
     private var appliedThemeId: String? = null
 
     override val fitsSystemWindowInsets = false
@@ -67,6 +70,61 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
             binding.switchHideOnline,
             gateMessage = R.string.vip_gate_hide_online,
         ) { checked -> VipPrivacyUpdateRequest(hideOnline = checked) }
+        bindVipSwitch(
+            binding.switchBlockShare,
+            gateMessage = R.string.vip_gate_block_share,
+        ) { checked -> VipPrivacyUpdateRequest(blockShare = checked) }
+        binding.switchAutoReply.setOnCheckedChangeListener { _, checked ->
+            if (syncing) return@setOnCheckedChangeListener
+            lifecycleScope.launch {
+                updateMutex.withLock {
+                    if (checked && !VipGate.requireActive(this@PrivacySettingsActivity, R.string.vip_gate_auto_reply)) {
+                        applySwitch(binding.switchAutoReply, false)
+                        return@withLock
+                    }
+                    val text = binding.autoReplyInput.text?.toString().orEmpty().trim()
+                    if (checked && text.isEmpty()) {
+                        applySwitch(binding.switchAutoReply, false)
+                        UgbTip.show(this@PrivacySettingsActivity, R.string.privacy_auto_reply_placeholder)
+                        return@withLock
+                    }
+                    runCatching {
+                        api.vipAutoReplyUpdate(
+                            VipAutoReplyUpdateRequest(enabled = checked, text = text.ifBlank { null }),
+                        ).data
+                    }.onSuccess { applyAutoReply(it) }
+                        .onFailure {
+                            applySwitch(binding.switchAutoReply, !checked)
+                            UgbTip.show(this@PrivacySettingsActivity, ApiErrorMapper.message(it))
+                        }
+                }
+            }
+        }
+        binding.autoReplySave.setOnClickListener {
+            lifecycleScope.launch {
+                updateMutex.withLock {
+                    val text = binding.autoReplyInput.text?.toString().orEmpty().trim()
+                    val enabled = binding.switchAutoReply.isChecked
+                    if (enabled && !VipGate.requireActive(this@PrivacySettingsActivity, R.string.vip_gate_auto_reply)) {
+                        return@withLock
+                    }
+                    if (enabled && text.isEmpty()) {
+                        UgbTip.show(this@PrivacySettingsActivity, R.string.privacy_auto_reply_placeholder)
+                        return@withLock
+                    }
+                    runCatching {
+                        api.vipAutoReplyUpdate(
+                            VipAutoReplyUpdateRequest(enabled = enabled, text = text, scope = "STRANGERS"),
+                        ).data
+                    }.onSuccess {
+                        applyAutoReply(it)
+                        UgbTip.show(this@PrivacySettingsActivity, R.string.privacy_auto_reply_save)
+                    }.onFailure {
+                        UgbTip.show(this@PrivacySettingsActivity, ApiErrorMapper.message(it))
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -75,7 +133,6 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
         refreshFromServer()
     }
 
-    /** 页底 / 顶栏 / 卡片 / 文案 / 开关严格跟「聊天设置」主题。 */
     private fun applyPrivacyTheme(force: Boolean) {
         val theme = ChatThemePalette.current()
         if (!force && theme.id == appliedThemeId) return
@@ -114,14 +171,22 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
         }
         binding.cardMain.background = cardBg()
         binding.cardOnline.background = cardBg()
+        binding.cardAutoReply.background = cardBg()
         binding.dividerMain.setBackgroundColor(ColorUtils.setAlphaComponent(theme.border, 0xAA))
+        binding.dividerOnline.setBackgroundColor(ColorUtils.setAlphaComponent(theme.border, 0xAA))
 
         binding.titleHidePopularity.setTextColor(theme.ink)
         binding.titleShowFans.setTextColor(theme.ink)
         binding.titleHideOnline.setTextColor(theme.ink)
+        binding.titleBlockShare.setTextColor(theme.ink)
+        binding.titleAutoReply.setTextColor(theme.ink)
         binding.hintHidePopularity.setTextColor(theme.hint)
         binding.hintShowFans.setTextColor(theme.hint)
         binding.hintHideOnline.setTextColor(theme.hint)
+        binding.hintBlockShare.setTextColor(theme.hint)
+        binding.hintAutoReply.setTextColor(theme.hint)
+        binding.autoReplyInput.setTextColor(theme.ink)
+        binding.autoReplySave.setTextColor(theme.accent)
 
         val trackTint = ColorStateList(
             arrayOf(
@@ -141,6 +206,8 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
             binding.switchHidePopularity,
             binding.switchShowFans,
             binding.switchHideOnline,
+            binding.switchBlockShare,
+            binding.switchAutoReply,
         ).forEach { sw ->
             sw.trackTintList = trackTint
             sw.thumbTintList = thumbTint
@@ -176,10 +243,10 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
             updateMutex.withLock {
                 runCatching { api.vipPrivacy().data }
                     .onSuccess { applyPrefs(it) }
-                    .onFailure {
-                        // 网络失败保留上次成功态，避免把已开开关刷成全关。
-                        lastGoodPrefs?.let { applyPrefs(it) }
-                    }
+                    .onFailure { lastGoodPrefs?.let { applyPrefs(it) } }
+                runCatching { api.vipAutoReply().data }
+                    .onSuccess { applyAutoReply(it) }
+                    .onFailure { lastAutoReply?.let { applyAutoReply(it) } }
             }
         }
     }
@@ -191,6 +258,17 @@ class PrivacySettingsActivity : BaseActivity<ActivityPrivacySettingsBinding>() {
         binding.switchHideOnline.isChecked = active && prefs.hideOnline
         binding.switchHidePopularity.isChecked = active && prefs.hidePopularity
         binding.switchShowFans.isChecked = active && prefs.allowViewFans
+        binding.switchBlockShare.isChecked = active && prefs.blockShare
+        syncing = false
+    }
+
+    private fun applyAutoReply(cfg: VipAutoReplyConfig) {
+        lastAutoReply = cfg
+        syncing = true
+        binding.switchAutoReply.isChecked = cfg.active && cfg.enabled
+        if (binding.autoReplyInput.text?.toString().orEmpty() != cfg.text) {
+            binding.autoReplyInput.setText(cfg.text)
+        }
         syncing = false
     }
 

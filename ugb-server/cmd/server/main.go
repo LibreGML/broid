@@ -35,6 +35,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/mine"
 	"github.com/yougeban/ugb-server/internal/mines"
 	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/office"
 	"github.com/yougeban/ugb-server/internal/party"
 	"github.com/yougeban/ugb-server/internal/pay"
 	"github.com/yougeban/ugb-server/internal/pool"
@@ -197,6 +198,9 @@ func main() {
 				notice.Register(router, noticeService, authService.RequireAuth())
 			},
 			func(router *gin.Engine) {
+				office.Register(router, office.New(mysql.GORM()))
+			},
+			func(router *gin.Engine) {
 				cs.Register(router, cs.NewService(cs.New(mysql.GORM())), authService.OptionalAuth())
 			},
 			func(router *gin.Engine) {
@@ -286,7 +290,14 @@ func main() {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})
-				im.RegisterCallback(router, imService, chatService)
+				im.RegisterCallback(router, imService, chatService, im.AutoReplyDeps{
+					DB:       mysql.GORM(),
+					Redis:    redis.Client(),
+					Prefix:   redis.KeyPrefix(),
+					Presence: presenceTracker,
+					Social:   social.NewService(social.New(mysql.GORM())),
+					IM:       imService,
+				})
 				im.RegisterOutbound(router, imService, chatService, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
