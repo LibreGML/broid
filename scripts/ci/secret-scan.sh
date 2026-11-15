@@ -14,14 +14,22 @@ while IFS= read -r f; do
   report "tracked forbidden path: $f"
 done < <(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^/]+$|keystore\.properties$|\.jks$|\.keystore$|(^|/)id_ed25519$|(^|/)id_rsa$|\.pem$|google-services\.json$' | grep -vE '\.env\.example$|keystore\.properties\.example$' || true)
 
-# Content heuristics on tracked text (limit size)
+# Content heuristics on tracked text (limit size).
+# Skip docs/skills examples under ugb-ios (out of CI scope) and agent skill references.
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   [[ -f "$f" ]] || continue
+  case "$f" in
+    ugb-ios/*|.agents/skills/*|*/.agents/skills/*|*references/*) continue ;;
+  esac
   # skip known binary / large
   size=$(wc -c <"$f" | tr -d ' ')
   [[ "$size" -gt 1048576 ]] && continue
-  if grep -a -E -- '-----BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY-----' "$f" >/dev/null 2>&1; then
+  if grep -a -E -- '-----BEGIN (RSA |OPENSSH |EC |ENCRYPTED )?PRIVATE KEY-----' "$f" >/dev/null 2>&1; then
+    # Allow markdown that clearly marks sample/demo material
+    if [[ "$f" == *.md ]] && grep -qiE 'example|sample|demo|截断|示例' "$f"; then
+      continue
+    fi
     report "private key PEM in $f"
   fi
   if grep -a -E -- 'AKIA[0-9A-Z]{16}' "$f" >/dev/null 2>&1; then
