@@ -175,6 +175,7 @@ func (h callbackHandler) afterSend(ctx context.Context, command string, body map
 		text := extractTIMText(body)
 		// Skip if the inbound message itself is an auto-reply (prevent A↔B loops).
 		if receiverID > 0 && !strings.HasPrefix(strings.TrimSpace(text), "［自动回复］") {
+			slog.Info("auto-reply enqueue", "from", actor, "to", receiverID)
 			go h.autoReply.MaybeAutoReply(context.Background(), actor, receiverID)
 		}
 	}

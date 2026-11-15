@@ -332,7 +332,7 @@
     <string name="privacy_block_share">禁止对方分享聊天内容</string>
     <string name="privacy_block_share_hint">关闭转发，并开启防截屏保护（尽力而为）</string>
     <string name="privacy_auto_reply">离线自动回复</string>
-    <string name="privacy_auto_reply_hint">不在线时，非好友给你发消息会收到一条自动回复</string>
+    <string name="privacy_auto_reply_hint">你离线或开启在线隐身时，非好友发来的消息会收到一条自动回复（同一人 24 小时内最多一条）</string>
     <string name="privacy_auto_reply_placeholder">例如：我现在不在，稍后回复你～</string>
     <string name="privacy_auto_reply_save">保存文案</string>
     <string name="vip_gate_block_share">开通会员后可禁止对方分享聊天</string>
