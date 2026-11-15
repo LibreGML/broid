@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="132dp"
-    android:layout_height="148dp"
-    android:layout_marginHorizontal="4dp"
-    android:clipChildren="false">
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="4dp">
 
     <LinearLayout
         android:id="@+id/planCard"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:background="@drawable/bg_vip_plan"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingHorizontal="10dp"
-        android:paddingTop="18dp"
-        android:paddingBottom="14dp">
+        android:paddingStart="10dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="12dp">
 
         <TextView
             android:id="@+id/planName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
-            android:textColor="#FFF7F3EA"
-            android:textSize="16sp"
+            android:textColor="#FFF2F0EB"
+            android:textSize="15sp"
             android:textStyle="bold"
             tools:text="蓝钻" />
 
@@ -31,20 +31,20 @@
             android:id="@+id/planSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="3dp"
             android:includeFontPadding="false"
-            android:textColor="#FF9A9488"
-            android:textSize="12sp"
+            android:textColor="#FF8E8A84"
+            android:textSize="11sp"
             tools:text="7天会员" />
 
         <TextView
             android:id="@+id/planPrice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:includeFontPadding="false"
-            android:textColor="#FFF0C878"
-            android:textSize="22sp"
+            android:textColor="#FFD4B896"
+            android:textSize="20sp"
             android:textStyle="bold"
             tools:text="¥58" />
 
@@ -52,12 +52,12 @@
             android:id="@+id/planGift"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="2"
-            android:textColor="#FF7A7468"
+            android:textColor="#FF6F6B64"
             android:textSize="11sp"
             tools:text="开通送 580 充值 U币" />
     </LinearLayout>
@@ -67,14 +67,30 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="10dp"
         android:background="@drawable/bg_vip_tag_recommend"
         android:includeFontPadding="false"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp"
+        android:paddingHorizontal="7dp"
+        android:paddingVertical="2dp"
         android:textColor="#FF1A1208"
         android:textSize="10sp"
         android:textStyle="bold"
         android:visibility="gone"
         tools:text="尝鲜"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/planCheck"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_vip_plan_check"
+        android:contentDescription="@null"
+        android:padding="3dp"
+        android:src="@drawable/ic_check_mark_white"
+        android:visibility="gone"
         tools:visibility="visible" />
 </FrameLayout>

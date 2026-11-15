@@ -6,16 +6,16 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="8dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="11dp">
 
     <TextView
         android:id="@+id/perkIcon"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@drawable/bg_vip_perk_icon"
         android:gravity="center"
         android:includeFontPadding="false"
-        android:textSize="18sp"
+        android:textSize="16sp"
         tools:text="♛" />
 
     <LinearLayout
@@ -30,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
-            android:textColor="#FFF7F3EA"
+            android:textColor="#FFF2F0EB"
             android:textSize="14sp"
             android:textStyle="bold"
             tools:text="尊贵标识" />
@@ -41,8 +41,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:includeFontPadding="false"
-            android:lineSpacingExtra="1dp"
-            android:textColor="#FF9A9488"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#FF8E8A84"
             android:textSize="12sp"
             tools:text="资料与昵称旁点亮钻级皇冠" />
     </LinearLayout>
@@ -52,9 +52,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
+        android:background="@drawable/bg_vip_perk_state_off"
         android:includeFontPadding="false"
-        android:textColor="#FF7A7468"
-        android:textSize="11sp"
-        android:textStyle="bold"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="3dp"
+        android:textColor="#FF8E8A84"
+        android:textSize="10sp"
         tools:text="会员专属" />
 </LinearLayout>
