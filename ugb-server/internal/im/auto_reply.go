@@ -42,16 +42,24 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 	if !d.ready() || senderID <= 0 || receiverID <= 0 || senderID == receiverID {
 		return
 	}
-	// Receiver must be offline (raw presence; stealth members still "online" to self).
-	if d.Presence.Online(ctx, receiverID) {
+	// Match what peers see: raw offline OR VIP 在线隐身 (appears offline) both qualify.
+	rawOnline := d.Presence.Online(ctx, receiverID)
+	if vip.AppearsOnline(ctx, d.DB, receiverID, rawOnline) {
+		slog.Info("auto-reply skip", "reason", "receiver_appears_online", "from", senderID, "to", receiverID, "rawOnline", rawOnline)
 		return
 	}
 	cfg, err := vip.LoadAutoReply(ctx, d.DB, receiverID)
-	if err != nil || !cfg.Enabled {
+	if err != nil {
+		slog.Warn("auto-reply load failed", "userId", receiverID, "err", err)
+		return
+	}
+	if !cfg.Enabled {
+		slog.Info("auto-reply skip", "reason", "disabled_or_inactive", "userId", receiverID, "active", cfg.Active)
 		return
 	}
 	text := vip.EffectiveAutoReplyText(cfg)
 	if text == "" {
+		slog.Info("auto-reply skip", "reason", "empty_text", "userId", receiverID)
 		return
 	}
 	if cfg.Scope != vip.AutoReplyScopeAll {
@@ -61,11 +69,10 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 			return
 		}
 		if friends {
+			slog.Info("auto-reply skip", "reason", "friends_scope", "from", senderID, "to", receiverID)
 			return
 		}
 	}
-	// Prevent A↔B auto-reply loops: ignore inbound auto-replies.
-	// (Outbound text is prefixed; callers should skip when sender message is auto-reply.)
 
 	if d.Redis != nil {
 		ok, rerr := d.Redis.SetNX(ctx, d.cooldownKey(receiverID, senderID), "1", 24*time.Hour).Result()
@@ -74,6 +81,7 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 			return
 		}
 		if !ok {
+			slog.Info("auto-reply skip", "reason", "cooldown", "from", senderID, "to", receiverID)
 			return
 		}
 	}
@@ -83,5 +91,7 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 		if d.Redis != nil {
 			_ = d.Redis.Del(ctx, d.cooldownKey(receiverID, senderID)).Err()
 		}
+		return
 	}
+	slog.Info("auto-reply sent", "from", receiverID, "to", senderID, "rawOnline", rawOnline)
 }
