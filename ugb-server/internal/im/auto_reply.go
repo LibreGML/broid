@@ -47,10 +47,12 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 	if !d.ready() || senderID <= 0 || receiverID <= 0 || senderID == receiverID {
 		return
 	}
-	// Match what peers see: raw offline OR VIP 在线隐身 (appears offline) both qualify.
+	// Auto-reply only when the peer is not "foreground-online" (Redis presence).
+	// App in OEM background / killed / home → leave → offline → may reply.
+	// VIP 在线隐身：对外也是离线，同样可触发。
 	rawOnline := d.Presence.Online(ctx, receiverID)
 	if vip.AppearsOnline(ctx, d.DB, receiverID, rawOnline) {
-		slog.Info("auto-reply skip", "reason", "receiver_appears_online", "from", senderID, "to", receiverID, "rawOnline", rawOnline)
+		slog.Info("auto-reply skip", "reason", "receiver_in_foreground", "from", senderID, "to", receiverID, "rawOnline", rawOnline)
 		return
 	}
 	cfg, err := vip.LoadAutoReply(ctx, d.DB, receiverID)
