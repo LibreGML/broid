@@ -130,8 +130,9 @@
 | **官网 APK 托管（非 GitHub）** | 公网 `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` · 机上 `.../index/download/`（§F6） |
 | **官网静态部署** | `scripts/deploy/deploy-office.ps1` → 域名根 `/` |
 | 编 Go / 验证 | `ugb-server/` 本地 `go test`；生产以 `deploy-server.ps1` 镜像内测为准 |
-| **生产自部署（强制）** | `scripts/deploy/deploy-server.ps1`（实现：`ugb-server/deploy/deploy.ps1`） |
-| 管理端静态部署 | `scripts/deploy/deploy-admin.ps1` |
+| **生产自部署（强制）** | `scripts/deploy/deploy-server.ps1`（实现：`ugb-server/deploy/deploy.ps1`）· Linux：`deploy-server.sh` |
+| 管理端静态部署 | `scripts/deploy/deploy-admin.ps1` · `deploy-admin.sh` |
+| **Gitea Actions CI/CD** | `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` · `.gitea/workflows/` |
 | Ready / Metrics | `scripts/diagnose/ready-check.ps1` · `metrics-check.ps1` · 公网 `/ugb-api/ready` |
 | 脚本台账 | `scripts/README.md` |
 
@@ -211,7 +212,7 @@
 | `README.md` | 指向本文件 + 目录宪法 |
 | `product-overview.md` | 产品形态 |
 | `conventions/` | 见 §C2 |
-| `workflow/` | 零干预 · Android 闭环 · 设备环境 · 服务端自部署 |
+| `workflow/` | 零干预 · Android 闭环 · 设备环境 · 服务端自部署 · Gitea CI/CD |
 | `ops/` | 排障 · 代码图 · 容灾 · 凭证 · **并发报告** |
 | `specs/` | 功能规格（完整清单 §C3） |
 | `adr/` | 架构决定（完整清单 §C4） |
@@ -274,6 +275,8 @@
 | `workflow/android-autonomous-loop.md` | Android 自治闭环 |
 | `workflow/android-device-env.md` | 真机环境真值 |
 | `workflow/server-autodeploy.md` | 服务端自部署 |
+| `workflow/gitea-cicd.md` | Gitea Actions CI/CD 章程 |
+| `ops/gitea-actions.md` | Runner / Secrets / 自动部署运维 |
 | `ops/troubleshooting.md` | 排障 |
 | `ops/code-map.md` | 现象→文件 |
 | `ops/bottomsheet-predictive-back.md` | 手势导航预测返回 BottomSheet 底黑条 |

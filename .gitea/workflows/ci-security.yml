@@ -1,0 +1,39 @@
+name: ci-security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    runs-on: ugb-linux
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/secret-scan.sh
+          bash scripts/ci/secret-scan.sh
+
+      - name: Block oversized binaries in git
+        run: |
+          set -euo pipefail
+          # Fail if tracked files look like accidental APK/AAB/keystore blobs
+          bad="$(git ls-files -z | xargs -0 -I{} sh -c 'test -f "$1" || exit 0; sz=$(wc -c <"$1"); if [ "$sz" -gt 5242880 ]; then case "$1" in *.apk|*.aab|*.jks|*.keystore|*.zip) echo "$1";; esac; fi' _ {} || true)"
+          if [ -n "$bad" ]; then
+            echo "Refusing large binary artifacts in git:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "binary check OK"

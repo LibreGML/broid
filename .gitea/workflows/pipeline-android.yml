@@ -1,0 +1,84 @@
+name: pipeline-android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ugb-android/**'
+      - 'scripts/build/verify-android.sh'
+      - 'scripts/deploy/deploy-android-apk.sh'
+      - 'scripts/ci/setup-android-sdk.sh'
+      - 'scripts/deploy/lib/**'
+      - '.gitea/workflows/pipeline-android.yml'
+  pull_request:
+    paths:
+      - 'ugb-android/**'
+      - 'scripts/build/verify-android.sh'
+      - 'scripts/deploy/deploy-android-apk.sh'
+      - 'scripts/ci/setup-android-sdk.sh'
+      - 'scripts/deploy/lib/**'
+      - '.gitea/workflows/pipeline-android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci-android
+    runs-on: ugb-linux
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/setup-android-sdk.sh
+          bash scripts/ci/setup-android-sdk.sh
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Verify Android (debug + releaseValidation)
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build/verify-android.sh
+          bash scripts/build/verify-android.sh
+
+  deploy:
+    name: cd-android-apk
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ugb-linux
+    timeout-minutes: 90
+    concurrency:
+      group: deploy-android-apk
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/setup-android-sdk.sh
+          bash scripts/ci/setup-android-sdk.sh
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Deploy signed APK
+        env:
+          PROD_SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          PROD_SSH_HOST: ${{ vars.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ vars.PROD_SSH_USER }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/ensure-packages.sh scripts/deploy/deploy-android-apk.sh scripts/deploy/lib/*.sh
+          bash scripts/ci/ensure-packages.sh openssh-client curl ca-certificates
+          bash scripts/deploy/deploy-android-apk.sh

@@ -14,6 +14,10 @@ CUCU_*.apk
 apktool/
 jadx/
 
+# ---- CI 临时 bootstrap（含探测脚本；永不提交）----
+scripts/ci/_remote_*
+scripts/ci/_fix_*
+
 # ---- 密钥 / 凭证（仅本机 + 服务器；仓库只留 *.example）----
 .env
 .env.*
@@ -58,6 +62,8 @@ _local_secrets/
 
 # ---- 构建产物 / 中间产物（可再生）----
 **/build/
+!scripts/build/
+!scripts/build/**
 **/.gradle/
 **/.kotlin/
 **/captures/

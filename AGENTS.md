@@ -45,7 +45,7 @@
 | `ugb-ios/` | iOS 复刻树（规范/进度隔离；见 INDEX §B8） |
 | `docs/conventions/vibe-layout.md` | 目录宪法（最终版） |
 | `docs/conventions/ai-quality-bar.md` | **代码/架构/性能/UI 质量杠** |
-| `docs/workflow/` | **全自动零干预** + Android 闭环 + 服务端自部署 |
+| `docs/workflow/` | **全自动零干预** + Android 闭环 + 服务端自部署 + **Gitea CI/CD** |
 | `docs/ops/` | 排障 / 容灾 / 凭证 / **并发报告** |
 | `docs/specs/high-concurrency.md` | 高并发门槛 |
 | `PROGRESS.md` | 产品/代码进度（**禁记纯文档**） |
@@ -73,7 +73,8 @@
 | 闭环安装 | `scripts\android\build-install.ps1` |
 | 单轮闭环 | `scripts\android\verify-loop.ps1 -EvidenceDir ...` |
 | Go | `scripts\build\verify-server.ps1` |
-| **生产自部署** | `scripts\deploy\deploy-server.ps1`（行为变更**强制**；有回滚≠可跳过） |
+| **生产自部署** | `scripts\deploy\deploy-server.ps1` / `.sh`（行为变更**强制**；有回滚≠可跳过） |
+| **Gitea Actions** | `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` · `.gitea/workflows/`（main 自动 CD） |
 | 诊断 | `scripts\diagnose\diagnose.ps1` |
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
 | Metrics | `GET https://minip.jsxzygb.com/ugb-api/metrics` |
@@ -127,7 +128,7 @@
 全文：`@docs/workflow/server-autodeploy.md` · 技能：`.agents/skills/server-deploy/SKILL.md`
 
 1. 改 `ugb-server` 且影响 API/过滤/鉴权/消息/支付等**线上行为**：本会话内 **verify → deploy → /ready 冒烟**（**自动执行，不请示**）。  
-2. 命令：`scripts\build\verify-server.ps1` → `scripts\deploy\deploy-server.ps1` → ready-check。  
+2. 命令：`scripts/build/verify-server.sh`（或本机 `.ps1`）→ `scripts/deploy/deploy-server.ps1`/`.sh` → ready-check。合入 `main` 后 Gitea 亦会自动 CD。  
 3. **无生产部署不得声称后端完成**；禁止「先本地绿、部署等你说」；有回滚/禁毁 Nest **≠ 可跳过**。  
 4. 仅主线程部署；失败 rollback 后报告；SSH/主机不可达立即报阻塞（仍禁止问「要不要我部署」）。  
 5. `PROGRESS` 写明 release id 与 ready 事实。  
