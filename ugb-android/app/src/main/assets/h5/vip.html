@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-ioX6k1tWG6O5iZIl2Lw0/f/XFjPN6Z3iyPC/Mhc20Fc='">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: https: data:; font-src file:; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-p2xnEhArlDeGcsypv3su5b3PUZQrF3CiGe5xmrarBzA='">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>会员中心</title>
@@ -9,26 +9,29 @@
     :root {
       --safe-top: 0px;
       --safe-bottom: 0px;
-      --bg: #0B0B0F;
-      --card: #16161C;
-      --line: rgba(232, 213, 168, 0.22);
+      --bg0: #07070B;
+      --bg1: #121018;
+      --card: rgba(28, 26, 34, .92);
+      --card2: rgba(36, 32, 42, .96);
+      --line: rgba(232, 213, 168, .18);
       --gold: #E8D5A8;
       --gold2: #F0C878;
-      --ink: #F5F2EA;
-      --muted: #8E8A80;
+      --ink: #F7F3EA;
+      --muted: #9A9488;
+      --ok: #7DCEA0;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { min-height: 100%; background: var(--bg); }
+    html, body { min-height: 100%; background: var(--bg0); }
     body {
-      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", "SF Pro Display", sans-serif;
       color: var(--ink);
-      /* 整页单色底，避免渐变分层造成分割感 */
-      background: var(--bg);
-      padding-bottom: calc(176px + var(--safe-bottom));
+      background:
+        radial-gradient(120% 70% at 50% -10%, rgba(240, 200, 120, .16), transparent 55%),
+        radial-gradient(80% 50% at 100% 20%, rgba(180, 140, 255, .08), transparent 45%),
+        var(--bg0);
+      padding-bottom: calc(188px + var(--safe-bottom));
     }
-    .hero {
-      padding: calc(8px + var(--safe-top)) 16px 8px;
-    }
+    .hero { padding: calc(8px + var(--safe-top)) 16px 0; }
     .nav {
       position: relative;
       display: flex; align-items: center; justify-content: space-between;
@@ -38,46 +41,44 @@
       width: 44px; height: 44px; margin-left: -10px; padding: 0; border: 0;
       background: transparent; color: #fff;
       display: grid; place-items: center;
-      -webkit-appearance: none; appearance: none;
-      z-index: 1;
+      -webkit-appearance: none; appearance: none; z-index: 1;
     }
-    .back svg {
-      display: block; width: 28px; height: 28px;
-    }
+    .back svg { display: block; width: 28px; height: 28px; }
     .back:active { opacity: .72; }
     .nav-title {
       position: absolute; left: 50%; transform: translateX(-50%);
-      font-size: 17px; font-weight: 700; letter-spacing: .02em;
+      font-size: 17px; font-weight: 700; letter-spacing: .04em;
       white-space: nowrap; pointer-events: none;
     }
     .wallet-chip {
       display: inline-flex; align-items: center; gap: 6px;
       height: 32px; padding: 0 12px; border-radius: 16px;
-      background: rgba(255,255,255,.08);
-      border: 1px solid rgba(232,213,168,.18);
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(232,213,168,.2);
       color: var(--gold); font-size: 12px; font-weight: 700;
     }
     .user {
-      margin-top: 16px; padding: 16px;
-      border-radius: 18px;
-      background: linear-gradient(145deg, rgba(40,36,28,.95), rgba(18,18,22,.98));
+      margin-top: 18px; padding: 18px 16px;
+      border-radius: 22px;
+      background:
+        linear-gradient(145deg, rgba(56,48,34,.55), rgba(20,18,26,.92)),
+        var(--card);
       border: 1px solid var(--line);
-      box-shadow: 0 12px 36px rgba(0,0,0,.35);
-      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 18px 48px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.06);
+      display: flex; align-items: center; gap: 14px;
     }
     .av {
-      width: 52px; height: 52px; border-radius: 26px;
+      width: 56px; height: 56px; border-radius: 28px;
       background: linear-gradient(145deg, #6B7A99, #3A4258);
-      border: 2px solid rgba(232,213,168,.45);
-      flex-shrink: 0;
-      position: relative; overflow: hidden;
+      border: 2px solid rgba(232,213,168,.5);
+      flex-shrink: 0; position: relative; overflow: hidden;
     }
     .av-placeholder { display: block; width: 100%; height: 100%; }
     .av-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
     .user .meta { flex: 1; min-width: 0; }
     .user .name {
-      font-size: 16px; font-weight: 700;
-      display: flex; align-items: center; gap: 6px;
+      font-size: 17px; font-weight: 750;
+      display: flex; align-items: center; gap: 7px;
     }
     .user .name .crown {
       width: 18px; height: 18px; flex-shrink: 0;
@@ -85,216 +86,200 @@
       transition: color .22s, filter .22s, opacity .22s;
     }
     .user .name .crown svg { width: 100%; height: 100%; display: block; overflow: visible; }
-    .user .name .crown.dim { color: #5C584F; opacity: .55; filter: none; }
-    .user .name .crown.lit.tier-blue {
-      color: #7EB8FF;
-      filter: drop-shadow(0 0 3px rgba(126,184,255,.95)) drop-shadow(0 0 8px rgba(91,155,213,.7));
-    }
-    .user .name .crown.lit.tier-red {
-      color: #FF8A8A;
-      filter: drop-shadow(0 0 3px rgba(255,138,138,.95)) drop-shadow(0 0 8px rgba(224,59,59,.7));
-    }
-    .user .name .crown.lit.tier-gold {
-      color: #FFE08A;
-      filter: drop-shadow(0 0 3px rgba(255,224,138,.98)) drop-shadow(0 0 8px rgba(224,162,26,.72));
-    }
-    .user .name .crown.lit.tier-purple {
-      color: #D0A8FF;
-      filter: drop-shadow(0 0 3px rgba(208,168,255,.98)) drop-shadow(0 0 8px rgba(122,63,224,.72));
-    }
+    .user .name .crown.dim { color: #5C584F; opacity: .55; }
+    .user .name .crown.lit.tier-blue { color: #7EB8FF; filter: drop-shadow(0 0 6px rgba(91,155,213,.75)); }
+    .user .name .crown.lit.tier-red { color: #FF8A8A; filter: drop-shadow(0 0 6px rgba(224,59,59,.75)); }
+    .user .name .crown.lit.tier-gold { color: #FFE08A; filter: drop-shadow(0 0 6px rgba(224,162,26,.78)); }
+    .user .name .crown.lit.tier-purple { color: #D0A8FF; filter: drop-shadow(0 0 6px rgba(122,63,224,.78)); }
     .tag {
-      display: inline-flex; margin-top: 8px; padding: 3px 10px;
-      border-radius: 999px; font-size: 11px; font-weight: 600;
+      display: inline-flex; margin-top: 9px; padding: 4px 11px;
+      border-radius: 999px; font-size: 11px; font-weight: 650;
       background: rgba(255,255,255,.08); color: var(--muted);
     }
     .tag.on {
-      background: linear-gradient(90deg, rgba(240,216,160,.28), rgba(232,200,120,.18));
+      background: linear-gradient(90deg, rgba(240,216,160,.3), rgba(232,200,120,.16));
       color: var(--gold);
-      border: 1px solid rgba(232,213,168,.35);
+      border: 1px solid rgba(232,213,168,.38);
     }
-    /* 透明底矢量皇冠：无贴图、无底框、无色块 */
     .badge-art {
       --crown-glow: transparent;
-      width: 52px; height: 52px; flex-shrink: 0;
+      width: 54px; height: 54px; flex-shrink: 0;
       display: grid; place-items: center;
-      background: transparent !important;
-      border: 0 !important;
-      box-shadow: none !important;
+      background: transparent !important; border: 0 !important; box-shadow: none !important;
     }
     .badge-art .crown-svg {
-      width: 46px; height: 46px;
-      display: block;
-      overflow: visible;
-      background: transparent;
+      width: 48px; height: 48px; display: block; overflow: visible;
       transition: filter .25s;
     }
     .badge-art .crown-svg .band,
     .badge-art .crown-svg .spike { fill: url(#crownGrad); }
     .badge-art .crown-svg .jewel { fill: currentColor; }
     .badge-art.dim { color: #C9C3B8; }
-    .badge-art.dim .crown-svg {
-      opacity: .42;
-      filter: none;
-    }
+    .badge-art.dim .crown-svg { opacity: .42; filter: none; }
     .badge-art.lit .crown-svg {
       opacity: 1;
       filter:
         drop-shadow(0 0 1.5px rgba(255,255,255,.9))
-        drop-shadow(0 0 6px var(--crown-glow))
-        drop-shadow(0 0 14px var(--crown-glow))
+        drop-shadow(0 0 8px var(--crown-glow))
         drop-shadow(0 2px 10px rgba(0,0,0,.35));
     }
     .badge-art.lit.tier-blue { --crown-glow: #7EB8FF; color: #F2F8FF; }
     .badge-art.lit.tier-red { --crown-glow: #FF8A8A; color: #FFF0F0; }
     .badge-art.lit.tier-gold { --crown-glow: #FFE08A; color: #FFF8E8; }
     .badge-art.lit.tier-purple { --crown-glow: #D0A8FF; color: #F7F0FF; }
-    @media (prefers-reduced-motion: reduce) {
-      .user .name .crown, .badge-art .crown-svg { transition: none; }
+    .hint {
+      margin: 14px 20px 0; text-align: center;
+      font-size: 11px; color: var(--muted); line-height: 1.55;
     }
-    .seg {
-      margin: 20px auto 0; width: 220px; height: 38px;
-      background: rgba(255,255,255,.06); border-radius: 19px;
-      display: flex; padding: 3px;
-      border: 1px solid rgba(255,255,255,.06);
-    }
-    .seg span {
-      flex: 1; text-align: center; line-height: 30px; font-size: 13px;
-      color: #C8C4BA; border-radius: 16px; font-weight: 600;
-    }
-    .seg span.on {
-      background: linear-gradient(90deg, #F0D9A0, #E8C878);
-      color: #1A1408; font-weight: 800;
-      box-shadow: 0 6px 16px rgba(232,200,120,.28);
-    }
-    /* 品类 / 特权与页级同层：无外层大框，直接落在页面背景上 */
-    .vip-section {
-      margin: 20px 0 0;
-      padding: 0 !important;
-      background: transparent !important;
-      border: 0 !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      overflow: visible;
-    }
-    /* 特权区上提叠进品类底光区，中间不留空带/裁切硬边 */
-    .vip-section + .vip-section {
-      margin-top: 0;
-      position: relative;
-      z-index: 0;
-    }
+    .vip-section { margin: 22px 0 0; }
     .section-label {
-      text-align: center;
-      font-size: 14px; font-weight: 700;
-      color: var(--gold);
-      letter-spacing: .08em;
-      margin: 0 16px 2px;
+      text-align: center; font-size: 13px; font-weight: 750;
+      color: var(--gold); letter-spacing: .14em; margin: 0 16px 12px;
+      text-transform: uppercase;
     }
     .section-label::before, .section-label::after {
-      content: "✦"; margin: 0 8px; opacity: .55; font-size: 10px;
+      content: "✦"; margin: 0 8px; opacity: .5; font-size: 10px;
     }
-    /* 横滑裁切边压到特权标题下方；底光在 padding 内自然消散，看不见分界线 */
     .plans-wrap {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 14px 0 56px;
-      margin-bottom: -44px;
-      position: relative;
-      z-index: 1;
-      background: transparent;
-      border: 0;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      overflow-x: auto; overflow-y: hidden;
+      padding: 6px 0 8px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
     }
     .plans-wrap::-webkit-scrollbar { display: none; }
     .plans {
-      display: flex; gap: 10px;
-      padding: 0 16px;
-      width: max-content;
-      min-width: 100%;
-      box-sizing: border-box;
-      overflow: visible;
-      background: transparent;
+      display: flex; gap: 12px; padding: 0 16px 8px;
+      width: max-content; min-width: 100%;
     }
     .plan {
-      min-width: 112px;
-      background: linear-gradient(160deg, rgba(40,36,28,.88), rgba(18,18,22,.94));
+      width: 128px; min-height: 148px;
+      background: linear-gradient(165deg, rgba(48,42,34,.9), rgba(18,16,22,.96));
       border: 1px solid rgba(232,213,168,.14);
-      border-radius: 16px; padding: 20px 12px 16px; text-align: center;
+      border-radius: 18px; padding: 22px 12px 14px; text-align: center;
       position: relative; flex-shrink: 0;
-      box-shadow: 0 6px 18px rgba(0,0,0,.16);
+      box-shadow: 0 10px 24px rgba(0,0,0,.22);
       transition: border-color .15s, transform .15s, box-shadow .15s;
     }
     .plan.on {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 1px rgba(232,213,168,.55), 0 12px 28px rgba(232,200,120,.18);
-      transform: translateY(-2px);
-      background: linear-gradient(180deg, #2A241A, #1A1814);
+      border-color: rgba(232,213,168,.85);
+      box-shadow: 0 0 0 1px rgba(232,213,168,.45), 0 16px 36px rgba(232,200,120,.18);
+      transform: translateY(-3px);
+      background: linear-gradient(180deg, #2E261A, #17140F);
     }
-    .plan .tag {
+    .plan .ptag {
       position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
-      white-space: nowrap; margin-top: 0;
+      white-space: nowrap;
       background: linear-gradient(90deg, #F0D9A0, #E8C878);
-      color: #1A1408; border: 0; font-size: 10px; padding: 2px 8px;
+      color: #1A1408; border: 0; font-size: 10px; font-weight: 800;
+      padding: 3px 9px; border-radius: 999px;
     }
-    .plan .name { font-size: 13px; margin: 2px 0 10px; color: #EDEDED; font-weight: 600; }
+    .plan .name { font-size: 14px; margin: 2px 0 10px; color: #F2EDE3; font-weight: 700; }
     .plan .price {
-      font-size: 22px; font-weight: 800; color: var(--gold);
-      letter-spacing: -.02em;
+      font-size: 24px; font-weight: 850; color: var(--gold);
+      letter-spacing: -.02em; font-variant-numeric: tabular-nums;
     }
-    .plan .price small { font-size: 12px; font-weight: 700; margin-left: 2px; }
-    .plan .alt { font-size: 11px; color: var(--muted); margin-top: 8px; }
-    .grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px;
-      padding: 12px 16px 6px;
+    .plan .alt { font-size: 11px; color: var(--muted); margin-top: 7px; line-height: 1.35; }
+    .perk-board {
+      margin: 0 16px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(34,30,40,.94), rgba(18,16,22,.98));
+      border: 1px solid var(--line);
+      box-shadow: 0 16px 40px rgba(0,0,0,.28);
+      overflow: hidden;
     }
-    .cell { text-align: center; }
-    .cell .ico {
-      width: 50px; height: 50px; margin: 0 auto 8px; border-radius: 16px;
-      background: radial-gradient(circle at 50% 28%, rgba(48,48,58,.92), rgba(22,22,28,.72));
-      border: 1px solid rgba(232,213,168,.12);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 20px; position: relative; color: #EEE;
+    .perk-stats {
+      display: flex; gap: 8px; padding: 14px 14px 4px;
     }
-    .cell.unlocked .ico {
-      border-color: rgba(232,213,168,.35);
-      box-shadow: inset 0 0 18px rgba(232,200,120,.08);
+    .perk-stat {
+      flex: 1; text-align: center; padding: 10px 6px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.05);
     }
-    .cell .ico .lk {
-      position: absolute; right: -2px; bottom: -2px;
-      width: 15px; height: 15px; border-radius: 8px;
-      background: #2A2A30; font-size: 9px; line-height: 15px; color: #AAA;
-      border: 1px solid rgba(255,255,255,.08);
+    .perk-stat b {
+      display: block; font-size: 18px; font-weight: 800; color: var(--gold);
+      font-variant-numeric: tabular-nums;
     }
-    .cell.unlocked .ico .lk { display: none; }
-    .cell .lab { font-size: 11px; color: #B0B0B0; line-height: 1.35; }
-    .cell.unlocked .lab { color: #E8DFC8; }
-    .hint {
-      margin: 8px 20px 0; text-align: center;
-      font-size: 11px; color: var(--muted); line-height: 1.5;
+    .perk-stat span { font-size: 11px; color: var(--muted); }
+    .group {
+      padding: 14px 14px 4px;
+    }
+    .group-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 750; color: #D9CFB8;
+      letter-spacing: .08em; margin: 4px 2px 10px;
+    }
+    .group-title::after {
+      content: ""; flex: 1; height: 1px;
+      background: linear-gradient(90deg, rgba(232,213,168,.28), transparent);
+    }
+    .perk {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.04);
+    }
+    .perk.on {
+      background: linear-gradient(120deg, rgba(240,200,120,.1), rgba(255,255,255,.03));
+      border-color: rgba(232,213,168,.22);
+    }
+    .perk .ico {
+      width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 20px;
+      background: radial-gradient(circle at 50% 30%, rgba(56,52,64,.95), rgba(24,22,30,.9));
+      border: 1px solid rgba(232,213,168,.14);
+      position: relative;
+    }
+    .perk.on .ico {
+      border-color: rgba(232,213,168,.42);
+      box-shadow: inset 0 0 16px rgba(232,200,120,.1);
+    }
+    .perk .ico .lk {
+      position: absolute; right: -3px; bottom: -3px;
+      width: 16px; height: 16px; border-radius: 8px;
+      background: #2A2A30; font-size: 9px; line-height: 16px; text-align: center;
+      color: #AAA; border: 1px solid rgba(255,255,255,.08);
+    }
+    .perk.on .ico .lk { display: none; }
+    .perk .body { flex: 1; min-width: 0; padding-top: 1px; }
+    .perk .title-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .perk .title {
+      font-size: 14px; font-weight: 750; color: #F3EEE4; line-height: 1.3;
+    }
+    .perk .state {
+      flex-shrink: 0; font-size: 10px; font-weight: 750;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(255,255,255,.06); color: #A8A29A;
+    }
+    .perk.on .state {
+      background: rgba(125,206,160,.16); color: var(--ok);
+      border: 1px solid rgba(125,206,160,.28);
+    }
+    .perk .desc {
+      margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--muted);
     }
     .foot {
       position: fixed; left: 0; right: 0; bottom: 0;
-      padding: 12px 20px calc(24px + var(--safe-bottom));
-      background: var(--bg);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      padding: 12px 20px calc(18px + var(--safe-bottom));
+      background: linear-gradient(180deg, rgba(7,7,11,0), rgba(7,7,11,.94) 28%, #07070B 55%);
     }
     .sum {
       text-align: center; font-size: 12px; color: #D8D0C0;
-      margin-bottom: 10px; font-weight: 600;
+      margin-bottom: 10px; font-weight: 650;
     }
     .btn {
-      width: 100%; height: 50px; border: 0; border-radius: 25px;
-      background: linear-gradient(90deg, #F0D9A0, #E8C878);
-      color: #2A1E0A; font-size: 16px; font-weight: 800;
-      box-shadow: 0 10px 28px rgba(232,200,120,.28);
+      width: 100%; height: 52px; border: 0; border-radius: 26px;
+      background: linear-gradient(90deg, #F0D9A0, #E8C878 55%, #DDB45A);
+      color: #2A1E0A; font-size: 16px; font-weight: 850;
+      box-shadow: 0 12px 32px rgba(232,200,120,.3);
     }
     .btn:disabled { opacity: .55; }
-    .btn.renew {
-      background: linear-gradient(90deg, #E8C878, #D4A84A);
-    }
+    .btn.renew { background: linear-gradient(90deg, #E8C878, #D4A84A); }
     .agree {
-      margin-top: 12px; margin-bottom: 2px; font-size: 11px; color: #7A7A7A; line-height: 1.55;
+      margin-top: 12px; font-size: 11px; color: #7A7A7A; line-height: 1.55;
       display: flex; align-items: flex-start; gap: 8px;
     }
     .agree .box {
@@ -303,9 +288,7 @@
       display: flex; align-items: center; justify-content: center;
       font-size: 10px; color: transparent;
     }
-    .agree .box.on {
-      background: var(--gold); border-color: var(--gold); color: #1A1408;
-    }
+    .agree .box.on { background: var(--gold); border-color: var(--gold); color: #1A1408; }
     .agree a { color: #7EB8FF; text-decoration: none; }
     .toast {
       position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
@@ -314,6 +297,9 @@
       z-index: 99; display: none; max-width: 80%;
       border: 1px solid rgba(255,255,255,.08);
       text-align: center; line-height: 1.4;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .user .name .crown, .badge-art .crown-svg, .plan { transition: none; }
     }
   </style>
 </head>
@@ -371,17 +357,26 @@
     </div>
   </div>
 
-  <p class="hint" id="giftRule" style="margin-top:16px">开通赠币：每个钻级只送一次。续费同档不再送；升到更高档会再送。</p>
+  <p class="hint" id="giftRule">开通赠币：每个钻级只送一次。续费同档不再送；升到更高档会再送。任一钻级开通即可解锁全部会员权益。</p>
+
   <section class="vip-section" aria-label="会员品类">
-    <div class="section-label">会员品类</div>
+    <div class="section-label">选择钻级</div>
     <div class="plans-wrap">
       <div class="plans" id="plans"></div>
     </div>
   </section>
+
   <section class="vip-section" aria-label="会员特权">
-    <div class="section-label">会员特权</div>
-    <div class="grid" id="grid"></div>
-    <p class="hint" id="privHint">尊贵标识 · 谁看过我 · 匿名访问 · 在线隐身 · 悄悄看消息 · 闪照 · 视频通话 · 聊天背景</p>
+    <div class="section-label">全部权益</div>
+    <div class="perk-board">
+      <div class="perk-stats">
+        <div class="perk-stat"><b id="statTotal">15</b><span>项权益</span></div>
+        <div class="perk-stat"><b id="statOn">0</b><span>已解锁</span></div>
+        <div class="perk-stat"><b id="statGroups">4</b><span>权益分组</span></div>
+      </div>
+      <div id="perkRoot"></div>
+      <p class="hint" id="privHint" style="margin: 4px 14px 16px">以下权益均来自现网真实功能，开通任一钻级即可全部解锁</p>
+    </div>
   </section>
 
   <div class="foot">
@@ -395,6 +390,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
+/*UGSCRIPT*/
     var planList = [];
     var selectedId = "";
     var vipStatus = { active: false, tier: "NONE", tierLabel: "未开通", daysLeft: 0, privileges: [] };
@@ -408,16 +404,26 @@
       { id: "gold_365", name: "金钻", subtitle: "365天会员", days: 365, priceYuan: 298, priceFen: 29800, giftU: 2980, willGift: true, giftHint: "开通送 2980 充值 U币" },
       { id: "purple_life", name: "紫钻", subtitle: "终身会员", days: 0, priceYuan: 698, priceFen: 69800, giftU: 6980, willGift: true, giftHint: "开通送 6980 充值 U币", tag: "永久" }
     ];
+
     var fallbackPriv = [
-      { icon: "♛", label: "尊贵标识", unlocked: false, minTier: "BLUE" },
-      { icon: "👤", label: "谁看过我", unlocked: false, minTier: "BLUE" },
-      { icon: "🕵", label: "匿名访问", unlocked: false, minTier: "BLUE" },
-      { icon: "👻", label: "在线隐身", unlocked: false, minTier: "BLUE" },
-      { icon: "👁", label: "悄悄看消息", unlocked: false, minTier: "BLUE" },
-      { icon: "📷", label: "发送闪照", unlocked: false, minTier: "BLUE" },
-      { icon: "📹", label: "视频通话", unlocked: false, minTier: "BLUE" },
-      { icon: "🖼", label: "聊天背景", unlocked: false, minTier: "BLUE" }
+      { code: "badge", icon: "♛", label: "尊贵标识", group: "身份形象", desc: "资料与昵称旁点亮钻级皇冠，彰显会员身份", unlocked: false, minTier: "BLUE" },
+      { code: "view_visitors", icon: "👤", label: "谁看过我", group: "身份形象", desc: "查看全部访客记录（非会员仅可见少量）", unlocked: false, minTier: "BLUE" },
+      { code: "vip_templates", icon: "✍", label: "会员文案模板", group: "身份形象", desc: "发布动态时可使用会员专属文案模板", unlocked: false, minTier: "BLUE" },
+      { code: "anonymous_visit", icon: "🕵", label: "匿名访问", group: "隐私安全", desc: "浏览他人主页不留下访客痕迹、不通知对方", unlocked: false, minTier: "BLUE" },
+      { code: "online_hide", icon: "👻", label: "在线隐身", group: "隐私安全", desc: "人在 App 前台时，对外仍显示为离线", unlocked: false, minTier: "BLUE" },
+      { code: "whisper_peek", icon: "👁", label: "悄悄看消息", group: "隐私安全", desc: "阅读私聊不触发对方已读回执", unlocked: false, minTier: "BLUE" },
+      { code: "block_share", icon: "🛡", label: "禁止对方分享聊天", group: "隐私安全", desc: "禁止对方转发聊天内容，并加强防截屏保护", unlocked: false, minTier: "BLUE" },
+      { code: "hide_popularity", icon: "🌡", label: "隐藏人气等级", group: "隐私安全", desc: "他人主页上看不到你的人气等级", unlocked: false, minTier: "BLUE" },
+      { code: "allow_view_fans", icon: "🔒", label: "关注粉丝可见控制", group: "隐私安全", desc: "自主决定他人是否可查看你的关注与粉丝列表", unlocked: false, minTier: "BLUE" },
+      { code: "flash_photo", icon: "📷", label: "发送闪照", group: "聊天互动", desc: "发送阅后即焚闪照，看完即焚", unlocked: false, minTier: "BLUE" },
+      { code: "video_call", icon: "📹", label: "视频通话", group: "聊天互动", desc: "发起视频通话（双方任一开通会员即可）", unlocked: false, minTier: "BLUE" },
+      { code: "chat_bg", icon: "🖼", label: "设置当前聊天背景", group: "聊天互动", desc: "为指定会话自定义聊天背景图", unlocked: false, minTier: "BLUE" },
+      { code: "auto_reply", icon: "💬", label: "离线自动回复", group: "聊天互动", desc: "不在前台时，陌生人来信可自动回复你设定的内容", unlocked: false, minTier: "BLUE" },
+      { code: "trend_unlimited", icon: "✨", label: "无限动态", group: "内容成长", desc: "动态发布不受免费额度限制", unlocked: false, minTier: "BLUE" },
+      { code: "trend_boost", icon: "⬆", label: "动态优先显示", group: "内容成长", desc: "公域广场中会员动态获得智能优先曝光", unlocked: false, minTier: "BLUE" }
     ];
+
+    var GROUP_ORDER = ["身份形象", "隐私安全", "聊天互动", "内容成长"];
 
     function toast(msg) {
       var el = document.getElementById("toast");
@@ -442,7 +448,6 @@
     }
 
     function isActive() {
-      // Only trust server active/permanent — expired rows may still carry a tier name.
       return !!(vipStatus && (vipStatus.active === true || vipStatus.active === 1 || vipStatus.active === "true" ||
         vipStatus.permanent === true || vipStatus.permanent === 1 || vipStatus.permanent === "true"));
     }
@@ -514,7 +519,7 @@
         var hint = p.giftHint || (p.willGift ? ("开通送 " + (p.giftU || 0) + " 充值 U币") : "本档赠币已领过 · 本次不再赠送");
         var priceYuan = p.priceYuan > 0 ? p.priceYuan : (p.priceFen > 0 ? Math.round(p.priceFen / 100) : yuan(p.priceDiamond || p.priceU));
         return '<div class="plan' + (p.id === selectedId ? " on" : "") + '" data-id="' + escapeHtml(p.id) + '">' +
-          (p.tag ? '<div class="tag">' + escapeHtml(p.tag) + "</div>" : "") +
+          (p.tag ? '<div class="ptag">' + escapeHtml(p.tag) + "</div>" : "") +
           '<div class="name">' + escapeHtml(p.name) + "</div>" +
           '<div class="price">¥' + escapeHtml(priceYuan) + "</div>" +
           '<div class="alt">' + escapeHtml(daysLabel) + "</div>" +
@@ -535,17 +540,69 @@
       }
     }
 
+    function enrichPrivileges(list) {
+      var meta = {};
+      fallbackPriv.forEach(function (p) { meta[p.code] = p; });
+      return list.map(function (p) {
+        var m = meta[p.code] || {};
+        return {
+          code: p.code || m.code || "",
+          icon: p.icon || m.icon || "★",
+          label: p.label || m.label || "会员权益",
+          group: p.group || m.group || "会员权益",
+          desc: p.desc || m.desc || "",
+          unlocked: !!p.unlocked,
+          minTier: p.minTier || m.minTier || "BLUE"
+        };
+      });
+    }
+
     function renderPriv() {
-      var list = (vipStatus.privileges && vipStatus.privileges.length) ? vipStatus.privileges : fallbackPriv;
-      document.getElementById("grid").innerHTML = list.map(function (p) {
-        var unlocked = !!p.unlocked;
-        return '<div class="cell' + (unlocked ? " unlocked" : "") + '">' +
-          '<div class="ico">' + escapeHtml(p.icon || "★") + '<span class="lk">🔒</span></div>' +
-          '<div class="lab">' + escapeHtml(p.label) + "</div></div>";
-      }).join("");
+      var raw = (vipStatus.privileges && vipStatus.privileges.length) ? vipStatus.privileges : fallbackPriv;
+      var list = enrichPrivileges(raw);
+      var known = {};
+      list.forEach(function (p) { if (p.code) known[p.code] = true; });
+      fallbackPriv.forEach(function (p) {
+        if (!known[p.code]) {
+          list.push(Object.assign({}, p, { unlocked: isActive() }));
+        }
+      });
+      var groups = {};
+      list.forEach(function (p) {
+        var g = p.group || "会员权益";
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(p);
+      });
+      var order = GROUP_ORDER.slice();
+      Object.keys(groups).forEach(function (g) {
+        if (order.indexOf(g) < 0) order.push(g);
+      });
+      var unlocked = 0;
+      list.forEach(function (p) { if (p.unlocked) unlocked++; });
+      document.getElementById("statTotal").textContent = String(list.length);
+      document.getElementById("statOn").textContent = String(unlocked);
+      document.getElementById("statGroups").textContent = String(order.filter(function (g) { return groups[g] && groups[g].length; }).length);
+
+      var html = "";
+      order.forEach(function (g) {
+        var rows = groups[g];
+        if (!rows || !rows.length) return;
+        html += '<div class="group"><div class="group-title">' + escapeHtml(g) + "</div>";
+        rows.forEach(function (p) {
+          html += '<div class="perk' + (p.unlocked ? " on" : "") + '">' +
+            '<div class="ico">' + escapeHtml(p.icon) + '<span class="lk">🔒</span></div>' +
+            '<div class="body"><div class="title-row">' +
+            '<div class="title">' + escapeHtml(p.label) + "</div>" +
+            '<span class="state">' + (p.unlocked ? "已解锁" : "会员专属") + "</span></div>" +
+            (p.desc ? '<div class="desc">' + escapeHtml(p.desc) + "</div>" : "") +
+            "</div></div>";
+        });
+        html += "</div>";
+      });
+      document.getElementById("perkRoot").innerHTML = html;
       document.getElementById("privHint").textContent = isActive()
-        ? "会员权益已生效；视频通话一方开通即可"
-        : "开通任一钻级即可解锁全部 8 项权益";
+        ? ("会员权益已全部生效（" + unlocked + "/" + list.length + "）· 视频通话一方开通即可")
+        : ("共 " + list.length + " 项真实权益，开通任一钻级即可全部解锁");
     }
 
     function goBack() {
@@ -787,6 +844,7 @@
     }
 
     loadVip();
+/*UGSCRIPT*/
   </script>
 </body>
 </html>
