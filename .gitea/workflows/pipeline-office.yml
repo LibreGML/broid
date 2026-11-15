@@ -1,0 +1,80 @@
+name: pipeline-office
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ugb-office/**'
+      - 'scripts/build/verify-office.sh'
+      - 'scripts/deploy/deploy-office.sh'
+      - 'scripts/deploy/lib/**'
+      - 'server-handoff/site-minip/proxy/ugb.conf'
+      - 'server-handoff/site-minip/proxy/ugb-apk-download.conf'
+      - '.gitea/workflows/pipeline-office.yml'
+  pull_request:
+    paths:
+      - 'ugb-office/**'
+      - 'scripts/build/verify-office.sh'
+      - 'scripts/deploy/deploy-office.sh'
+      - 'scripts/deploy/lib/**'
+      - 'server-handoff/site-minip/proxy/ugb.conf'
+      - 'server-handoff/site-minip/proxy/ugb-apk-download.conf'
+      - '.gitea/workflows/pipeline-office.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-office-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci-office
+    runs-on: ugb-linux
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ugb-office/package-lock.json
+
+      - name: Verify office
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build/verify-office.sh
+          bash scripts/build/verify-office.sh
+
+  deploy:
+    name: cd-office
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ugb-linux
+    timeout-minutes: 25
+    concurrency:
+      group: deploy-office
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ugb-office/package-lock.json
+
+      - name: Deploy office
+        env:
+          PROD_SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          PROD_SSH_HOST: ${{ vars.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ vars.PROD_SSH_USER }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/ensure-packages.sh scripts/deploy/deploy-office.sh scripts/deploy/lib/*.sh
+          bash scripts/ci/ensure-packages.sh openssh-client curl ca-certificates rsync
+          bash scripts/deploy/deploy-office.sh

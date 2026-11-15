@@ -2,22 +2,29 @@
 
 > **用途**: 全部运维/构建脚本的用途、入参、副作用、幂等与危险级别  
 > **适用对象**: AI 与运维  
-> **最后更新**: 2026-11-02  
+> **最后更新**: 2026-11-15  
 > **状态**: 最新  
 > **可信度**: 高
 
 开篇：按目录调用。导航 `docs/00-INDEX.md` §B4 / §D / §F。目录约定 `docs/conventions/vibe-layout.md` §4。  
-`deploy/` 有回滚；**后端行为变更必须本会话自部署**（`server-autodeploy.md`），禁止把「危险」当跳过。
+`deploy/` 有回滚；**后端行为变更必须本会话自部署**（`server-autodeploy.md`），禁止把「危险」当跳过。  
+**Gitea Actions**：`docs/ops/gitea-actions.md` — Linux bash 为 Runner 权威路径；`.ps1` 为本机应急。
 
 ## 台账
 
 | 路径 | 用途 | 何时调用 | 入参 | 副作用 | 幂等 | 危险 |
 |---|---|---|---|---|---|---|
 | `bootstrap/prepare-env.ps1` | 校验 JDK/Go/adb/灾备文件 | clone 后、排障前 | 无 | 无 | 是 | 否 |
-| `build/verify-android.ps1` | `:app:assembleDebug` | 改客户端后 | `-Install` | 生成 `app/build`；可选 adb 安装 | 是 | 低 |
-| `build/verify-server.ps1` | `go build ./...` | 改后端后 | 无 | 可能生成 exe | 是 | 否 |
-| `build/build-all.ps1` | 串行两端构建 | 收工/换机验证 | 无 | 同上 | 是 | 否 |
-| `deploy/deploy-server.ps1` | 生产**自部署** | ugb-server 行为变更（§7.5 **强制**） | `-PackageOnly`（≠完成） | 远程切镜像 | 否 | 有回滚 |
+| `build/verify-server.sh` | gofmt/vet/test/build + embed | CI / 改后端 | 无 | 无写生产 | 是 | 否 |
+| `build/verify-admin.sh` / `verify-office.sh` | npm lint+build | CI / 改前端 | 无 | 写 dist | 是 | 否 |
+| `build/verify-android.sh` | assembleDebug + releaseValidation | CI | 需 SDK | 写 build | 是 | 低 |
+| `ci/secret-scan.sh` | 防密钥进仓 | 每个 PR/push | 无 | 无 | 是 | 否 |
+| `deploy/deploy-server.sh` | 生产自部署（Linux/Actions） | main CD | `--package-only` | 远程切镜像 | 否 | 有回滚 |
+| `deploy/deploy-admin.sh` / `deploy-office.sh` / `deploy-android-apk.sh` | 静态 / APK CD | main CD | Secrets | 远程发布 | 否 | 中 |
+| `build/verify-android.ps1` | `:app:assembleDebug`（若存在） | 改客户端后 | `-Install` | 生成 `app/build`；可选 adb 安装 | 是 | 低 |
+| `build/verify-server.ps1` | `go build ./...`（若存在） | 改后端后 | 无 | 可能生成 exe | 是 | 否 |
+| `build/build-all.ps1` | 串行两端构建（若存在） | 收工/换机验证 | 无 | 同上 | 是 | 否 |
+| `deploy/deploy-server.ps1` | 生产**自部署**（本机） | ugb-server 行为变更（§7.5 **强制**） | `-PackageOnly`（≠完成） | 远程切镜像 | 否 | 有回滚 |
 | `deploy/deploy-admin.ps1` | 管理端静态部署 | 改 `ugb-admin` 后 | 见脚本头 | 远程静态资源 | 否 | 中 |
 | `diagnose/diagnose.ps1` | 环境+ready(+可选 go build) | 排障 | `-SkipBuild` | 无写生产 | 是 | 否 |
 | `diagnose/ready-check.ps1` | GET `/ready` | 探活 | `-BaseUrl` | HTTP GET | 是 | 否 |
@@ -46,4 +53,4 @@
 
 权威部署实现保留在 `ugb-server/deploy/`。闭环规范：`docs/workflow/android-autonomous-loop.md`。  
 高并发规范：`docs/specs/high-concurrency.md` · 报告：`docs/ops/concurrency-report-2026-11-02.md`。  
-本仓脚本为 **PowerShell `.ps1`**（Windows）；远端辅助可为 `.sh` / `.py`。
+本仓脚本：**PowerShell `.ps1`（Windows 本机）** + **bash `.sh`（Gitea Runner / Linux CD）**；远端辅助可为 `.sh` / `.py`。
