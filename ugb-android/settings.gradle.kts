@@ -1,5 +1,9 @@
 pluginManagement {
     repositories {
+        // CN mirrors first for Gitea CI / LAN runners; fall back to official.
+        maven(url = "https://maven.aliyun.com/repository/google")
+        maven(url = "https://maven.aliyun.com/repository/public")
+        maven(url = "https://maven.aliyun.com/repository/gradle-plugin")
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -17,10 +21,12 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
-        mavenCentral()
+        maven(url = "https://maven.aliyun.com/repository/google")
+        maven(url = "https://maven.aliyun.com/repository/public")
         maven(url = "https://mirrors.tencent.com/nexus/repository/maven-public/")
         maven(url = "https://mirrors.tencent.com/repository/maven/liteavsdk")
+        google()
+        mavenCentral()
     }
 }
 
