@@ -86,6 +86,8 @@
                     android:layout_marginTop="2dp"
                     android:layout_marginEnd="16dp"
                     android:background="@drawable/bg_vip_hero_card"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
                     android:paddingTop="14dp"
@@ -94,6 +96,8 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -168,14 +172,12 @@
                                 android:textSize="11sp" />
                         </LinearLayout>
 
-                        <ImageView
+                        <ge.mo.lin.common.ui.VipCrownArtView
                             android:id="@+id/crownArt"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginStart="8dp"
-                            android:alpha="0.55"
-                            android:contentDescription="@null"
-                            android:src="@drawable/icon_vip" />
+                            android:layout_width="64dp"
+                            android:layout_height="64dp"
+                            android:layout_marginStart="2dp"
+                            android:contentDescription="@null" />
                     </LinearLayout>
 
                     <TextView
