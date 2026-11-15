@@ -19,8 +19,9 @@ if [[ -f "$ROOT/scripts/ci/setup-gradle-mirrors.sh" ]]; then
 fi
 
 chmod +x gradlew || true
+# Fail-fast order: unit tests after debug compile, then R8/releaseValidation path.
 ./gradlew --no-daemon --stacktrace :app:assembleDebug
-./gradlew --no-daemon --stacktrace :app:assembleReleaseValidation
 ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+./gradlew --no-daemon --stacktrace :app:assembleReleaseValidation
 
 echo "verify-android: OK"

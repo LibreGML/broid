@@ -25,5 +25,23 @@ if [[ -f "$PROP" ]]; then
   cat "$PROP"
 fi
 
-export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
-echo "gradle mirrors ready (settings.gradle.kts + wrapper URL)"
+# Force daemon JVM 17 from local install — avoid foojay→GitHub Temurin downloads.
+DAEMON_JVM="$ROOT/ugb-android/gradle/gradle-daemon-jvm.properties"
+printf '%s\n' '# CI/local: use installed JDK 17' 'toolchainVersion=17' >"$DAEMON_JVM"
+
+if [[ -z "${JAVA_HOME:-}" ]]; then
+  for cand in /usr/lib/jvm/java-17-openjdk-amd64 /usr/lib/jvm/java-17-openjdk /usr/lib/jvm/temurin-17-jdk-amd64; do
+    if [[ -x "$cand/bin/java" ]]; then
+      export JAVA_HOME="$cand"
+      break
+    fi
+  done
+fi
+if [[ -n "${JAVA_HOME:-}" ]]; then
+  export PATH="$JAVA_HOME/bin:$PATH"
+  echo "JAVA_HOME=$JAVA_HOME"
+  java -version || true
+fi
+
+export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000 -Dorg.gradle.java.installations.auto-download=false"
+echo "gradle mirrors ready (settings.gradle.kts + wrapper URL + JDK17 daemon)"
