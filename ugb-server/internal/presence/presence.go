@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	// TTL must exceed client heartbeat interval (≈10s) with slack for pauses.
-	// Kept short so force-kill (no leave callback) flips offline within ~30s.
-	TTL = 30 * time.Second
+	// Online = client currently in foreground (RESUMED) and heartbeating.
+	// Background / OEM-kept process must call leave; TTL is a kill-safety net only.
+	// Client heartbeat ≈7s; keep TTL short so stale keys die fast.
+	TTL = 20 * time.Second
 	// Throttle MySQL lastActiveAt writes used for discovery ranking.
 	dbBumpMin = 60 * time.Second
 )

@@ -16,18 +16,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * App 前台心跳 → 服务端 Redis 在线；退后台立刻 leave。
+ * **仅前台 = 在线**：有 Activity RESUMED 才心跳；一切非前台（回桌面 / 切走 / 划掉但仍被
+ * OEM 保活在后台）立刻 leave。进程是否存活与在线无关。
  *
- * 间隔须小于服务端 TTL（当前 30s）。进程被杀无法保证 leave 送达时，
- * 最多 TTL 后自然过期；正常退后台 / 划掉前的 ON_STOP 会尽量同步 leave。
- *
- * 用 [foreground] + [epoch] 消除「leave 与在途 heartbeat」竞态，避免退后台后
- * 迟到的心跳又把在线状态写回去。
+ * 服务端 TTL 约 20s；心跳间隔须更短。用 [foreground]+[epoch] 消除 leave 与在途心跳竞态。
  */
 object PresenceReporter {
-    /** 须明显小于服务端 presence.TTL（30s）。 */
-    private const val INTERVAL_MS = 10_000L
-    private const val MIN_BEAT_GAP_MS = 2_500L
+    /** 须明显小于服务端 presence.TTL（20s）。 */
+    private const val INTERVAL_MS = 7_000L
+    private const val MIN_BEAT_GAP_MS = 1_500L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val epoch = AtomicInteger(0)
@@ -36,13 +33,47 @@ object PresenceReporter {
     private var loopJob: Job? = null
     private var lastBeatElapsed = 0L
 
+    /** 是否处于「对他人可见的在线」会话（本地视角，未含 VIP 隐身）。 */
+    fun isForegroundOnline(): Boolean = foreground.get()
+
     @Synchronized
     fun onForeground() {
         if (!NetworkModule.sessions.hasSession) return
-        foreground.set(true)
-        val gen = epoch.incrementAndGet()
-        lastBeatElapsed = 0L // 进前台必须立刻心跳，去掉节流
-        beat(gen, force = true)
+        val becameFg = foreground.compareAndSet(false, true)
+        if (becameFg) {
+            val gen = epoch.incrementAndGet()
+            lastBeatElapsed = 0L
+            beat(gen, force = true)
+            ensureLoop()
+        } else {
+            // 已在前台：补一次心跳（多路生命周期回调可能重复进入）
+            beat(epoch.get(), force = true)
+            ensureLoop()
+        }
+    }
+
+    @Synchronized
+    fun onBackground() {
+        val wasFg = foreground.compareAndSet(true, false)
+        if (wasFg) {
+            epoch.incrementAndGet()
+            loopJob?.cancel()
+            loopJob = null
+        }
+        // 即使本地已判定后台，仍再发 leave：OEM 保活时防止漏清 Redis
+        fireLeave(restoreIfForegroundAgain = wasFg)
+    }
+
+    /** 登出前主动离线（清 session 前调用）。 */
+    fun leaveNow() {
+        foreground.set(false)
+        epoch.incrementAndGet()
+        loopJob?.cancel()
+        loopJob = null
+        fireLeave(restoreIfForegroundAgain = false)
+    }
+
+    private fun ensureLoop() {
         if (loopJob?.isActive == true) return
         loopJob = scope.launch {
             while (isActive) {
@@ -53,34 +84,19 @@ object PresenceReporter {
         }
     }
 
-    @Synchronized
-    fun onBackground() {
-        foreground.set(false)
-        val leaveGen = epoch.incrementAndGet()
-        loopJob?.cancel()
-        loopJob = null
+    private fun fireLeave(restoreIfForegroundAgain: Boolean) {
         if (!NetworkModule.sessions.hasSession) return
+        val leaveGen = epoch.get()
         scope.launch {
             withContext(NonCancellable) {
                 runCatching { NetworkModule.api.presenceLeave() }
-                // 退后台期间若已重新进前台：leave 可能抹掉新心跳，立刻补回
-                if (foreground.get() && epoch.get() != leaveGen && NetworkModule.sessions.hasSession) {
+                if (restoreIfForegroundAgain &&
+                    foreground.get() &&
+                    epoch.get() != leaveGen &&
+                    NetworkModule.sessions.hasSession
+                ) {
                     runCatching { NetworkModule.api.presenceHeartbeat() }
                 }
-            }
-        }
-    }
-
-    /** 登出前主动离线（清 session 前调用）。 */
-    fun leaveNow() {
-        foreground.set(false)
-        epoch.incrementAndGet()
-        loopJob?.cancel()
-        loopJob = null
-        if (!NetworkModule.sessions.hasSession) return
-        scope.launch {
-            withContext(NonCancellable) {
-                runCatching { NetworkModule.api.presenceLeave() }
             }
         }
     }
@@ -96,7 +112,7 @@ object PresenceReporter {
             try {
                 if (!foreground.get() || beatGen != epoch.get()) return@launch
                 NetworkModule.api.presenceHeartbeat()
-                // 心跳在途时已退后台：撤销这次上线
+                // 心跳在途时已离开前台：撤销这次上线
                 if (!foreground.get() || beatGen != epoch.get()) {
                     runCatching { NetworkModule.api.presenceLeave() }
                 }
