@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
@@ -114,6 +115,56 @@ func (s *Service) PersistGiftCard(ctx context.Context, senderID, receiverID int6
 	_ = s.store.TouchConversation(ctx, convID, now)
 	_ = s.store.BumpUnread(ctx, convID, senderID)
 	return nil
+}
+
+// AutoReplyDelivery is the persisted auto-reply row needed for TIM envelope push.
+type AutoReplyDelivery struct {
+	ConversationID int64
+	Message        *legacy.MessageRecord
+	PeerUserID     int64
+	Text           string
+}
+
+// PersistAutoReply inserts a TEXT MessageRecord from owner → peer so ChatActivity
+// history pull shows the offline auto-reply (TIM alone is not enough).
+func (s *Service) PersistAutoReply(ctx context.Context, ownerID, peerID int64, text string) (AutoReplyDelivery, error) {
+	text = strings.TrimSpace(text)
+	if ownerID <= 0 || peerID <= 0 || ownerID == peerID || text == "" {
+		return AutoReplyDelivery{}, errInvalidTarget
+	}
+	item, err := s.Direct(ctx, ownerID, peerID)
+	if err != nil {
+		return AutoReplyDelivery{}, err
+	}
+	convID, err := strconv.ParseInt(item.ConversationID, 10, 64)
+	if err != nil || convID <= 0 {
+		return AutoReplyDelivery{}, errInvalidTarget
+	}
+	now := time.Now().UTC()
+	clientMsgID := fmt.Sprintf("vip-ar-%d-%d-%d", ownerID, peerID, now.UnixNano())
+	contentJSON := `{"text":` + quotedJSON(text) + `}`
+	msg := &legacy.MessageRecord{
+		ConversationID:  convID,
+		SenderID:        ownerID,
+		ClientMessageID: clientMsgID,
+		Type:            "TEXT",
+		ContentJSON:     contentJSON,
+		Status:          "NORMAL",
+		DeliveryStatus:  "PENDING",
+		AuditStatus:     "APPROVED",
+		CreatedAt:       now,
+	}
+	if err := s.store.InsertMessage(ctx, msg); err != nil {
+		return AutoReplyDelivery{}, err
+	}
+	_ = s.store.TouchConversation(ctx, convID, now)
+	_ = s.store.BumpUnread(ctx, convID, ownerID)
+	return AutoReplyDelivery{
+		ConversationID: convID,
+		Message:        msg,
+		PeerUserID:     peerID,
+		Text:           text,
+	}, nil
 }
 
 func min64(a, b int64) int64 {
