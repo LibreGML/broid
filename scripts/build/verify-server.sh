@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT/ugb-server"
 
+# Prefer CN proxy; fall back to direct (Dockerfile.ugb uses goproxy.cn too).
+export GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
+export GOSUMDB="${GOSUMDB:-sum.golang.google.cn}"
+
 echo "== gofmt =="
 # Warn-only: large existing drift must not block CD; tighten per-package later.
 bad="$(gofmt -l . | grep -v vendor || true)"

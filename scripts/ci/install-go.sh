@@ -36,4 +36,7 @@ tar -C /usr/local -xzf "$TMP/go.tgz"
 rm -rf "$TMP"
 export PATH="/usr/local/go/bin:$PATH"
 echo "/usr/local/go/bin" >> "${GITHUB_PATH:-/dev/null}" || true
+export GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
+export GOSUMDB="${GOSUMDB:-sum.golang.google.cn}"
+go env -w GOPROXY="$GOPROXY" GOSUMDB="$GOSUMDB" || true
 go version

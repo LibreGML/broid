@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Point Gradle wrapper + dependency repos at CN mirrors for CI speed/reliability.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 mkdir -p "$HOME/.gradle"
 cat >"$HOME/.gradle/init.gradle" <<'EOF'
 allprojects {
