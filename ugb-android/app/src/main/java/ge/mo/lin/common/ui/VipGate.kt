@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Context
 import ge.mo.lin.R
 import ge.mo.lin.common.network.NetworkModule
-import ge.mo.lin.feature.web.WebViewActivity
+import ge.mo.lin.feature.mine.VipActivity
 import ge.mo.lin.ui.common.UgbDialog
 
 /** 会员权益客户端闸门：未开通则引导开通，禁止继续使用会员功能. */
@@ -13,11 +13,7 @@ object VipGate {
     private var cachedActive: Boolean? = null
 
     fun openVip(context: Context) {
-        WebViewActivity.start(
-            context,
-            "file:///android_asset/h5/vip.html",
-            context.getString(R.string.vip_member_title),
-        )
+        VipActivity.start(context)
     }
 
     /** 仅网络成功时更新缓存；失败一律 false（不赠付费权益）. */

@@ -435,7 +435,7 @@ func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) 
 			p.WillGift = false
 		}
 	}
-	return PlansResult{Plans: plans, Vip: plans, Svip: nil}, nil
+	return PlansResult{Plans: plans, Vip: plans, Svip: []Plan{}}, nil
 }
 
 func (s *Service) Status(ctx context.Context, userID int64) (Status, error) {

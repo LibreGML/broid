@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="10dp">
+
+    <TextView
+        android:id="@+id/perkIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_vip_perk_icon"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textSize="18sp"
+        tools:text="♛" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/perkLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:textColor="#FFF7F3EA"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            tools:text="尊贵标识" />
+
+        <TextView
+            android:id="@+id/perkDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="1dp"
+            android:textColor="#FF9A9488"
+            android:textSize="12sp"
+            tools:text="资料与昵称旁点亮钻级皇冠" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/perkState"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:includeFontPadding="false"
+        android:textColor="#FF7A7468"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        tools:text="会员专属" />
+</LinearLayout>

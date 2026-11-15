@@ -195,11 +195,7 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
         binding.lvVipCard.setOnClickListener {
-            ge.mo.lin.feature.web.WebViewActivity.start(
-                requireContext(),
-                "file:///android_asset/h5/vip.html",
-                getString(R.string.vip_member_title),
-            )
+            ge.mo.lin.feature.mine.VipActivity.start(requireContext())
         }
         binding.mineTrendList.layoutManager = LinearLayoutManager(requireContext())
         binding.mineTrendList.adapter = mineTrendAdapter

@@ -15,7 +15,6 @@ import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivitySelectTextTemplateBinding
-import ge.mo.lin.feature.web.WebViewActivity
 import kotlinx.coroutines.launch
 
 /** 选择配图（page028）：预览卡 + 横向模板条 + 下一步进发布；VIP 模板需会员解锁。 */
@@ -90,11 +89,7 @@ class SelectTextTemplateActivity : BaseActivity<ActivitySelectTextTemplateBindin
     }
 
     private fun openVip() {
-        WebViewActivity.start(
-            this,
-            "file:///android_asset/h5/vip.html",
-            getString(R.string.vip_member_title),
-        )
+        ge.mo.lin.feature.mine.VipActivity.start(this)
     }
 
     private fun renderPreview() {
