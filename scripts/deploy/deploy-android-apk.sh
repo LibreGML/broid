@@ -37,8 +37,13 @@ chmod 600 keystore.properties
 echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/ugb-release.jks
 chmod 600 app/ugb-release.jks
 
+if [[ -f "$ROOT/scripts/ci/setup-gradle-mirrors.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$ROOT/scripts/ci/setup-gradle-mirrors.sh"
+fi
+
 chmod +x gradlew || true
-./gradlew --no-daemon :app:assembleRelease
+./gradlew --no-daemon --stacktrace :app:assembleRelease
 APK="$ANDROID/app/build/outputs/apk/release/app-release.apk"
 test -f "$APK"
 

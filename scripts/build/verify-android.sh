@@ -13,9 +13,15 @@ if [[ ! -f local.properties ]]; then
   printf 'sdk.dir=%s\n' "$SDK" > local.properties
 fi
 
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -f "$ROOT_DIR/scripts/ci/setup-gradle-mirrors.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$ROOT_DIR/scripts/ci/setup-gradle-mirrors.sh"
+fi
+
 chmod +x gradlew || true
-./gradlew --no-daemon :app:assembleDebug
-./gradlew --no-daemon :app:assembleReleaseValidation
-./gradlew --no-daemon :app:testDebugUnitTest
+./gradlew --no-daemon --stacktrace :app:assembleDebug
+./gradlew --no-daemon --stacktrace :app:assembleReleaseValidation
+./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
 echo "verify-android: OK"
