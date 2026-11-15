@@ -29,7 +29,23 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        run: |
+          set -euo pipefail
+          SERVER_URL="${GITHUB_SERVER_URL:-http://git.zgugb.com:3001}"
+          REPO="${GITHUB_REPOSITORY}"
+          SHA="${GITHUB_SHA}"
+          TOKEN="${GITHUB_TOKEN:-}"
+          BASE="${SERVER_URL%/}"
+          if [[ -n "$TOKEN" ]]; then
+            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
+          else
+            AUTH_URL="$BASE"
+          fi
+          git init
+          git remote add origin "${AUTH_URL}/${REPO}.git"
+          git fetch --depth 1 origin "$SHA"
+          git checkout --force FETCH_HEAD
+          git log -1 --oneline
 
       - name: Install Go 1.26.10
         run: |
@@ -58,7 +74,7 @@ jobs:
             bash scripts/ci/ensure-packages.sh docker.io || true
           fi
           if ! command -v docker >/dev/null 2>&1 || [ ! -S /var/run/docker.sock ]; then
-            echo "docker unavailable â€” skip image gate (unit gates already passed)"
+            echo "docker unavailable â€?skip image gate (unit gates already passed)"
             exit 0
           fi
           SCHEMA_TARGET=$(sed -n 's/.*LatestVersion[[:space:]]*uint[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' ugb-server/migrations/embed.go | head -n1)
@@ -84,7 +100,23 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        run: |
+          set -euo pipefail
+          SERVER_URL="${GITHUB_SERVER_URL:-http://git.zgugb.com:3001}"
+          REPO="${GITHUB_REPOSITORY}"
+          SHA="${GITHUB_SHA}"
+          TOKEN="${GITHUB_TOKEN:-}"
+          BASE="${SERVER_URL%/}"
+          if [[ -n "$TOKEN" ]]; then
+            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
+          else
+            AUTH_URL="$BASE"
+          fi
+          git init
+          git remote add origin "${AUTH_URL}/${REPO}.git"
+          git fetch --depth 1 origin "$SHA"
+          git checkout --force FETCH_HEAD
+          git log -1 --oneline
 
       - name: Change summary
         run: |
