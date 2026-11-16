@@ -138,13 +138,15 @@ IM：`TENCENT_IM_*`
 | 仓根入口 | `scripts/deploy/deploy-server.ps1`（本机）· **`deploy-server.sh`（Actions 权威）** |
 | 实现 | 本地/CI 调 `ugb-server/deploy/deploy.ps1` 或打包 → 远端 `ugb_deploy.sh` |
 | 自动 CD | `.gitea/workflows/pipeline-server.yml`（main + paths · CI 绿后） |
+| **发布策略** | **逐台滚动零停机**：摘 upstream → 排水 → `--no-deps` 重建单副本 → 回挂 → 换另一台；失败滚动回滚 |
+| 排水 | `UGB_ROLL_DRAIN_SEC`（默认 **15**s）；LB `proxy_next_upstream` 遇 502/503 自动打另一台 |
 | 运行目录 | `/opt/200gb-ssd/ugb-server`（`.env` + compose + certs） |
 | 源码构建 | `/opt/200gb-ssd/ugb-server/releases/<release>/src`；每次独立 staging |
 | 端口 | `127.0.0.1:8080`（双副本 + lb，见 `deploy/lb.conf`） |
 | 公网 | `https://minip.jsxzygb.com/ugb-api/` |
 | 网络 | Docker `1panel-network` |
 | 卷 | `ugb-media`；证书 `./certs/wechat` |
-| schema | 生产 `.schema-version` 应对齐 `LatestVersion`（现网 **112**） |
+| schema | 生产 `.schema-version` 应对齐 `LatestVersion`（现网 **112**）；**迁移必须向前兼容**（滚动中新旧镜像短暂并存） |
 
 ### 7.2 红线
 

@@ -110,7 +110,7 @@ ssh -i /etc/ugb-ci/prod_deploy_key root@124.220.198.219 'hostname'
 
 CI 镜像门禁需能拉 `golang:1.26.10-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。
 
-Server CD 冒烟失败会自动 `ugb_deploy.sh --rollback`（见 `scripts/deploy/deploy-server.sh`）。
+Server CD 使用 **逐台滚动**（摘 upstream → 排水 → 单副本重建 → 回挂）；冒烟失败会自动 `ugb_deploy.sh --rollback`（同样滚动）。详见 `docs/07` §7.1 · `ugb_deploy.sh` `roll_to_image`。
 
 ## 7. 轮换
 

@@ -523,7 +523,8 @@ bash scripts/deploy/deploy-server.sh
 | 要点 | 说明 |
 |:---|:---|
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
-| 失败 | 脚本尝试 `ugb_deploy.sh --rollback` → 复验 ready |
+| 失败 | 脚本尝试 `ugb_deploy.sh --rollback`（同样滚动）→ 复验 ready |
+| 零停机 | **逐台滚动**：摘 upstream → 排水 → 单副本重建 → 回挂；迁移须向前兼容 |
 | 仅打包 | `-PackageOnly` / `--package-only` **≠ 交付** |
 | 迁移 | bump `LatestVersion` 后必须部署；生产 `.schema-version` 对齐 |
 | 红线 | 不毁 Nest / yougeban-api；新表仅 `ugb_*` |
