@@ -6,7 +6,8 @@
 > **状态**: 最新  
 > **可信度**: 中高（常见路径已核对代码落点；未覆盖的症状写 TODO）
 
-开篇三句：按症状找行，先诊断再改代码。定位见 `docs/ops/code-map.md`。修完跑 verify；有代码/功能修复才更新 `PROGRESS.md`。导航：`docs/00-INDEX.md` §B5。
+开篇三句：按症状找行，先诊断再改代码。定位见 `docs/ops/code-map.md`。修完跑 verify；有代码/功能修复才更新 `PROGRESS.md`。导航：`docs/00-INDEX.md` §B5。  
+**新运维上手 / 值班总览**：`docs/ops/ops-onboarding.md`（探活、告警、5 步排障）。
 
 ## 0. INDEX
 
