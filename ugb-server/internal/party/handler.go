@@ -1,3 +1,10 @@
+// Package party — 语聊房/派对房。
+//
+// 【Java对照】RoomService（麦位、进出）。
+// 【路由】/api/party
+// 【入口】handler.go → 同包
+// 【表】Nest/派对相关表 + ugb 扩展
+// 【排查】上麦失败：seat / 房间状态；封面媒体路径见 Register。
 package party
 
 import (
@@ -17,12 +24,20 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/party/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/handler.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 Error Register /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename INTERNAL_ERROR PARTY_ROOM_ID_INVALI...
+// API: /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename
+// ERR: INTERNAL_ERROR PARTY_ROOM_ID_INVALID VALIDATION_FAILED
+// serviceError 结构体：service错误。
 type serviceError struct {
 	status    int
 	errorCode string
 	message   string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
 var errInvalidQuery = &serviceError{
@@ -41,11 +56,12 @@ var (
 	}
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts the party routes behind the same access token middleware as
-// the rest of the authenticated app. Every response uses the shared envelope:
-// success is {"data": ..., "meta": {...}}, failure is {"error": {...}}.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/party、/api/party/media/room-cover-catalog、/api/party/media/room-covers/:filename。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := handler{service: service}
 	// AI 房间封面公开静态资源（建房缺省封面 / 列表展示）。
@@ -81,6 +97,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.GET("/rooms/:roomId/favorite", h.favoriteStatus)
 }
 
+// join：加入。
 func (h handler) join(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -100,6 +117,7 @@ func (h handler) join(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// leave：离开。
 func (h handler) leave(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -114,6 +132,7 @@ func (h handler) leave(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// close：关闭。
 func (h handler) close(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -128,6 +147,7 @@ func (h handler) close(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// categories：categories（见实现）。
 func (h handler) categories(c *gin.Context) {
 	result, err := h.service.Categories(c.Request.Context())
 	if err != nil {
@@ -137,6 +157,7 @@ func (h handler) categories(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// rooms：rooms（见实现）。
 func (h handler) rooms(c *gin.Context) {
 	query, err := parseListQuery(c)
 	if err != nil {
@@ -155,6 +176,7 @@ func (h handler) rooms(c *gin.Context) {
 	response.Paged(c, http.StatusOK, result, result.NextCursor, result.HasMore)
 }
 
+// parseListQuery：解析列出Query。
 func parseListQuery(c *gin.Context) (ListQuery, error) {
 	allowed := map[string]bool{"keyword": true, "category": true, "page": true, "pageSize": true, "favorited": true}
 	for key, values := range c.Request.URL.Query() {
@@ -185,6 +207,7 @@ func parseListQuery(c *gin.Context) (ListQuery, error) {
 	return ListQuery{Keyword: keyword, Category: category, Page: page, PageSize: pageSize, FavoriteUser: favoriteUser}, nil
 }
 
+// positiveQueryInt：positiveQueryInt（见实现）。
 func positiveQueryInt(c *gin.Context, key string, fallback, maximum int) (int, bool) {
 	raw, exists := c.GetQuery(key)
 	if !exists {
@@ -197,6 +220,7 @@ func positiveQueryInt(c *gin.Context, key string, fallback, maximum int) (int, b
 	return value, true
 }
 
+// barrage：barrage（见实现）。
 func (h handler) barrage(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -223,8 +247,7 @@ func (h handler) barrage(c *gin.Context) {
 	response.Data(c, http.StatusOK, created)
 }
 
-// parseRoomID accepts only a canonical positive decimal int64 path segment:
-// no signs, no leading zeros, no overflow. Wire IDs stay strings everywhere.
+// parseRoomID：解析房间ID。
 func parseRoomID(c *gin.Context) (int64, *serviceError) {
 	raw := c.Param("roomId")
 	if len(raw) == 0 || len(raw) > 19 {
@@ -245,8 +268,7 @@ func parseRoomID(c *gin.Context) (int64, *serviceError) {
 	return value, nil
 }
 
-// parseJoinBody accepts an empty body and a single {"password": ...} object.
-// Unknown fields are rejected instead of silently ignored.
+// parseJoinBody：解析加入Body。
 func parseJoinBody(c *gin.Context) (JoinRequest, *serviceError) {
 	var body JoinRequest
 	raw, err := request.ReadBody(c, 8192)
@@ -265,8 +287,7 @@ func parseJoinBody(c *gin.Context) (JoinRequest, *serviceError) {
 	return body, nil
 }
 
-// parseSeatNo accepts only a canonical decimal path segment; the 1..8 range
-// is enforced by the service so the error carries the party code.
+// parseSeatNo：解析座位No。
 func parseSeatNo(c *gin.Context) (int, *serviceError) {
 	raw := c.Param("seatNo")
 	if len(raw) == 0 || len(raw) > 2 {
@@ -287,6 +308,7 @@ func parseSeatNo(c *gin.Context) (int, *serviceError) {
 	return value, nil
 }
 
+// parseMemberIDParam：解析成员IDParam。
 func parseMemberIDParam(c *gin.Context) (int64, *serviceError) {
 	raw := c.Param("memberId")
 	if len(raw) == 0 || len(raw) > 19 {
@@ -307,8 +329,7 @@ func parseMemberIDParam(c *gin.Context) (int64, *serviceError) {
 	return value, nil
 }
 
-// parseSeatFlagBody decodes {"muted": bool} or {"locked": bool}; the flag
-// must be present — absent, malformed and unknown fields are all rejected.
+// parseSeatFlagBody：解析座位插旗Body。
 func parseSeatFlagBody(c *gin.Context, flag string) (bool, *serviceError) {
 	raw, err := request.ReadBody(c, 8192)
 	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
@@ -331,6 +352,7 @@ func parseSeatFlagBody(c *gin.Context, flag string) (bool, *serviceError) {
 	return *selected, nil
 }
 
+// parseApproveBody：解析通过Body。
 func parseApproveBody(c *gin.Context) (int, *serviceError) {
 	raw, err := request.ReadBody(c, 8192)
 	if err != nil {
@@ -346,6 +368,7 @@ func parseApproveBody(c *gin.Context) (int, *serviceError) {
 	return body.SeatNo, nil
 }
 
+// applySeat：应用座位。
 func (h handler) applySeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -356,6 +379,7 @@ func (h handler) applySeat(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// leaveSeat：离开座位。
 func (h handler) leaveSeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -366,6 +390,7 @@ func (h handler) leaveSeat(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// muteSeat：禁言座位。
 func (h handler) muteSeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -381,6 +406,7 @@ func (h handler) muteSeat(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// lockSeat：锁座位。
 func (h handler) lockSeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -396,6 +422,7 @@ func (h handler) lockSeat(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// hostMuteSeat：host禁言座位。
 func (h handler) hostMuteSeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -415,6 +442,7 @@ func (h handler) hostMuteSeat(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// kickSeat：踢出座位。
 func (h handler) kickSeat(c *gin.Context) {
 	roomID, userID, seatNo, serr := h.seatParams(c)
 	if serr != nil {
@@ -425,6 +453,7 @@ func (h handler) kickSeat(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// raiseHand：raiseHand（见实现）。
 func (h handler) raiseHand(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -439,6 +468,7 @@ func (h handler) raiseHand(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// cancelHand：取消Hand。
 func (h handler) cancelHand(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -453,6 +483,7 @@ func (h handler) cancelHand(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// approveHand：通过Hand。
 func (h handler) approveHand(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -473,6 +504,7 @@ func (h handler) approveHand(c *gin.Context) {
 	h.writeSeat(c, snapshot, err)
 }
 
+// denyHand：拒绝Hand。
 func (h handler) denyHand(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -492,6 +524,7 @@ func (h handler) denyHand(c *gin.Context) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// mineOpenRoom：mine打开房间。
 func (h handler) mineOpenRoom(c *gin.Context) {
 	room, err := h.service.MyOpenRoom(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -501,6 +534,7 @@ func (h handler) mineOpenRoom(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"room": room})
 }
 
+// createRoom：创建房间。
 func (h handler) createRoom(c *gin.Context) {
 	request, serr := parseCreateRoomBody(c)
 	if serr != nil {
@@ -515,8 +549,7 @@ func (h handler) createRoom(c *gin.Context) {
 	response.Data(c, http.StatusCreated, room)
 }
 
-// parseCreateRoomBody decodes the Nest CreatePartyDto field names and applies
-// the Nest defaults for absent optionals (capacity 20, seatCount 8, PUBLIC).
+// parseCreateRoomBody：解析创建房间Body。
 func parseCreateRoomBody(c *gin.Context) (CreateRoomRequest, *serviceError) {
 	raw, err := request.ReadBody(c, 16384)
 	if err != nil {
@@ -566,6 +599,7 @@ func parseCreateRoomBody(c *gin.Context) (CreateRoomRequest, *serviceError) {
 	return request, nil
 }
 
+// seatList：座位列出。
 func (h handler) seatList(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -580,6 +614,7 @@ func (h handler) seatList(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// handList：hand列出。
 func (h handler) handList(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -594,6 +629,7 @@ func (h handler) handList(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// eventList：event列出。
 func (h handler) eventList(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -626,6 +662,7 @@ func (h handler) eventList(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// roomDetail：房间Detail。
 func (h handler) roomDetail(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -640,6 +677,7 @@ func (h handler) roomDetail(c *gin.Context) {
 	response.Data(c, http.StatusOK, room)
 }
 
+// updateSettings：更新Settings。
 func (h handler) updateSettings(c *gin.Context) {
 	roomID, serr := parseRoomID(c)
 	if serr != nil {
@@ -659,8 +697,7 @@ func (h handler) updateSettings(c *gin.Context) {
 	response.Data(c, http.StatusOK, room)
 }
 
-// parseSettingsBody decodes the owner settings patch; every identifier
-// arrives as a decimal string and leaves as int64 or a validation error.
+// parseSettingsBody：解析SettingsBody。
 func parseSettingsBody(c *gin.Context) (UpdateSettingsRequest, *serviceError) {
 	raw, err := request.ReadBody(c, 16384)
 	if err != nil {
@@ -690,6 +727,7 @@ func parseSettingsBody(c *gin.Context) (UpdateSettingsRequest, *serviceError) {
 	return request, nil
 }
 
+// seatParams：座位Params。
 func (h handler) seatParams(c *gin.Context) (roomID, userID int64, seatNo int, serr *serviceError) {
 	if roomID, serr = parseRoomID(c); serr != nil {
 		return
@@ -701,6 +739,7 @@ func (h handler) seatParams(c *gin.Context) (roomID, userID int64, seatNo int, s
 	return
 }
 
+// writeSeat：写入座位。
 func (h handler) writeSeat(c *gin.Context, snapshot SeatSnapshot, err error) {
 	if err != nil {
 		writeError(c, err)
@@ -709,6 +748,7 @@ func (h handler) writeSeat(c *gin.Context, snapshot SeatSnapshot, err error) {
 	response.Data(c, http.StatusOK, snapshot)
 }
 
+// addFavorite：添加Favorite。
 func (h handler) addFavorite(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -722,6 +762,7 @@ func (h handler) addFavorite(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"favorited": true})
 }
 
+// removeFavorite：移除Favorite。
 func (h handler) removeFavorite(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -735,6 +776,7 @@ func (h handler) removeFavorite(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"favorited": false})
 }
 
+// favoriteStatus：favorite状态。
 func (h handler) favoriteStatus(c *gin.Context) {
 	roomID, invalid := parseRoomID(c)
 	if invalid != nil {
@@ -749,10 +791,12 @@ func (h handler) favoriteStatus(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"favorited": ok})
 }
 
+// coverCatalog：cover目录。
 func (h handler) coverCatalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": CoverCatalog()})
 }
 
+// roomCover：房间Cover。
 func (h handler) roomCover(c *gin.Context) {
 	name := filepath.Base(c.Param("filename"))
 	if !strings.HasPrefix(name, "room_cover_") || !strings.HasSuffix(name, ".png") {
@@ -777,6 +821,7 @@ func (h handler) roomCover(c *gin.Context) {
 	c.Status(http.StatusNotFound)
 }
 
+// writeError：写入错误。
 func writeError(c *gin.Context, err error) {
 	var domain *serviceError
 	if !errors.As(err, &domain) {

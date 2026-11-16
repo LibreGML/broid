@@ -2,7 +2,15 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/mall.go — 本文件职责：商城（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/mall.go
+// 搜: 实体 表 ugb_ Entity gorm MallAddress MallMerchantPayable MallOrder MallProduct MallUserAddress TableName ugb_mall_address ugb_mall_merchant_payable ugb_mall_order ugb_mall_product ugb_mall_user_address
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_mall_address ugb_mall_merchant_payable ugb_mall_order ugb_mall_product ugb_mall_user_address
 // MallProduct is a physical merch SKU in 周边商家.
+// MallProduct 商城商品。
 type MallProduct struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	ShopID       int64     `gorm:"column:shop_id"`
@@ -21,9 +29,10 @@ type MallProduct struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallProduct) TableName() string { return "ugb_mall_product" }
 
-// MallOrder is a paid merch order.
+// MallOrder 商城订单。
 type MallOrder struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	OrderNo        string     `gorm:"column:order_no"`
@@ -54,9 +63,10 @@ type MallOrder struct {
 	UpdatedAt      time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallOrder) TableName() string { return "ugb_mall_order" }
 
-// MallUserAddress is one of a user's shipping addresses (multi-address book).
+// MallUserAddress 表实体（GORM model，类似 JPA Entity）。
 type MallUserAddress struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -70,6 +80,7 @@ type MallUserAddress struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallUserAddress) TableName() string { return "ugb_mall_user_address" }
 
 // MallMerchantPayable is the platform's RMB payable to a merchant for one U币 order.
@@ -91,9 +102,10 @@ type MallMerchantPayable struct {
 	UpdatedAt     time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallMerchantPayable) TableName() string { return "ugb_mall_merchant_payable" }
 
-// MallAddress is the legacy single default address (kept for rollback; new code uses MallUserAddress).
+// MallAddress 表实体（GORM model，类似 JPA Entity）。
 type MallAddress struct {
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
 	Name      string    `gorm:"column:name"`
@@ -103,4 +115,5 @@ type MallAddress struct {
 	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallAddress) TableName() string { return "ugb_mall_address" }

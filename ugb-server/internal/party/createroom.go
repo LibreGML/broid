@@ -12,6 +12,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
+// 文件 ugb-server/internal/party/createroom.go — 本文件职责：createroom（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/createroom.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 CoverCatalog CreateRoom MyOpenRoom /api/party/media/room-covers/ PARTY_CATEGORY_INVALID PARTY_ROOM_ALREADY_OPEN VALIDATION_FAILED
+// API: /api/party/media/room-covers/
+// ERR: PARTY_CATEGORY_INVALID PARTY_ROOM_ALREADY_OPEN VALIDATION_FAILED
 // 语聊房封面池：建房未选手动封面时按分类随机，避免列表同质化。
 var (
 	goddessCoverFiles = []string{
@@ -31,6 +37,7 @@ var (
 	}
 )
 
+// pickCoverFile：pickCoverFile（见实现）。
 func pickCoverFile(pool []string) string {
 	if len(pool) == 0 {
 		return "room_cover_m01.png"
@@ -56,6 +63,7 @@ func defaultRoomCoverURL(category string) *string {
 }
 
 // CoverCatalog 返回可选封面 URL 列表（建房选图）。
+// CoverCatalog：Cover目录。
 func CoverCatalog() []string {
 	out := make([]string, 0, len(allCoverFiles))
 	for _, file := range allCoverFiles {
@@ -72,10 +80,12 @@ var errRoomAlreadyOpen = &serviceError{
 	message: "你已有一个进行中的语聊房，请先进入或关闭后再创建",
 }
 
+// invalidRoomConfig：invalid房间配置。
 func invalidRoomConfig(message string) *serviceError {
 	return &serviceError{status: 400, errorCode: "VALIDATION_FAILED", message: message}
 }
 
+// randomRoomKey：random房间Key。
 func randomRoomKey() (string, error) {
 	buffer := make([]byte, 16)
 	if _, err := rand.Read(buffer); err != nil {
@@ -84,15 +94,7 @@ func randomRoomKey() (string, error) {
 	return "party-" + hex.EncodeToString(buffer), nil
 }
 
-// CreateRoom mirrors the Nest contract (title/category/coverUrl/announcement/
-// visibility/password/capacity/seatCount) inside one transaction: room row,
-// owner member, seatCount OPEN seats and a ROOM_CREATED audit event.
-//
-// Deliberate difference from Nest: no Conversation/MessageRecord rows and no
-// IM group are created yet (conversationId stays NULL) — UGB carries room
-// chat through Tencent IM once credentials land, and the miniapp never reads
-// UGB-created rooms. Title/announcement moderation is deferred to the risk
-// module (registered debt).
+// CreateRoom 建私房并生成 6 位房间码。
 func (s *Service) CreateRoom(ctx context.Context, userID int64, request CreateRoomRequest) (Room, error) {
 	var result Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -230,8 +232,7 @@ func (s *Service) CreateRoom(ctx context.Context, userID int64, request CreateRo
 	return result, nil
 }
 
-// validateCreateRequest enforces the Nest DTO limits (title 1..100, category
-// 1..32, coverUrl ≤500, announcement ≤1000, capacity/seatCount ranges).
+// validateCreateRequest：校验创建Request。
 func validateCreateRequest(request CreateRoomRequest) error {
 	if length := runeLen(request.Title); length < 1 || length > 100 {
 		return invalidRoomConfig("房间标题不合法")
@@ -257,6 +258,7 @@ func validateCreateRequest(request CreateRoomRequest) error {
 	return nil
 }
 
+// runeLen：runeLen（见实现）。
 func runeLen(value string) int {
 	return len([]rune(value))
 }
@@ -292,6 +294,7 @@ func forceCloseOpenRoomTx(ctx context.Context, tx membershipTx, roomID, operator
 }
 
 // MyOpenRoom 返回当前用户最新一间 OPEN 房；没有则 room=nil。供建房入口预检。
+// MyOpenRoom：My打开房间。
 func (s *Service) MyOpenRoom(ctx context.Context, userID int64) (*Room, error) {
 	var out *Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -315,6 +318,7 @@ func (s *Service) MyOpenRoom(ctx context.Context, userID int64) (*Room, error) {
 	return out, nil
 }
 
+// roomViewFromExisting：roomViewFromExisting：房间/View/From/Existing。
 func roomViewFromExisting(ctx context.Context, tx membershipTx, room *legacy.PartyRoom) (Room, error) {
 	profile, err := tx.UserProfile(ctx, room.OwnerUserID)
 	if err != nil {

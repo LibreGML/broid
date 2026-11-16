@@ -2,10 +2,13 @@ package legacy
 
 import "time"
 
-// PartyRoom maps the Nest-owned PartyRoom table. Go may read and update only
-// the business columns explicitly approved in docs/08; it never migrates it.
-// passwordHash is mapped for PRIVATE-room verification only and must never
-// reach the wire; discovery queries select columns explicitly.
+// 文件 ugb-server/internal/store/mysql/legacy/party.go — 本文件职责：派对/语聊房（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/legacy/party.go
+// 搜: Nest 旧表 只读 Conversation PartyAuditEvent PartyCategory PartyMember PartyRoom PartySeat TableName
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// PartyRoom 表实体（GORM model，类似 JPA Entity）。
 type PartyRoom struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	OwnerUserID    int64      `gorm:"column:ownerUserId"`
@@ -26,8 +29,10 @@ type PartyRoom struct {
 	Revision       int        `gorm:"column:revision"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyRoom) TableName() string { return "PartyRoom" }
 
+// PartyCategory 表实体（GORM model，类似 JPA Entity）。
 type PartyCategory struct {
 	ID        string    `gorm:"column:id;primaryKey"`
 	Label     string    `gorm:"column:label"`
@@ -39,8 +44,10 @@ type PartyCategory struct {
 	UpdatedAt time.Time `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyCategory) TableName() string { return "PartyCategory" }
 
+// PartyMember 表实体（GORM model，类似 JPA Entity）。
 type PartyMember struct {
 	ID         int64      `gorm:"column:id;primaryKey"`
 	RoomID     int64      `gorm:"column:roomId"`
@@ -54,9 +61,10 @@ type PartyMember struct {
 	UpdatedAt  time.Time  `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyMember) TableName() string { return "PartyMember" }
 
-// PartySeat maps the Nest-owned PartySeat table (unique roomId+seatNo).
+// PartySeat 表实体（GORM model，类似 JPA Entity）。
 type PartySeat struct {
 	ID               int64      `gorm:"column:id;primaryKey"`
 	RoomID           int64      `gorm:"column:roomId"`
@@ -68,10 +76,10 @@ type PartySeat struct {
 	UpdatedAt        time.Time  `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartySeat) TableName() string { return "PartySeat" }
 
-// PartyAuditEvent maps the Nest-owned audit trail for real party state
-// changes. metadataJson must stay valid JSON and never carry credentials.
+// PartyAuditEvent 表实体（GORM model，类似 JPA Entity）。
 type PartyAuditEvent struct {
 	ID               int64     `gorm:"column:id;primaryKey"`
 	RoomID           int64     `gorm:"column:roomId"`
@@ -84,4 +92,5 @@ type PartyAuditEvent struct {
 	CreatedAt        time.Time `gorm:"column:createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyAuditEvent) TableName() string { return "PartyAuditEvent" }

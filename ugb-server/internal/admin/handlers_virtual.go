@@ -12,6 +12,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_virtual.go — 管理台 HTTP：virtual（见实现） 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_virtual.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// patchGiftCatalog：部分更新礼物目录。
 func (h handler) patchGiftCatalog(c *gin.Context) {
 	gid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -45,6 +52,7 @@ func (h handler) patchGiftCatalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// createGiftCatalog：创建礼物目录。
 func (h handler) createGiftCatalog(c *gin.Context) {
 	var body ugb.Gift
 	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Name) == "" {
@@ -64,6 +72,7 @@ func (h handler) createGiftCatalog(c *gin.Context) {
 	response.Data(c, http.StatusCreated, body)
 }
 
+// listUserItems：列出用户道具。
 func (h handler) listUserItems(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Query("userId"), 10, 64)
 	if uid <= 0 {
@@ -75,6 +84,7 @@ func (h handler) listUserItems(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// grantUserItem：发放用户道具。
 func (h handler) grantUserItem(c *gin.Context) {
 	var body struct {
 		UserID int64 `json:"userId"`

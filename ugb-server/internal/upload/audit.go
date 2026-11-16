@@ -12,7 +12,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// AuditStatusWire is GET /api/ugb/media/:id/audit.
+// 文件 ugb-server/internal/upload/audit.go — 本文件职责：审核（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/audit.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 AuditStatusWire AUTH_UNAUTHORIZED INVALID_REQUEST NOT_FOUND
+// API: （本文件无直接路由字符串）
+// ERR: AUTH_UNAUTHORIZED INVALID_REQUEST NOT_FOUND
+// AuditStatusWire 结构体：审核状态Wire。
 type AuditStatusWire struct {
 	MediaID string `json:"mediaId"`
 	Status  string `json:"status"` // REVIEW | PASS | BLOCK
@@ -21,6 +27,7 @@ type AuditStatusWire struct {
 	Kind    string `json:"kind"`
 }
 
+// mediaAuditStatus：媒体审核状态。
 func (h *handler) mediaAuditStatus(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -47,6 +54,7 @@ func (h *handler) mediaAuditStatus(c *gin.Context) {
 	})
 }
 
+// mediaAuditWire：媒体审核Wire。
 func mediaAuditWire(c *gin.Context, h *handler, media *ugb.Media) (status, reason string) {
 	switch strings.ToUpper(media.Status) {
 	case "NORMAL":
@@ -76,6 +84,7 @@ func mediaAuditWire(c *gin.Context, h *handler, media *ugb.Media) (status, reaso
 	}
 }
 
+// latestAuditReason：latest审核Reason。
 func latestAuditReason(c *gin.Context, h *handler, mediaID int64) string {
 	var label string
 	_ = h.db.WithContext(c.Request.Context()).Table("ugb_media_audit").
@@ -87,6 +96,7 @@ func latestAuditReason(c *gin.Context, h *handler, mediaID int64) string {
 	return ugbcos.ReasonZH(label)
 }
 
+// displayURL：displayURL（见实现）。
 func displayURL(media *ugb.Media) string {
 	if media == nil {
 		return ""
@@ -97,6 +107,7 @@ func displayURL(media *ugb.Media) string {
 	return PublicURL(media.Path)
 }
 
+// firstNonEmpty：firstNonEmpty（见实现）。
 func firstNonEmpty(a, b string) string {
 	if strings.TrimSpace(a) != "" {
 		return a
@@ -104,7 +115,7 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-// GatedImageKind is true for images that must PASS before attach/publish/send.
+// GatedImageKind 这类图必须审核通过才能用。
 func GatedImageKind(kind string) bool {
 	switch kind {
 	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindChatImage:

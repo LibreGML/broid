@@ -9,15 +9,20 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/upload/private.go — 本文件职责：private（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/private.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 CanReadPrivateMedia /api/ugb/media/file/
+// API: /api/ugb/media/file/
+// ERR: （本文件无直接 response.Error/Failure 码）
+// privateKind：privateKind（见实现）。
 func privateKind(rel string) bool {
 	return strings.HasPrefix(rel, KindChatImage+"/") ||
 		strings.HasPrefix(rel, KindChatVoice+"/") ||
 		strings.HasPrefix(rel, KindChatVideo+"/")
 }
 
-// CanReadPrivateMedia does not treat possession of a URL as authorization.
-// Upload owners may preview drafts. Other readers need a live, approved message
-// in an active conversation they belong to. Burned/deleted media is never read.
+// CanReadPrivateMedia：Can读取Private媒体。
 func CanReadPrivateMedia(ctx context.Context, db *gorm.DB, actor int64, rel string) (bool, error) {
 	if actor <= 0 || db == nil || !privateKind(rel) {
 		return false, nil
@@ -46,6 +51,7 @@ func CanReadPrivateMedia(ctx context.Context, db *gorm.DB, actor int64, rel stri
 	return messageID > 0, err
 }
 
+// privateRead：private读取。
 func (h *handler) privateRead(head bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor, ok := h.currentUser(c)

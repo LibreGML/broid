@@ -19,6 +19,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
+// 文件 ugb-server/internal/im/outbound_http.go — 本文件职责：outbound_http（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/outbound_http.go
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope RegisterOutbound /api/conversations AUTH_UNAUTHORIZED IM_ENVELOPE_UNAVAILABLE IM_GROUP_UNAV...
+// API: /api/conversations
+// ERR: AUTH_UNAUTHORIZED IM_ENVELOPE_UNAVAILABLE IM_GROUP_UNAVAILABLE IM_PEER_UNAVAILABLE INTERNAL_ERROR VALIDATION_FAILED
+// outboundHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type outboundHandler struct {
 	im          *Service
 	chat        *chat.Service
@@ -26,7 +33,7 @@ type outboundHandler struct {
 	currentUser CurrentUserID
 }
 
-// RegisterOutbound mounts authenticated prepare-outbound + read APIs used by TIM clients.
+// RegisterOutbound：注册Outbound。
 func RegisterOutbound(router *gin.Engine, imService *Service, chatService *chat.Service, requireAuth gin.HandlerFunc, currentUser CurrentUserID, autoReply ...AutoReplyDeps) {
 	h := &outboundHandler{im: imService, chat: chatService, currentUser: currentUser}
 	if len(autoReply) > 0 {
@@ -43,6 +50,7 @@ func RegisterOutbound(router *gin.Engine, imService *Service, chatService *chat.
 	group.POST("/:id/read", h.read)
 }
 
+// outbound：outbound（见实现）。
 func (h outboundHandler) outbound(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -151,6 +159,7 @@ func (h outboundHandler) outbound(c *gin.Context) {
 	})
 }
 
+// burnFlash：burnFlash（见实现）。
 func (h outboundHandler) burnFlash(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -180,6 +189,7 @@ func (h outboundHandler) burnFlash(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// delivered：delivered（见实现）。
 func (h outboundHandler) delivered(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -216,6 +226,7 @@ func (h outboundHandler) delivered(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// read：读取。
 func (h outboundHandler) read(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -240,6 +251,7 @@ func (h outboundHandler) read(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "quietReadApplied": quiet})
 }
 
+// deleteMessage：删除消息。
 func (h outboundHandler) deleteMessage(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -270,6 +282,7 @@ func (h outboundHandler) deleteMessage(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// deleteMessages：删除消息。
 func (h outboundHandler) deleteMessages(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -317,6 +330,7 @@ func (h outboundHandler) deleteMessages(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "deleted": len(rows)})
 }
 
+// clearMessages：清空消息。
 func (h outboundHandler) clearMessages(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -340,7 +354,7 @@ func (h outboundHandler) clearMessages(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
-// withdrawDeleted best-effort TIM admin recall so both clients drop the bubble.
+// withdrawDeleted：withdrawDeleted（见实现）。
 func (h outboundHandler) withdrawDeleted(actorID, peerID int64, convType, groupID string, msg *legacy.MessageRecord) {
 	if msg == nil {
 		return
@@ -372,4 +386,5 @@ func (h outboundHandler) withdrawDeleted(actorID, peerID int64, convType, groupI
 	}
 }
 
+// decodeChatBody：解码ChatBody。
 func decodeChatBody(c *gin.Context, dst any) error { return securejson.Bind(c, dst) }

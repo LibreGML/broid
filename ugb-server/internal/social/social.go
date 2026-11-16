@@ -1,4 +1,10 @@
-// Package social owns user remarks and friend relation helpers.
+// Package social — 社交展示与角标。
+//
+// 【Java对照】Social 查询服务。
+// 【路由】/api/ugb/social
+// 【入口】social.go
+// 【表】ugb 社交角标/已读相关
+// 【排查】角标不准：读游标 SocialReadCursor / ProfileVisit。
 package social
 
 import (
@@ -20,11 +26,18 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
+// 文件 ugb-server/internal/social/social.go — 本文件职责：社交（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/social/social.go
+// 搜: 社交 角标 AreFriends Error FriendItem Friends FriendsList GetRemark ListFriends ListRemarks New NewService Register Relation /api/ugb/social /api/users/media/platform-avatars/ AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_F...
+// API: /api/ugb/social /api/users/media/platform-avatars/
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 var (
 	socialPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	socialManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
 )
 
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	UpsertRemark(ctx context.Context, ownerID, peerID int64, remark string) error
 	ListRemarks(ctx context.Context, ownerID int64) ([]ugb.UserRemark, error)
@@ -34,7 +47,7 @@ type Store interface {
 	AreFriends(ctx context.Context, a, b int64) (bool, error)
 }
 
-// friendRow is one mutual-follow peer for the friends list.
+// friendRow 结构体：friendRow（见实现）。
 type friendRow struct {
 	ID           int64     `gorm:"column:id"`
 	Nickname     string    `gorm:"column:nickname"`
@@ -43,10 +56,13 @@ type friendRow struct {
 	FriendsSince time.Time `gorm:"column:friendsSince"`
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// UpsertRemark：UpsertRemark（见实现）。
 func (s gormStore) UpsertRemark(ctx context.Context, ownerID, peerID int64, remark string) error {
 	return s.db.WithContext(ctx).Exec(
 		`INSERT INTO ugb_user_remark (owner_user_id, peer_user_id, remark, updated_at)
@@ -56,12 +72,14 @@ func (s gormStore) UpsertRemark(ctx context.Context, ownerID, peerID int64, rema
 	).Error
 }
 
+// ListRemarks：列出Remarks。
 func (s gormStore) ListRemarks(ctx context.Context, ownerID int64) ([]ugb.UserRemark, error) {
 	var rows []ugb.UserRemark
 	err := s.db.WithContext(ctx).Where("owner_user_id = ?", ownerID).Find(&rows).Error
 	return rows, err
 }
 
+// GetRemark：获取Remark。
 func (s gormStore) GetRemark(ctx context.Context, ownerID, peerID int64) (string, error) {
 	var row ugb.UserRemark
 	err := s.db.WithContext(ctx).Where("owner_user_id = ? AND peer_user_id = ?", ownerID, peerID).Take(&row).Error
@@ -74,6 +92,7 @@ func (s gormStore) GetRemark(ctx context.Context, ownerID, peerID int64) (string
 	return row.Remark, nil
 }
 
+// ListFriends：列出Friends。
 func (s gormStore) ListFriends(ctx context.Context, userID int64) ([]friendRow, error) {
 	// 好友 = 双向关注；成为好友时间取两条边较晚的那次（互相关注完成时刻）。
 	var rows []friendRow
@@ -106,6 +125,7 @@ func (s gormStore) ListFriends(ctx context.Context, userID int64) ([]friendRow, 
 	return rows, nil
 }
 
+// Relation：Relation（见实现）。
 func (s gormStore) Relation(ctx context.Context, viewerID, peerID int64) (bool, bool, *time.Time, error) {
 	var following, follower int64
 	if err := s.db.WithContext(ctx).Table("Follow").
@@ -133,6 +153,7 @@ func (s gormStore) Relation(ctx context.Context, viewerID, peerID int64) (bool, 
 	return true, true, &since, nil
 }
 
+// AreFriends：AreFriends（见实现）。
 func (s gormStore) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	if a <= 0 || b <= 0 || a == b {
 		return false, nil
@@ -146,15 +167,19 @@ func (s gormStore) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	return n > 0, err
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
+// RemarkItem 结构体：Remark道具。
 type RemarkItem struct {
 	PeerUserID string `json:"peerUserId"`
 	Remark     string `json:"remark"`
 }
 
+// SetRemark：设置Remark。
 func (s *Service) SetRemark(ctx context.Context, ownerID, peerID int64, remark string) error {
 	if peerID <= 0 || peerID == ownerID {
 		return &Error{http.StatusBadRequest, "VALIDATION_FAILED", "对象不合法"}
@@ -166,6 +191,7 @@ func (s *Service) SetRemark(ctx context.Context, ownerID, peerID int64, remark s
 	return s.store.UpsertRemark(ctx, ownerID, peerID, remark)
 }
 
+// Remarks：Remarks（见实现）。
 func (s *Service) Remarks(ctx context.Context, ownerID int64) ([]RemarkItem, error) {
 	rows, err := s.store.ListRemarks(ctx, ownerID)
 	if err != nil {
@@ -185,6 +211,7 @@ func (s *Service) Remarks(ctx context.Context, ownerID int64) ([]RemarkItem, err
 }
 
 // FriendItem is one mutual-follow peer (消息 Tab「好友」).
+// FriendItem 结构体：Friend道具。
 type FriendItem struct {
 	ID           string  `json:"id"`
 	Nickname     string  `json:"nickname"`
@@ -194,13 +221,13 @@ type FriendItem struct {
 	IsFriend     bool    `json:"isFriend"`
 }
 
-// FriendsList is GET /api/ugb/social/friends.
+// FriendsList 结构体：Friends列出。
 type FriendsList struct {
 	Items []FriendItem `json:"items"`
 	Total int          `json:"total"`
 }
 
-// RelationView is GET /api/ugb/social/relation/:userId.
+// RelationView 结构体：RelationView（见实现）。
 type RelationView struct {
 	UserID       string  `json:"userId"`
 	IsFollowing  bool    `json:"isFollowing"`
@@ -209,6 +236,7 @@ type RelationView struct {
 	FriendsSince *string `json:"friendsSince,omitempty"`
 }
 
+// Friends：Friends（见实现）。
 func (s *Service) Friends(ctx context.Context, userID int64) (FriendsList, error) {
 	rows, err := s.store.ListFriends(ctx, userID)
 	if err != nil {
@@ -228,6 +256,7 @@ func (s *Service) Friends(ctx context.Context, userID int64) (FriendsList, error
 	return FriendsList{Items: items, Total: len(items)}, nil
 }
 
+// Relation：Relation（见实现）。
 func (s *Service) Relation(ctx context.Context, viewerID, peerID int64) (RelationView, error) {
 	if peerID <= 0 || peerID == viewerID {
 		return RelationView{}, &Error{http.StatusBadRequest, "VALIDATION_FAILED", "用户不合法"}
@@ -249,11 +278,12 @@ func (s *Service) Relation(ctx context.Context, viewerID, peerID int64) (Relatio
 	return view, nil
 }
 
-// AreFriends exposes mutual-follow check for other packages.
+// AreFriends：AreFriends（见实现）。
 func (s *Service) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	return s.store.AreFriends(ctx, a, b)
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(s *string) string {
 	if s == nil {
 		return ""
@@ -261,6 +291,7 @@ func derefStr(s *string) string {
 	return *s
 }
 
+// resolveSocialAvatar：resolve社交头像。
 func resolveSocialAvatar(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -284,19 +315,25 @@ func resolveSocialAvatar(path string) string {
 	return path
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/social、/api/users/media/platform-avatars/。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/social")
@@ -307,6 +344,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	g.GET("/relation/:userId", h.relation)
 }
 
+// uid：uid（见实现）。
 func (h handler) uid(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	if !ok || id <= 0 {
@@ -316,6 +354,7 @@ func (h handler) uid(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// listRemarks：列出Remarks。
 func (h handler) listRemarks(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -329,6 +368,7 @@ func (h handler) listRemarks(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// putRemark：写入Remark。
 func (h handler) putRemark(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -357,6 +397,7 @@ func (h handler) putRemark(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"ok": true})
 }
 
+// listFriends：列出Friends。
 func (h handler) listFriends(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -370,6 +411,7 @@ func (h handler) listFriends(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// relation：relation（见实现）。
 func (h handler) relation(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {

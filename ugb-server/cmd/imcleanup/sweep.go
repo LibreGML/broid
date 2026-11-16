@@ -11,7 +11,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/im"
 )
 
-// sweepUnknownPatterns checks extra UserID shapes and deletes non-keepers.
+// 文件 ugb-server/cmd/imcleanup/sweep.go — 本文件职责：sweep（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/cmd/imcleanup/sweep.go
+// 搜: sweep
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// sweepUnknownPatterns：sweepUnknownPatterns（见实现）。
 func sweepUnknownPatterns(svc *im.Service, keepBusinessIDs []int64, purgeIDs []int64, phones []string) (checked, imported, deleted int, err error) {
 	keep := map[string]struct{}{}
 	keep["administrator"] = struct{}{}

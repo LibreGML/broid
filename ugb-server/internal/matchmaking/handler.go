@@ -1,3 +1,10 @@
+// Package matchmaking — 排队 / 组队 / 六位码私房（ADR 0007）。
+//
+// 【Java对照】MatchService；状态在 ugb_match_*。
+// 【路由】/api/ugb/matchmaking
+// 【入口】handler.go → service.go / party.go / room.go
+// 【表】ugb_match_ticket / party / room / seat
+// 【排查】匹配不上：Enqueue/ensureNotInGame；私房码 CreateRoom。掼蛋已接入，标枪预留。
 package matchmaking
 
 import (
@@ -11,14 +18,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/matchmaking/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/matchmaking/handler.go
+// 搜: 匹配 排队 组队 私房 房间码 Enqueue CreateRoom Register /api/ugb/matchmaking AUTH_UNAUTHORIZED VALIDATION_FAILED
+// API: /api/ugb/matchmaking
+// ERR: AUTH_UNAUTHORIZED VALIDATION_FAILED
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/matchmaking/* (spec §5.1). All routes RequireAuth.
-// Room routes share one wildcard name (gin): `:ref` is the 6-digit code for
-// join and the numeric room id elsewhere.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/matchmaking。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/matchmaking")
@@ -39,6 +53,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	g.POST("/rooms/:ref/leave", h.leaveRoom)
 }
 
+// me：当前用户。
 func (h handler) me(c *gin.Context) (int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -48,6 +63,7 @@ func (h handler) me(c *gin.Context) (int64, bool) {
 	return me, true
 }
 
+// pathID：pathID（见实现）。
 func (h handler) pathID(c *gin.Context, name, label string) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param(name), 10, 64)
 	if err != nil || id <= 0 {
@@ -65,6 +81,7 @@ func respond[T any](c *gin.Context, v *T, err error) {
 	response.Data(c, http.StatusOK, v)
 }
 
+// enqueue：入队。
 func (h handler) enqueue(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -92,6 +109,7 @@ func (h handler) enqueue(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// cancel：取消。
 func (h handler) cancel(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -101,6 +119,7 @@ func (h handler) cancel(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// ticket：ticket（见实现）。
 func (h handler) ticket(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -110,6 +129,7 @@ func (h handler) ticket(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// createParty：创建派对/语聊房。
 func (h handler) createParty(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -126,6 +146,7 @@ func (h handler) createParty(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// getParty：获取派对/语聊房。
 func (h handler) getParty(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -139,6 +160,7 @@ func (h handler) getParty(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// inviteParty：邀请派对/语聊房。
 func (h handler) inviteParty(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -173,6 +195,7 @@ func (h handler) inviteParty(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// readyParty：就绪派对/语聊房。
 func (h handler) readyParty(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -194,6 +217,7 @@ func (h handler) readyParty(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// leaveParty：离开派对/语聊房。
 func (h handler) leaveParty(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -207,6 +231,7 @@ func (h handler) leaveParty(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// createRoom：创建房间。
 func (h handler) createRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -223,6 +248,7 @@ func (h handler) createRoom(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// getRoom：获取房间。
 func (h handler) getRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -236,6 +262,7 @@ func (h handler) getRoom(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// joinRoom：加入房间。
 func (h handler) joinRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -245,6 +272,7 @@ func (h handler) joinRoom(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// readyRoom：就绪房间。
 func (h handler) readyRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -266,6 +294,7 @@ func (h handler) readyRoom(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// startRoom：启动房间。
 func (h handler) startRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {
@@ -279,6 +308,7 @@ func (h handler) startRoom(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// leaveRoom：离开房间。
 func (h handler) leaveRoom(c *gin.Context) {
 	me, ok := h.me(c)
 	if !ok {

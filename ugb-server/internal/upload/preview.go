@@ -18,10 +18,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// 文件 ugb-server/internal/upload/preview.go — 本文件职责：preview（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/preview.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const previewEdge = 48
 
-// Only existing public, first-party picture namespaces participate. In
-// particular a private route or chat/flash reference can never opt into this.
+// publicPreviewPath：publicPreviewPath（见实现）。
 func publicPreviewPath(rel string) bool {
 	kind, _, found := strings.Cut(filepath.ToSlash(rel), "/")
 	if !found {
@@ -35,13 +40,13 @@ func publicPreviewPath(rel string) bool {
 	}
 }
 
+// previewEntry 结构体：previewEntry（见实现）。
 type previewEntry struct {
 	key  string
 	data []byte
 }
 
-// Two bounded decodes and at most 4MiB of encoded thumbnail storage, regardless
-// of the number of client URLs. This creates no derived filesystem paths.
+// previewCache 结构体：previewCache（见实现）。
 type previewCache struct {
 	mu    sync.Mutex
 	lru   *list.List
@@ -49,12 +54,14 @@ type previewCache struct {
 	slots chan struct{}
 }
 
+// newPreviewCache：构造PreviewCache。
 func newPreviewCache() *previewCache {
 	return &previewCache{lru: list.New(), items: make(map[string]*list.Element), slots: make(chan struct{}, 2)}
 }
 
 var publicPreviews = newPreviewCache()
 
+// get：获取。
 func (p *previewCache) get(key string) []byte {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -65,6 +72,7 @@ func (p *previewCache) get(key string) []byte {
 	return nil
 }
 
+// put：写入。
 func (p *previewCache) put(key string, data []byte) {
 	if len(data) > 32<<10 {
 		return
@@ -83,10 +91,12 @@ func (p *previewCache) put(key string, data []byte) {
 	}
 }
 
+// previewDimensions：previewDimensions（见实现）。
 func previewDimensions(width, height int) bool {
 	return width > 0 && height > 0 && width <= 4096 && height <= 4096 && int64(width)*int64(height) <= 12_000_000
 }
 
+// makePreview：makePreview（见实现）。
 func makePreview(file io.ReadSeeker) []byte {
 	defer file.Seek(0, io.SeekStart)
 	config, format, err := image.DecodeConfig(io.LimitReader(file, maxUploadBytes+1))
@@ -139,8 +149,7 @@ func makePreview(file io.ReadSeeker) []byte {
 	return encoded.Bytes()
 }
 
-// Called only after resolveFile's NORMAL lookup and the existing os.Root open.
-// Every rejected preview simply falls back to the unchanged original response.
+// servePreview：servePreview（见实现）。
 func (h *handler) servePreview(c *gin.Context, rel string, file *os.File, info os.FileInfo) bool {
 	values, exists := c.GetQueryArray("ugb_preview")
 	if !exists || len(values) != 1 || values[0] != "48" || c.GetBool("ugb.privateMedia") ||

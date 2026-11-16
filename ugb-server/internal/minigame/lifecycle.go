@@ -7,7 +7,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// Dual 1v1 session lifecycle (ADR 0008 / specs/games.md §2.5).
+// 文件 ugb-server/internal/minigame/lifecycle.go — 本文件职责：lifecycle（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/lifecycle.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 GAME_BUSY GAME_SUPERSEDED GAME_EXPIRED GET_LOCK 参与者校验 ApplyEnsureFresh ApplyLeave EnsureFresh ErrNotPlayable IsClosedSession IsHotPlaying IsPlayable IsTerminal MarkLeave MarkPresent...
+// API: （本文件无直接路由字符串）
+// ERR: GAME_ABANDONED GAME_ENDED GAME_EXPIRED GAME_SUPERSEDED
 const (
 	StatusWaiting    = "WAITING"
 	StatusPlaying    = "PLAYING"
@@ -23,8 +28,7 @@ const (
 	PresenceStale = 2 * time.Minute
 )
 
-// Session is the lifecycle projection shared by host/guest and black/white tables.
-// For gomoku: HostUserID=black, GuestUserID=white.
+// Session 结构体：会话/对局。
 type Session struct {
 	ID              int64
 	Status          string
@@ -39,6 +43,7 @@ type Session struct {
 	SoftCloseAt     *time.Time
 }
 
+// IsTerminal：IsTerminal（见实现）。
 func IsTerminal(status string) bool {
 	switch status {
 	case StatusFinished, StatusDraw, StatusExpired, StatusAbandoned, StatusSuperseded:
@@ -48,7 +53,7 @@ func IsTerminal(status string) bool {
 	}
 }
 
-// IsClosedSession: expired/abandoned/superseded — must not resume play.
+// IsClosedSession：IsClosed会话/对局。
 func IsClosedSession(status string) bool {
 	switch status {
 	case StatusExpired, StatusAbandoned, StatusSuperseded:
@@ -58,10 +63,12 @@ func IsClosedSession(status string) bool {
 	}
 }
 
+// IsPlayable：IsPlayable（见实现）。
 func IsPlayable(status string) bool {
 	return status == StatusWaiting || status == StatusPlaying
 }
 
+// ErrNotPlayable：ErrNotPlayable（见实现）。
 func ErrNotPlayable(status string) *Error {
 	switch status {
 	case StatusExpired:
@@ -77,6 +84,7 @@ func ErrNotPlayable(status string) *Error {
 	}
 }
 
+// sideAbsent：sideAbsent（见实现）。
 func sideAbsent(explicit bool, lastSeen *time.Time, now time.Time) bool {
 	if explicit {
 		return true
@@ -87,14 +95,13 @@ func sideAbsent(explicit bool, lastSeen *time.Time, now time.Time) bool {
 	return now.Sub(*lastSeen) >= PresenceStale
 }
 
+// abandon：abandon（见实现）。
 func abandon(s *Session) {
 	s.Status = StatusAbandoned
 	s.SoftCloseAt = nil
 }
 
-// EnsureFresh mutates s in memory: expire invite, abandon soft-close/idle.
-// Presence polling must NOT revive a session whose gameplay clock (updated_at)
-// or soft-close window has already elapsed.
+// EnsureFresh：确保Fresh。
 func EnsureFresh(s *Session, now time.Time) bool {
 	if s == nil || IsTerminal(s.Status) {
 		return false
@@ -148,7 +155,7 @@ func EnsureFresh(s *Session, now time.Time) bool {
 	return changed
 }
 
-// IsHotPlaying: in-progress and still the live room (resume on re-invite).
+// IsHotPlaying：IsHotPlaying（见实现）。
 func IsHotPlaying(s *Session, now time.Time) bool {
 	if s == nil || s.Status != StatusPlaying {
 		return false
@@ -160,7 +167,7 @@ func IsHotPlaying(s *Session, now time.Time) bool {
 	return dup.Status == StatusPlaying && dup.SoftCloseAt == nil
 }
 
-// MarkPresent clears absent for me and refreshes last_seen; clears soft_close if anyone is back.
+// MarkPresent：MarkPresent（见实现）。
 func MarkPresent(s *Session, me int64, now time.Time) {
 	if s == nil || IsTerminal(s.Status) {
 		return
@@ -181,7 +188,7 @@ func MarkPresent(s *Session, me int64, now time.Time) {
 	}
 }
 
-// MarkLeave sets absent for me; starts soft_close when both gone.
+// MarkLeave：Mark离开。
 func MarkLeave(s *Session, me int64, now time.Time) {
 	if s == nil {
 		return
@@ -202,6 +209,7 @@ func MarkLeave(s *Session, me int64, now time.Time) {
 	}
 }
 
+// presenceUpdates：presenceUpdates（见实现）。
 func presenceUpdates(s *Session) map[string]any {
 	updates := map[string]any{
 		"host_absent":  boolToTiny(s.HostAbsent),
@@ -221,6 +229,7 @@ func presenceUpdates(s *Session) map[string]any {
 	return updates
 }
 
+// boolToTiny：boolToTiny（见实现）。
 func boolToTiny(v bool) int {
 	if v {
 		return 1
@@ -228,7 +237,7 @@ func boolToTiny(v bool) int {
 	return 0
 }
 
-// PersistLifecycle writes status + presence columns after EnsureFresh / leave / touch.
+// PersistLifecycle：PersistLifecycle（见实现）。
 func PersistLifecycle(ctx context.Context, db *gorm.DB, table string, s *Session, touchUpdatedAt bool) error {
 	if s == nil || s.ID <= 0 {
 		return nil
@@ -241,7 +250,7 @@ func PersistLifecycle(ctx context.Context, db *gorm.DB, table string, s *Session
 	return db.WithContext(ctx).Table(table).Where("id = ?", s.ID).Updates(updates).Error
 }
 
-// ApplyEnsureFresh persists if EnsureFresh mutated fields. Only bumps updated_at on status change.
+// ApplyEnsureFresh：应用确保Fresh。
 func ApplyEnsureFresh(ctx context.Context, db *gorm.DB, table string, s *Session, now time.Time) error {
 	before := s.Status
 	if !EnsureFresh(s, now) {
@@ -250,8 +259,7 @@ func ApplyEnsureFresh(ctx context.Context, db *gorm.DB, table string, s *Session
 	return PersistLifecycle(ctx, db, table, s, s.Status != before)
 }
 
-// TouchPresence marks me present and persists; also runs EnsureFresh first.
-// Closed sessions are never revived.
+// TouchPresence：TouchPresence（见实现）。
 func TouchPresence(ctx context.Context, db *gorm.DB, table string, s *Session, me int64, now time.Time) error {
 	if err := ApplyEnsureFresh(ctx, db, table, s, now); err != nil {
 		return err
@@ -263,9 +271,7 @@ func TouchPresence(ctx context.Context, db *gorm.DB, table string, s *Session, m
 	return PersistLifecycle(ctx, db, table, s, false)
 }
 
-// ApplyLeave marks leave and may abandon via later EnsureFresh.
-// WAITING invites are NOT expired on leave: host often exits to chat and ask peer to join;
-// the invite stays until InviteTTL (EnsureFresh) or a newer invite SUPERSEDES it.
+// ApplyLeave：应用离开。
 func ApplyLeave(ctx context.Context, db *gorm.DB, table string, s *Session, me int64, now time.Time) error {
 	if err := ApplyEnsureFresh(ctx, db, table, s, now); err != nil {
 		return err
@@ -286,7 +292,7 @@ func ApplyLeave(ctx context.Context, db *gorm.DB, table string, s *Session, me i
 	return ApplyEnsureFresh(ctx, db, table, s, now)
 }
 
-// PairLayout maps user-id columns for host/guest vs black/white tables.
+// PairLayout 结构体：PairLayout（见实现）。
 type PairLayout struct {
 	HostCol  string
 	GuestCol string
@@ -297,7 +303,7 @@ var (
 	BlackWhitePair = PairLayout{HostCol: "black_user_id", GuestCol: "white_user_id"}
 )
 
-// SupersedeOpen marks non-terminal open sessions for the pair as SUPERSEDED.
+// SupersedeOpen：Supersede打开。
 func SupersedeOpen(ctx context.Context, db *gorm.DB, table string, layout PairLayout, me, peer, conversationID int64, now time.Time) error {
 	q := db.WithContext(ctx).Table(table).
 		Where("status IN ?", []string{StatusWaiting, StatusPlaying}).
@@ -312,7 +318,7 @@ func SupersedeOpen(ctx context.Context, db *gorm.DB, table string, layout PairLa
 	}).Error
 }
 
-// RequirePlayable runs EnsureFresh and errors if the session cannot accept moves.
+// RequirePlayable：要求Playable。
 func RequirePlayable(ctx context.Context, db *gorm.DB, table string, s *Session, now time.Time) error {
 	if err := ApplyEnsureFresh(ctx, db, table, s, now); err != nil {
 		return err
@@ -323,7 +329,7 @@ func RequirePlayable(ctx context.Context, db *gorm.DB, table string, s *Session,
 	return nil
 }
 
-// RefuseClosed returns ErrNotPlayable for expired/abandoned/superseded after EnsureFresh.
+// RefuseClosed：RefuseClosed（见实现）。
 func RefuseClosed(s *Session) error {
 	if s != nil && IsClosedSession(s.Status) {
 		return ErrNotPlayable(s.Status)

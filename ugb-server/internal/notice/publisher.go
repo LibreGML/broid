@@ -12,7 +12,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Event is one personal inbox write request from a domain hook.
+// 文件 ugb-server/internal/notice/publisher.go — 本文件职责：publisher（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/notice/publisher.go
+// 搜: 通知 站内信 Event NewPublisher Nickname Notify Publisher TrendIDString Truncate
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// Event 结构体：Event（见实现）。
 type Event struct {
 	UserID      int64  // receiver
 	Category    string
@@ -25,13 +31,13 @@ type Event struct {
 	DedupeSec   int // >0: skip if same user+event+actor+ref within window (LIKE)
 }
 
-// Publisher inserts personal notices; failures are logged and never bubble.
+// Publisher 结构体：Publisher（见实现）。
 type Publisher struct{ db *gorm.DB }
 
-// NewPublisher wires the fan-out helper.
+// NewPublisher 构造器（类似构造方法 / Bean 工厂）。
 func NewPublisher(db *gorm.DB) *Publisher { return &Publisher{db: db} }
 
-// Notify best-effort inserts one inbox row. No-ops when receiver==actor or invalid.
+// Notify：回调/通知。
 func (p *Publisher) Notify(ctx context.Context, e Event) {
 	if p == nil || p.db == nil || e.UserID <= 0 || e.EventType == "" {
 		return
@@ -82,6 +88,7 @@ func (p *Publisher) Notify(ctx context.Context, e Event) {
 }
 
 // Nickname returns a display name for actor copy; falls back to 「有人」.
+// Nickname：Nickname（见实现）。
 func (p *Publisher) Nickname(ctx context.Context, userID int64) string {
 	if p == nil || p.db == nil || userID <= 0 {
 		return "有人"
@@ -94,7 +101,7 @@ func (p *Publisher) Nickname(ctx context.Context, userID int64) string {
 	return nick
 }
 
-// Truncate runes for notice body previews.
+// Truncate：Truncate（见实现）。
 func Truncate(s string, max int) string {
 	if max <= 0 || utf8.RuneCountInString(s) <= max {
 		return s
@@ -103,5 +110,5 @@ func Truncate(s string, max int) string {
 	return string(runes[:max]) + "…"
 }
 
-// TrendIDString helper.
+// TrendIDString：动态IDString。
 func TrendIDString(id int64) string { return strconv.FormatInt(id, 10) }

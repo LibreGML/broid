@@ -11,14 +11,22 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/pay/status.go — 本文件职责：状态（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/pay/status.go
+// 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 微信回调验签 amountFen transactionID 重复通知 预支付 prepay validateNotify wechatPayUserMessage OrderStatus AUTH_UNAUTHORIZED NOT_FOUND PAY_UNAVAILABLE
+// API: （本文件无直接路由字符串）
+// ERR: AUTH_UNAUTHORIZED NOT_FOUND PAY_UNAVAILABLE
 var errOrderMissing = errors.New("order not found")
 var orderNumber = regexp.MustCompile(`^[A-Za-z0-9_-]{1,96}$`)
 
+// OrderStatus 结构体：订单状态。
 type OrderStatus struct {
 	OrderNo string `json:"orderNo"`
 	Status  string `json:"status"`
 }
 
+// OrderStatus：订单状态。
 func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (OrderStatus, error) {
 	if actor <= 0 || !orderNumber.MatchString(number) {
 		return OrderStatus{}, errOrderMissing
@@ -34,6 +42,7 @@ func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (
 	return OrderStatus{OrderNo: row.OrderNo, Status: row.Status}, nil
 }
 
+// orderStatus：订单状态。
 func (h handler) orderStatus(c *gin.Context) {
 	actor, ok := h.currentUser(c)
 	if !ok || actor <= 0 {

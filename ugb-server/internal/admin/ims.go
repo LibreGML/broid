@@ -15,7 +15,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
-// EnqueueMediaAuditInput creates or refreshes a machine-audit queue row.
+// 文件 ugb-server/internal/admin/ims.go — 本文件职责：ims（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/ims.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 ApplyMediaAuditDecision AuditSideEffects EnqueueMediaAudit EnqueueMediaAuditInput
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// EnqueueMediaAuditInput 结构体：入队媒体审核Input。
 type EnqueueMediaAuditInput struct {
 	MediaID    *int64
 	UserID     int64
@@ -27,13 +33,13 @@ type EnqueueMediaAuditInput struct {
 	Suggestion string
 }
 
-// AuditSideEffects carries optional COS delete + inbox notify hooks.
+// AuditSideEffects 结构体：审核SideEffects。
 type AuditSideEffects struct {
 	Cos     *ugbcos.Client
 	Notices *notice.Publisher
 }
 
-// EnqueueMediaAudit inserts a ugb_media_audit row for human/machine review.
+// EnqueueMediaAudit 进媒体审核队列。
 func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInput) (MediaAudit, error) {
 	now := time.Now().UTC()
 	status := strings.ToUpper(strings.TrimSpace(in.Status))
@@ -51,7 +57,7 @@ func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInp
 	return row, err
 }
 
-// applyCosAuditNotice updates the latest open audit for object_key and applies media side effects.
+// applyCosAuditNotice：应用COS审核通知。
 func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.AuditNotice, fx AuditSideEffects) error {
 	status := ugbcos.StatusFromResult(noticePayload.Result, noticePayload.State)
 	suggestion := strings.TrimSpace(noticePayload.Label)
@@ -113,7 +119,7 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 	return ApplyMediaAuditDecision(ctx, db, row, status, noticePayload.Label, fx)
 }
 
-// ApplyMediaAuditDecision promotes or quarantines media and notifies the owner on BLOCK.
+// ApplyMediaAuditDecision 审核结论：放行或隔离；驳回通知所有者。
 func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, status, label string, fx AuditSideEffects) error {
 	status = strings.ToUpper(strings.TrimSpace(status))
 	if row.MediaID == nil || *row.MediaID <= 0 {
@@ -148,6 +154,7 @@ func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, s
 	return nil
 }
 
+// detachMediaAttachments：detach媒体Attachments。
 func detachMediaAttachments(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	if media == nil {
 		return
@@ -162,6 +169,7 @@ func detachMediaAttachments(ctx context.Context, db *gorm.DB, media *ugb.Media) 
 	}
 }
 
+// scrubTrendsForMedia：scrubTrendsForMedia：scrub/Trends/For/媒体。
 func scrubTrendsForMedia(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	if media == nil || media.Kind != upload.KindTrend {
 		return
@@ -199,6 +207,7 @@ func scrubTrendsForMedia(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	}
 }
 
+// notifyMediaBlocked：回调/通知媒体Blocked。
 func notifyMediaBlocked(ctx context.Context, pub *notice.Publisher, media *ugb.Media, biz, label string) {
 	if pub == nil || media == nil || media.OwnerUserID <= 0 {
 		return

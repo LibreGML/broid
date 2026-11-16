@@ -16,6 +16,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_users.go — 管理台 HTTP：用户 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_users.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_ID INVALID_REQUEST NOT_FOUND
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_ID INVALID_REQUEST NOT_FOUND
+// listUserSessions：列出用户会话。
 func (h handler) listUserSessions(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -48,6 +55,7 @@ func (h handler) listUserSessions(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// revokeAllUserSessions：吊销All用户会话。
 func (h handler) revokeAllUserSessions(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	now := time.Now().UTC()
@@ -63,6 +71,7 @@ func (h handler) revokeAllUserSessions(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "revokedCount": res.RowsAffected})
 }
 
+// revokeUserSession：吊销用户会话/对局。
 func (h handler) revokeUserSession(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	sid, _ := strconv.ParseInt(c.Param("sid"), 10, 64)
@@ -79,6 +88,7 @@ func (h handler) revokeUserSession(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// getUserPassword：获取用户密码。
 func (h handler) getUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var row ugb.UserPassword
@@ -91,6 +101,7 @@ func (h handler) getUserPassword(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"hasPassword": has})
 }
 
+// resetUserPassword：重置用户密码。
 func (h handler) resetUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -117,6 +128,7 @@ func (h handler) resetUserPassword(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// clearUserPassword：清空用户密码。
 func (h handler) clearUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Delete(&ugb.UserPassword{}, id)

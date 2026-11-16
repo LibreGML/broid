@@ -14,6 +14,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
+// 文件 ugb-server/internal/party/barrage.go — 本文件职责：barrage（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/barrage.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 Barrage PARTY_MEMBER_REQUIRED VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: PARTY_MEMBER_REQUIRED VALIDATION_FAILED
 const (
 	maxBarrageRunes = 60
 	barrageAction   = "BARRAGE"
@@ -22,9 +28,7 @@ const (
 // ErrBarrageText is returned when the text is empty or over the limit.
 var ErrBarrageText = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "发言内容不能为空且不超过 60 字"}
 
-// Barrage appends one viewer text message to the room public screen. Only
-// ACTIVE members may speak; the text rides in the audit metadata and never
-// touches other tables.
+// Barrage：Barrage（见实现）。
 func (s *Service) Barrage(ctx context.Context, roomID, userID int64, text string) (RoomEvent, error) {
 	text = strings.TrimSpace(text)
 	if text == "" || utf8.RuneCountInString(text) > maxBarrageRunes {
@@ -73,7 +77,7 @@ func (s *Service) Barrage(ctx context.Context, roomID, userID int64, text string
 	return created, nil
 }
 
-// barrageText extracts the display text from a BARRAGE audit metadata blob.
+// barrageText：barrageText（见实现）。
 func barrageText(metadataJSON string) string {
 	var metadata struct {
 		Text string `json:"text"`

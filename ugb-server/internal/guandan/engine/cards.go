@@ -11,7 +11,12 @@ import (
 	"strings"
 )
 
-// Suits. Jokers use SuitJoker.
+// 文件 ugb-server/internal/guandan/engine/cards.go — 本文件职责：cards（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/engine/cards.go
+// 搜: 规则引擎 出牌 合法牌 Card Deal IsJoker IsWild NewCard NewDeck ParseCardID RankLabel SortHand Value
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	SuitSpade   = "S"
 	SuitHeart   = "H"
@@ -32,8 +37,7 @@ const (
 	MaxLevel       = RankAce
 )
 
-// Card is one physical card. Two decks are used, so Deck disambiguates the
-// otherwise identical pairs; ID is stable and unique within a game.
+// Card 结构体：Card（见实现）。
 type Card struct {
 	ID   string `json:"id"`
 	Suit string `json:"suit"`
@@ -41,11 +45,12 @@ type Card struct {
 	Deck int    `json:"deck"`
 }
 
+// NewCard 构造器（类似构造方法 / Bean 工厂）。
 func NewCard(suit string, rank, deck int) Card {
 	return Card{ID: fmt.Sprintf("%s%d-%d", suit, rank, deck), Suit: suit, Rank: rank, Deck: deck}
 }
 
-// ParseCardID reverses NewCard's ID format.
+// ParseCardID：解析CardID。
 func ParseCardID(id string) (Card, bool) {
 	if len(id) < 4 {
 		return Card{}, false
@@ -83,14 +88,17 @@ func ParseCardID(id string) (Card, bool) {
 	return c, true
 }
 
+// IsJoker：IsJoker（见实现）。
 func (c Card) IsJoker() bool { return c.Suit == SuitJoker }
 
 // IsWild reports the 逢人配: the heart card of the current level.
+// IsWild：IsWild（见实现）。
 func (c Card) IsWild(level int) bool { return c.Suit == SuitHeart && c.Rank == level }
 
-// Value is the single-card strength under the current level.
+// Value：Value（见实现）。
 func (c Card) Value(level int) int { return rankValue(c.Rank, level) }
 
+// rankValue：rankValue（见实现）。
 func rankValue(rank, level int) int {
 	if rank == level {
 		return levelValue
@@ -98,7 +106,7 @@ func rankValue(rank, level int) int {
 	return rank
 }
 
-// NewDeck returns the 108-card double deck in a fixed order.
+// NewDeck 构造器（类似构造方法 / Bean 工厂）。
 func NewDeck() []Card {
 	deck := make([]Card, 0, 108)
 	for d := 0; d < 2; d++ {
@@ -112,7 +120,7 @@ func NewDeck() []Card {
 	return deck
 }
 
-// Deal shuffles a fresh double deck into four 27-card hands.
+// Deal：Deal（见实现）。
 func Deal(rng *rand.Rand, level int) [PlayersPerGame][]Card {
 	deck := NewDeck()
 	shuffle := rand.Shuffle
@@ -128,7 +136,7 @@ func Deal(rng *rand.Rand, level int) [PlayersPerGame][]Card {
 	return hands
 }
 
-// SortHand orders by strength (descending) then suit, the usual table order.
+// SortHand：SortHand（见实现）。
 func SortHand(hand []Card, level int) {
 	sort.SliceStable(hand, func(i, j int) bool {
 		vi, vj := hand[i].Value(level), hand[j].Value(level)
@@ -142,7 +150,7 @@ func SortHand(hand []Card, level int) {
 	})
 }
 
-// RankLabel renders a natural rank for logs and UI hints.
+// RankLabel：RankLabel（见实现）。
 func RankLabel(rank int) string {
 	switch rank {
 	case 11:

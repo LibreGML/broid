@@ -10,10 +10,20 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/chat/delivered.go — 本文件职责：delivered（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/chat/delivered.go
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 ConfirmClientDelivery ConfirmProviderDelivery ConversationMemberRole FindMessageForUpdate
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// chatInvalid：chatInvalid（见实现）。
 func chatInvalid() *Error  { return &Error{400, "VALIDATION_FAILED", "参数不合法"} }
+// chatMissing：chatMissing（见实现）。
 func chatMissing() *Error  { return &Error{404, "NOT_FOUND", "消息不存在"} }
+// chatConflict：chatConflict（见实现）。
 func chatConflict() *Error { return &Error{409, "MESSAGE_STATE_CONFLICT", "消息状态冲突"} }
 
+// FindMessageForUpdate：Find消息For更新。
 func (s gormStore) FindMessageForUpdate(ctx context.Context, id int64) (*legacy.MessageRecord, error) {
 	var msg legacy.MessageRecord
 	err := s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&msg).Error
@@ -25,13 +35,14 @@ func (s gormStore) FindMessageForUpdate(ctx context.Context, id int64) (*legacy.
 	}
 	return &msg, nil
 }
+// ConversationMemberRole：Conversation成员角色。
 func (s gormStore) ConversationMemberRole(ctx context.Context, conv, user int64) (string, error) {
 	var member legacy.ConversationMember
 	err := s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "SHARE"}).Where("conversationId = ? AND userId = ?", conv, user).Take(&member).Error
 	return member.Role, err
 }
 
-// ConfirmClientDelivery is only for the authenticated sender's own prepared message.
+// ConfirmClientDelivery：ConfirmClientDelivery（见实现）。
 func (s *Service) ConfirmClientDelivery(ctx context.Context, actor, conv, id int64, client, external string, at time.Time) error {
 	if actor <= 0 || conv <= 0 || id <= 0 || strings.TrimSpace(client) == "" || len(client) > 128 || len(external) > 256 {
 		return chatInvalid()
@@ -39,8 +50,7 @@ func (s *Service) ConfirmClientDelivery(ctx context.Context, actor, conv, id int
 	return s.store.Transact(ctx, func(tx Store) error { return confirmDelivery(ctx, tx, actor, conv, id, client, external, at, false) })
 }
 
-// ConfirmProviderDelivery binds a verified SDK envelope to its actual TIM receiver.
-// Provider and SDK identifiers may have different formats; a receipt never replaces an existing identifier.
+// ConfirmProviderDelivery：ConfirmProviderDelivery（见实现）。
 func (s *Service) ConfirmProviderDelivery(ctx context.Context, actor, conv, id int64, client, hash, target string, isGroup bool, to, group, external string, at time.Time) error {
 	return s.store.Transact(ctx, func(tx Store) error {
 		service := NewService(tx)
@@ -57,6 +67,7 @@ func (s *Service) ConfirmProviderDelivery(ctx context.Context, actor, conv, id i
 		return confirmDelivery(ctx, tx, actor, conv, id, client, external, at, true)
 	})
 }
+// confirmDelivery：confirmDelivery（见实现）。
 func confirmDelivery(ctx context.Context, tx Store, actor, conv, id int64, client, external string, at time.Time, trusted bool) error {
 	ok, _, _, e := tx.ConversationMembership(ctx, conv, actor)
 	if e != nil {

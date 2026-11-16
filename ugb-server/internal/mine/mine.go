@@ -1,7 +1,10 @@
-// Package mine serves the UGB mine-page data endpoints: the personal gift
-// wall (aggregated from Go-owned ugb_gift_record) and the recharge
-// catalog/history (READ-ONLY selects on shared PointPackage / PaymentOrder
-// tables per docs/08 class-B rules).
+// Package mine — 「我的」页聚合。
+//
+// 【Java对照】MineFacade。
+// 【路由】/api/ugb/mine 、/api/ugb/users
+// 【入口】mine.go
+// 【表】聚合多表
+// 【排查】字段缺失：是否打到对应子服务。
 package mine
 
 import (
@@ -24,8 +27,13 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
-// Store is the persistence seam; Transact hands out the same interface bound
-// to a transaction.
+// 文件 ugb-server/internal/mine/mine.go — 本文件职责：mine（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mine/mine.go
+// 搜: 我的页 Backpack BackpackItem BackpackRow BuyDress BuyDressRequest BuyDressResult CreditDiamond DeductDiamond DiamondLedger DiamondLedgerItem DiamondLedgerRow DressCatalog /api/ugb/mine /api/ugb/users AUTH_UNAUTHORIZED FO...
+// API: /api/ugb/mine /api/ugb/users
+// ERR: AUTH_UNAUTHORIZED FORBIDDEN INTERNAL_ERROR VALIDATION_ERROR VALIDATION_FAILED
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	GiftWall(ctx context.Context, userID int64, limit int) ([]GiftWallRow, error)
 	GiftCatalog(ctx context.Context) ([]ugb.Gift, error)
@@ -48,17 +56,20 @@ type Store interface {
 	Transact(ctx context.Context, fn func(store Store) error) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
-// New builds the mine store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// PasswordHash：密码哈希。
 func (s gormStore) PasswordHash(ctx context.Context, userID int64) (string, error) {
 	var row ugb.UserPassword
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
@@ -71,6 +82,7 @@ func (s gormStore) PasswordHash(ctx context.Context, userID int64) (string, erro
 	return row.PasswordHash, nil
 }
 
+// UpsertPassword：Upsert密码。
 func (s gormStore) UpsertPassword(ctx context.Context, userID int64, hash string) error {
 	return s.db.WithContext(ctx).Exec(`
 INSERT INTO ugb_user_password (user_id, password_hash, updated_at)
@@ -79,14 +91,14 @@ ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), updated_at = NOW(
 `, userID, hash).Error
 }
 
-// GiftWallRow aggregates the caller's sent gifts. Reads Go-owned table only.
+// GiftWallRow 结构体：礼物WallRow。
 type GiftWallRow struct {
 	GiftName string    `gorm:"column:giftName"`
 	Total    int       `gorm:"column:total"`
 	LastAt   time.Time `gorm:"column:lastAt"`
 }
 
-// GiftWallAggRow is per-gift_id aggregate for lit atlas.
+// GiftWallAggRow 结构体：GiftWallAggRow：礼物/Wall/Agg/Row。
 type GiftWallAggRow struct {
 	GiftID       int64     `gorm:"column:gift_id"`
 	TotalCount   int       `gorm:"column:totalCount"`
@@ -95,6 +107,7 @@ type GiftWallAggRow struct {
 	LastAt       time.Time `gorm:"column:lastAt"`
 }
 
+// GiftWall：礼物Wall。
 func (s gormStore) GiftWall(ctx context.Context, userID int64, limit int) ([]GiftWallRow, error) {
 	var rows []GiftWallRow
 	err := s.db.WithContext(ctx).
@@ -108,6 +121,7 @@ func (s gormStore) GiftWall(ctx context.Context, userID int64, limit int) ([]Gif
 	return rows, err
 }
 
+// GiftCatalog：礼物目录。
 func (s gormStore) GiftCatalog(ctx context.Context) ([]ugb.Gift, error) {
 	var gifts []ugb.Gift
 	err := s.db.WithContext(ctx).
@@ -117,6 +131,7 @@ func (s gormStore) GiftCatalog(ctx context.Context) ([]ugb.Gift, error) {
 	return gifts, err
 }
 
+// GiftWallAgg：礼物WallAgg。
 func (s gormStore) GiftWallAgg(ctx context.Context, userID int64, side string) ([]GiftWallAggRow, error) {
 	q := s.db.WithContext(ctx).Table("ugb_gift_record").
 		Select("gift_id, SUM(gift_count) AS totalCount, SUM(total_diamond) AS totalDiamond, SUM(credited_silver) AS totalSilver, MAX(created_at) AS lastAt")
@@ -130,7 +145,7 @@ func (s gormStore) GiftWallAgg(ctx context.Context, userID int64, side string) (
 	return rows, err
 }
 
-// BackpackRow joins one owned item with its definition.
+// BackpackRow 结构体：BackpackRow（见实现）。
 type BackpackRow struct {
 	ugb.UserItem
 	ItemName  string  `gorm:"column:itemName"`
@@ -139,6 +154,7 @@ type BackpackRow struct {
 	RarityStr string  `gorm:"column:rarity"`
 }
 
+// Backpack：Backpack（见实现）。
 func (s gormStore) Backpack(ctx context.Context, userID int64) ([]BackpackRow, error) {
 	var rows []BackpackRow
 	err := s.db.WithContext(ctx).
@@ -152,6 +168,7 @@ func (s gormStore) Backpack(ctx context.Context, userID int64) ([]BackpackRow, e
 	return rows, err
 }
 
+// FindItem：Find道具。
 func (s gormStore) FindItem(ctx context.Context, itemID int64) (*ugb.Item, error) {
 	var item ugb.Item
 	err := s.db.WithContext(ctx).Where("id = ? AND status = 'ACTIVE'", itemID).Take(&item).Error
@@ -164,6 +181,7 @@ func (s gormStore) FindItem(ctx context.Context, itemID int64) (*ugb.Item, error
 	return &item, nil
 }
 
+// FindItemByName：Find道具By名称。
 func (s gormStore) FindItemByName(ctx context.Context, name string) (*ugb.Item, error) {
 	var item ugb.Item
 	err := s.db.WithContext(ctx).Where("name = ? AND status = 'ACTIVE'", name).Take(&item).Error
@@ -176,6 +194,7 @@ func (s gormStore) FindItemByName(ctx context.Context, name string) (*ugb.Item, 
 	return &item, nil
 }
 
+// ListDressCatalog：列出装扮目录。
 func (s gormStore) ListDressCatalog(ctx context.Context, itemType string) ([]ugb.Item, error) {
 	var items []ugb.Item
 	q := s.db.WithContext(ctx).Where("status = 'ACTIVE' AND price_diamond > 0")
@@ -186,16 +205,19 @@ func (s gormStore) ListDressCatalog(ctx context.Context, itemType string) ([]ugb
 	return items, err
 }
 
+// EnsureWallet：确保钱包。
 func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
 	return ugb.EnsureWallet(ctx, s.db, userID)
 }
 
+// WalletDiamond：钱包Diamond。
 func (s gormStore) WalletDiamond(ctx context.Context, userID int64) (int64, error) {
 	var bal int64
 	err := s.db.WithContext(ctx).Raw("SELECT balance_diamond FROM ugb_wallet WHERE user_id = ?", userID).Scan(&bal).Error
 	return bal, err
 }
 
+// DeductDiamond：DeductDiamond（见实现）。
 func (s gormStore) DeductDiamond(ctx context.Context, userID, amount int64) (bool, error) {
 	result := s.db.WithContext(ctx).Exec(
 		`UPDATE ugb_wallet SET balance_diamond = balance_diamond - ?, updated_at = NOW(3)
@@ -205,6 +227,7 @@ func (s gormStore) DeductDiamond(ctx context.Context, userID, amount int64) (boo
 	return result.RowsAffected == 1, result.Error
 }
 
+// CreditDiamond：入账Diamond。
 func (s gormStore) CreditDiamond(ctx context.Context, userID, amount int64, title, bizType string) (int64, error) {
 	if amount <= 0 {
 		return s.WalletDiamond(ctx, userID)
@@ -246,6 +269,7 @@ func (s gormStore) CreditDiamond(ctx context.Context, userID, amount int64, titl
 	return bal, nil
 }
 
+// GrantItem：发放道具。
 func (s gormStore) GrantItem(ctx context.Context, userID, itemID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		`INSERT INTO ugb_user_item (user_id, item_id, quantity, worn, status, created_at, updated_at)
@@ -255,8 +279,7 @@ func (s gormStore) GrantItem(ctx context.Context, userID, itemID int64) error {
 	).Error
 }
 
-// ToggleWear flips the worn flag for one owned item; wearing an item of a
-// type takes off the other worn item of the same type (one per type).
+// ToggleWear：ToggleWear（见实现）。
 func (s gormStore) ToggleWear(ctx context.Context, userID, itemID int64) (bool, error) {
 	var worn bool
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -281,6 +304,7 @@ func (s gormStore) ToggleWear(ctx context.Context, userID, itemID int64) (bool, 
 	return worn, err
 }
 
+// Packages：套餐包。
 func (s gormStore) Packages(ctx context.Context) ([]legacy.PointPackage, error) {
 	var rows []legacy.PointPackage
 	// Prefer CUCU-aligned DIAMOND_* catalog; fall back to all ACTIVE (yougeban UCOIN) if empty.
@@ -301,6 +325,7 @@ func (s gormStore) Packages(ctx context.Context) ([]legacy.PointPackage, error) 
 	return rows, err
 }
 
+// Orders：订单。
 func (s gormStore) Orders(ctx context.Context, userID int64, limit int) ([]legacy.PaymentOrder, error) {
 	var rows []legacy.PaymentOrder
 	err := s.db.WithContext(ctx).
@@ -311,20 +336,20 @@ func (s gormStore) Orders(ctx context.Context, userID int64, limit int) ([]legac
 	return rows, err
 }
 
-// GiftWallItem is one aggregated entry of the personal gift wall (legacy).
+// GiftWallItem 结构体：礼物Wall道具。
 type GiftWallItem struct {
 	GiftName string `json:"giftName"`
 	Total    int    `json:"total"`
 }
 
-// GiftWallAtlas is the lit gift catalog for mine / profile.
+// GiftWallAtlas 结构体：礼物WallAtlas。
 type GiftWallAtlas struct {
 	Side  string              `json:"side"`
 	Stats GiftWallStats       `json:"stats"`
 	Items []GiftWallAtlasItem `json:"items"`
 }
 
-// GiftWallStats is header counters for the atlas.
+// GiftWallStats 结构体：礼物WallStats。
 type GiftWallStats struct {
 	TotalCount   int   `json:"totalCount"`
 	UniqueGifts  int   `json:"uniqueGifts"`
@@ -332,7 +357,7 @@ type GiftWallStats struct {
 	TotalU       int64 `json:"totalU"`       // 收到侧：入账 U币（列 credited_silver 语义）
 }
 
-// GiftWallAtlasItem is one catalog cell with lit state.
+// GiftWallAtlasItem 结构体：礼物WallAtlas道具。
 type GiftWallAtlasItem struct {
 	GiftID       string  `json:"giftId"`
 	GiftCode     string  `json:"giftCode"`
@@ -344,7 +369,7 @@ type GiftWallAtlasItem struct {
 	LastAt       *string `json:"lastAt"`
 }
 
-// PackageItem is one recharge package (READ-ONLY shared data).
+// PackageItem 结构体：套餐包道具。
 type PackageItem struct {
 	ID          string `json:"id"`
 	Code        string `json:"code"`
@@ -355,7 +380,7 @@ type PackageItem struct {
 	Description string `json:"description"`
 }
 
-// OrderItem is one historical recharge order (READ-ONLY shared data).
+// OrderItem 结构体：订单道具。
 type OrderItem struct {
 	OrderNo     string `json:"orderNo"`
 	ProductName string `json:"productName"`
@@ -366,7 +391,7 @@ type OrderItem struct {
 	CreatedAt   string `json:"createdAt"`
 }
 
-// BackpackItem is one owned dress-up item for the client backpack.
+// BackpackItem 结构体：Backpack道具。
 type BackpackItem struct {
 	ID        string     `json:"id"`
 	Name      string     `json:"name"`
@@ -378,6 +403,7 @@ type BackpackItem struct {
 	ExpiresAt *time.Time `json:"expiresAt"`
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(s *string) string {
 	if s == nil {
 		return ""
@@ -385,19 +411,19 @@ func derefStr(s *string) string {
 	return *s
 }
 
-// Service carries the mine business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	notices *notice.Publisher
 }
 
-// NewService wires the mine service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
-// GiftWall aggregates the caller's sent gifts, most-gifted first (legacy).
+// GiftWall：礼物Wall。
 func (s *Service) GiftWall(ctx context.Context, userID int64, limit int) ([]GiftWallItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
@@ -413,7 +439,7 @@ func (s *Service) GiftWall(ctx context.Context, userID int64, limit int) ([]Gift
 	return items, nil
 }
 
-// GiftWallAtlas builds the full catalog lit atlas for received or sent side.
+// GiftWallAtlas：礼物WallAtlas。
 func (s *Service) GiftWallAtlas(ctx context.Context, userID int64, side string) (GiftWallAtlas, error) {
 	if side != "sent" {
 		side = "received"
@@ -454,7 +480,7 @@ func (s *Service) GiftWallAtlas(ctx context.Context, userID int64, side string) 
 	return GiftWallAtlas{Side: side, Stats: stats, Items: items}, nil
 }
 
-// Packages lists ACTIVE recharge packages.
+// Packages：套餐包。
 func (s *Service) Packages(ctx context.Context) ([]PackageItem, error) {
 	rows, err := s.store.Packages(ctx)
 	if err != nil {
@@ -479,7 +505,7 @@ func (s *Service) Packages(ctx context.Context) ([]PackageItem, error) {
 	return items, nil
 }
 
-// Orders lists the caller's recharge orders, newest first.
+// Orders：订单。
 func (s *Service) Orders(ctx context.Context, userID int64, limit int) ([]OrderItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
@@ -503,7 +529,7 @@ func (s *Service) Orders(ctx context.Context, userID int64, limit int) ([]OrderI
 	return items, nil
 }
 
-// ToggleWear wears or takes off one owned item; returns the new worn state.
+// ToggleWear：ToggleWear（见实现）。
 func (s *Service) ToggleWear(ctx context.Context, userID, itemID int64) (bool, error) {
 	if itemID <= 0 {
 		return false, errors.New("invalid item")
@@ -511,7 +537,7 @@ func (s *Service) ToggleWear(ctx context.Context, userID, itemID int64) (bool, e
 	return s.store.ToggleWear(ctx, userID, itemID)
 }
 
-// DressCatalogItem is one buyable dress in the mall.
+// DressCatalogItem 结构体：装扮目录道具。
 type DressCatalogItem struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -521,7 +547,7 @@ type DressCatalogItem struct {
 	PriceDiamond int64  `json:"priceDiamond"`
 }
 
-// DressCatalog lists priced ACTIVE items, optionally filtered by type.
+// DressCatalog：装扮目录。
 func (s *Service) DressCatalog(ctx context.Context, itemType string) ([]DressCatalogItem, error) {
 	rows, err := s.store.ListDressCatalog(ctx, itemType)
 	if err != nil {
@@ -541,14 +567,14 @@ func (s *Service) DressCatalog(ctx context.Context, itemType string) ([]DressCat
 	return items, nil
 }
 
-// BuyDressRequest purchases one dress item by id or name.
+// BuyDressRequest 结构体：Buy装扮Request。
 type BuyDressRequest struct {
 	RequestID string `json:"requestId,omitempty"`
 	ItemID    string `json:"itemId"`
 	Name      string `json:"name"`
 }
 
-// BuyDressResult is the post-purchase snapshot.
+// BuyDressResult 结构体：Buy装扮Result。
 type BuyDressResult struct {
 	ItemID         string `json:"itemId"`
 	Name           string `json:"name"`
@@ -562,15 +588,17 @@ var (
 	errDressShort    = &dressError{status: http.StatusBadRequest, code: "DIAMOND_INSUFFICIENT", message: "U币不足"}
 )
 
+// dressError 结构体：装扮错误。
 type dressError struct {
 	status  int
 	code    string
 	message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *dressError) Error() string { return e.message }
 
-// BuyDress deducts diamonds and grants the item into the backpack.
+// BuyDress：Buy装扮。
 func (s *Service) BuyDress(ctx context.Context, userID int64, req BuyDressRequest) (BuyDressResult, error) {
 	rawID := req.RequestID
 	requestID, idErr := securityops.RequireRequestID(rawID)
@@ -660,6 +688,7 @@ func (s *Service) BuyDress(ctx context.Context, userID int64, req BuyDressReques
 	return result, nil
 }
 
+// calendarDayShanghai：calendarDayShanghai（见实现）。
 func calendarDayShanghai() time.Time {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
@@ -669,7 +698,7 @@ func calendarDayShanghai() time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 }
 
-// Backpack returns the caller's owned dress-up items, worn first.
+// Backpack：Backpack（见实现）。
 func (s *Service) Backpack(ctx context.Context, userID int64) ([]BackpackItem, error) {
 	rows, err := s.store.Backpack(ctx, userID)
 	if err != nil {
@@ -692,6 +721,7 @@ func (s *Service) Backpack(ctx context.Context, userID int64) ([]BackpackItem, e
 	return items, nil
 }
 
+// DiamondLedgerRow 结构体：Diamond流水Row。
 type DiamondLedgerRow struct {
 	Source       string    `gorm:"column:source"`
 	ID           int64     `gorm:"column:id"`
@@ -702,6 +732,7 @@ type DiamondLedgerRow struct {
 	CreatedAt    time.Time `gorm:"column:created_at"`
 }
 
+// DiamondLedger：Diamond流水。
 func (s gormStore) DiamondLedger(ctx context.Context, userID int64, limit int) ([]DiamondLedgerRow, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -715,6 +746,7 @@ func (s gormStore) DiamondLedger(ctx context.Context, userID int64, limit int) (
 	return rows, err
 }
 
+// DiamondLedgerItem 结构体：Diamond流水道具。
 type DiamondLedgerItem struct {
 	ID           string    `json:"id"`
 	Title        string    `json:"title"`
@@ -724,10 +756,12 @@ type DiamondLedgerItem struct {
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
+// DiamondLedger：Diamond流水。
 func (s *Service) DiamondLedger(ctx context.Context, userID int64) ([]DiamondLedgerItem, error) {
 	return ledgerItems(s.store.DiamondLedger(ctx, userID, 50))
 }
 
+// ledgerID：流水ID。
 func ledgerID(row DiamondLedgerRow) string {
 	if row.Source == "asset" {
 		return "asset-" + strconv.FormatInt(row.ID, 10)
@@ -735,6 +769,7 @@ func ledgerID(row DiamondLedgerRow) string {
 	return strconv.FormatInt(row.ID, 10)
 }
 
+// ledgerItems：流水道具。
 func ledgerItems(rows []DiamondLedgerRow, err error) ([]DiamondLedgerItem, error) {
 	if err != nil {
 		return nil, err
@@ -753,12 +788,15 @@ func ledgerItems(rows []DiamondLedgerRow, err error) ([]DiamondLedgerItem, error
 	return out, nil
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb/mine routes behind the shared auth middleware.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/mine、/api/ugb/users。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/mine")
@@ -779,11 +817,13 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	// Password changes are registered by auth.Register and share its verification/session transaction.
 }
 
+// identity：identity（见实现）。
 func (h handler) identity(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	return id, ok && id > 0
 }
 
+// giftWall：礼物Wall。
 func (h handler) giftWall(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -806,6 +846,7 @@ func (h handler) giftWall(c *gin.Context) {
 	response.Data(c, http.StatusOK, atlas)
 }
 
+// giftWallOfUser：礼物WallOf用户。
 func (h handler) giftWallOfUser(c *gin.Context) {
 	viewerID, ok := h.identity(c)
 	if !ok {
@@ -838,6 +879,7 @@ func (h handler) giftWallOfUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, atlas)
 }
 
+// packages：套餐包。
 func (h handler) packages(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -851,6 +893,7 @@ func (h handler) packages(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// backpack：backpack（见实现）。
 func (h handler) backpack(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -865,6 +908,7 @@ func (h handler) backpack(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// dressCatalog：装扮目录。
 func (h handler) dressCatalog(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -878,6 +922,7 @@ func (h handler) dressCatalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// buyDress：buy装扮。
 func (h handler) buyDress(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -902,6 +947,7 @@ func (h handler) buyDress(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// toggleWear：toggleWear（见实现）。
 func (h handler) toggleWear(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -921,6 +967,7 @@ func (h handler) toggleWear(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"worn": worn})
 }
 
+// orders：订单。
 func (h handler) orders(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -935,6 +982,7 @@ func (h handler) orders(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// diamondLedger：diamond流水。
 func (h handler) diamondLedger(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {

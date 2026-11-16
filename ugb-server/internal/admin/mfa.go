@@ -13,6 +13,13 @@ import (
 	"github.com/pquerna/otp/totp"
 )
 
+// 文件 ugb-server/internal/admin/mfa.go — 本文件职责：mfa（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/mfa.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// generateTOTPSecret：generateTOTPSecret（见实现）。
 func generateTOTPSecret(issuer, account string) (secret, otpauthURL string, err error) {
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      issuer,
@@ -27,6 +34,7 @@ func generateTOTPSecret(issuer, account string) (secret, otpauthURL string, err 
 	return key.Secret(), key.URL(), nil
 }
 
+// validateTOTP：校验TOTP。
 func validateTOTP(secret, code string) bool {
 	secret = strings.TrimSpace(secret)
 	code = strings.TrimSpace(code)
@@ -36,6 +44,7 @@ func validateTOTP(secret, code string) bool {
 	return totp.Validate(code, secret)
 }
 
+// storeMFASecret：storeMFASecret（见实现）。
 func storeMFASecret(plain, encKey string) string {
 	plain = strings.TrimSpace(plain)
 	if plain == "" {
@@ -52,6 +61,7 @@ func storeMFASecret(plain, encKey string) string {
 	return "enc:" + base64.StdEncoding.EncodeToString(out)
 }
 
+// loadMFASecret：加载MFASecret。
 func loadMFASecret(stored, encKey string) string {
 	stored = strings.TrimSpace(stored)
 	if stored == "" {
@@ -71,6 +81,7 @@ func loadMFASecret(stored, encKey string) string {
 	return stored
 }
 
+// encryptAESGCM：encryptAESGCM（见实现）。
 func encryptAESGCM(key, plaintext []byte) ([]byte, error) {
 	k := normalizeAESKey(key)
 	block, err := aes.NewCipher(k)
@@ -88,6 +99,7 @@ func encryptAESGCM(key, plaintext []byte) ([]byte, error) {
 	return gcm.Seal(nonce, nonce, plaintext, nil), nil
 }
 
+// decryptAESGCM：decryptAESGCM（见实现）。
 func decryptAESGCM(key, ciphertext []byte) ([]byte, error) {
 	k := normalizeAESKey(key)
 	block, err := aes.NewCipher(k)
@@ -105,6 +117,7 @@ func decryptAESGCM(key, ciphertext []byte) ([]byte, error) {
 	return gcm.Open(nil, nonce, ct, nil)
 }
 
+// normalizeAESKey：normalizeAESKey（见实现）。
 func normalizeAESKey(key []byte) []byte {
 	if len(key) >= 32 {
 		return key[:32]

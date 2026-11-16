@@ -16,6 +16,13 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/auth/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/types.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt Config CurrentUser Error Identity New OptionalAuth RequireAuth SMS...
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// Config 结构体：配置。
 type Config struct {
 	Environment, AccessSecret, RefreshSecret, HMACSecret string
 	UserAgreementVersion, PrivacyPolicyVersion           string
@@ -27,19 +34,19 @@ type Config struct {
 	SecuritySessionV2 bool
 }
 
+// SMSMessage 结构体：短信消息。
 type SMSMessage struct {
 	Phone, Code, RequestID string
 	ExpiresInSeconds       int
 }
 
-// Providers must report success only after the supplier accepts the message.
-// A nil provider disables vendor SMS; SmsDevFixedCode can still enable the
-// pre-vendor fixed-code path independently.
+// SMSProvider 接口：短信Provider（≈ Java interface）。
 type SMSProvider interface {
 	Send(context.Context, SMSMessage) error
 	Mode() string
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db     *gorm.DB
 	redis  redis.UniversalClient
@@ -48,6 +55,7 @@ type Service struct {
 	prefix string
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB, client redis.UniversalClient, cfg Config, sms SMSProvider) (*Service, error) {
 	if !regexp.MustCompile(`^[a-z0-9_-]+$`).MatchString(cfg.Environment) {
 		return nil, errors.New("invalid auth environment")
@@ -76,13 +84,16 @@ func New(db *gorm.DB, client redis.UniversalClient, cfg Config, sms SMSProvider)
 	return &Service{db: db, redis: client, cfg: cfg, sms: sms, prefix: "ugb:" + cfg.Environment + ":v1:"}, nil
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status                int
 	Code, Reason, Message string
 	RetryAfterSeconds     int
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Reason + ": " + e.Message }
+// failure：failure（见实现）。
 func failure(status int, reason, message string) *Error {
 	e := &Error{Status: status, Reason: reason, Message: message}
 	if status == 429 {
@@ -102,8 +113,7 @@ var (
 	errPhoneRegistered  = failure(409, "AUTH_PHONE_REGISTERED", "该手机号已注册，请直接登录")
 )
 
-// Infrastructure failures must never masquerade as expired credentials: Android
-// clears its session on 401, whereas a temporary database fault is retryable.
+// authLookupError：authLookup错误。
 func authLookupError(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return errInvalidSession
@@ -111,7 +121,7 @@ func authLookupError(err error) error {
 	return errUnavailable
 }
 
-// WriteError preserves the Nest exception-filter wire contract on cloned routes.
+// WriteError：写入错误。
 func WriteError(c *gin.Context, err error) {
 	var e *Error
 	if !errors.As(err, &e) {
@@ -138,20 +148,24 @@ func WriteError(c *gin.Context, err error) {
 	c.AbortWithStatusJSON(e.Status, body)
 }
 
+// Identity 当前管理员（JWT 解析后塞进 gin 上下文）。
 type Identity struct {
 	ID        int64  `json:"id,string"`
 	SessionID int64  `json:"-"`
 	Role      string `json:"role"`
 }
 
+// CurrentUser：Current用户。
 func CurrentUser(c *gin.Context) Identity {
 	value, _ := c.Get("auth.identity")
 	user, _ := value.(Identity)
 	return user
 }
+// ready：就绪。
 func (s *Service) ready() bool {
 	return s.db != nil && s.redis != nil && len(s.cfg.AccessSecret) >= 32 && len(s.cfg.RefreshSecret) >= 32 && len(s.cfg.HMACSecret) >= 32
 }
+// RequireAuth：要求Auth。
 func (s *Service) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := strings.Fields(c.GetHeader("Authorization"))
@@ -178,8 +192,7 @@ func (s *Service) RequireAuth() gin.HandlerFunc {
 	}
 }
 
-// OptionalAuth attaches identity when a valid Bearer token is present;
-// missing/invalid tokens leave the request anonymous (no error).
+// OptionalAuth：OptionalAuth（见实现）。
 func (s *Service) OptionalAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := strings.Fields(c.GetHeader("Authorization"))

@@ -1,3 +1,10 @@
+// Package config — 配置加载。
+//
+// 【Java对照】@ConfigurationProperties。
+// 【路由】—
+// 【入口】config.go：Load
+// 【表】—
+// 【排查】缺环境变量：Load 错误信息；.env / 部署环境。
 package config
 
 import (
@@ -12,7 +19,13 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Config contains only process configuration. Secrets stay in environment files.
+// 文件 ugb-server/internal/config/config.go — 配置加载。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/config/config.go
+// 搜: 配置 环境变量 Load ADMIN_JWT_ACCESS_SECRET short or empty cannot load .env UGB_MYSQL_DSN UGB_REDIS_ADDR Config LogLevel
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// Config 结构体：配置。
 type Config struct {
 	Env                      string
 	HTTPAddr                 string
@@ -71,6 +84,7 @@ type Config struct {
 	COSImageAuditCallbackURL string
 }
 
+// Load：加载。
 func Load() (Config, error) {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, errors.New("cannot load .env: unreadable or malformed configuration")
@@ -78,6 +92,7 @@ func Load() (Config, error) {
 	return loadEnvironment()
 }
 
+// loadEnvironment：加载Environment。
 func loadEnvironment() (Config, error) {
 	maxOpen, err := intValue("UGB_MYSQL_MAX_OPEN_CONNS", 12)
 	if err != nil {
@@ -279,6 +294,7 @@ func loadEnvironment() (Config, error) {
 	return cfg, nil
 }
 
+// LogLevel：LogLevel（见实现）。
 func (c Config) LogLevel() slog.Level {
 	switch strings.ToLower(c.LogLevelName) {
 	case "debug":
@@ -292,6 +308,7 @@ func (c Config) LogLevel() slog.Level {
 	}
 }
 
+// value：value（见实现）。
 func value(key, fallback string) string {
 	if result := strings.TrimSpace(os.Getenv(key)); result != "" {
 		return result
@@ -299,6 +316,7 @@ func value(key, fallback string) string {
 	return fallback
 }
 
+// intValue：intValue（见实现）。
 func intValue(key string, fallback int) (int, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {
@@ -311,6 +329,7 @@ func intValue(key string, fallback int) (int, error) {
 	return parsed, nil
 }
 
+// int64Value：int64Value（见实现）。
 func int64Value(key string, fallback int64) (int64, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {
@@ -323,6 +342,7 @@ func int64Value(key string, fallback int64) (int64, error) {
 	return parsed, nil
 }
 
+// boolValue：boolValue（见实现）。
 func boolValue(key string, fallback bool) (bool, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {

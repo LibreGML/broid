@@ -13,19 +13,25 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Error is the notice-domain service error for the shared error envelope.
+// 文件 ugb-server/internal/notice/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/notice/service.go
+// 搜: 通知 站内信 Error List ListPublished New NewService NoticeItem NoticeList Publisher ReadAll Service SetPublisher Store VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: VALIDATION_FAILED
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 var errInvalidPage = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "分页参数不合法"}
 
-// Store is the persistence seam; Transact hands out the same interface bound
-// to a transaction.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	ListPublished(ctx context.Context, page, limit int, noticeType string) ([]ugb.Notice, int64, error)
 	ListUserNotices(ctx context.Context, userID int64, page, limit int) ([]ugb.UserNotice, int64, error)
@@ -36,17 +42,20 @@ type Store interface {
 	Transact(ctx context.Context, fn func(store Store) error) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
-// New builds the notice store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// ListPublished：列出Published。
 func (s gormStore) ListPublished(ctx context.Context, page, limit int, noticeType string) ([]ugb.Notice, int64, error) {
 	var (
 		rows  []ugb.Notice
@@ -63,23 +72,22 @@ func (s gormStore) ListPublished(ctx context.Context, page, limit int, noticeTyp
 	return rows, total, err
 }
 
-// Service carries the notice business logic against the store seam.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store     Store
 	publisher *Publisher
 }
 
-// NewService wires the notice service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// SetPublisher attaches the personal-inbox writer (optional until wired).
+// SetPublisher：设置Publisher。
 func (s *Service) SetPublisher(p *Publisher) { s.publisher = p }
 
-// Publisher returns the fan-out helper for other domains.
+// Publisher：Publisher（见实现）。
 func (s *Service) Publisher() *Publisher { return s.publisher }
 
-// NoticeItem is one published notice for the client list. Identifiers stay
-// decimal strings; times serialize RFC3339 like the rest of the API.
+// NoticeItem 结构体：通知道具。
 type NoticeItem struct {
 	ID         string     `json:"id"`
 	Title      string     `json:"title"`
@@ -89,7 +97,7 @@ type NoticeItem struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 }
 
-// NoticeList is one page of published notices.
+// NoticeList 结构体：通知列出。
 type NoticeList struct {
 	Items []NoticeItem `json:"items"`
 	Total int64        `json:"total"`
@@ -97,8 +105,7 @@ type NoticeList struct {
 	Limit int          `json:"limit"`
 }
 
-// List returns published notices, newest first. noticeType filters by
-// ugb_notice.notice_type when non-empty (SYSTEM / OFFICIAL / SAFE …).
+// List：列出。
 func (s *Service) List(ctx context.Context, page, limit int, noticeType string) (NoticeList, error) {
 	if page < 1 {
 		return NoticeList{}, errInvalidPage
@@ -125,7 +132,7 @@ func (s *Service) List(ctx context.Context, page, limit int, noticeType string) 
 	return NoticeList{Items: items, Total: total, Page: page, Limit: limit}, nil
 }
 
-// SystemFeed merges broadcast SYSTEM notices with the caller's personal inbox.
+// SystemFeed：系统Feed。
 func (s *Service) SystemFeed(ctx context.Context, userID int64, page, limit int) (FeedList, error) {
 	if page < 1 || limit < 1 || limit > 50 {
 		return FeedList{}, errInvalidPage
@@ -137,7 +144,7 @@ func (s *Service) SystemFeed(ctx context.Context, userID int64, page, limit int)
 	return FeedList{Items: toFeedItems(rows), Total: total, Page: page, Limit: limit}, nil
 }
 
-// UnreadCount returns personal inbox unread rows.
+// UnreadCount：Unread计数。
 func (s *Service) UnreadCount(ctx context.Context, userID int64) (UnreadCount, error) {
 	n, err := s.store.UnreadUserNoticeCount(ctx, userID)
 	if err != nil {
@@ -146,7 +153,7 @@ func (s *Service) UnreadCount(ctx context.Context, userID int64) (UnreadCount, e
 	return UnreadCount{Count: n}, nil
 }
 
-// ReadAll marks all personal notices read for the caller.
+// ReadAll：读取All。
 func (s *Service) ReadAll(ctx context.Context, userID int64) error {
 	return s.store.MarkAllUserNoticesRead(ctx, userID)
 }

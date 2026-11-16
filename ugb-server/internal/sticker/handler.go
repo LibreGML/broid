@@ -1,3 +1,10 @@
+// Package sticker — 聊天收藏表情。
+//
+// 【Java对照】StickerService。
+// 【路由】/api/ugb/stickers
+// 【入口】handler.go
+// 【表】ugb_chat_sticker
+// 【排查】重复收藏：url_hash 去重。
 package sticker
 
 import (
@@ -11,12 +18,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/sticker/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/sticker/handler.go
+// 搜: 表情 收藏 Register /api/ugb/stickers AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/ugb/stickers
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts QQ-style sticker favorite APIs under /api/ugb/stickers.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/stickers。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/stickers")
@@ -26,6 +42,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.DELETE("/:id", h.remove)
 }
 
+// list：列出。
 func (h handler) list(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -40,6 +57,7 @@ func (h handler) list(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// add：添加。
 func (h handler) add(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -66,6 +84,7 @@ func (h handler) add(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// remove：移除。
 func (h handler) remove(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {

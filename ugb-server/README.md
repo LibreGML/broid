@@ -8,6 +8,8 @@
 
 开篇三句：Go API 为 App 唯一自建后端；共享 MySQL 但禁改 Nest 表 / yougeban-api。密钥在 `.env` 与 `certs/`。导航 `docs/00-INDEX.md`；设计 `docs/07`；容灾 `docs/ops/disaster-recovery.md`；自动发布 `docs/ops/gitea-actions.md`。
 
+**Java 后端上手（不会 Go 也行）**：先读 [`docs/JAVA-ONBOARDING.md`](docs/JAVA-ONBOARDING.md)；排错/全局搜索用 [`docs/SEARCH-INDEX.md`](docs/SEARCH-INDEX.md)（搜 `LOC:` / `搜:` / `ERR:` / `API:`）。包注释另有 `【路由】【入口】【表】【排查】`。
+
 ## 1. 当前状态
 
 以仓根 `PROGRESS.md` 为准：主体模块 DONE；mall/pay PARTIAL。  

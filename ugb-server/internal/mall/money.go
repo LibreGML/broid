@@ -7,6 +7,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/money.go — 本文件职责：money（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/money.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable CheckPaidOnly ComputePayable PayablePlan PlanRefund RefundPlan
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 资金口径（ADR 0009）：所有金额只由服务端计算，客户端只传 productId / qty / addressId / requestId。
 const (
 	orderPaid     = "PAID"
@@ -36,7 +42,7 @@ var (
 	errShopNotBuyable    = &serviceError{http.StatusConflict, "MALL_SHOP_CLOSED", "店铺暂未营业"}
 )
 
-// PayablePlan is the per-order settlement snapshot.
+// PayablePlan 结构体：应付Plan。
 type PayablePlan struct {
 	GrossFen      int64
 	PayableFen    int64
@@ -44,6 +50,7 @@ type PayablePlan struct {
 }
 
 // ComputePayable: payable = amountU × fenPerU × (1 − bps/10000)，向下取整；佣金 = 毛额 − 应付。
+// ComputePayable：Compute应付。
 func ComputePayable(amountU, fenPerU int64, commissionBps int) PayablePlan {
 	if amountU <= 0 || fenPerU <= 0 {
 		return PayablePlan{}
@@ -54,6 +61,7 @@ func ComputePayable(amountU, fenPerU int64, commissionBps int) PayablePlan {
 	return PayablePlan{GrossFen: gross, PayableFen: payable, CommissionFen: gross - payable}
 }
 
+// clampBps：clampBps（见实现）。
 func clampBps(bps int) int {
 	if bps < 0 {
 		return 0
@@ -65,6 +73,7 @@ func clampBps(bps int) int {
 }
 
 // shopPaidOnly：商家实物只收充值 U币；官方店按 allow_welfare 开关。
+// shopPaidOnly：店铺PaidOnly。
 func shopPaidOnly(shop *ugb.MallShop) bool {
 	if shop == nil {
 		return true
@@ -76,6 +85,7 @@ func shopPaidOnly(shop *ugb.MallShop) bool {
 }
 
 // shopBuyable：仅 OFFICIAL / MERCHANT 且 ON 未删除的店可下单。
+// shopBuyable：店铺Buyable。
 func shopBuyable(shop *ugb.MallShop) bool {
 	if shop == nil || shop.DeletedAt != nil || shop.Status != shopStatusON {
 		return false
@@ -84,6 +94,7 @@ func shopBuyable(shop *ugb.MallShop) bool {
 }
 
 // CheckPaidOnly 预判仅充值池扣款：充值池不足即拒绝，福利余额再多也不可用。
+// CheckPaidOnly：检查PaidOnly。
 func CheckPaidOnly(paid, amount int64) error {
 	if amount <= 0 {
 		return errProductNotFound
@@ -94,7 +105,7 @@ func CheckPaidOnly(paid, amount int64) error {
 	return nil
 }
 
-// RefundPlan describes the state transitions of an admin refund (all in one tx).
+// RefundPlan 结构体：退款Plan。
 type RefundPlan struct {
 	CreditWelfare int64
 	CreditPaid    int64
@@ -107,7 +118,7 @@ type RefundPlan struct {
 	AlreadyRefunded bool
 }
 
-// PlanRefund is pure: decides what a refund must do for an order and its ORDER payable row.
+// PlanRefund：Plan退款。
 func PlanRefund(order *ugb.MallOrder, payable *ugb.MallMerchantPayable) (RefundPlan, error) {
 	if order == nil {
 		return RefundPlan{}, errOrderNotFound

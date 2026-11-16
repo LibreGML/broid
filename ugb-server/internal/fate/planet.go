@@ -9,6 +9,12 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/fate/planet.go — 本文件职责：planet（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/fate/planet.go
+// 搜: 缘分 匹配次数 day_key fate quota failed match log insert unlock unlimited PlanetPeer PlanetPreview
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	planetDisplayCap = 20
 	planetAgeMin     = 18
@@ -16,6 +22,7 @@ const (
 )
 
 // PlanetPeer is one avatar on the 缘分星球 preview wheel.
+// PlanetPeer 结构体：Planet对手。
 type PlanetPeer struct {
 	ID        string  `json:"id"`
 	Nickname  string  `json:"nickname"`
@@ -25,7 +32,7 @@ type PlanetPeer struct {
 	Gender    *string `json:"gender"`
 }
 
-// PlanetPreview is GET /api/ugb/fate/planet-preview.
+// PlanetPreview 结构体：PlanetPreview（见实现）。
 type PlanetPreview struct {
 	Items   []PlanetPeer `json:"items"`
 	Total   int          `json:"total"`
@@ -33,6 +40,7 @@ type PlanetPreview struct {
 	SelfAge *int         `json:"selfAge,omitempty"`
 }
 
+// planetRow 结构体：planetRow（见实现）。
 type planetRow struct {
 	ID            int64   `gorm:"column:id"`
 	Nickname      string  `gorm:"column:nickname"`
@@ -43,8 +51,7 @@ type planetRow struct {
 	UploadPath    *string `gorm:"column:uploadPath"`
 }
 
-// PlanetPreview returns up to 20 peers: prefer ages near the viewer, expanding the age band until full.
-// Platform pool ≤20 → return all; pool ≥20 → return exactly 20 closest (after band expand).
+// PlanetPreview：PlanetPreview（见实现）。
 func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string) (PlanetPreview, error) {
 	gs, ok := s.store.(gormStore)
 	if !ok {
@@ -86,6 +93,7 @@ func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string
 	return PlanetPreview{Items: items, Total: int(total), Limit: planetDisplayCap, SelfAge: selfAge}, nil
 }
 
+// mapPlanetPeer：mapPlanet对手。
 func mapPlanetPeer(row planetRow, year int) PlanetPeer {
 	var age *int
 	if row.BirthYear != nil && *row.BirthYear > 1900 && *row.BirthYear <= year {
@@ -108,6 +116,7 @@ func mapPlanetPeer(row planetRow, year int) PlanetPeer {
 	}
 }
 
+// viewerAge：viewerAge（见实现）。
 func (s gormStore) viewerAge(ctx context.Context, userID int64, year int) (*int, error) {
 	var row struct {
 		BirthYear *int `gorm:"column:birthYear"`
@@ -123,6 +132,7 @@ func (s gormStore) viewerAge(ctx context.Context, userID int64, year int) (*int,
 	return &age, nil
 }
 
+// countPlanetPool：计数Planet池/台球。
 func (s gormStore) countPlanetPool(ctx context.Context, userID int64, gender string) (int64, error) {
 	q := s.db.WithContext(ctx).Table("User AS u").Where("u.status = ? AND u.id <> ?", "ACTIVE", userID)
 	q = applyFateGender(q, gender)
@@ -131,6 +141,7 @@ func (s gormStore) countPlanetPool(ctx context.Context, userID int64, gender str
 	return n, err
 }
 
+// applyFateGender：应用缘分Gender。
 func applyFateGender(db *gorm.DB, gender string) *gorm.DB {
 	if gender == "" {
 		return db
@@ -138,7 +149,7 @@ func applyFateGender(db *gorm.DB, gender string) *gorm.DB {
 	return db.Where("(u.gender = ? OR u.gender = ?)", gender, fateGenderLegacy(gender))
 }
 
-// listPlanetPeersExpanding widens |Δage| until enough peers, then keeps the closest `limit`.
+// listPlanetPeersExpanding：listPlanetPeersExpanding：列出/Planet/Peers/Expanding。
 func (s gormStore) listPlanetPeersExpanding(ctx context.Context, userID int64, gender string, year, selfAge, limit int) ([]planetRow, error) {
 	for gap := 0; gap <= planetAgeMax-planetAgeMin; gap++ {
 		minAge := selfAge - gap
@@ -161,6 +172,7 @@ func (s gormStore) listPlanetPeersExpanding(ctx context.Context, userID int64, g
 	return s.listPlanetPeers(ctx, userID, gender, year, &selfAge, planetAgeMin, planetAgeMax, true, limit)
 }
 
+// countPlanetPeersBand：countPlanetPeersBand：计数/Planet/Peers/Band。
 func (s gormStore) countPlanetPeersBand(ctx context.Context, userID int64, gender string, year, minAge, maxAge int, includeNull bool) (int64, error) {
 	q := s.planetBase(ctx, userID, gender)
 	q = applyAgeBand(q, year, minAge, maxAge, includeNull)
@@ -169,6 +181,7 @@ func (s gormStore) countPlanetPeersBand(ctx context.Context, userID int64, gende
 	return n, err
 }
 
+// listPlanetPeers：列出PlanetPeers。
 func (s gormStore) listPlanetPeers(ctx context.Context, userID int64, gender string, year int, selfAge *int, minAge, maxAge int, includeNull bool, limit int) ([]planetRow, error) {
 	if limit < 1 {
 		limit = planetDisplayCap
@@ -196,11 +209,13 @@ func (s gormStore) listPlanetPeers(ctx context.Context, userID int64, gender str
 	return rows, err
 }
 
+// planetBase：planetBase（见实现）。
 func (s gormStore) planetBase(ctx context.Context, userID int64, gender string) *gorm.DB {
 	q := s.db.WithContext(ctx).Table("User AS u").Where("u.status = ? AND u.id <> ?", "ACTIVE", userID)
 	return applyFateGender(q, gender)
 }
 
+// applyAgeBand：应用AgeBand。
 func applyAgeBand(db *gorm.DB, year, minAge, maxAge int, includeNull bool) *gorm.DB {
 	if minAge < planetAgeMin {
 		minAge = planetAgeMin
@@ -223,6 +238,7 @@ func applyAgeBand(db *gorm.DB, year, minAge, maxAge int, includeNull bool) *gorm
 	return db.Where(inBand, year, maxBirth, minBirth)
 }
 
+// nextAgeBand：nextAgeBand（见实现）。
 func nextAgeBand(selfAge, gap int) (minAge, maxAge int, full bool) {
 	minAge = selfAge - gap
 	maxAge = selfAge + gap
@@ -237,11 +253,13 @@ func nextAgeBand(selfAge, gap int) (minAge, maxAge int, full bool) {
 }
 
 // agePeer is a lightweight stand-in for unit-testing band expand + cap (no DB / no 虚增生产账号).
+// agePeer 结构体：age对手。
 type agePeer struct {
 	ID  int64
 	Age *int
 }
 
+// absInt：absInt（见实现）。
 func absInt(v int) int {
 	if v < 0 {
 		return -v
@@ -249,6 +267,7 @@ func absInt(v int) int {
 	return v
 }
 
+// peerInBand：对手InBand。
 func peerInBand(age *int, minAge, maxAge int, includeNull bool) bool {
 	if age == nil {
 		return includeNull
@@ -256,6 +275,7 @@ func peerInBand(age *int, minAge, maxAge int, includeNull bool) bool {
 	return *age >= minAge && *age <= maxAge
 }
 
+// sortPeersByProximity：sortPeersByProximity（见实现）。
 func sortPeersByProximity(selfAge *int, peers []agePeer) []agePeer {
 	out := append([]agePeer(nil), peers...)
 	sort.SliceStable(out, func(i, j int) bool {

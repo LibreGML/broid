@@ -14,6 +14,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/wallet/wallet.go — 本文件职责：钱包（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/wallet/wallet.go
+// 搜: 钱包 钻石 余额 扣款 入账 ledger Credit Debit FOR UPDATE Spend todayLeft 福利池 welfare INSUFFICIENT WALLET_INVARIANT Balances ConsumeVipGiftRemaining CreditPaid CreditResult CreditWelfare DayKey DebitPaidOnly DiagnoseSpendFailure ...
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	// WelfareDailyCap is the max welfare U币 spendable per Shanghai calendar day.
 	WelfareDailyCap int64 = 10
@@ -31,8 +37,7 @@ var (
 	ErrWalletNotFound       = errors.New("wallet row missing")
 )
 
-// welfareCreditNeedsReserve: credits that pull from the pool (not REGISTER_BONUS /
-// OPS_WELFARE which reserve explicitly before CreditWelfare).
+// welfareCreditNeedsReserve：福利池入账NeedsReserve。
 func welfareCreditNeedsReserve(bizType string) bool {
 	switch bizType {
 	case "GIFT_RECEIVE", "OPS_ADJUST":
@@ -58,8 +63,7 @@ func init() {
 	}
 }
 
-// dualPoolEnabled is true after schema 84 (balance_welfare / balance_paid exist).
-// Negative results may re-check so a process that started mid-migration can pick up columns.
+// dualPoolEnabled：dual池/台球Enabled。
 func dualPoolEnabled(ctx context.Context, db *gorm.DB) bool {
 	dualPoolOnce.Do(func() {
 		dualPoolOn = probeDualPool(ctx, db)
@@ -74,6 +78,7 @@ func dualPoolEnabled(ctx context.Context, db *gorm.DB) bool {
 	return false
 }
 
+// probeDualPool：probeDual池/台球。
 func probeDualPool(ctx context.Context, db *gorm.DB) bool {
 	var n int
 	_ = db.WithContext(ctx).Raw(`
@@ -82,7 +87,7 @@ func probeDualPool(ctx context.Context, db *gorm.DB) bool {
 	return n > 0
 }
 
-// DayKey returns Asia/Shanghai YYYY-MM-DD for t (or now if zero).
+// DayKey：DayKey（见实现）。
 func DayKey(t time.Time) string {
 	if t.IsZero() {
 		t = time.Now()
@@ -90,15 +95,16 @@ func DayKey(t time.Time) string {
 	return t.In(shanghai).Format("2006-01-02")
 }
 
-// Balances is the dual-pool snapshot.
+// Balances 结构体：Balances（见实现）。
 type Balances struct {
 	Welfare int64 `json:"balanceWelfare"`
 	Paid    int64 `json:"balancePaid"`
 }
 
+// Total：Total（见实现）。
 func (b Balances) Total() int64 { return b.Welfare + b.Paid }
 
-// Snapshot is wallet + daily welfare remaining.
+// Snapshot 结构体：Snapshot（见实现）。
 type Snapshot struct {
 	Balances
 	TodayWelfareLeft int64 `json:"todayWelfareLeft"`
@@ -106,7 +112,7 @@ type Snapshot struct {
 	DayKey           string `json:"dayKey"`
 }
 
-// SpendResult is the atomic debit outcome (product §4).
+// SpendResult 结构体：SpendResult（见实现）。
 type SpendResult struct {
 	WelfareDebit     int64 `json:"welfareDebit"`
 	PaidDebit        int64 `json:"paidDebit"`
@@ -115,10 +121,12 @@ type SpendResult struct {
 	TodayWelfareLeft int64 `json:"todayWelfareLeft"`
 }
 
+// TotalDebit：Total扣款。
 func (r SpendResult) TotalDebit() int64 { return r.WelfareDebit + r.PaidDebit }
+// TotalAfter：TotalAfter（见实现）。
 func (r SpendResult) TotalAfter() int64  { return r.WelfareAfter + r.PaidAfter }
 
-// CreditResult is a single-pool credit outcome.
+// CreditResult 结构体：入账Result。
 type CreditResult struct {
 	Pool         string `json:"pool"`
 	Amount       int64  `json:"amount"`
@@ -126,12 +134,12 @@ type CreditResult struct {
 	PaidAfter    int64  `json:"balancePaid"`
 }
 
-// Ensure creates the wallet row if missing (starter 1000 → welfare).
+// Ensure：确保。
 func Ensure(ctx context.Context, db *gorm.DB, userID int64) error {
 	return ugb.EnsureWallet(ctx, db, userID)
 }
 
-// Lock loads the wallet row FOR UPDATE (caller must be in a transaction).
+// Lock：锁。
 func Lock(ctx context.Context, db *gorm.DB, userID int64) (*ugb.Wallet, error) {
 	var row ugb.Wallet
 	err := db.WithContext(ctx).
@@ -147,7 +155,7 @@ func Lock(ctx context.Context, db *gorm.DB, userID int64) (*ugb.Wallet, error) {
 	return &row, nil
 }
 
-// SnapshotTx returns balances + today left. forUpdate locks the wallet row.
+// SnapshotTx：SnapshotTx（见实现）。
 func SnapshotTx(ctx context.Context, db *gorm.DB, userID int64, forUpdate bool, at time.Time) (Snapshot, error) {
 	day := DayKey(at)
 	var row ugb.Wallet
@@ -185,6 +193,7 @@ func SnapshotTx(ctx context.Context, db *gorm.DB, userID int64, forUpdate bool, 
 	}, nil
 }
 
+// dailySpent：dailySpent（见实现）。
 func dailySpent(ctx context.Context, db *gorm.DB, userID int64, day string, forUpdate bool) (int64, error) {
 	var spent int64
 	q := `SELECT spent FROM ugb_wallet_welfare_daily WHERE user_id = ? AND day_key = ?`
@@ -198,8 +207,7 @@ func dailySpent(ctx context.Context, db *gorm.DB, userID int64, day string, forU
 	return spent, nil
 }
 
-// Spend debits welfare-first (within daily cap) then paid. Must run in a transaction.
-// On ErrInsufficient no rows are mutated. Pre-84 schemas fall back to single-pool diamond.
+// Spend：Spend（见实现）。
 func Spend(ctx context.Context, db *gorm.DB, userID, amount int64, dayKey, bizType, bizID string, operationID *int64) (SpendResult, error) {
 	var zero SpendResult
 	if amount <= 0 {
@@ -288,6 +296,7 @@ func Spend(ctx context.Context, db *gorm.DB, userID, amount int64, dayKey, bizTy
 	}, nil
 }
 
+// spendLegacy：spendLegacy（见实现）。
 func spendLegacy(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (SpendResult, error) {
 	var zero SpendResult
 	row, err := Lock(ctx, db, userID)
@@ -315,6 +324,7 @@ func spendLegacy(ctx context.Context, db *gorm.DB, userID, amount int64, bizType
 	return SpendResult{PaidDebit: amount, PaidAfter: after, TodayWelfareLeft: WelfareDailyCap}, nil
 }
 
+// bumpDaily：bumpDaily（见实现）。
 func bumpDaily(ctx context.Context, db *gorm.DB, userID int64, dayKey string, add int64) error {
 	// Cap already enforced in Spend via FOR UPDATE + todayLeft; same-tx upsert is additive only.
 	return db.WithContext(ctx).Exec(
@@ -325,7 +335,7 @@ func bumpDaily(ctx context.Context, db *gorm.DB, userID int64, dayKey string, ad
 	).Error
 }
 
-// Credit adds amount to one pool. Must run in a transaction with locked/ensured wallet.
+// Credit：入账。
 func Credit(ctx context.Context, db *gorm.DB, userID, amount int64, pool, bizType, bizID string, operationID *int64) (CreditResult, error) {
 	var zero CreditResult
 	if amount <= 0 {
@@ -414,12 +424,12 @@ func Credit(ctx context.Context, db *gorm.DB, userID, amount int64, pool, bizTyp
 	return CreditResult{Pool: pool, Amount: amount, WelfareAfter: wAfter, PaidAfter: pAfter}, nil
 }
 
-// CreditPaid is Credit(..., PoolPaid, ...).
+// CreditPaid：入账Paid。
 func CreditPaid(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (CreditResult, error) {
 	return Credit(ctx, db, userID, amount, PoolPaid, bizType, bizID, operationID)
 }
 
-// DebitPaidOnly subtracts from the paid pool only (VIP gift clawback). Must run in a transaction.
+// DebitPaidOnly：扣款PaidOnly。
 func DebitPaidOnly(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (SpendResult, error) {
 	var zero SpendResult
 	if amount <= 0 {
@@ -457,7 +467,7 @@ func DebitPaidOnly(ctx context.Context, db *gorm.DB, userID, amount int64, bizTy
 	return SpendResult{PaidDebit: amount, WelfareAfter: wAfter, PaidAfter: pAfter, TodayWelfareLeft: WelfareDailyCap}, nil
 }
 
-// ConsumeVipGiftRemaining FIFO-decrements gift_remaining on PAID VIP orders after paid-pool spend.
+// ConsumeVipGiftRemaining：Consume会员礼物Remaining。
 func ConsumeVipGiftRemaining(ctx context.Context, db *gorm.DB, userID, paidDebit int64) error {
 	if userID <= 0 || paidDebit <= 0 {
 		return nil
@@ -495,9 +505,7 @@ func ConsumeVipGiftRemaining(ctx context.Context, db *gorm.DB, userID, paidDebit
 	return nil
 }
 
-// CreditWelfare is Credit(..., PoolWelfare, ...).
-// For GIFT_RECEIVE / OPS_ADJUST it first reserves from ugb_welfare_pool so
-// issued stays equal to circulating SUM(balance_welfare).
+// CreditWelfare：入账福利池。
 func CreditWelfare(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (CreditResult, error) {
 	if welfareCreditNeedsReserve(bizType) {
 		if err := ReserveIssued(ctx, db, amount); err != nil {
@@ -507,6 +515,7 @@ func CreditWelfare(ctx context.Context, db *gorm.DB, userID, amount int64, bizTy
 	return Credit(ctx, db, userID, amount, PoolWelfare, bizType, bizID, operationID)
 }
 
+// writeLedger：写入流水。
 func writeLedger(ctx context.Context, db *gorm.DB, userID, delta, dW, dP, balAfter, wAfter, pAfter int64, bizType, bizID string, operationID *int64) error {
 	if userID <= 0 || delta == 0 || bizType == "" || bizID == "" {
 		return fmt.Errorf("invalid wallet ledger")
@@ -522,6 +531,7 @@ func writeLedger(ctx context.Context, db *gorm.DB, userID, delta, dW, dP, balAft
 	).Error
 }
 
+// writeLedgerLegacy：写入流水Legacy。
 func writeLedgerLegacy(ctx context.Context, db *gorm.DB, userID, delta, balAfter int64, bizType, bizID string, operationID *int64) error {
 	return db.WithContext(ctx).Exec(
 		`INSERT INTO ugb_asset_ledger
@@ -531,7 +541,7 @@ func writeLedgerLegacy(ctx context.Context, db *gorm.DB, userID, delta, balAfter
 	).Error
 }
 
-// PlanSpend computes welfare/paid split without mutating (for previews).
+// PlanSpend：PlanSpend（见实现）。
 func PlanSpend(welfare, paid, todayLeft, amount int64) (welfareTake, paidTake int64, ok bool) {
 	if amount <= 0 {
 		return 0, 0, false
@@ -553,9 +563,7 @@ func PlanSpend(welfare, paid, todayLeft, amount int64) (welfareTake, paidTake in
 	return welfareTake, paidTake, true
 }
 
-// DiagnoseSpendFailure classifies why PlanSpend would fail.
-// If welfare+paid covers amount but the daily welfare cap blocks the split,
-// returns ErrWelfareDailyLimited; otherwise ErrInsufficient.
+// DiagnoseSpendFailure：DiagnoseSpendFailure（见实现）。
 func DiagnoseSpendFailure(welfare, paid, todayLeft, amount int64) error {
 	if _, _, ok := PlanSpend(welfare, paid, todayLeft, amount); ok {
 		return nil

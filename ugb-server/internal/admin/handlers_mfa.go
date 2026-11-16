@@ -9,6 +9,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_mfa.go — 管理台 HTTP：mfa（见实现） 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_mfa.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_CODE INVALID_REQUEST
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_CODE INVALID_REQUEST MFA_NOT_SETUP
+// mfaSetup：mfaSetup（见实现）。
 func (h handler) mfaSetup(c *gin.Context) {
 	actor := CurrentAdmin(c)
 	var row AdminUser
@@ -33,6 +40,7 @@ func (h handler) mfaSetup(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// mfaEnable：mfaEnable（见实现）。
 func (h handler) mfaEnable(c *gin.Context) {
 	var body struct {
 		Code string `json:"code"`
@@ -59,6 +67,7 @@ func (h handler) mfaEnable(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "mfaEnabled": true})
 }
 
+// mfaDisable：mfaDisable（见实现）。
 func (h handler) mfaDisable(c *gin.Context) {
 	var body struct {
 		Code string `json:"code"`

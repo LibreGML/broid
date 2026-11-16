@@ -16,9 +16,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/apply.go — 本文件职责：应用（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/apply.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable ApplyRequest ApplyResult SubmitApply AUTH_UNAUTHORIZED VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: AUTH_UNAUTHORIZED VALIDATION_FAILED
 var phoneRE = regexp.MustCompile(`^1\d{10}$`)
 
-// ApplyRequest is the merchant onboarding form from App.
+// ApplyRequest 结构体：应用Request。
 type ApplyRequest struct {
 	BrandName    string `json:"brandName"`
 	ContactName  string `json:"contactName"`
@@ -29,12 +35,13 @@ type ApplyRequest struct {
 	Remark       string `json:"remark"`
 }
 
-// ApplyResult acknowledges submission.
+// ApplyResult 结构体：应用Result。
 type ApplyResult struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
 }
 
+// SubmitApply：Submit应用。
 func (s *Service) SubmitApply(ctx context.Context, userID int64, req ApplyRequest) (ApplyResult, error) {
 	brand := strings.TrimSpace(req.BrandName)
 	contact := strings.TrimSpace(req.ContactName)
@@ -100,6 +107,7 @@ func (s *Service) SubmitApply(ctx context.Context, userID int64, req ApplyReques
 	return ApplyResult{ID: strconv.FormatInt(row.ID, 10), Status: row.Status}, nil
 }
 
+// apply：应用。
 func (h handler) apply(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {

@@ -8,21 +8,28 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
-// The existing 500-character column stores a bounded versioned envelope. API
-// content remains readable text for older clients; no shared/schema changes.
+// 文件 ugb-server/internal/trend/comment_media.go — 本文件职责：评论媒体（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/trend/comment_media.go
+// 搜: 动态 帖子 评论 点赞 CommentMedia /api/ugb/media/file/
+// API: /api/ugb/media/file/
+// ERR: （本文件无直接 response.Error/Failure 码）
 const commentMediaPrefix = "\x1eugb-comment-v1:"
 
+// CommentMedia 结构体：评论媒体。
 type CommentMedia struct {
 	Type            string `json:"type"`
 	URL             string `json:"url"`
 	DurationSeconds int    `json:"durationSeconds,omitempty"`
 }
 
+// commentEnvelope 结构体：评论Envelope。
 type commentEnvelope struct {
 	Text  string       `json:"text"`
 	Media CommentMedia `json:"media"`
 }
 
+// commentSummary：评论汇总。
 func commentSummary(text string, media *CommentMedia) string {
 	if text != "" || media == nil {
 		return text
@@ -33,6 +40,7 @@ func commentSummary(text string, media *CommentMedia) string {
 	return "[语音]"
 }
 
+// validateCommentMedia：校验评论媒体。
 func validateCommentMedia(media *CommentMedia) bool {
 	if media == nil {
 		return false
@@ -51,6 +59,7 @@ func validateCommentMedia(media *CommentMedia) bool {
 	}
 }
 
+// encodeComment：编码评论。
 func (s *Service) encodeComment(ctx context.Context, actor int64, text string, media *CommentMedia) (string, error) {
 	if media == nil {
 		return text, nil
@@ -84,6 +93,7 @@ func (s *Service) encodeComment(ctx context.Context, actor int64, text string, m
 	return stored, nil
 }
 
+// decodeComment：解码评论。
 func decodeComment(stored string) (string, *CommentMedia) {
 	if !strings.HasPrefix(stored, commentMediaPrefix) {
 		return stored, nil

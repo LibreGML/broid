@@ -1,3 +1,10 @@
+// Package engine — 掼蛋出牌规则与机器人。
+//
+// 【Java对照】纯规则引擎（尽量无 IO）。
+// 【路由】—
+// 【入口】bot.go / combo 等
+// 【表】—
+// 【排查】合法牌型：EnumeratePlays；机器人策略 BotAct。
 package engine
 
 import (
@@ -5,18 +12,26 @@ import (
 	"time"
 )
 
-// BotAct picks a random legal play for the current turn seat.
-// Followers pass ~30% of the time even when they could beat; leaders always play.
+// 文件 ugb-server/internal/guandan/engine/bot.go — 本文件职责：bot（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/engine/bot.go
+// 搜: 规则引擎 出牌 合法牌 BotAct BotActForced EnumeratePlays
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// BotAct 机器人出牌：随机选一手合法牌。
+// 跟牌约 30% 直接过牌；领出方从不过牌。
 func (st *State) BotAct(rng *rand.Rand, now time.Time) {
 	st.botAct(rng, now, false)
 }
 
 // BotActForced is for practice bots: play whenever legal, pass only if stuck.
 // Lead / bomb choices follow the common 八大口诀 residual heuristics.
+// BotActForced：BotActForced（见实现）。
 func (st *State) BotActForced(rng *rand.Rand, now time.Time) {
 	st.botAct(rng, now, true)
 }
 
+// botAct：botAct（见实现）。
 func (st *State) botAct(rng *rand.Rand, now time.Time, forcePlay bool) {
 	if rng == nil {
 		rng = rand.New(rand.NewPCG(uint64(now.UnixNano()), 1))
@@ -83,6 +98,7 @@ func (st *State) botAct(rng *rand.Rand, now time.Time, forcePlay bool) {
 }
 
 // shouldBombNow encodes 枪打头一顺 / 炸五不炸四 / 打七不打八.
+// shouldBombNow：shouldBombNow（见实现）。
 func shouldBombNow(prev *Combo, hands [4][]Card, lastSeat int) bool {
 	if prev == nil || lastSeat < 0 {
 		return false
@@ -106,6 +122,7 @@ func shouldBombNow(prev *Combo, hands [4][]Card, lastSeat int) bool {
 	}
 }
 
+// pickBotMove：pickBot落子/移动。
 func pickBotMove(moves [][]Card, level int, prev *Combo, hands [4][]Card, seat int, hand []Card, wantBomb bool, rng *rand.Rand, forcePlay bool) []Card {
 	if len(moves) == 0 {
 		return nil
@@ -138,6 +155,7 @@ func pickBotMove(moves [][]Card, level int, prev *Combo, hands [4][]Card, seat i
 	return best
 }
 
+// weakestBombMove：weakestBomb落子/移动。
 func weakestBombMove(moves [][]Card, level int, prev *Combo) []Card {
 	var best []Card
 	bestStr := 1 << 30
@@ -153,6 +171,7 @@ func weakestBombMove(moves [][]Card, level int, prev *Combo) []Card {
 	return best
 }
 
+// handHasJoker：handHasJoker（见实现）。
 func handHasJoker(hand []Card) bool {
 	for _, c := range hand {
 		if c.IsJoker() {
@@ -162,6 +181,7 @@ func handHasJoker(hand []Card) bool {
 	return false
 }
 
+// oppCardCounts：oppCardCounts（见实现）。
 func oppCardCounts(hands [4][]Card, seat int) (minN, maxN int) {
 	left, right := (seat+1)%4, (seat+3)%4
 	a, b := len(hands[left]), len(hands[right])
@@ -179,6 +199,7 @@ func oppCardCounts(hands [4][]Card, seat int) (minN, maxN int) {
 }
 
 // botLeadScore applies 八大口诀 lead heuristics. Higher is better.
+// botLeadScore：botLead分数。
 func botLeadScore(cards []Card, level int, hands [4][]Card, seat int, hand []Card) int {
 	combo, ok := Best(cards, level, nil)
 	if !ok {
@@ -287,6 +308,7 @@ func botLeadScore(cards []Card, level int, hands [4][]Card, seat int, hand []Car
 	return score
 }
 
+// dumpsSmallSingles：dumpsSmallSingles（见实现）。
 func dumpsSmallSingles(cards []Card, level int) bool {
 	small := 0
 	for _, c := range cards {
@@ -300,6 +322,7 @@ func dumpsSmallSingles(cards []Card, level int) bool {
 	return small >= 2
 }
 
+// botMoveScore：bot落子/移动分数。
 func botMoveScore(cards []Card, level int, prev *Combo) int {
 	combo, ok := Best(cards, level, prev)
 	if !ok {
@@ -312,6 +335,7 @@ func botMoveScore(cards []Card, level int, prev *Combo) int {
 	return score
 }
 
+// nonBombMoves：nonBombMoves（见实现）。
 func nonBombMoves(moves [][]Card, level int, prev *Combo) [][]Card {
 	var out [][]Card
 	for _, m := range moves {
@@ -326,6 +350,8 @@ func nonBombMoves(moves [][]Card, level int, prev *Combo) [][]Card {
 // EnumeratePlays lists distinct legal subsets against prev (or any lead).
 // Covers 淮安掼蛋普通牌型：单/对/三/三带二/顺子/三连对/钢板，以及同点炸弹素材。
 // 规则参考：https://guandanguize.com/#paixing · https://hi8.com/g/guandan/guize
+// EnumeratePlays 枚举相对上家（或领出）的合法出牌。
+// 含单/对/三/三带二/顺子/连对/钢板/炸弹。
 func EnumeratePlays(hand []Card, level int, prev *Combo) [][]Card {
 	if len(hand) == 0 {
 		return nil
@@ -425,6 +451,7 @@ func EnumeratePlays(hand []Card, level int, prev *Combo) [][]Card {
 	return out
 }
 
+// comboKey：comboKey（见实现）。
 func comboKey(cards []Card) string {
 	ids := make([]string, len(cards))
 	for i, c := range cards {

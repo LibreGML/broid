@@ -3,9 +3,14 @@ package ugb
 
 import "time"
 
-// HomeBanner is one operational banner slot on the home page. image_key is
-// resolved by the client to a bundled asset until UGB media upload exists;
-// action/action_value drive the tap target (none/room/search/...).
+// 文件 ugb-server/internal/store/mysql/ugb/home.go — 本文件职责：home（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/home.go
+// 搜: 实体 表 ugb_ Entity gorm HomeBanner TableName ugb_home_banner
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_home_banner
+// HomeBanner 首页 Banner。
 type HomeBanner struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	Slot        string    `gorm:"column:slot"`
@@ -20,4 +25,5 @@ type HomeBanner struct {
 	UpdatedAt   time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (HomeBanner) TableName() string { return "ugb_home_banner" }

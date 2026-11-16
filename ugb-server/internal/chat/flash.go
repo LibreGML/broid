@@ -12,18 +12,23 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/chat/flash.go — 本文件职责：flash（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/chat/flash.go
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 BurnFlash FlashBurnResult /api/ugb/media/file/ FORBIDDEN NOT_FOUND VALIDATION_FAILED
+// API: /api/ugb/media/file/
+// ERR: FORBIDDEN NOT_FOUND VALIDATION_FAILED
 const (
 	flashStatusPending   = "PENDING"
 	flashStatusDestroyed = "DESTROYED"
 )
 
-// FlashBurnResult is returned after a flash image is destroyed.
+// FlashBurnResult 结构体：FlashBurnResult（见实现）。
 type FlashBurnResult struct {
 	Message MessageItem `json:"message"`
 }
 
-// BurnFlash clears the media URL after the recipient finishes viewing.
-// Only a non-sender conversation member may burn; already-destroyed is idempotent.
+// BurnFlash：BurnFlash（见实现）。
 func (s *Service) BurnFlash(ctx context.Context, conversationID, userID, messageID int64) (FlashBurnResult, error) {
 	var out FlashBurnResult
 	err := s.store.Transact(ctx, func(store Store) error {
@@ -40,6 +45,7 @@ func (s *Service) BurnFlash(ctx context.Context, conversationID, userID, message
 	return out, err
 }
 
+// burnFlashLocked：burnFlashLocked（见实现）。
 func (s *Service) burnFlashLocked(ctx context.Context, conversationID, userID, messageID int64) (FlashBurnResult, error) {
 	ok, _, _, err := s.store.ConversationMembership(ctx, conversationID, userID)
 	if err != nil {
@@ -88,11 +94,13 @@ func (s *Service) burnFlashLocked(ctx context.Context, conversationID, userID, m
 	return FlashBurnResult{Message: item}, nil
 }
 
+// isFlashType：isFlashType（见实现）。
 func isFlashType(t string) bool {
 	u := strings.ToUpper(strings.TrimSpace(t))
 	return u == "FLASH_IMAGE" || u == "FLASH"
 }
 
+// parseFlashContent：解析Flash内容。
 func parseFlashContent(contentJSON string) (map[string]any, string) {
 	payload := map[string]any{}
 	_ = json.Unmarshal([]byte(contentJSON), &payload)
@@ -103,6 +111,7 @@ func parseFlashContent(contentJSON string) (map[string]any, string) {
 	return payload, mediaPath
 }
 
+// statusOf：状态Of。
 func statusOf(payload map[string]any) string {
 	if s, ok := payload["flashStatus"].(string); ok && strings.TrimSpace(s) != "" {
 		return strings.ToUpper(strings.TrimSpace(s))
@@ -113,6 +122,7 @@ func statusOf(payload map[string]any) string {
 	return flashStatusDestroyed
 }
 
+// flashMessageItem：flash消息道具。
 func flashMessageItem(msg *legacy.MessageRecord, payload map[string]any) MessageItem {
 	status := statusOf(payload)
 	display := "[闪照]"
@@ -157,6 +167,7 @@ func flashMessageItem(msg *legacy.MessageRecord, payload map[string]any) Message
 	}
 }
 
+// mediaRelPath：媒体RelPath。
 func mediaRelPath(url string) string {
 	u := strings.TrimSpace(url)
 	const marker = "/api/ugb/media/file/"
@@ -169,6 +180,7 @@ func mediaRelPath(url string) string {
 	return ""
 }
 
+// revokeFlashMedia：吊销Flash媒体。
 func revokeFlashMedia(s *Service, ctx context.Context, rel, rawURL string, ownerID int64) error {
 	p := rel
 	if p == "" {

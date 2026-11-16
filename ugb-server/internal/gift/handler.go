@@ -14,13 +14,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/gift/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/gift/handler.go
+// 搜: 礼物 赠送 gift tim custom send failed chat persist 房间成员 GIFT_ROOM_MEMBER_REQUIRED Register /api/ugb AUTH_UNAUTHORIZED INTERNAL_ERROR PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN VALIDATION_FAILED
+// API: /api/ugb
+// ERR: AUTH_UNAUTHORIZED GIFT_ROOM_MEMBER_REQUIRED INTERNAL_ERROR PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN VALIDATION_FAILED
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb gift and wallet routes behind the shared
-// auth middleware. currentUser mirrors the im package's identity accessor.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, membership Membership, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb")
@@ -31,6 +39,7 @@ func Register(router *gin.Engine, service *Service, membership Membership, authM
 	group.POST("/gift/send", h.send)
 }
 
+// recent：recent（见实现）。
 func (h handler) recent(c *gin.Context) {
 	limit := 20
 	if raw := c.Query("limit"); raw != "" {
@@ -49,6 +58,7 @@ func (h handler) recent(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// catalog：目录。
 func (h handler) catalog(c *gin.Context) {
 	items, err := h.service.Catalog(c.Request.Context())
 	if err != nil {
@@ -58,6 +68,7 @@ func (h handler) catalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, items)
 }
 
+// wallet：钱包。
 func (h handler) wallet(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -72,6 +83,7 @@ func (h handler) wallet(c *gin.Context) {
 	response.Data(c, http.StatusOK, balance)
 }
 
+// send：发送。
 func (h handler) send(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -91,9 +103,7 @@ func (h handler) send(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
-// parseSendBody decodes the send request; every identifier arrives as a
-// decimal string and leaves as int64 or a validation error. Count range and
-// requestId semantics are enforced by the service.
+// parseSendBody：解析发送Body。
 func parseSendBody(c *gin.Context) (SendRequest, error) {
 	var payload struct {
 		RoomID           *string `json:"roomId"`
@@ -140,6 +150,7 @@ func parseSendBody(c *gin.Context) (SendRequest, error) {
 	return request, nil
 }
 
+// requiredID：requiredID（见实现）。
 func requiredID(raw *string) (int64, error) {
 	if raw == nil || *raw == "" {
 		return 0, ErrInvalidRequest
@@ -151,6 +162,7 @@ func requiredID(raw *string) (int64, error) {
 	return value, nil
 }
 
+// writeGiftError：写入礼物错误。
 func writeGiftError(c *gin.Context, err error) {
 	var domain *Error
 	switch {

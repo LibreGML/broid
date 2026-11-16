@@ -15,27 +15,36 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Error is the sticker-domain service error.
+// 文件 ugb-server/internal/sticker/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/sticker/service.go
+// 搜: 表情 收藏 Add Delete Error Item List New NewService Service Store NOT_FOUND VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: NOT_FOUND VALIDATION_FAILED
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
-// Store persists per-user sticker favorites.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	List(ctx context.Context, userID int64, limit int) ([]ugb.ChatSticker, error)
 	Add(ctx context.Context, userID int64, mediaURL, urlHash string) (ugb.ChatSticker, error)
 	Delete(ctx context.Context, userID, stickerID int64) (bool, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
-// New builds the sticker store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// List：列出。
 func (s gormStore) List(ctx context.Context, userID int64, limit int) ([]ugb.ChatSticker, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
@@ -49,6 +58,7 @@ func (s gormStore) List(ctx context.Context, userID int64, limit int) ([]ugb.Cha
 	return rows, err
 }
 
+// Add：添加。
 func (s gormStore) Add(ctx context.Context, userID int64, mediaURL, urlHash string) (ugb.ChatSticker, error) {
 	var existing ugb.ChatSticker
 	err := s.db.WithContext(ctx).
@@ -78,6 +88,7 @@ func (s gormStore) Add(ctx context.Context, userID int64, mediaURL, urlHash stri
 	return row, nil
 }
 
+// Delete：删除。
 func (s gormStore) Delete(ctx context.Context, userID, stickerID int64) (bool, error) {
 	res := s.db.WithContext(ctx).
 		Where("id = ? AND user_id = ?", stickerID, userID).
@@ -85,20 +96,20 @@ func (s gormStore) Delete(ctx context.Context, userID, stickerID int64) (bool, e
 	return res.RowsAffected > 0, res.Error
 }
 
-// Service owns sticker business rules.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
-// NewService wires the sticker service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// Item is the client-facing sticker DTO.
+// Item 虚拟道具目录。
 type Item struct {
 	ID        string `json:"id"`
 	URL       string `json:"url"`
 	CreatedAt string `json:"createdAt,omitempty"`
 }
 
-// List returns the caller's collected stickers, newest first.
+// List：列出。
 func (s *Service) List(ctx context.Context, userID int64) ([]Item, error) {
 	rows, err := s.store.List(ctx, userID, 100)
 	if err != nil {
@@ -115,7 +126,7 @@ func (s *Service) List(ctx context.Context, userID int64) ([]Item, error) {
 	return out, nil
 }
 
-// Add collects a chat image URL into the caller's sticker pack.
+// Add：添加。
 func (s *Service) Add(ctx context.Context, userID int64, rawURL string) (Item, error) {
 	mediaURL, err := normalizeStickerURL(rawURL)
 	if err != nil {
@@ -133,7 +144,7 @@ func (s *Service) Add(ctx context.Context, userID int64, rawURL string) (Item, e
 	}, nil
 }
 
-// Delete removes one sticker from the caller's pack.
+// Delete：删除。
 func (s *Service) Delete(ctx context.Context, userID, stickerID int64) error {
 	ok, err := s.store.Delete(ctx, userID, stickerID)
 	if err != nil {
@@ -145,6 +156,7 @@ func (s *Service) Delete(ctx context.Context, userID, stickerID int64) error {
 	return nil
 }
 
+// normalizeStickerURL：normalize表情URL。
 func normalizeStickerURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -163,6 +175,7 @@ func normalizeStickerURL(raw string) (string, error) {
 	return raw, nil
 }
 
+// sha256Hex：sha256Hex（见实现）。
 func sha256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])

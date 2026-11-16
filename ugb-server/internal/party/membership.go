@@ -13,8 +13,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
-// Membership error vocabulary. Every error maps onto the shared error
-// envelope with a stable party code; unknown failures stay 500 INTERNAL_ERROR.
+// 文件 ugb-server/internal/party/membership.go — 本文件职责：membership（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/membership.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 ActiveMember AnyMember AppendAudit CategoryByID ClaimSeat ClearRoomSeats Close CloseRoom CountActiveMembers CreateMember CreateRoom PART...
+// API: （本文件无直接路由字符串）
+// ERR: PARTY_MEMBER_STATE_INVALID PARTY_ROOM_FORBIDDEN PARTY_ROOM_FULL PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN PARTY_ROOM_OWNER_REQUIRED
 var (
 	errRoomNotFound    = &serviceError{status: 404, errorCode: "PARTY_ROOM_NOT_FOUND", message: "派对房间不存在"}
 	errRoomNotOpen     = &serviceError{status: 409, errorCode: "PARTY_ROOM_NOT_OPEN", message: "房间已关闭"}
@@ -25,9 +29,7 @@ var (
 	errMemberDuplicate = errors.New("party: duplicate member row")
 )
 
-// membershipTx lists the data operations available inside one membership
-// transaction. The transaction boundary stays inside the store so the service
-// logic can be unit-tested against an in-memory seam.
+// membershipTx 接口：membershipTx（见实现）（≈ Java interface）。
 type membershipTx interface {
 	LockRoom(ctx context.Context, roomID int64) (*legacy.PartyRoom, error)
 	ActiveMember(ctx context.Context, roomID, userID int64) (*legacy.PartyMember, error)
@@ -78,7 +80,7 @@ type membershipTx interface {
 	UpsertRoomExtra(ctx context.Context, roomID int64, wallpaperURL *string, now time.Time) error
 }
 
-// EventRow is one audit event enriched with display names for the room feed.
+// EventRow 结构体：EventRow（见实现）。
 type EventRow struct {
 	legacy.PartyAuditEvent
 	ActorNickname  string `gorm:"column:actorNickname"`
@@ -86,8 +88,7 @@ type EventRow struct {
 	SeatNo         *int   `gorm:"column:seatNo"`
 }
 
-// UserProfileSummary is the public owner/requester summary used to present a
-// freshly created room without a second round trip.
+// UserProfileSummary 结构体：用户Profile汇总。
 type UserProfileSummary struct {
 	UserID           int64
 	Nickname         string
@@ -96,20 +97,25 @@ type UserProfileSummary struct {
 	AvatarUploadPath *string
 }
 
+// membershipStore 接口：membershipStore（见实现）（≈ Java interface）。
 type membershipStore interface {
 	Transact(ctx context.Context, fn func(tx membershipTx) error) error
 }
 
+// gormMembershipStore 结构体：gormMembershipStore（见实现）。
 type gormMembershipStore struct{ db *gorm.DB }
 
+// Transact：Transact（见实现）。
 func (s gormMembershipStore) Transact(ctx context.Context, fn func(tx membershipTx) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormMembershipTx{db: tx})
 	})
 }
 
+// gormMembershipTx 结构体：gormMembershipTx（见实现）。
 type gormMembershipTx struct{ db *gorm.DB }
 
+// LockRoom：锁房间。
 func (t gormMembershipTx) LockRoom(ctx context.Context, roomID int64) (*legacy.PartyRoom, error) {
 	var room legacy.PartyRoom
 	err := t.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", roomID).First(&room).Error
@@ -122,14 +128,17 @@ func (t gormMembershipTx) LockRoom(ctx context.Context, roomID int64) (*legacy.P
 	return &room, nil
 }
 
+// ActiveMember：Active成员。
 func (t gormMembershipTx) ActiveMember(ctx context.Context, roomID, userID int64) (*legacy.PartyMember, error) {
 	return t.memberByStatus(ctx, roomID, userID, "ACTIVE")
 }
 
+// AnyMember：Any成员。
 func (t gormMembershipTx) AnyMember(ctx context.Context, roomID, userID int64) (*legacy.PartyMember, error) {
 	return t.memberByStatus(ctx, roomID, userID, "")
 }
 
+// memberByStatus：成员By状态。
 func (t gormMembershipTx) memberByStatus(ctx context.Context, roomID, userID int64, status string) (*legacy.PartyMember, error) {
 	query := t.db.Where("roomId = ? AND userId = ?", roomID, userID)
 	if status != "" {
@@ -146,12 +155,14 @@ func (t gormMembershipTx) memberByStatus(ctx context.Context, roomID, userID int
 	return &member, nil
 }
 
+// CountActiveMembers：计数Active成员。
 func (t gormMembershipTx) CountActiveMembers(ctx context.Context, roomID int64) (int64, error) {
 	var count int64
 	err := t.db.Model(&legacy.PartyMember{}).Where("roomId = ? AND status = ?", roomID, "ACTIVE").Count(&count).Error
 	return count, err
 }
 
+// CreateMember：创建成员。
 func (t gormMembershipTx) CreateMember(ctx context.Context, member *legacy.PartyMember) error {
 	err := t.db.Create(member).Error
 	if err != nil {
@@ -164,6 +175,7 @@ func (t gormMembershipTx) CreateMember(ctx context.Context, member *legacy.Party
 	return nil
 }
 
+// UpdateMember：更新成员。
 func (t gormMembershipTx) UpdateMember(ctx context.Context, member *legacy.PartyMember) error {
 	// Explicit column map: GORM skips zero-valued struct fields on Updates,
 	// which would silently drop handRaised/roomMuted/leftAt resets.
@@ -174,6 +186,7 @@ func (t gormMembershipTx) UpdateMember(ctx context.Context, member *legacy.Party
 	}).Error
 }
 
+// SeatByOccupant：座位ByOccupant。
 func (t gormMembershipTx) SeatByOccupant(ctx context.Context, roomID, memberID int64) (*legacy.PartySeat, error) {
 	var seat legacy.PartySeat
 	err := t.db.Where("roomId = ? AND occupantMemberId = ?", roomID, memberID).First(&seat).Error
@@ -186,24 +199,28 @@ func (t gormMembershipTx) SeatByOccupant(ctx context.Context, roomID, memberID i
 	return &seat, nil
 }
 
+// ReleaseSeat：Release座位。
 func (t gormMembershipTx) ReleaseSeat(ctx context.Context, seatID int64) error {
 	return t.db.Model(&legacy.PartySeat{}).Where("id = ?", seatID).Updates(map[string]any{
 		"occupantMemberId": nil, "occupiedAt": nil, "muted": false, "updatedAt": time.Now().UTC(),
 	}).Error
 }
 
+// ClearRoomSeats：清空房间Seats。
 func (t gormMembershipTx) ClearRoomSeats(ctx context.Context, roomID int64) error {
 	return t.db.Model(&legacy.PartySeat{}).Where("roomId = ?", roomID).Updates(map[string]any{
 		"occupantMemberId": nil, "occupiedAt": nil, "muted": false, "updatedAt": time.Now().UTC(),
 	}).Error
 }
 
+// LeaveActiveMembers：离开Active成员。
 func (t gormMembershipTx) LeaveActiveMembers(ctx context.Context, roomID int64, leftAt time.Time) error {
 	return t.db.Model(&legacy.PartyMember{}).Where("roomId = ? AND status = ?", roomID, "ACTIVE").Updates(map[string]any{
 		"status": "LEFT", "handRaised": false, "roomMuted": false, "leftAt": leftAt, "updatedAt": leftAt,
 	}).Error
 }
 
+// BumpRevision：Bump乐观锁版本。
 func (t gormMembershipTx) BumpRevision(ctx context.Context, roomID int64) (int, error) {
 	if err := t.db.Model(&legacy.PartyRoom{}).Where("id = ?", roomID).Updates(map[string]any{
 		"revision": gorm.Expr("revision + 1"), "updatedAt": time.Now().UTC(),
@@ -213,6 +230,7 @@ func (t gormMembershipTx) BumpRevision(ctx context.Context, roomID int64) (int, 
 	return t.roomRevision(ctx, roomID)
 }
 
+// CloseRoom：关闭房间。
 func (t gormMembershipTx) CloseRoom(ctx context.Context, roomID int64, closedAt time.Time) (int, error) {
 	if err := t.db.Model(&legacy.PartyRoom{}).Where("id = ?", roomID).Updates(map[string]any{
 		"status": "CLOSED", "closedAt": closedAt, "revision": gorm.Expr("revision + 1"), "updatedAt": closedAt,
@@ -224,6 +242,7 @@ func (t gormMembershipTx) CloseRoom(ctx context.Context, roomID int64, closedAt 
 	return t.roomRevision(ctx, roomID)
 }
 
+// OpenRoomsByOwner：OpenRoomsByOwner：打开/Rooms/By/Owner。
 func (t gormMembershipTx) OpenRoomsByOwner(ctx context.Context, ownerUserID int64) ([]legacy.PartyRoom, error) {
 	var rooms []legacy.PartyRoom
 	err := t.db.Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -236,6 +255,7 @@ func (t gormMembershipTx) OpenRoomsByOwner(ctx context.Context, ownerUserID int6
 	return rooms, nil
 }
 
+// roomRevision：房间乐观锁版本。
 func (t gormMembershipTx) roomRevision(ctx context.Context, roomID int64) (int, error) {
 	var room legacy.PartyRoom
 	if err := t.db.Select("revision").Where("id = ?", roomID).First(&room).Error; err != nil {
@@ -244,10 +264,12 @@ func (t gormMembershipTx) roomRevision(ctx context.Context, roomID int64) (int, 
 	return room.Revision, nil
 }
 
+// AppendAudit 写一条管理操作审计。
 func (t gormMembershipTx) AppendAudit(ctx context.Context, event legacy.PartyAuditEvent) error {
 	return t.db.Create(&event).Error
 }
 
+// SeatByNumber：座位ByNumber。
 func (t gormMembershipTx) SeatByNumber(ctx context.Context, roomID int64, seatNo int) (*legacy.PartySeat, error) {
 	var seat legacy.PartySeat
 	err := t.db.Where("roomId = ? AND seatNo = ?", roomID, seatNo).First(&seat).Error
@@ -260,6 +282,7 @@ func (t gormMembershipTx) SeatByNumber(ctx context.Context, roomID int64, seatNo
 	return &seat, nil
 }
 
+// MemberByID：成员ByID。
 func (t gormMembershipTx) MemberByID(ctx context.Context, roomID, memberID int64) (*legacy.PartyMember, error) {
 	var member legacy.PartyMember
 	err := t.db.Where("roomId = ? AND id = ?", roomID, memberID).First(&member).Error
@@ -272,8 +295,7 @@ func (t gormMembershipTx) MemberByID(ctx context.Context, roomID, memberID int64
 	return &member, nil
 }
 
-// ClaimSeat takes an OPEN, unoccupied seat in one conditional UPDATE so a
-// concurrent winner cannot be overwritten; false means someone else won.
+// ClaimSeat：领取座位。
 func (t gormMembershipTx) ClaimSeat(ctx context.Context, seatID, memberID int64, now time.Time) (bool, error) {
 	result := t.db.Model(&legacy.PartySeat{}).Where(
 		"id = ? AND status = ? AND occupantMemberId IS NULL", seatID, "OPEN",
@@ -283,36 +305,42 @@ func (t gormMembershipTx) ClaimSeat(ctx context.Context, seatID, memberID int64,
 	return result.RowsAffected == 1, result.Error
 }
 
+// OccupySeat：Occupy座位。
 func (t gormMembershipTx) OccupySeat(ctx context.Context, seatID, memberID int64, now time.Time) error {
 	return t.db.Model(&legacy.PartySeat{}).Where("id = ?", seatID).Updates(map[string]any{
 		"occupantMemberId": memberID, "occupiedAt": now, "muted": false, "updatedAt": now,
 	}).Error
 }
 
+// UpdateSeatStatus：更新座位状态。
 func (t gormMembershipTx) UpdateSeatStatus(ctx context.Context, seatID int64, status string, now time.Time) error {
 	return t.db.Model(&legacy.PartySeat{}).Where("id = ?", seatID).Updates(map[string]any{
 		"status": status, "updatedAt": now,
 	}).Error
 }
 
+// UpdateSeatMuted：更新座位Muted。
 func (t gormMembershipTx) UpdateSeatMuted(ctx context.Context, seatID int64, muted bool, now time.Time) error {
 	return t.db.Model(&legacy.PartySeat{}).Where("id = ?", seatID).Updates(map[string]any{
 		"muted": muted, "updatedAt": now,
 	}).Error
 }
 
+// SetMemberHandRaised：设置成员HandRaised。
 func (t gormMembershipTx) SetMemberHandRaised(ctx context.Context, memberID int64, raised bool, now time.Time) error {
 	return t.db.Model(&legacy.PartyMember{}).Where("id = ?", memberID).Updates(map[string]any{
 		"handRaised": raised, "updatedAt": now,
 	}).Error
 }
 
+// SetMemberRoomMuted：设置成员房间Muted。
 func (t gormMembershipTx) SetMemberRoomMuted(ctx context.Context, memberID int64, muted bool, now time.Time) error {
 	return t.db.Model(&legacy.PartyMember{}).Where("id = ?", memberID).Updates(map[string]any{
 		"roomMuted": muted, "updatedAt": now,
 	}).Error
 }
 
+// RoomByID：房间ByID。
 func (t gormMembershipTx) RoomByID(ctx context.Context, roomID int64) (*legacy.PartyRoom, error) {
 	var room legacy.PartyRoom
 	err := t.db.Where("id = ?", roomID).First(&room).Error
@@ -325,6 +353,7 @@ func (t gormMembershipTx) RoomByID(ctx context.Context, roomID int64) (*legacy.P
 	return &room, nil
 }
 
+// SeatsByRoom：SeatsBy房间。
 func (t gormMembershipTx) SeatsByRoom(ctx context.Context, roomID int64) ([]SeatRow, error) {
 	var rows []SeatRow
 	err := t.db.Table("PartySeat AS s").
@@ -341,6 +370,7 @@ func (t gormMembershipTx) SeatsByRoom(ctx context.Context, roomID int64) ([]Seat
 	return rows, err
 }
 
+// RaisedHands：RaisedHands（见实现）。
 func (t gormMembershipTx) RaisedHands(ctx context.Context, roomID int64) ([]HandRow, error) {
 	var rows []HandRow
 	err := t.db.Table("PartyMember AS m").
@@ -355,6 +385,7 @@ func (t gormMembershipTx) RaisedHands(ctx context.Context, roomID int64) ([]Hand
 	return rows, err
 }
 
+// CategoryByID：CategoryByID（见实现）。
 func (t gormMembershipTx) CategoryByID(ctx context.Context, categoryID string) (*legacy.PartyCategory, error) {
 	var category legacy.PartyCategory
 	err := t.db.Where("id = ?", categoryID).First(&category).Error
@@ -367,10 +398,12 @@ func (t gormMembershipTx) CategoryByID(ctx context.Context, categoryID string) (
 	return &category, nil
 }
 
+// CreateRoom 建私房并生成 6 位房间码。
 func (t gormMembershipTx) CreateRoom(ctx context.Context, room *legacy.PartyRoom) error {
 	return t.db.Create(room).Error
 }
 
+// CreateSeats：创建Seats。
 func (t gormMembershipTx) CreateSeats(ctx context.Context, roomID int64, count int, now time.Time) error {
 	if count <= 0 {
 		return nil
@@ -384,8 +417,7 @@ func (t gormMembershipTx) CreateSeats(ctx context.Context, roomID int64, count i
 	return t.db.Create(&seats).Error
 }
 
-// EnsureDefaultSeats fills missing seatNo 1..defaultSeatCount for rooms that
-// were created before seats were persisted (or after a partial create).
+// EnsureDefaultSeats：确保DefaultSeats。
 func (t gormMembershipTx) EnsureDefaultSeats(ctx context.Context, roomID int64, now time.Time) error {
 	const defaultSeatCount = 8
 	var existing []int
@@ -412,6 +444,7 @@ func (t gormMembershipTx) EnsureDefaultSeats(ctx context.Context, roomID int64, 
 	return t.db.WithContext(ctx).Create(&missing).Error
 }
 
+// UserProfile：用户Profile。
 func (t gormMembershipTx) UserProfile(ctx context.Context, userID int64) (*UserProfileSummary, error) {
 	var row struct {
 		UserID           int64   `gorm:"column:userId"`
@@ -442,6 +475,7 @@ func (t gormMembershipTx) UserProfile(ctx context.Context, userID int64) (*UserP
 	}, nil
 }
 
+// EventsAfter：EventsAfter（见实现）。
 func (t gormMembershipTx) EventsAfter(ctx context.Context, roomID, afterID int64, limit int) ([]EventRow, error) {
 	base := func(db *gorm.DB) *gorm.DB {
 		return db.Table("PartyAuditEvent AS e").
@@ -467,6 +501,7 @@ func (t gormMembershipTx) EventsAfter(ctx context.Context, roomID, afterID int64
 	return rows, err
 }
 
+// UpdateRoomFields：更新房间Fields。
 func (t gormMembershipTx) UpdateRoomFields(ctx context.Context, roomID int64, fields map[string]any) error {
 	if len(fields) == 0 {
 		return nil
@@ -474,6 +509,7 @@ func (t gormMembershipTx) UpdateRoomFields(ctx context.Context, roomID int64, fi
 	return t.db.Model(&legacy.PartyRoom{}).Where("id = ?", roomID).Updates(fields).Error
 }
 
+// PreviewMembers：Preview成员。
 func (t gormMembershipTx) PreviewMembers(ctx context.Context, roomID int64, limit int) ([]previewUserRow, error) {
 	var rows []previewUserRow
 	err := t.db.Table("PartyMember AS m").
@@ -489,6 +525,7 @@ func (t gormMembershipTx) PreviewMembers(ctx context.Context, roomID int64, limi
 	return rows, err
 }
 
+// RoomExtra：房间Extra。
 func (t gormMembershipTx) RoomExtra(ctx context.Context, roomID int64) (*roomExtraRow, error) {
 	var row roomExtraRow
 	err := t.db.WithContext(ctx).Where("room_id = ?", roomID).First(&row).Error
@@ -501,11 +538,13 @@ func (t gormMembershipTx) RoomExtra(ctx context.Context, roomID int64) (*roomExt
 	return &row, nil
 }
 
+// UpsertRoomExtra：Upsert房间Extra。
 func (t gormMembershipTx) UpsertRoomExtra(ctx context.Context, roomID int64, wallpaperURL *string, now time.Time) error {
 	row := roomExtraRow{RoomID: roomID, WallpaperURL: wallpaperURL, UpdatedAt: now}
 	return t.db.WithContext(ctx).Save(&row).Error
 }
 
+// verifyRoomPassword：验签房间密码。
 func verifyRoomPassword(hash *string, password string) error {
 	if hash == nil || *hash == "" || password == "" {
 		return errRoomPassword
@@ -516,6 +555,7 @@ func verifyRoomPassword(hash *string, password string) error {
 	return nil
 }
 
+// memberRole：成员角色。
 func memberRole(room *legacy.PartyRoom, userID int64) string {
 	if room.OwnerUserID == userID {
 		return "OWNER"
@@ -523,6 +563,7 @@ func memberRole(room *legacy.PartyRoom, userID int64) string {
 	return "MEMBER"
 }
 
+// sessionSnapshot：会话/对局Snapshot。
 func sessionSnapshot(room *legacy.PartyRoom, member *legacy.PartyMember, revision int) RoomSessionSnapshot {
 	joinedAt := member.JoinedAt
 	// Always derive role from room ownership so stale MEMBER rows still report OWNER for the host.
@@ -534,6 +575,7 @@ func sessionSnapshot(room *legacy.PartyRoom, member *legacy.PartyMember, revisio
 	}
 }
 
+// auditMetadata：审核Metadata。
 func auditMetadata(rejoined bool) string {
 	if rejoined {
 		return `{"rejoined":true}`
@@ -541,9 +583,7 @@ func auditMetadata(rejoined bool) string {
 	return "{}"
 }
 
-// Join activates or restores the caller's membership in an OPEN room inside a
-// single row-locked transaction. Joining while already ACTIVE is idempotent
-// and returns the current snapshot without mutating state.
+// Join：加入。
 func (s *Service) Join(ctx context.Context, roomID, userID int64, password string) (RoomSessionSnapshot, error) {
 	var snapshot RoomSessionSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -637,9 +677,7 @@ func (s *Service) Join(ctx context.Context, roomID, userID int64, password strin
 	return snapshot, err
 }
 
-// Leave marks the caller's ACTIVE membership as LEFT. It is idempotent:
-// leaving without an ACTIVE membership succeeds and reports the room state.
-// The owner must close the room explicitly instead of leaving it.
+// Leave：离开。
 func (s *Service) Leave(ctx context.Context, roomID, userID int64) (RoomSessionSnapshot, error) {
 	var snapshot RoomSessionSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -703,9 +741,7 @@ func (s *Service) Leave(ctx context.Context, roomID, userID int64) (RoomSessionS
 	return snapshot, err
 }
 
-// Close shuts an OPEN room down atomically: every seat is released, every
-// ACTIVE member becomes LEFT, and the room row moves to CLOSED. Closing an
-// already-closed room is idempotent; only the owner may close.
+// Close：关闭。
 func (s *Service) Close(ctx context.Context, roomID, userID int64) (RoomSessionSnapshot, error) {
 	var snapshot RoomSessionSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {

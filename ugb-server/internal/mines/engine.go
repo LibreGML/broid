@@ -6,6 +6,12 @@ import (
 	"math/rand/v2"
 )
 
+// 文件 ugb-server/internal/mines/engine.go — 规则/状态引擎（尽量纯计算，少 IO）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mines/engine.go
+// 搜: 扫雷
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const boardSize = 9
 const mineCount = 10
 
@@ -14,17 +20,20 @@ var orthoAndDiag = [][2]int{
 	{1, 1}, {1, -1}, {-1, 1}, {-1, -1},
 }
 
+// cellState 结构体：cellState（见实现）。
 type cellState struct {
 	Mine     bool `json:"mine"`
 	Revealed bool `json:"revealed"`
 	Flagged  bool `json:"flagged,omitempty"`
 }
 
+// gameState 结构体：游戏State。
 type gameState struct {
 	Generated bool        `json:"generated"`
 	Grid      []cellState `json:"grid"`
 }
 
+// emptyState：emptyState（见实现）。
 func emptyState() gameState {
 	return gameState{
 		Generated: false,
@@ -32,6 +41,7 @@ func emptyState() gameState {
 	}
 }
 
+// parseState：解析State。
 func parseState(raw string) gameState {
 	if raw == "" {
 		return emptyState()
@@ -43,18 +53,21 @@ func parseState(raw string) gameState {
 	return st
 }
 
+// marshalState：marshalState（见实现）。
 func marshalState(st gameState) string {
 	b, _ := json.Marshal(st)
 	return string(b)
 }
 
+// idx：idx（见实现）。
 func idx(r, c int) int { return r*boardSize + c }
 
+// inBounds：inBounds（见实现）。
 func inBounds(r, c int) bool {
 	return r >= 0 && r < boardSize && c >= 0 && c < boardSize
 }
 
-// generateBoard keeps a 3×3 safe neighborhood around the first click (classic modern MS).
+// generateBoard：generateBoard（见实现）。
 func generateBoard(safeR, safeC int) []cellState {
 	grid := make([]cellState, boardSize*boardSize)
 	blocked := make(map[int]struct{}, 9)
@@ -81,6 +94,7 @@ func generateBoard(safeR, safeC int) []cellState {
 	return grid
 }
 
+// revealResult 结构体：翻开Result。
 type revealResult struct {
 	State    gameState
 	HitMine  bool
@@ -88,6 +102,7 @@ type revealResult struct {
 	Revealed [][2]int
 }
 
+// reveal：翻开。
 func reveal(st gameState, r, c int) (revealResult, bool) {
 	if !inBounds(r, c) {
 		return revealResult{State: st}, false
@@ -113,7 +128,7 @@ func reveal(st gameState, r, c int) (revealResult, bool) {
 	return revealResult{State: st, Won: won, Revealed: revealed}, true
 }
 
-// toggleFlag flips a flag on an unrevealed cell. Returns ok=false if illegal.
+// toggleFlag：toggle插旗。
 func toggleFlag(st gameState, r, c int) (gameState, bool) {
 	if !inBounds(r, c) {
 		return st, false
@@ -126,7 +141,7 @@ func toggleFlag(st gameState, r, c int) (gameState, bool) {
 	return st, true
 }
 
-// chord opens all unflagged neighbors of a revealed number when adjacent flags match the count.
+// chord：chord（见实现）。
 func chord(st gameState, r, c int) (revealResult, bool) {
 	if !st.Generated || !inBounds(r, c) {
 		return revealResult{State: st}, false
@@ -179,6 +194,7 @@ func chord(st gameState, r, c int) (revealResult, bool) {
 	return revealResult{State: st, HitMine: hit, Won: won, Revealed: allRevealed}, true
 }
 
+// floodReveal：flood翻开。
 func floodReveal(st *gameState, r, c int) [][2]int {
 	var out [][2]int
 	stack := [][2]int{{r, c}}
@@ -208,6 +224,7 @@ func floodReveal(st *gameState, r, c int) [][2]int {
 	return out
 }
 
+// neighborMineCount：neighborMine计数。
 func neighborMineCount(grid []cellState, r, c int) int {
 	n := 0
 	for _, d := range orthoAndDiag {
@@ -219,6 +236,7 @@ func neighborMineCount(grid []cellState, r, c int) int {
 	return n
 }
 
+// flagCount：插旗计数。
 func flagCount(st gameState) int {
 	n := 0
 	for i := range st.Grid {
@@ -229,6 +247,7 @@ func flagCount(st gameState) int {
 	return n
 }
 
+// allSafeRevealed：allSafeRevealed（见实现）。
 func allSafeRevealed(st gameState) bool {
 	for i := range st.Grid {
 		if !st.Grid[i].Mine && !st.Grid[i].Revealed {
@@ -238,4 +257,5 @@ func allSafeRevealed(st gameState) bool {
 	return st.Generated
 }
 
+// cellKey：cellKey（见实现）。
 func cellKey(r, c int) string { return fmt.Sprintf("%d,%d", r, c) }

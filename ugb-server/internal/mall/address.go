@@ -1,3 +1,10 @@
+// Package mall — 商城店铺/商品/订单/结算。
+//
+// 【Java对照】Mall 领域服务。
+// 【路由】/api/ugb/mall ；管理 /api/ugb/mall/admin
+// 【入口】mall.go 与同包拆分文件
+// 【表】ugb_mall_*
+// 【排查】订单/结算：MallOrder / Payable；管理台 handlers_mall。
 package mall
 
 import (
@@ -14,10 +21,17 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/address.go — 本文件职责：地址（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/address.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable CreateAddress DeleteAddress GetAddress ListAddresses SaveAddress SetDefaultAddress UpdateAddress
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const maxAddressesPerUser = 20
 
 var errAddressNotFound = &serviceError{http.StatusNotFound, "MALL_ADDRESS_NOT_FOUND", "收货地址不存在"}
 
+// toAddress：to地址。
 func toAddress(r *ugb.MallUserAddress) Address {
 	return Address{
 		ID:        strconv.FormatInt(r.ID, 10),
@@ -29,6 +43,7 @@ func toAddress(r *ugb.MallUserAddress) Address {
 	}
 }
 
+// normalizeAddress：normalize地址。
 func normalizeAddress(in Address) (Address, error) {
 	out := Address{
 		Name:      strings.TrimSpace(in.Name),
@@ -47,7 +62,7 @@ func normalizeAddress(in Address) (Address, error) {
 	return out, nil
 }
 
-// ListAddresses returns the caller's addresses, default first.
+// ListAddresses：列出地址。
 func (s *Service) ListAddresses(ctx context.Context, userID int64) ([]Address, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -65,7 +80,7 @@ func (s *Service) ListAddresses(ctx context.Context, userID int64) ([]Address, e
 	return out, nil
 }
 
-// CreateAddress adds an address; the first one (or isDefault=true) becomes default.
+// CreateAddress：创建地址。
 func (s *Service) CreateAddress(ctx context.Context, userID int64, in Address) (Address, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -107,7 +122,7 @@ func (s *Service) CreateAddress(ctx context.Context, userID int64, in Address) (
 	return out, err
 }
 
-// UpdateAddress edits one of the caller's addresses.
+// UpdateAddress：更新地址。
 func (s *Service) UpdateAddress(ctx context.Context, userID, id int64, in Address) (Address, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -140,7 +155,7 @@ func (s *Service) UpdateAddress(ctx context.Context, userID, id int64, in Addres
 	return out, err
 }
 
-// DeleteAddress soft-deletes; deleting the default promotes the most recent remaining one.
+// DeleteAddress：删除地址。
 func (s *Service) DeleteAddress(ctx context.Context, userID, id int64) error {
 	db, err := s.requireDB()
 	if err != nil {
@@ -170,7 +185,7 @@ func (s *Service) DeleteAddress(ctx context.Context, userID, id int64) error {
 	})
 }
 
-// SetDefaultAddress makes one address the default.
+// SetDefaultAddress：设置Default地址。
 func (s *Service) SetDefaultAddress(ctx context.Context, userID, id int64) (Address, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -196,7 +211,7 @@ func (s *Service) SetDefaultAddress(ctx context.Context, userID, id int64) (Addr
 	return out, err
 }
 
-// GetAddress (legacy single-address API) returns the default address (may be empty).
+// GetAddress：获取地址。
 func (s *Service) GetAddress(ctx context.Context, userID int64) (Address, error) {
 	list, err := s.ListAddresses(ctx, userID)
 	if err != nil || len(list) == 0 {
@@ -205,7 +220,7 @@ func (s *Service) GetAddress(ctx context.Context, userID int64) (Address, error)
 	return list[0], nil
 }
 
-// SaveAddress (legacy single-address API) upserts the default address.
+// SaveAddress：保存地址。
 func (s *Service) SaveAddress(ctx context.Context, userID int64, addr Address) (Address, error) {
 	current, err := s.GetAddress(ctx, userID)
 	if err != nil {
@@ -219,6 +234,7 @@ func (s *Service) SaveAddress(ctx context.Context, userID int64, addr Address) (
 	return s.UpdateAddress(ctx, userID, id, addr)
 }
 
+// lockOwnAddress：锁Own地址。
 func lockOwnAddress(ctx context.Context, tx *gorm.DB, userID, id int64) (*ugb.MallUserAddress, error) {
 	var row ugb.MallUserAddress
 	err := tx.WithContext(ctx).Raw(
@@ -233,6 +249,7 @@ func lockOwnAddress(ctx context.Context, tx *gorm.DB, userID, id int64) (*ugb.Ma
 	return &row, nil
 }
 
+// clearDefault：清空Default。
 func clearDefault(ctx context.Context, tx *gorm.DB, userID int64) error {
 	return tx.WithContext(ctx).Exec(
 		`UPDATE ugb_mall_user_address SET is_default = 0, updated_at = NOW(3) WHERE user_id = ? AND is_default = 1`, userID,

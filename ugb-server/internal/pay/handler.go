@@ -1,3 +1,10 @@
+// Package pay — 微信 APP 下单、支付回调入账、查单。
+//
+// 【Java对照】PayController + PayService；回调必须幂等。
+// 【路由】/api/ugb/pay ；回调 /api/ugb/pay/wechat/notify
+// 【入口】handler.go → service.go（Create* / MarkPaid）
+// 【表】ugb_recharge_order ；钱包流水
+// 【排查】已扣款未到账：notify 是否进 MarkPaid；requestId 幂等；金额分核对。
 package pay
 
 import (
@@ -13,13 +20,22 @@ import (
 	"github.com/yougeban/ugb-server/internal/securityops"
 )
 
+// 文件 ugb-server/internal/pay/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/pay/handler.go
+// 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 微信回调验签 amountFen transactionID 重复通知 预支付 prepay validateNotify wechatPayUserMessage Register /api/ugb/pay /api/ugb/pay/wechat/notify
+// API: /api/ugb/pay /api/ugb/pay/wechat/notify
+// ERR: （本文件无直接 response.Error/Failure 码）
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 	handler     *notify.Handler
 }
 
-// Register mounts recharge create (auth) and WeChat notify (public).
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/pay、/api/ugb/pay/wechat/notify。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(
 	router *gin.Engine,
 	service *Service,
@@ -50,16 +66,19 @@ func Register(
 	return nil
 }
 
+// createReq 结构体：创建Req。
 type createReq struct {
 	RequestID string `json:"requestId,omitempty"`
 	PackageID string `json:"packageId"`
 }
 
+// createVipReq 结构体：创建会员Req。
 type createVipReq struct {
 	RequestID string `json:"requestId,omitempty"`
 	PlanID    string `json:"planId"`
 }
 
+// createApp：创建App。
 func (h handler) createApp(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -92,6 +111,7 @@ func (h handler) createApp(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
 }
 
+// createVipApp：创建会员App。
 func (h handler) createVipApp(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -123,6 +143,7 @@ func (h handler) createVipApp(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
 }
 
+// notify：回调/通知。
 func (h handler) notify(c *gin.Context) {
 	if h.handler == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "FAIL", "message": "disabled"})

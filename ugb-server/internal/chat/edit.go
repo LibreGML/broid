@@ -12,12 +12,19 @@ import (
 	"github.com/yougeban/ugb-server/internal/sensitive"
 )
 
-// EditTextRequest edits the persisted message, never creates another delivery.
+// 文件 ugb-server/internal/chat/edit.go — 本文件职责：edit（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/chat/edit.go
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 EditText EditTextRequest
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// EditTextRequest 结构体：EditTextRequest（见实现）。
 type EditTextRequest struct {
 	Text     string `json:"text"`
 	Revision *int64 `json:"revision"`
 }
 
+// EditText：EditText（见实现）。
 func (s *Service) EditText(ctx context.Context, conv, actor, id int64, req EditTextRequest) (result MessageItem, err error) {
 	text := sensitive.MaskDefault(strings.TrimSpace(req.Text))
 	if conv <= 0 || actor <= 0 || id <= 0 || req.Revision == nil || *req.Revision < 0 || *req.Revision > 1000000000 || text == "" || !utf8.ValidString(text) || len(text) > 12000 || utf8.RuneCountInString(text) > 4000 {

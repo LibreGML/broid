@@ -13,11 +13,18 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/minigame/lock.go — 行锁/分布式锁相关。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/lock.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 GAME_BUSY GAME_SUPERSEDED GAME_EXPIRED GET_LOCK 参与者校验 NextRevision RevisionFrom RevisionMiddleware GAME_NOT_FOUND GAME_VERSION_CONFLICT VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: GAME_BUSY GAME_NOT_FOUND GAME_VERSION_CONFLICT VALIDATION_FAILED
+// versionKey 结构体：versionKey（见实现）。
 type versionKey struct{}
+// roundKey 结构体：回合Key。
 type roundKey struct{}
 
-// Updated-at is the compatible revision token for older game tables. New
-// clients can send If-Match with the exact updatedAt from their last snapshot.
+// RevisionMiddleware 把请求头里的 revision 放进上下文（乐观锁）。
 func RevisionMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		value := c.GetHeader("X-Game-Revision")
@@ -43,8 +50,7 @@ func RevisionMiddleware() gin.HandlerFunc {
 	}
 }
 
-// WithGameLock holds one database row lock for the complete read/decide/write
-// operation, including polling-driven timeout advancement and nested actions.
+// WithGameLock 锁对局行：SELECT FOR UPDATE + revision + 必须是参与者。
 func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, actor int64, checkRevision bool, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
 	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":
@@ -94,9 +100,7 @@ func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, act
 	return out, err
 }
 
-// WithPairLock serializes Invite/Rematch for one pair (+ conversation) so
-// SupersedeOpen+Create cannot race Accept or a second Invite into dual WAITING/PLAYING.
-// Uses MySQL GET_LOCK (empty open-set) plus FOR UPDATE on all open rows for the pair.
+// WithPairLock 锁住该对手组合的开放对局，防止重复开局。
 func WithPairLock[T any](ctx context.Context, db *gorm.DB, table string, layout PairLayout, me, peer, conversationID int64, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
 	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":
@@ -144,8 +148,7 @@ func WithPairLock[T any](ctx context.Context, db *gorm.DB, table string, layout 
 	return out, err
 }
 
-// DATETIME(3) is the existing board-game revision column. Ensure strict
-// monotonicity even when two commits occur within the same millisecond.
+// NextRevision：Next乐观锁版本。
 func NextRevision(previous time.Time) time.Time {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	if !now.After(previous) {
@@ -154,9 +157,7 @@ func NextRevision(previous time.Time) time.Time {
 	return now
 }
 
-// RevisionFrom exposes the If-Match / X-Game-Revision value captured by
-// RevisionMiddleware so newer game packages (guandan) can enforce it with
-// their own row locks.
+// RevisionFrom：乐观锁版本From。
 func RevisionFrom(ctx context.Context) (string, bool) {
 	value, ok := ctx.Value(versionKey{}).(string)
 	return value, ok && value != ""

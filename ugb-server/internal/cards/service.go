@@ -12,10 +12,19 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/cards/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cards/service.go
+// 搜: 卡牌 Accept GameView Get Invite InviteText New Pass Play Rematch Resign Service GAME_ACTIVE GAME_ENDED GAME_NOT_FOUND INVALID_MOVE NOT_YOUR_TURN VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: GAME_ACTIVE GAME_ENDED GAME_NOT_FOUND INVALID_MOVE NOT_YOUR_TURN VALIDATION_FAILED
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db} }
 
+// GameView 结构体：游戏View。
 type GameView struct {
 	ID             string    `json:"id"`
 	ConversationID string    `json:"conversationId"`
@@ -31,6 +40,7 @@ type GameView struct {
 	UpdatedAt      string    `json:"updatedAt"`
 }
 
+// viewOf：viewOf（见实现）。
 func viewOf(g *ugb.CardsGame, me int64, st gameState) GameView {
 	var winner *string
 	if g.WinnerUserID != nil {
@@ -63,6 +73,7 @@ func viewOf(g *ugb.CardsGame, me int64, st gameState) GameView {
 	}
 }
 
+// findActive：findActive（见实现）。
 func (s *Service) findActive(ctx context.Context, me, peer, conversationID int64) (*ugb.CardsGame, error) {
 	var existing ugb.CardsGame
 	err := s.db.WithContext(ctx).
@@ -76,6 +87,7 @@ func (s *Service) findActive(ctx context.Context, me, peer, conversationID int64
 	return &existing, err
 }
 
+// Invite：邀请。
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
 	if me <= 0 || peer <= 0 || me == peer {
 		return nil, minigame.Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -106,6 +118,7 @@ func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*
 	return &v, nil
 }
 
+// startIfNeeded：启动IfNeeded。
 func (s *Service) startIfNeeded(game *ugb.CardsGame, st gameState) gameState {
 	if st.Dealt {
 		return st
@@ -115,6 +128,7 @@ func (s *Service) startIfNeeded(game *ugb.CardsGame, st gameState) gameState {
 	return st
 }
 
+// getLocked：获取Locked。
 func (s *Service) getLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -125,6 +139,7 @@ func (s *Service) getLocked(ctx context.Context, me, gameID int64) (*GameView, e
 	return &v, nil
 }
 
+// acceptLocked：接受Locked。
 func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -148,6 +163,7 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// playLocked：出牌/行动Locked。
 func (s *Service) playLocked(ctx context.Context, me, gameID int64, cardID string) (*GameView, error) {
 	var out *GameView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -203,6 +219,7 @@ func (s *Service) playLocked(ctx context.Context, me, gameID int64, cardID strin
 	return out, err
 }
 
+// passLocked：过牌Locked。
 func (s *Service) passLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	var out *GameView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -245,6 +262,7 @@ func (s *Service) passLocked(ctx context.Context, me, gameID int64) (*GameView, 
 	return out, err
 }
 
+// otherPlayer：otherPlayer（见实现）。
 func otherPlayer(me, host, guest int64) int64 {
 	if me == host {
 		return guest
@@ -252,6 +270,7 @@ func otherPlayer(me, host, guest int64) int64 {
 	return host
 }
 
+// resignLocked：认输Locked。
 func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -275,6 +294,7 @@ func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// rematchLocked：再来一局Locked。
 func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -298,6 +318,7 @@ func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameVie
 	return &v, nil
 }
 
+// loadParticipant：加载Participant。
 func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.CardsGame, error) {
 	var game ugb.CardsGame
 	if err := s.db.WithContext(ctx).Where("id = ?", gameID).Take(&game).Error; err != nil {
@@ -312,8 +333,10 @@ func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.C
 	return &game, nil
 }
 
+// InviteText：邀请Text。
 func InviteText(gameID int64) string { return minigame.InviteText(minigame.Cards, gameID) }
 
+// Get：获取。
 func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, false, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -330,6 +353,7 @@ func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) 
 	})
 }
 
+// Accept：接受。
 func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -346,6 +370,7 @@ func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
+// Play：出牌/行动。
 func (s *Service) Play(ctx context.Context, me, gameID int64, cardID string) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -362,6 +387,7 @@ func (s *Service) Play(ctx context.Context, me, gameID int64, cardID string) (*G
 	})
 }
 
+// Pass：过牌。
 func (s *Service) Pass(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -378,6 +404,7 @@ func (s *Service) Pass(ctx context.Context, me, gameID int64) (*GameView, error)
 	})
 }
 
+// Resign：认输。
 func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -394,6 +421,7 @@ func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
+// Rematch：再来一局。
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_cards_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}

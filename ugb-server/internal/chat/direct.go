@@ -14,10 +14,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
+// 文件 ugb-server/internal/chat/direct.go — 本文件职责：direct（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/chat/direct.go
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 AutoReplyDelivery Direct PersistAutoReply PersistGiftCard VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: VALIDATION_FAILED
 var errInvalidTarget = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "会话对象不合法"}
 
-// Direct opens (or returns the existing) DIRECT conversation between the
-// caller and the target user. Idempotent via directKey.
+// Direct：Direct（见实现）。
 func (s *Service) Direct(ctx context.Context, userID, targetID int64) (ConversationItem, error) {
 	if targetID <= 0 || targetID == userID {
 		return ConversationItem{}, errInvalidTarget
@@ -57,8 +62,7 @@ func (s *Service) Direct(ctx context.Context, userID, targetID int64) (Conversat
 	return item, nil
 }
 
-// PersistGiftCard opens the DIRECT conversation and inserts a GIFT message
-// so both sides see the card after history pull (TIM custom is for push UX).
+// PersistGiftCard：Persist礼物Card。
 func (s *Service) PersistGiftCard(ctx context.Context, senderID, receiverID int64, payload map[string]any) error {
 	if receiverID <= 0 || receiverID == senderID {
 		return errInvalidTarget
@@ -117,7 +121,7 @@ func (s *Service) PersistGiftCard(ctx context.Context, senderID, receiverID int6
 	return nil
 }
 
-// AutoReplyDelivery is the persisted auto-reply row needed for TIM envelope push.
+// AutoReplyDelivery 结构体：AutoReplyDelivery（见实现）。
 type AutoReplyDelivery struct {
 	ConversationID int64
 	Message        *legacy.MessageRecord
@@ -125,8 +129,7 @@ type AutoReplyDelivery struct {
 	Text           string
 }
 
-// PersistAutoReply inserts a TEXT MessageRecord from owner → peer so ChatActivity
-// history pull shows the offline auto-reply (TIM alone is not enough).
+// PersistAutoReply：PersistAutoReply（见实现）。
 func (s *Service) PersistAutoReply(ctx context.Context, ownerID, peerID int64, text string) (AutoReplyDelivery, error) {
 	text = strings.TrimSpace(text)
 	if ownerID <= 0 || peerID <= 0 || ownerID == peerID || text == "" {
@@ -167,6 +170,7 @@ func (s *Service) PersistAutoReply(ctx context.Context, ownerID, peerID int64, t
 	}, nil
 }
 
+// min64：min64（见实现）。
 func min64(a, b int64) int64 {
 	if a < b {
 		return a
@@ -174,6 +178,7 @@ func min64(a, b int64) int64 {
 	return b
 }
 
+// max64：max64（见实现）。
 func max64(a, b int64) int64 {
 	if a > b {
 		return a

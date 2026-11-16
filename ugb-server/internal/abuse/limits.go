@@ -17,12 +17,20 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/abuse/limits.go — 本文件职责：limits（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/abuse/limits.go
+// 搜: 限流 429 冷却 RATE_LIMITED abuse budget unavailable UGB_ABUSE_LIMITS fail-open Apply /api/conversations/ /api/party/rooms/ /api/ugb/gift/send /api/ugb/media
+// API: /api/conversations/ /api/party/rooms/ /api/ugb/gift/send /api/ugb/media
+// ERR: RATE_LIMITED
+// budget 结构体：budget（见实现）。
 type budget struct {
 	name    string
 	maximum int
 	seconds int
 }
 
+// budgets：budgets（见实现）。
 func budgets(method, path, resource string) []budget {
 	if method == http.MethodPost && path == "/api/ugb/media" {
 		return []budget{{"upload", 30, 600}}
@@ -73,9 +81,7 @@ if tokens<1 then retry=1 else tokens=tokens-1 end
 redis.call('HSET',KEYS[1],'tokens',tokens,'time',ARGV[1]);redis.call('PEXPIRE',KEYS[1],4000)
 return retry`)
 
-// Apply runs AFTER authentication. Redis outages fail open only for these
-// additional budgets; authentication and all business checks remain mandatory.
-// Operators can disable a regressing new limit with UGB_ABUSE_LIMITS=off.
+// Apply 认证后限额：超限拒绝；Redis 故障时对该接口失败放行。
 func Apply(c *gin.Context, client redis.UniversalClient, prefix string, userID int64) (func(), bool) {
 	noop := func() {}
 	if strings.EqualFold(os.Getenv("UGB_ABUSE_LIMITS"), "off") {
@@ -136,6 +142,7 @@ func Apply(c *gin.Context, client redis.UniversalClient, prefix string, userID i
 	}, true
 }
 
+// reject：驳回。
 func reject(c *gin.Context, seconds int) {
 	c.Header("Retry-After", strconv.Itoa(seconds))
 	response.Error(c, 429, "RATE_LIMITED", "请求较频繁，请稍后重试")

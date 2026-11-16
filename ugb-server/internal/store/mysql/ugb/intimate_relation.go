@@ -2,7 +2,14 @@ package ugb
 
 import "time"
 
-// IntimateRelation is a QQ-style intimate bond between two users (Go-owned).
+// 文件 ugb-server/internal/store/mysql/ugb/intimate_relation.go — 本文件职责：亲密relation（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/intimate_relation.go
+// 搜: 实体 表 ugb_ Entity gorm IntimateRelation TableName ugb_intimate_relation
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_intimate_relation
+// IntimateRelation 亲密关系。
 type IntimateRelation struct {
 	ID              int64      `gorm:"column:id;primaryKey"`
 	UserLowID       int64      `gorm:"column:user_low_id"`
@@ -18,4 +25,5 @@ type IntimateRelation struct {
 	UpdatedAt       time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (IntimateRelation) TableName() string { return "ugb_intimate_relation" }

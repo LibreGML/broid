@@ -12,6 +12,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_vip.go — 管理台 HTTP：会员 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_vip.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_REQUEST
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_REQUEST
+// grantVipMember：发放会员成员。
 func (h handler) grantVipMember(c *gin.Context) {
 	var body struct {
 		UserID int64  `json:"userId"`
@@ -67,6 +74,7 @@ func (h handler) grantVipMember(c *gin.Context) {
 	response.Data(c, http.StatusOK, row)
 }
 
+// revokeVipMember：吊销会员成员。
 func (h handler) revokeVipMember(c *gin.Context) {
 	var body struct {
 		UserID int64 `json:"userId"`
@@ -88,6 +96,7 @@ func (h handler) revokeVipMember(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listVipOrders：列出会员订单。
 func (h handler) listVipOrders(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.VipOrder
@@ -98,6 +107,7 @@ func (h handler) listVipOrders(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// listVipGiftClaims：列出会员礼物领取。
 func (h handler) listVipGiftClaims(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.VipTierGiftClaim

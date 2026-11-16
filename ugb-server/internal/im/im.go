@@ -16,6 +16,12 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/im/im.go — 本文件职责：im（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/im.go
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope Config Credential GenUserSig New Service
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const defaultTTL = 600 * time.Second
 
 var (
@@ -23,8 +29,7 @@ var (
 	userIDPattern     = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
 )
 
-// Config is intentionally independent from internal/config so this package can
-// be wired without creating a configuration or authentication import cycle.
+// Config 结构体：配置。
 type Config struct {
 	Environment    string
 	SDKAppID       int64
@@ -38,11 +43,13 @@ type Config struct {
 	StrictCallback bool
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	cfg Config
 	now func() time.Time
 }
 
+// Credential 结构体：Credential（见实现）。
 type Credential struct {
 	Configured bool   `json:"configured"`
 	Provider   string `json:"provider"`
@@ -52,6 +59,7 @@ type Credential struct {
 	ExpiresAt  string `json:"expiresAt"`
 }
 
+// userSigDocument 结构体：用户SigDocument。
 type userSigDocument struct {
 	Version    string `json:"TLS.ver"`
 	Identifier string `json:"TLS.identifier"`
@@ -61,6 +69,7 @@ type userSigDocument struct {
 	Signature  string `json:"TLS.sig"`
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg Config) (*Service, error) {
 	cfg.Environment = strings.ToLower(strings.TrimSpace(cfg.Environment))
 	if cfg.Environment == "prod" {
@@ -97,8 +106,7 @@ func New(cfg Config) (*Service, error) {
 	return &Service{cfg: cfg, now: time.Now}, nil
 }
 
-// GenUserSig signs the wire identity used by Tencent IM. Business user IDs are
-// generation-scoped exactly like the Nest implementation: <generation>_u_<id>.
+// GenUserSig：Gen用户Sig。
 func (s *Service) GenUserSig(businessUserID int64) (Credential, error) {
 	if businessUserID <= 0 {
 		return Credential{}, errors.New("invalid business user ID")
@@ -129,6 +137,7 @@ func (s *Service) GenUserSig(businessUserID int64) (Credential, error) {
 	}, nil
 }
 
+// createTencentUserSig：创建Tencent用户Sig。
 func createTencentUserSig(sdkAppID int64, secretKey, identifier string, expires, now int64) (string, error) {
 	content := fmt.Sprintf("TLS.identifier:%s\nTLS.sdkappid:%d\nTLS.time:%d\nTLS.expire:%d\n", identifier, sdkAppID, now, expires)
 	mac := hmac.New(sha256.New, []byte(secretKey))
@@ -153,6 +162,7 @@ func createTencentUserSig(sdkAppID int64, secretKey, identifier string, expires,
 	return strings.NewReplacer("+", "*", "/", "-", "=", "_").Replace(encoded), nil
 }
 
+// validTencentUserID：validTencentUserID：valid/Tencent/用户/ID。
 func validTencentUserID(value string) bool {
 	return len(value) > 0 && len([]byte(value)) <= 32 && userIDPattern.MatchString(value)
 }

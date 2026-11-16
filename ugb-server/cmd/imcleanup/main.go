@@ -18,6 +18,13 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// 文件 ugb-server/cmd/imcleanup/main.go — 进程入口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/cmd/imcleanup/main.go
+// 搜: main
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// loadIntListEnv：加载Int列出Env。
 func loadIntListEnv(key string) []int64 {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {
@@ -35,6 +42,7 @@ func loadIntListEnv(key string) []int64 {
 	return out
 }
 
+// main：main（见实现）。
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -58,6 +66,7 @@ func main() {
 		slog.Error("load active users", "error", err)
 		os.Exit(1)
 	}
+	// phoneRow 结构体：phoneRow（见实现）。
 	type phoneRow struct {
 		Phone string
 	}
@@ -108,6 +117,7 @@ func main() {
 	// Optional second pass: explicit purge list from plan file (DISABLED seed users).
 	purgeIDs := loadIntListEnv("IMCLEANUP_PURGE_IDS")
 	if path := strings.TrimSpace(os.Getenv("IMCLEANUP_PLAN_JSON")); path != "" {
+		// planFile 结构体：planFile（见实现）。
 		type planFile struct {
 			PurgeIDs []int64 `json:"purge_ids"`
 			KeepIDs  []int64 `json:"keep_ids"`
