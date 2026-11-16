@@ -19,6 +19,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
+// outboundHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type outboundHandler struct {
 	im          *Service
 	chat        *chat.Service

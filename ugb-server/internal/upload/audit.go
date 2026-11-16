@@ -104,7 +104,7 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-// GatedImageKind 这类图必须审核通过才能用
+// GatedImageKind 这类图必须审核通过才能用。
 func GatedImageKind(kind string) bool {
 	switch kind {
 	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindChatImage:

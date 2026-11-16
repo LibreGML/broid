@@ -83,6 +83,7 @@ type Options struct {
 	AfterImage ImageAuditHook
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	db          *gorm.DB
 	currentUser func(*gin.Context) (int64, bool)
@@ -92,7 +93,7 @@ type handler struct {
 	afterImage  ImageAuditHook
 }
 
-// Register mounts POST /api/ugb/media and the public GET file route.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool), opts ...Options) {
 	h := &handler{
 		db:          db,

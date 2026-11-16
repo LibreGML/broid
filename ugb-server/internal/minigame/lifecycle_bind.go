@@ -2,7 +2,7 @@ package minigame
 
 import "time"
 
-// NewSession builds a lifecycle projection from common dual-game columns.
+// NewSession 构造器（类似构造方法 / Bean 工厂）。
 func NewSession(
 	id int64,
 	status string,

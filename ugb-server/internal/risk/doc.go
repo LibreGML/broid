@@ -1,2 +1,2 @@
-// Package risk will own UGB content-risk controls.
+// Package risk：客户端风控事件上报。
 package risk

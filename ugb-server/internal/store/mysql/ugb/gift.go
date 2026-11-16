@@ -3,8 +3,7 @@ package ugb
 
 import "time"
 
-// Wallet is the per-user diamond balance. One row per user, created lazily
-// on first touch; it never holds real money (recharge lands in M8).
+// Wallet 用户钻石钱包余额行。
 type Wallet struct {
 	UserID          int64     `gorm:"column:user_id;primaryKey"`
 	BalanceDiamond  int64     `gorm:"column:balance_diamond"` // = welfare + paid (compat total)
@@ -18,8 +17,7 @@ type Wallet struct {
 
 func (Wallet) TableName() string { return "ugb_wallet" }
 
-// Gift is one catalog entry. iconUrl/animationUrl must point at UGB-owned
-// media; the seed keeps them empty until assets are uploaded.
+// Gift 礼物目录项。
 type Gift struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	GiftCode     string    `gorm:"column:gift_code"`
@@ -35,8 +33,7 @@ type Gift struct {
 
 func (Gift) TableName() string { return "ugb_gift" }
 
-// GiftRecord is the immutable ledger row of one gift send. record_no doubles
-// as the client idempotency key.
+// GiftRecord 一次赠礼流水。
 type GiftRecord struct {
 	ID               int64     `gorm:"column:id;primaryKey"`
 	RecordNo         string    `gorm:"column:record_no"`

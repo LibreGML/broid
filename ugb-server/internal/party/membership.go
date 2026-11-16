@@ -244,6 +244,7 @@ func (t gormMembershipTx) roomRevision(ctx context.Context, roomID int64) (int, 
 	return room.Revision, nil
 }
 
+// AppendAudit 写一条管理操作审计。
 func (t gormMembershipTx) AppendAudit(ctx context.Context, event legacy.PartyAuditEvent) error {
 	return t.db.Create(&event).Error
 }
@@ -367,6 +368,7 @@ func (t gormMembershipTx) CategoryByID(ctx context.Context, categoryID string) (
 	return &category, nil
 }
 
+// CreateRoom 建私房并生成 6 位房间码。
 func (t gormMembershipTx) CreateRoom(ctx context.Context, room *legacy.PartyRoom) error {
 	return t.db.Create(room).Error
 }

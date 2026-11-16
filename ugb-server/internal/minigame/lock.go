@@ -16,8 +16,7 @@ import (
 type versionKey struct{}
 type roundKey struct{}
 
-// Updated-at is the compatible revision token for older game tables. New
-// clients can send If-Match with the exact updatedAt from their last snapshot.
+// RevisionMiddleware 把请求头里的 revision 放进上下文（乐观锁）。
 func RevisionMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		value := c.GetHeader("X-Game-Revision")
@@ -43,7 +42,7 @@ func RevisionMiddleware() gin.HandlerFunc {
 	}
 }
 
-// WithGameLock 锁对局行：行锁 + revision + 必须是参与者。
+// WithGameLock 锁对局行：SELECT FOR UPDATE + revision + 必须是参与者。
 func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, actor int64, checkRevision bool, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
 	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":

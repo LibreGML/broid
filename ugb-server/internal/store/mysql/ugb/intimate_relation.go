@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// IntimateRelation is a QQ-style intimate bond between two users (Go-owned).
+// IntimateRelation 亲密关系。
 type IntimateRelation struct {
 	ID              int64      `gorm:"column:id;primaryKey"`
 	UserLowID       int64      `gorm:"column:user_low_id"`

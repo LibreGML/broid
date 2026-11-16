@@ -627,6 +627,7 @@ func (s gormStore) unblock(ctx context.Context, blockerID, blockedID int64) erro
 	return nil
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store    store
 	db       *gorm.DB
@@ -636,6 +637,7 @@ type Service struct {
 	presence livePresence
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB, geoCfg geo.Config) *Service {
 	return &Service{
 		store: gormStore{db: db},
@@ -659,6 +661,7 @@ func (s *Service) rawOnline(ctx context.Context, userID int64, lastActiveAt *tim
 	return lastActiveAt != nil && s.now().Sub(*lastActiveAt) < onlineWindow
 }
 
+// Me 当前用户（手机号、角色、待审字段）。
 func (s *Service) Me(ctx context.Context, userID int64) (Me, error) {
 	row, err := s.currentUser(ctx, userID)
 	if err != nil {
@@ -828,7 +831,7 @@ func (s *Service) ensureFansListVisible(ctx context.Context, viewerID, targetID 
 	return nil
 }
 
-// Follow follows one target user (idempotent). Self-follow is rejected.
+// Follow 关注关系（docs/08 A 类，Go 可写）。
 func (s *Service) Follow(ctx context.Context, followerID, targetID int64) error {
 	if followerID == targetID || targetID <= 0 {
 		return errNotFound
@@ -1118,6 +1121,7 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 	return UpdatedProfile{Profile: profile, ProfileModeration: nil}, nil
 }
 
+// Profile 对外资料（含萌新/会员标记）。
 func (s *Service) Profile(ctx context.Context, viewerID, targetID int64, recordVisit bool) (PublicProfile, error) {
 	// 仅「对方拉黑我」时隐藏主页；我拉黑对方仍可打开以便移除黑名单。
 	theyBlockedMe, err := s.store.blockedOneWay(ctx, targetID, viewerID)

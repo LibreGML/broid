@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// MallMerchant is a ToB brand entity for mall settlement.
+// MallMerchant 商户。
 type MallMerchant struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	UserID       int64     `gorm:"column:user_id"`
@@ -18,7 +18,7 @@ type MallMerchant struct {
 
 func (MallMerchant) TableName() string { return "ugb_mall_merchant" }
 
-// MallShop is one storefront card in the mall hub.
+// MallShop 商城店铺。
 type MallShop struct {
 	ID              int64      `gorm:"column:id;primaryKey"`
 	ShopCode        string     `gorm:"column:shop_code"`
@@ -45,7 +45,7 @@ type MallShop struct {
 
 func (MallShop) TableName() string { return "ugb_mall_shop" }
 
-// MallSettlementOrder is a ToB onboarding fee invoice.
+// MallSettlementOrder 表实体（GORM model，类似 JPA Entity）。
 type MallSettlementOrder struct {
 	ID         int64      `gorm:"column:id;primaryKey"`
 	MerchantID int64      `gorm:"column:merchant_id"`
@@ -60,7 +60,7 @@ type MallSettlementOrder struct {
 
 func (MallSettlementOrder) TableName() string { return "ugb_mall_settlement_order" }
 
-// MallPlatformPayment is an RMB collection row for PLATFORM shops.
+// MallPlatformPayment 表实体（GORM model，类似 JPA Entity）。
 type MallPlatformPayment struct {
 	ID              int64     `gorm:"column:id;primaryKey"`
 	ShopID          int64     `gorm:"column:shop_id"`
@@ -76,7 +76,7 @@ type MallPlatformPayment struct {
 
 func (MallPlatformPayment) TableName() string { return "ugb_mall_platform_payment" }
 
-// MallMerchantApply is a C-end merchant onboarding application.
+// MallMerchantApply 表实体（GORM model，类似 JPA Entity）。
 type MallMerchantApply struct {
 	ID           int64      `gorm:"column:id;primaryKey"`
 	UserID       int64      `gorm:"column:user_id"`

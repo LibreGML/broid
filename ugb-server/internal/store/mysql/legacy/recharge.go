@@ -6,6 +6,7 @@ package legacy
 import "time"
 
 // PointPackage is one recharge package (充值套餐) configured admin-side.
+// PointPackage 表实体（GORM model，类似 JPA Entity）。
 type PointPackage struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	Code        string    `gorm:"column:code"`
@@ -21,7 +22,7 @@ type PointPackage struct {
 
 func (PointPackage) TableName() string { return "PointPackage" }
 
-// PaymentOrder is one user recharge order.
+// PaymentOrder 表实体（GORM model，类似 JPA Entity）。
 type PaymentOrder struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	OrderNo     string     `gorm:"column:orderNo"`

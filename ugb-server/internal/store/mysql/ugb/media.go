@@ -3,9 +3,7 @@ package ugb
 
 import "time"
 
-// Media is one uploaded media object (image for now). path is relative to
-// the media storage root and unique; the public URL is built from the
-// configured media base plus path.
+// Media 上传媒体元数据（审核状态、对象键等）。
 type Media struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	OwnerUserID int64     `gorm:"column:owner_user_id"`

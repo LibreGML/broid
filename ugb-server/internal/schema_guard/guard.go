@@ -1,4 +1,5 @@
-// Package schema_guard rejects a process that would operate against an unknown shared schema.
+// Package schema_guard：启动前核对表结构/归属/迁移版本，不对就拒绝启动。
+// 对 Java：类似 Flyway validate + 自定义断言。
 package schema_guard
 
 import (

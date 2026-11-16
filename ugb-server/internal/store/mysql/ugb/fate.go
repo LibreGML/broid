@@ -14,7 +14,7 @@ type FateDaily struct {
 
 func (FateDaily) TableName() string { return "ugb_fate_daily" }
 
-// FateMatchLog 一次扣免费次数的匹配记录
+// FateMatchLog 一次扣免费次数的匹配记录。
 type FateMatchLog struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	UserID         int64     `gorm:"column:user_id"`

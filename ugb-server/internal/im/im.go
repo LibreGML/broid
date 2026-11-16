@@ -38,6 +38,7 @@ type Config struct {
 	StrictCallback bool
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	cfg Config
 	now func() time.Time
@@ -61,6 +62,7 @@ type userSigDocument struct {
 	Signature  string `json:"TLS.sig"`
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg Config) (*Service, error) {
 	cfg.Environment = strings.ToLower(strings.TrimSpace(cfg.Environment))
 	if cfg.Environment == "prod" {

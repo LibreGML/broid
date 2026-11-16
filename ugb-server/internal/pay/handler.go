@@ -1,3 +1,5 @@
+// Package pay：微信 APP 支付下单、回调入账、订单状态。
+// 对 Java：PayService + 回调 Controller；务必幂等。
 package pay
 
 import (
@@ -13,13 +15,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/securityops"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 	handler     *notify.Handler
 }
 
-// Register mounts recharge create (auth) and WeChat notify (public).
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(
 	router *gin.Engine,
 	service *Service,

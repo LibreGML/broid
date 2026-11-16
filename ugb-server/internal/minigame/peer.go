@@ -6,7 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// ValidatePeer 对手必须存在且账号可用
+// ValidatePeer 对手必须存在且账号可用。
 func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	if peer <= 0 {
 		return Failure(400, "VALIDATION_FAILED", "对局对象不合法")

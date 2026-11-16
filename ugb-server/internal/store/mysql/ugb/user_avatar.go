@@ -3,8 +3,7 @@ package ugb
 
 import "time"
 
-// UserAvatar overrides the platform-preset avatar with an uploaded media.
-// user_id is the primary key: one custom avatar per user.
+// UserAvatar 用户头像（含审核）。
 type UserAvatar struct {
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
 	MediaID   int64     `gorm:"column:media_id"`

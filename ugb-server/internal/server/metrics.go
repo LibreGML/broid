@@ -29,6 +29,7 @@ type Metrics struct {
 	filled    bool
 }
 
+// NewMetrics 构造器（类似构造方法 / Bean 工厂）。
 func NewMetrics() *Metrics {
 	return &Metrics{
 		startedUnix: time.Now().Unix(),

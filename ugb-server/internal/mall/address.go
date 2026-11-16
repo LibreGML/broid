@@ -1,3 +1,5 @@
+// Package mall：商城店铺、商品、订单、结算。
+// 对 Java：Mall 领域服务。
 package mall
 
 import (

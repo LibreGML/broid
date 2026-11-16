@@ -1,3 +1,5 @@
+// Package im：腾讯云 IM 账号/消息信封等。
+// 对 Java：IM 开放平台适配层。
 package im
 
 import (
@@ -13,8 +15,7 @@ import (
 // CurrentUserID decouples IM routing from the concrete auth identity type.
 type CurrentUserID func(*gin.Context) (int64, bool)
 
-// Register exposes the authenticated UserSig endpoint. The caller supplies the
-// auth middleware and identity lookup, avoiding an im -> auth import cycle.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, requireAuth gin.HandlerFunc, currentUserID CurrentUserID, validators ...AccountValidator) {
 	group := router.Group("/api/integrations/im")
 	group.Use(requireAuth)

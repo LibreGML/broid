@@ -10,8 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// User is an exact field mapping for the Nest-owned `User` table.
-// It is a mapping only: no migration method may be added to this package.
+// User 表实体（GORM model，类似 JPA Entity）。
 type User struct {
 	ID                      int64      `gorm:"column:id;primaryKey"`
 	PublicID                *string    `gorm:"column:publicId"`
@@ -49,6 +48,7 @@ func (User) TableName() string { return "User" }
 
 type UserRepository struct{ db *gorm.DB }
 
+// NewUserRepository 构造器（类似构造方法 / Bean 工厂）。
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
 func (r *UserRepository) ByPhone(ctx context.Context, phone string) (*User, error) {
@@ -60,7 +60,7 @@ func (r *UserRepository) ByPhone(ctx context.Context, phone string) (*User, erro
 	return &user, nil
 }
 
-// CreateUserParams deliberately omits Nest-admin, risk, identity, and audit fields.
+// CreateUserParams 表实体（GORM model，类似 JPA Entity）。
 type CreateUserParams struct {
 	Phone         string
 	PublicID      string
@@ -87,7 +87,7 @@ func (r *UserRepository) Create(ctx context.Context, params CreateUserParams) (*
 	return user, nil
 }
 
-// UserProfileUpdate contains exactly the Go-approved writable columns from docs/07 §3.2.2.
+// UserProfileUpdate 表实体（GORM model，类似 JPA Entity）。
 type UserProfileUpdate struct {
 	Nickname                *string
 	Bio                     *string

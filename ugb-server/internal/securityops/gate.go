@@ -1,3 +1,5 @@
+// Package securityops：敏感资金/资产操作闸门与审计落库。
+// 对 Java：像带审计的编程式事务模板。
 package securityops
 
 import (

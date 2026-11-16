@@ -172,11 +172,13 @@ func (s *Service) IsFavorite(ctx context.Context, userID, roomID int64) (bool, e
 	return s.store.isFavorite(ctx, userID, roomID)
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store      store
 	membership membershipStore
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service {
 	return &Service{store: gormStore{db: db}, membership: gormMembershipStore{db: db}}
 }

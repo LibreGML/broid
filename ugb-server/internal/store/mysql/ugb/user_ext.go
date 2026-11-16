@@ -3,8 +3,7 @@ package ugb
 
 import "time"
 
-// UserExt carries per-user growth data owned by Go (levels/medals). One row
-// per user, created lazily; the shared schema has no equivalent.
+// UserExt 用户扩展字段。
 type UserExt struct {
 	UserID      int64     `gorm:"column:user_id;primaryKey"`
 	WealthLevel int       `gorm:"column:wealth_level"`

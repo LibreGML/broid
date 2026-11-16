@@ -1,2 +1,2 @@
-// Package post will own post, topic, and tree-hole operations.
+// Package post：动态相关兼容入口。
 package post

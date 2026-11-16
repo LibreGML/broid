@@ -32,7 +32,7 @@ type Client struct {
 	client *tencentcos.Client
 }
 
-// New returns a client when credentials + bucket are present and Enabled.
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg Config) (*Client, error) {
 	cfg.SecretID = strings.TrimSpace(cfg.SecretID)
 	cfg.SecretKey = strings.TrimSpace(cfg.SecretKey)

@@ -18,12 +18,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db  *gorm.DB
 	now func() time.Time
 	hub *hub
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now, hub: newHub()} }
 
 // ActiveStatuses are the game statuses that still hold the players.

@@ -3,6 +3,7 @@ package ugb
 import "time"
 
 // RechargeOrder is one cash checkout attempt (U币充值 or VIP membership).
+// RechargeOrder 充值订单。
 type RechargeOrder struct {
 	ID              int64      `gorm:"column:id;primaryKey"`
 	OrderNo         string     `gorm:"column:order_no"`

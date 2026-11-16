@@ -30,6 +30,7 @@ const (
 	adminAccessTTL = 7 * 24 * time.Hour // 管理台保留登录：JWT 7 天，前端 localStorage 同步过期
 )
 
+// Identity 当前管理员（JWT 解析后塞进 gin 上下文）。
 type Identity struct {
 	ID          int64
 	Username    string
@@ -128,6 +129,7 @@ func parseAdminToken(raw, secret string) (Identity, error) {
 	return Identity{ID: id, Username: claims.Username, Roles: claims.Roles}, nil
 }
 
+// CurrentAdmin 从请求上下文取管理员身份。
 func CurrentAdmin(c *gin.Context) Identity {
 	if v, ok := c.Get(adminCtxKey); ok {
 		if id, ok := v.(Identity); ok {

@@ -2,7 +2,7 @@ package user
 
 import "time"
 
-// Profile 对外资料（含萌新/会员标记）
+// Profile 对外资料（含萌新/会员标记）。
 type Profile struct {
 	ID                      string   `json:"id"`
 	PublicID                *string  `json:"publicId"`
@@ -32,7 +32,7 @@ type Profile struct {
 	VipTier   string `json:"vipTier"`
 }
 
-// Me 当前用户（手机号、角色、待审字段）
+// Me 当前用户（手机号、角色、待审字段）。
 type Me struct {
 	Profile
 	Phone          string `json:"phone"`
@@ -101,7 +101,8 @@ type PostWire struct {
 	UpdatedAt      time.Time `json:"updatedAt"`
 }
 
-// updateInput 资料更新；二级指针区分「未传」和「传 null 清空」。
+// updateInput 资料更新入参。
+// 二级指针 *string 等：nil=未传，非 nil 且内层 nil=显式清空（Java 可用 Optional 类比）。
 type updateInput struct {
 	Nickname                *string
 	AvatarID                **int64

@@ -41,6 +41,7 @@ type Card struct {
 	Deck int    `json:"deck"`
 }
 
+// NewCard 构造器（类似构造方法 / Bean 工厂）。
 func NewCard(suit string, rank, deck int) Card {
 	return Card{ID: fmt.Sprintf("%s%d-%d", suit, rank, deck), Suit: suit, Rank: rank, Deck: deck}
 }
@@ -98,7 +99,7 @@ func rankValue(rank, level int) int {
 	return rank
 }
 
-// NewDeck returns the 108-card double deck in a fixed order.
+// NewDeck 构造器（类似构造方法 / Bean 工厂）。
 func NewDeck() []Card {
 	deck := make([]Card, 0, 108)
 	for d := 0; d < 2; d++ {

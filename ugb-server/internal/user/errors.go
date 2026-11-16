@@ -13,6 +13,7 @@ type serviceError struct {
 	errorCode, reason, msg string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.msg }
 
 var (

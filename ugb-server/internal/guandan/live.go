@@ -113,6 +113,7 @@ func nextDue(st *engine.State, matchRef string) int64 {
 
 // Run drives deadlines and 托管 seats until ctx ends. Safe on several API
 // instances at once: every step runs under the game row lock.
+// Run 启动前检查表结构、归属、迁移版本；不对就拒绝启动。
 func (s *Service) Run(ctx context.Context) {
 	s.sweep(ctx)
 	tick := time.NewTicker(tickInterval)

@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// DrawGuessGame 你画我猜对局。
 type DrawGuessGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

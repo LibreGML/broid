@@ -1,4 +1,5 @@
-// trend HTTP surface: feed, publish, detail, like, comments.
+// Package trend：动态（帖子）点赞评论。
+// 对 Java：Feed/Post 服务。
 package trend
 
 import (
@@ -13,12 +14,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb/trends routes behind the shared auth middleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/trends")

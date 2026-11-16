@@ -29,10 +29,12 @@ type DownloadIP struct {
 
 func (DownloadIP) TableName() string { return "ugb_office_download_ip" }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db *gorm.DB
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service {
 	return &Service{db: db}
 }

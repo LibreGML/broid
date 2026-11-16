@@ -38,7 +38,12 @@ func practiceBotNickname(seat int) string {
 	}
 }
 
-// Practice 练习场：1 人 + 3 机器人
+// Practice starts a solo debug/practice hand: caller + 3 bots, dealt immediately.
+// Bots auto-act on each poll/play so the table UI can be driven with one account.
+// Tapping 练习局 always deals a fresh table; a leftover practice mid-hand is
+// resigned first so the player is not stuck in a late 1v1 “一直我先出” endgame.
+// Real (non-practice) active matches still reconnect via Get.
+// Practice 练习场：1 人 + 3 机器人。
 func (s *Service) Practice(ctx context.Context, me int64) (*View, error) {
 	if me <= 0 {
 		return nil, minigame.Failure(401, "AUTH_UNAUTHORIZED", "请先登录")

@@ -123,7 +123,7 @@ func (s *Service) prepareSeat(tx *gorm.DB, me int64, exceptRoom int64) error {
 	return s.leaveOpenRooms(tx, me, exceptRoom)
 }
 
-// CreateRoom 建私房并生成 6 位房间码
+// CreateRoom 建私房并生成 6 位房间码。
 func (s *Service) CreateRoom(ctx context.Context, me int64, gameType string) (*RoomView, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err

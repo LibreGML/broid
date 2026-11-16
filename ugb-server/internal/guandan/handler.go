@@ -1,3 +1,5 @@
+// Package guandan：掼蛋对局、出牌、练习场、视图裁剪。
+// 对 Java：GuandanService + 规则引擎。
 package guandan
 
 import (
@@ -12,12 +14,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/guandan/* (spec §5.2). All routes RequireAuth.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/guandan")

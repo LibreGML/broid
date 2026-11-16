@@ -3,8 +3,7 @@ package ugb
 
 import "time"
 
-// Trend is one plaza post owned by Go. media_json is a JSON array of media
-// keys resolved client-side until UGB media upload exists.
+// Trend 动态（帖子）。
 type Trend struct {
 	ID            int64     `gorm:"column:id;primaryKey"`
 	UserID        int64     `gorm:"column:user_id"`
@@ -20,7 +19,7 @@ type Trend struct {
 
 func (Trend) TableName() string { return "ugb_trend" }
 
-// TrendComment is one comment on a trend.
+// TrendComment 动态评论。
 type TrendComment struct {
 	ID            int64     `gorm:"column:id;primaryKey"`
 	TrendID       int64     `gorm:"column:trend_id"`
@@ -34,7 +33,7 @@ type TrendComment struct {
 
 func (TrendComment) TableName() string { return "ugb_trend_comment" }
 
-// TrendLike is the unique like relation per (trend, user).
+// TrendLike 动态点赞。
 type TrendLike struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	TrendID   int64     `gorm:"column:trend_id"`

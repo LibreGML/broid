@@ -1,5 +1,4 @@
-// Package zodiac derives Western zodiac signs from birthdays using the
-// month/day ranges common in Chinese social apps.
+// Package zodiac：生日 → 星座。
 package zodiac
 
 import (

@@ -23,13 +23,14 @@ type Report struct {
 	TestKeys         bool `json:"testKeys"`
 }
 
+// Handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type Handler struct {
 	Mode   string
 	Logger *slog.Logger
 	Allow  func(context.Context, int64) (bool, error)
 }
 
-// A Redis TTL bounds retained data and shares the budget across replicas.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, requireAuth gin.HandlerFunc, client redis.UniversalClient, prefix, mode string, logger *slog.Logger) {
 	h := Handler{Mode: mode, Logger: logger, Allow: func(ctx context.Context, userID int64) (bool, error) {
 		return client.SetNX(ctx, prefix+"risk:report:"+strconv.FormatInt(userID, 10), "1", time.Minute).Result()
@@ -37,7 +38,7 @@ func Register(router *gin.Engine, requireAuth gin.HandlerFunc, client redis.Univ
 	router.POST("/api/ugb/security/risk", requireAuth, h.Handle)
 }
 
-// Handle 风控上报：按 mode 记录或拦截
+// Handle 风控上报：按 mode 记录或拦截。
 func (h Handler) Handle(c *gin.Context) {
 	if h.Mode == "off" {
 		response.Data(c, http.StatusAccepted, gin.H{"accepted": false, "mode": "off"})

@@ -1,4 +1,4 @@
-// Package securejson applies the shared strict decoder to sensitive first-party writes.
+// Package securejson：绑定/校验请求 JSON 的安全辅助。
 package securejson
 
 import (

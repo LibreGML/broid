@@ -1,3 +1,4 @@
+// Package cs：用户侧客服会话。
 package cs
 
 import (

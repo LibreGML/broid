@@ -33,6 +33,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Insert(ctx context.Context, row *ugb.CsMessage) error {
@@ -93,8 +94,10 @@ func reverseCsRows(rows []ugb.CsMessage) {
 	}
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 type MessageItem struct {
@@ -128,9 +131,10 @@ type persistAgentRequest struct {
 	GuestID string `json:"guestId"`
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts /api/ugb/cs routes (login guests allowed via OptionalAuth).
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, optionalAuth gin.HandlerFunc) {
 	h := &handler{service: service}
 	group := router.Group("/api/ugb/cs")
@@ -284,6 +288,7 @@ type serviceError struct {
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.Message }
 
 func (s *Service) List(ctx context.Context, userID int64, guestID string, limit int) ([]MessageItem, error) {

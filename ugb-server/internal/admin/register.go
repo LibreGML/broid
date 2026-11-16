@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Register mounts /api/ugb/admin/* routes.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	guard := authGuard{svc: svc, secret: opts.JWTSecret, enabled: opts.Enabled}
 	h := &handler{svc: svc, opts: opts}

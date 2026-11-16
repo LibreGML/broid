@@ -3,6 +3,7 @@ package ugb
 import "time"
 
 // GuandanGame is one 2v2 掼蛋 match (multiple hands until a team passes A).
+// GuandanGame 掼蛋对局主表。
 type GuandanGame struct {
 	ID         int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	MatchRef   string    `gorm:"column:match_ref;size:32;not null;default:''"`
@@ -17,6 +18,7 @@ type GuandanGame struct {
 
 func (GuandanGame) TableName() string { return "ugb_guandan_game" }
 
+// GuandanPlayer 掼蛋座位/手牌等玩家行。
 type GuandanPlayer struct {
 	GameID    int64 `gorm:"column:game_id;primaryKey"`
 	Seat      int   `gorm:"column:seat;primaryKey"`

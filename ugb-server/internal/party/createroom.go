@@ -84,15 +84,7 @@ func randomRoomKey() (string, error) {
 	return "party-" + hex.EncodeToString(buffer), nil
 }
 
-// CreateRoom mirrors the Nest contract (title/category/coverUrl/announcement/
-// visibility/password/capacity/seatCount) inside one transaction: room row,
-// owner member, seatCount OPEN seats and a ROOM_CREATED audit event.
-//
-// Deliberate difference from Nest: no Conversation/MessageRecord rows and no
-// IM group are created yet (conversationId stays NULL) — UGB carries room
-// chat through Tencent IM once credentials land, and the miniapp never reads
-// UGB-created rooms. Title/announcement moderation is deferred to the risk
-// module (registered debt).
+// CreateRoom 建私房并生成 6 位房间码。
 func (s *Service) CreateRoom(ctx context.Context, userID int64, request CreateRoomRequest) (Room, error) {
 	var result Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {

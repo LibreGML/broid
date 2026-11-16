@@ -1,3 +1,5 @@
+// Package engine：掼蛋出牌规则与机器人策略。
+// 对 Java：纯规则引擎，尽量无 IO。
 package engine
 
 import (
@@ -5,8 +7,8 @@ import (
 	"time"
 )
 
-// BotAct 机器人出牌：随机选一手合法牌
-// 跟牌约 30% 直接过牌；领出方从不过牌
+// BotAct 机器人出牌：随机选一手合法牌。
+// 跟牌约 30% 直接过牌；领出方从不过牌。
 func (st *State) BotAct(rng *rand.Rand, now time.Time) {
 	st.botAct(rng, now, false)
 }
@@ -323,8 +325,11 @@ func nonBombMoves(moves [][]Card, level int, prev *Combo) [][]Card {
 	return out
 }
 
+// EnumeratePlays lists distinct legal subsets against prev (or any lead).
+// Covers 淮安掼蛋普通牌型：单/对/三/三带二/顺子/三连对/钢板，以及同点炸弹素材。
+// 规则参考：https://guandanguize.com/#paixing · https://hi8.com/g/guandan/guize
 // EnumeratePlays 枚举相对上家（或领出）的合法出牌。
-// 含单/对/三/三带二/顺子/连对/钢板/炸弹
+// 含单/对/三/三带二/顺子/连对/钢板/炸弹。
 func EnumeratePlays(hand []Card, level int, prev *Combo) [][]Card {
 	if len(hand) == 0 {
 		return nil

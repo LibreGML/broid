@@ -3,9 +3,7 @@ package ugb
 
 import "time"
 
-// HomeBanner is one operational banner slot on the home page. image_key is
-// resolved by the client to a bundled asset until UGB media upload exists;
-// action/action_value drive the tap target (none/room/search/...).
+// HomeBanner 首页 Banner。
 type HomeBanner struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	Slot        string    `gorm:"column:slot"`

@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// ChatSticker 聊天收藏表情
+// ChatSticker 聊天收藏表情。
 // url_hash 按 URL 去重，避免同一张图重复收藏。
 type ChatSticker struct {
 	ID        int64     `gorm:"column:id;primaryKey"`

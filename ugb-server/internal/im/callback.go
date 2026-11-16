@@ -18,6 +18,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// callbackHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type callbackHandler struct {
 	im        *Service
 	chat      *chat.Service

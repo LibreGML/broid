@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// SecurityOperation 敏感操作审计行。
 type SecurityOperation struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	ActorUserID int64     `gorm:"column:actor_user_id"`
@@ -16,6 +17,7 @@ type SecurityOperation struct {
 
 func (SecurityOperation) TableName() string { return "ugb_security_operation" }
 
+// AssetLedger 资产流水。
 type AssetLedger struct {
 	ID                  int64     `gorm:"column:id;primaryKey" json:"id"`
 	UserID              int64     `gorm:"column:user_id" json:"userId"`
@@ -34,6 +36,7 @@ type AssetLedger struct {
 
 func (AssetLedger) TableName() string { return "ugb_asset_ledger" }
 
+// AuthRefreshRetry 表实体（GORM model，类似 JPA Entity）。
 type AuthRefreshRetry struct {
 	SessionID    int64     `gorm:"column:session_id;primaryKey"`
 	RequestID    string    `gorm:"column:request_id;primaryKey"`
@@ -47,6 +50,7 @@ type AuthRefreshRetry struct {
 
 func (AuthRefreshRetry) TableName() string { return "ugb_auth_refresh_retry" }
 
+// UserDomainLock 表实体（GORM model，类似 JPA Entity）。
 type UserDomainLock struct {
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
 	Domain    string    `gorm:"column:domain;primaryKey"`

@@ -23,6 +23,7 @@ type RedisIPRateLimit struct {
 	metrics *Metrics
 }
 
+// NewRedisIPRateLimit 构造器（类似构造方法 / Bean 工厂）。
 func NewRedisIPRateLimit(client redis.UniversalClient, prefix string, maximum int, window time.Duration, metrics *Metrics) *RedisIPRateLimit {
 	if maximum < 1 {
 		maximum = 60

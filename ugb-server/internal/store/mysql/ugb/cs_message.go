@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// CsMessage 客服消息。
 // 登录走 user_id，游客走 guest_id，两者互斥。
 type CsMessage struct {
 	ID        int64     `gorm:"column:id;primaryKey"`

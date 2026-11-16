@@ -73,9 +73,7 @@ if tokens<1 then retry=1 else tokens=tokens-1 end
 redis.call('HSET',KEYS[1],'tokens',tokens,'time',ARGV[1]);redis.call('PEXPIRE',KEYS[1],4000)
 return retry`)
 
-// Apply runs AFTER authentication. Redis outages fail open only for these
-// additional budgets; authentication and all business checks remain mandatory.
-// Operators can disable a regressing new limit with UGB_ABUSE_LIMITS=off.
+// Apply 认证后限额：超限拒绝；Redis 故障时对该接口失败放行。
 func Apply(c *gin.Context, client redis.UniversalClient, prefix string, userID int64) (func(), bool) {
 	noop := func() {}
 	if strings.EqualFold(os.Getenv("UGB_ABUSE_LIMITS"), "off") {

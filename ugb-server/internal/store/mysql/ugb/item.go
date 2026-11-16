@@ -3,7 +3,7 @@ package ugb
 
 import "time"
 
-// Item is one dress-up item definition (avatar frame, chat bubble, car...).
+// Item 虚拟道具目录。
 type Item struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	Name         string    `gorm:"column:name"`
@@ -18,7 +18,7 @@ type Item struct {
 
 func (Item) TableName() string { return "ugb_item" }
 
-// UserItem is one item copy owned by a user (backpack row).
+// UserItem 用户持有的道具。
 type UserItem struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`

@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// CardsGame 卡牌对局。
 type CardsGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

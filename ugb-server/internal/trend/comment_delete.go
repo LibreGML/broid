@@ -16,7 +16,6 @@ func (s *Service) DeleteComment(ctx context.Context, actor, trendID, commentID i
 	return s.store.DeleteComment(ctx, actor, trendID, commentID)
 }
 
-// 删评：校验归属后软删，并减少动态评论数
 func (s gormStore) DeleteComment(ctx context.Context, actor, trendID, commentID int64) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var post ugb.Trend

@@ -23,10 +23,10 @@ import (
 // voiceTypes is the closed set of selectable 声线 labels (未设置 = null).
 var voiceTypes = map[string]bool{"甜妹音": true, "御姐音": true, "萝莉音": true, "正太音": true, "少年音": true, "大叔音": true}
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts the Nest-compatible user routes. The composition root must
-// pass authService.RequireAuth() as authMiddleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := handler{service: service}
 	// 平台预设头像：公开静态资源（对照 Nest GET /api/users/media/platform-avatars/:filename）。

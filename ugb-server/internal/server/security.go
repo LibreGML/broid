@@ -85,6 +85,7 @@ type ipBucket struct {
 	resetAt time.Time
 }
 
+// NewIPRateLimit 构造器（类似构造方法 / Bean 工厂）。
 func NewIPRateLimit(maximum int, window time.Duration) *IPRateLimit {
 	if maximum < 1 {
 		maximum = 60

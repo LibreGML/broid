@@ -33,7 +33,7 @@ type AuditSideEffects struct {
 	Notices *notice.Publisher
 }
 
-// EnqueueMediaAudit 进媒体审核队列
+// EnqueueMediaAudit 进媒体审核队列。
 func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInput) (MediaAudit, error) {
 	now := time.Now().UTC()
 	status := strings.ToUpper(strings.TrimSpace(in.Status))

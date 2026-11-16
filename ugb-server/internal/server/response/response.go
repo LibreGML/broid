@@ -1,3 +1,5 @@
+// Package response：统一成功/失败 JSON 信封（data/meta 或 error）。
+// 对 Java：类似全局 ResponseBodyAdvice + 错误对象。
 package response
 
 import (
@@ -9,12 +11,14 @@ import (
 
 const RequestIDKey = "requestID"
 
+// Meta 响应元信息：requestId、时间戳、可选分页。
 type Meta struct {
 	RequestID  string      `json:"requestId"`
 	Timestamp  string      `json:"timestamp"`
 	Pagination *Pagination `json:"pagination,omitempty"`
 }
 
+// Pagination 游标分页（nextCursor + hasMore），不是页码分页。
 type Pagination struct {
 	NextCursor *string `json:"nextCursor"`
 	HasMore    bool    `json:"hasMore"`
@@ -25,6 +29,7 @@ type envelope struct {
 	Meta Meta `json:"meta"`
 }
 
+// ErrorDetail 字段级错误，便于前端高亮表单项。
 type ErrorDetail struct {
 	Field  string `json:"field"`
 	Reason string `json:"reason"`
@@ -41,14 +46,17 @@ type errorEnvelope struct {
 	Error errorBody `json:"error"`
 }
 
+// Data 成功响应：HTTP 状态码 + {data, meta}。
 func Data(c *gin.Context, status int, data any) {
 	c.JSON(status, envelope{Data: data, Meta: meta(c, nil)})
 }
 
+// Paged 成功响应并带分页 meta。
 func Paged(c *gin.Context, status int, data any, nextCursor *string, hasMore bool) {
 	c.JSON(status, envelope{Data: data, Meta: meta(c, &Pagination{NextCursor: nextCursor, HasMore: hasMore})})
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 func Error(c *gin.Context, status int, code, message string, details ...ErrorDetail) {
 	c.JSON(status, errorEnvelope{Error: errorBody{
 		Code:      code,
@@ -58,8 +66,10 @@ func Error(c *gin.Context, status int, code, message string, details ...ErrorDet
 	}})
 }
 
+// NoContent 204，无响应体。
 func NoContent(c *gin.Context) { c.Status(http.StatusNoContent) }
 
+// RequestID 从 gin 上下文取请求 ID（中间件写入）。
 func RequestID(c *gin.Context) string {
 	if value, ok := c.Get(RequestIDKey); ok {
 		if id, ok := value.(string); ok && id != "" {

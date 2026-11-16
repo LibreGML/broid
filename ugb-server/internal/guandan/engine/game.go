@@ -84,12 +84,12 @@ type RuleError struct {
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *RuleError) Error() string { return e.Message }
 
 func ruleErr(code, msg string) error { return &RuleError{Code: code, Message: msg} }
 
-// NewGame creates a game waiting for ready confirmations. When allReady is
-// true (private room where seats already confirmed) the first hand is dealt.
+// NewGame 构造器（类似构造方法 / Bean 工厂）。
 func NewGame(rng *rand.Rand, now time.Time, allReady bool) State {
 	st := State{
 		Phase:      PhaseReady,

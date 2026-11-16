@@ -1,3 +1,5 @@
+// Package party：语聊房/派对房（麦位、进出、可见性）。
+// 对 Java：RoomService。
 package party
 
 import (
@@ -23,6 +25,7 @@ type serviceError struct {
 	message   string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
 var errInvalidQuery = &serviceError{
@@ -41,11 +44,10 @@ var (
 	}
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts the party routes behind the same access token middleware as
-// the rest of the authenticated app. Every response uses the shared envelope:
-// success is {"data": ..., "meta": {...}}, failure is {"error": {...}}.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := handler{service: service}
 	// AI 房间封面公开静态资源（建房缺省封面 / 列表展示）。

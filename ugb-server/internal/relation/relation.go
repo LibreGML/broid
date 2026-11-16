@@ -1,4 +1,4 @@
-// Package relation owns QQ-style intimate bonds: 情侣 / 闺蜜 / 基友 / 死党.
+// Package relation：关注/好友关系写接口。
 package relation
 
 import (
@@ -54,7 +54,7 @@ func normalizeType(raw string) (string, string, bool) {
 	}
 }
 
-// Item is one established / pending intimate relation from the viewer's side.
+// Item 虚拟道具目录。
 type Item struct {
 	ID             string  `json:"id"`
 	RelationType   string  `json:"relationType"`
@@ -83,12 +83,14 @@ type ApplyResult struct {
 	Item Item `json:"item"`
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 type Store interface {
@@ -108,6 +110,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) FindActiveOrPending(ctx context.Context, low, high int64, typ string) (*ugb.IntimateRelation, error) {
@@ -222,12 +225,14 @@ func (s gormStore) IsConversationMember(ctx context.Context, conversationID, use
 	return n > 0, err
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	im      *im.Service
 	notices *notice.Publisher
 }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store, imService *im.Service) *Service {
 	return &Service{store: store, im: imService}
 }
@@ -235,6 +240,7 @@ func NewService(store Store, imService *im.Service) *Service {
 // SetNotices attaches personal inbox fan-out (optional).
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+// Apply 认证后限额：超限拒绝；Redis 故障时对该接口失败放行。
 func (s *Service) Apply(ctx context.Context, me int64, req ApplyRequest) (ApplyResult, error) {
 	peerID, err := strconv.ParseInt(strings.TrimSpace(req.PeerUserID), 10, 64)
 	if err != nil || peerID <= 0 {
@@ -625,11 +631,13 @@ func resolveAvatarURL(path string) string {
 	return path
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/relations")
