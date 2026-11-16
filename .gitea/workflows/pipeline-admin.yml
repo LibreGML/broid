@@ -8,6 +8,8 @@ on:
       - 'scripts/build/verify-admin.sh'
       - 'scripts/deploy/deploy-admin.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-node22.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - 'server-handoff/site-minip/proxy/ugb-admin.conf'
       - '.gitea/workflows/pipeline-admin.yml'
   pull_request:
@@ -16,6 +18,8 @@ on:
       - 'scripts/build/verify-admin.sh'
       - 'scripts/deploy/deploy-admin.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-node22.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - 'server-handoff/site-minip/proxy/ugb-admin.conf'
       - '.gitea/workflows/pipeline-admin.yml'
   workflow_dispatch:
@@ -45,7 +49,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
@@ -87,7 +91,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 

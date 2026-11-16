@@ -8,6 +8,8 @@ on:
       - 'scripts/build/verify-office.sh'
       - 'scripts/deploy/deploy-office.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-node22.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - 'server-handoff/site-minip/proxy/ugb.conf'
       - 'server-handoff/site-minip/proxy/ugb-apk-download.conf'
       - '.gitea/workflows/pipeline-office.yml'
@@ -17,6 +19,8 @@ on:
       - 'scripts/build/verify-office.sh'
       - 'scripts/deploy/deploy-office.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-node22.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - 'server-handoff/site-minip/proxy/ugb.conf'
       - 'server-handoff/site-minip/proxy/ugb-apk-download.conf'
       - '.gitea/workflows/pipeline-office.yml'
@@ -47,7 +51,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
@@ -89,7 +93,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 

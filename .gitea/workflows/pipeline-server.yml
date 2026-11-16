@@ -8,6 +8,8 @@ on:
       - 'scripts/build/verify-server.sh'
       - 'scripts/deploy/deploy-server.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-go.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - '.gitea/workflows/pipeline-server.yml'
   pull_request:
     paths:
@@ -15,6 +17,8 @@ on:
       - 'scripts/build/verify-server.sh'
       - 'scripts/deploy/deploy-server.sh'
       - 'scripts/deploy/lib/**'
+      - 'scripts/ci/install-go.sh'
+      - 'scripts/ci/ensure-packages.sh'
       - '.gitea/workflows/pipeline-server.yml'
   workflow_dispatch:
 
@@ -43,7 +47,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
@@ -77,6 +81,10 @@ jobs:
           SCHEMA_TARGET=$(sed -n 's/.*LatestVersion[[:space:]]*uint[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' ugb-server/migrations/embed.go | head -n1)
           SCHEMA_MIN=$(sed -n 's/.*MinRuntimeVersion[[:space:]]*uint[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' ugb-server/migrations/embed.go | head -n1)
           SCHEMA_MAX=$(sed -n 's/.*MaxRuntimeVersion[[:space:]]*uint[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' ugb-server/migrations/embed.go | head -n1)
+          if [ -z "$SCHEMA_TARGET" ] || [ -z "$SCHEMA_MIN" ] || [ -z "$SCHEMA_MAX" ]; then
+            echo "ERROR: failed to parse schema constants from migrations/embed.go" >&2
+            exit 1
+          fi
           # Runner host must have registry-mirrors (see docs/ops/gitea-actions.md §6.1).
           docker build \
             --build-arg SCHEMA_MIN="$SCHEMA_MIN" \
@@ -112,14 +120,16 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
       - name: Change summary
         run: |
+          set -euo pipefail
           git log -1 --pretty=fuller
-          git diff --name-only HEAD~1..HEAD || true
+          # Shallow clone safe: do not use HEAD~1
+          git show --name-only --pretty=format: HEAD || true
 
       - name: Deploy to production
         env:

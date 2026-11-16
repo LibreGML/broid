@@ -3,6 +3,24 @@
 # Secrets must come from env — never from the git tree.
 set -euo pipefail
 
+# Stackable EXIT hooks so signing cleanup + key shred both run.
+UGB_EXIT_HOOKS=()
+
+ugb_run_exit_hooks() {
+  local h
+  # Run in reverse registration order (LIFO).
+  for ((i = ${#UGB_EXIT_HOOKS[@]} - 1; i >= 0; i--)); do
+    h="${UGB_EXIT_HOOKS[$i]}"
+    # shellcheck disable=SC2086
+    eval "$h" || true
+  done
+}
+
+ugb_on_exit() {
+  UGB_EXIT_HOOKS+=("$1")
+  trap ugb_run_exit_hooks EXIT
+}
+
 ugb_ssh_cleanup() {
   if [[ -n "${UGB_SSH_KEY_FILE:-}" && -f "${UGB_SSH_KEY_FILE}" ]]; then
     shred -u "${UGB_SSH_KEY_FILE}" 2>/dev/null || rm -f "${UGB_SSH_KEY_FILE}"
@@ -32,12 +50,18 @@ ugb_ssh_setup() {
   # Normalize Windows CRLF if secret was pasted from Windows
   sed -i 's/\r$//' "${UGB_SSH_KEY_FILE}"
   chmod 600 "${UGB_SSH_KEY_FILE}"
-  trap ugb_ssh_cleanup EXIT
+  ugb_on_exit ugb_ssh_cleanup
 
   export UGB_SSH_HOST="$host"
   export UGB_SSH_USER="$user"
   export UGB_SSH_TARGET="${user}@${host}"
   export UGB_SSH_OPTS=(-i "${UGB_SSH_KEY_FILE}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new)
+
+  # Connectivity probe (fail fast before packaging/upload).
+  if ! ssh "${UGB_SSH_OPTS[@]}" -o ConnectTimeout=15 "${UGB_SSH_TARGET}" 'echo ugb-ssh-ok' >/dev/null; then
+    echo "ERROR: cannot SSH to ${UGB_SSH_TARGET}" >&2
+    exit 1
+  fi
 }
 
 ugb_ssh() {

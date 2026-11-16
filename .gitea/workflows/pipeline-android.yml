@@ -47,7 +47,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
@@ -90,7 +90,7 @@ jobs:
           fi
           git init
           git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 1 origin "$SHA"
+          git fetch --depth 2 origin "$SHA"
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
@@ -111,8 +111,12 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -euo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           chmod +x scripts/ci/ensure-packages.sh scripts/deploy/deploy-android-apk.sh scripts/deploy/lib/*.sh
           bash scripts/ci/ensure-packages.sh openssh-client curl ca-certificates
           bash scripts/deploy/deploy-android-apk.sh
