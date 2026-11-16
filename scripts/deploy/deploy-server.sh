@@ -91,10 +91,24 @@ for f in "${payload[@]}"; do
   ugb_scp "$STAGE/$f" "${UGB_SSH_TARGET}:$REMOTE/$f"
 done
 
-set +e
-ugb_ssh "cd '$REMOTE' && sha256sum -c SHA256SUMS && bash ./ugb_deploy.sh --release '$RELEASE'"
-rc=$?
-set -e
+# Respect remote .deploy.lock — retry a few times before failing.
+rc=1
+for attempt in 1 2 3 4 5; do
+  set +e
+  out="$(ugb_ssh "cd '$REMOTE' && sha256sum -c SHA256SUMS && bash ./ugb_deploy.sh --release '$RELEASE'" 2>&1)"
+  rc=$?
+  set -e
+  echo "$out"
+  if [[ $rc -eq 0 ]]; then
+    break
+  fi
+  if echo "$out" | grep -qiE 'deploy\.lock|lock.*busy|already running'; then
+    echo "Remote deploy lock busy (attempt $attempt/5); sleeping..." >&2
+    sleep $((attempt * 20))
+    continue
+  fi
+  break
+done
 
 if [[ $rc -ne 0 ]]; then
   echo "Remote deployment failed (exit=$rc)" >&2

@@ -40,6 +40,7 @@ go build -o /tmp/ugb-familypurge-ci ./cmd/familypurge
 rm -f /tmp/ugb-server-ci /tmp/ugb-migrate-ci /tmp/ugb-familypurge-ci
 
 echo "== migration embed consistency =="
+command -v python3 >/dev/null 2>&1 || { echo "python3 required for migration check" >&2; exit 1; }
 python3 - <<'PY'
 import re, pathlib, sys
 root = pathlib.Path('.')

@@ -12,9 +12,18 @@ DOWNLOAD_DIR="/opt/1panel/www/sites/minip.jsxzygb.com/index/download"
 LATEST_NAME="GemorinIM-android-latest.apk"
 
 cleanup_signing() {
-  rm -f "$ANDROID/keystore.properties" "$ANDROID/app/ugb-release.jks" 2>/dev/null || true
+  for f in "$ANDROID/keystore.properties" "$ANDROID/app/ugb-release.jks"; do
+    if [[ -f "$f" ]]; then
+      if command -v shred >/dev/null 2>&1; then
+        shred -u "$f" 2>/dev/null || rm -f "$f"
+      else
+        rm -f "$f"
+      fi
+    fi
+  done
 }
-trap cleanup_signing EXIT
+# Register BEFORE ugb_ssh_setup so both hooks run (stackable EXIT).
+ugb_on_exit cleanup_signing
 
 echo "AUTO-DEPLOY: Android release APK"
 
@@ -23,11 +32,13 @@ echo "AUTO-DEPLOY: Android release APK"
 [[ -n "${ANDROID_KEY_PASSWORD:-}" ]] || { echo "ANDROID_KEY_PASSWORD required" >&2; exit 1; }
 ALIAS="${ANDROID_KEY_ALIAS:-ugb}"
 
-if [[ -z "${ANDROID_SDK_ROOT:-}${ANDROID_HOME:-}" ]]; then
-  echo "ANDROID_SDK_ROOT or ANDROID_HOME required" >&2
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}"
+export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+if [[ ! -d "$ANDROID_SDK_ROOT" ]]; then
+  echo "ANDROID_SDK_ROOT missing: $ANDROID_SDK_ROOT" >&2
   exit 1
 fi
-SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+SDK="$ANDROID_SDK_ROOT"
 
 cd "$ANDROID"
 printf 'sdk.dir=%s\n' "$SDK" > local.properties
@@ -46,6 +57,11 @@ chmod +x gradlew || true
 ./gradlew --no-daemon --stacktrace :app:assembleRelease
 APK="$ANDROID/app/build/outputs/apk/release/app-release.apk"
 test -f "$APK"
+APK_SIZE="$(wc -c <"$APK" | tr -d ' ')"
+if [[ "$APK_SIZE" -lt 1000000 ]]; then
+  echo "ERROR: release APK too small ($APK_SIZE bytes)" >&2
+  exit 1
+fi
 
 VERSION_NAME="$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*versionName\s*=\s*\"([^\"]+)\".*/\1/')"
 VERSION_NAME="${VERSION_NAME:-unknown}"
@@ -54,7 +70,7 @@ VERSIONED="GemorinIM-android-${VERSION_NAME}.apk"
 # Optional apksigner
 if command -v apksigner >/dev/null 2>&1; then
   apksigner verify --verbose "$APK" || true
-elif [[ -x "${SDK}/build-tools"* ]]; then
+else
   BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
   if [[ -n "$BT" && -x "$BT/apksigner" ]]; then
     "$BT/apksigner" verify --verbose "$APK" || true
@@ -72,4 +88,4 @@ ugb_ssh "mkdir -p '$DOWNLOAD_DIR' && \
 
 ugb_apk_smoke "https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk"
 cleanup_signing
-echo "OK Android APK published version=$VERSION_NAME"
+echo "OK Android APK published version=$VERSION_NAME size=$APK_SIZE"
