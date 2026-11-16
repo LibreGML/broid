@@ -65,7 +65,7 @@
 2. **再进 Service**：Handler 只做参数/鉴权；业务在 `service.go`（或同包 `*.go`）  
 3. **看错误码**：响应 `error.code`（不是靠 HTTP 200 里抛栈）。小游戏域见 `minigame.Error`  
 4. **钱/资产类**：查是否走 `securityops`（带审计的闸门）；支付回调必须看是否命中 `MarkPaid` 幂等分支  
-5. **表归属**：`ugb_*` 可改（要迁移）；Nest 旧表在 `legacy`，**禁止改结构**（见 docs/08）  
+5. **表归属**：库归 Go 全权（原 Nest 已下线）。新表优先 `ugb_*`；`legacy` 是历史表映射，改结构同样走迁移（见 docs/08）  
 6. **日志**：`slog` JSON；用 `requestId`（响应 meta / error 里）串联一次请求  
 
 本地验证习惯：`go build ./...`；改迁移看 `migrations/embed.go` 版本常量。
@@ -95,7 +95,7 @@
 - `【Java对照】` — 对应你熟悉的分层  
 - `【路由】` — HTTP 前缀  
 - `【入口】` — 建议打开的文件顺序  
-- `【表】` — 相关 `ugb_*` / Nest 表  
+- `【表】` — 相关 `ugb_*` / 历史业务表  
 - `【排查】` — 出问题先查什么  
 
 `Handler` ≈ Controller；`Service` ≈ Service；`store/mysql/ugb` 里的 struct ≈ Entity。
