@@ -66,7 +66,157 @@ with tmp.open('w') as f:
 os.replace(tmp,p)
 PY
 }
+# Rolling deploy knobs (override via env on the host / CI SSH session).
+DRAIN_SEC="${UGB_ROLL_DRAIN_SEC:-15}"
+REPLICA_READY_TRIES="${UGB_ROLL_READY_TRIES:-60}"
+[[ "$DRAIN_SEC" =~ ^[0-9]+$ ]] && (( DRAIN_SEC >= 3 && DRAIN_SEC <= 120 )) || DRAIN_SEC=15
+[[ "$REPLICA_READY_TRIES" =~ ^[0-9]+$ ]] && (( REPLICA_READY_TRIES >= 10 && REPLICA_READY_TRIES <= 180 )) || REPLICA_READY_TRIES=60
+
 compose_up(){ (cd "$RUN" && UGB_HOME="$RUN" UGB_IMAGE="$1" docker compose up -d api api2 lb); }
+# Recreate one API service without touching its peer or the LB (--no-deps).
+compose_up_service(){ (cd "$RUN" && UGB_HOME="$RUN" UGB_IMAGE="$1" docker compose up -d --no-deps --force-recreate "$2"); }
+
+dual_topology(){
+  docker inspect ugb-api >/dev/null 2>&1 \
+    && docker inspect ugb-api-2 >/dev/null 2>&1 \
+    && docker inspect ugb-server >/dev/null 2>&1
+}
+
+# Render runtime lb.conf. Args: api_state api2_state — each "up" or "down".
+# Never mark both down (would black-hole traffic).
+render_lb_conf(){
+  local api_st="${1:-up}" api2_st="${2:-up}" api_flag="" api2_flag=""
+  [[ "$api_st" == "down" ]] && api_flag=" down"
+  [[ "$api2_st" == "down" ]] && api2_flag=" down"
+  if [[ -n "$api_flag" && -n "$api2_flag" ]]; then
+    log 'Refusing to mark both upstream peers down'
+    return 1
+  fi
+  cat > "$RUN/lb.conf" <<EOF
+upstream ugb_api_upstream {
+    # Use container_name DNS only — service name "api" collides with Nest on 1panel-network.
+    # max_fails/fail_timeout: briefly skip a peer that is restarting during rolling deploys.
+    server ugb-api:8080${api_flag} max_fails=2 fail_timeout=5s;
+    server ugb-api-2:8080${api2_flag} max_fails=2 fail_timeout=5s;
+    keepalive 2048;
+    keepalive_requests 10000;
+}
+
+server {
+    listen 80;
+    server_name _;
+    client_max_body_size 65m;
+
+    location / {
+        proxy_pass http://ugb_api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Request-ID \$http_x_request_id;
+        proxy_connect_timeout 3s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_next_upstream error timeout http_502 http_503;
+        proxy_next_upstream_tries 2;
+        proxy_next_upstream_timeout 5s;
+    }
+}
+EOF
+}
+
+lb_reload(){
+  docker exec ugb-server nginx -t >/dev/null
+  docker exec ugb-server nginx -s reload
+}
+
+container_ready(){
+  local name="$1" body
+  docker exec "$name" wget -q -O - "http://127.0.0.1:8080/ready" 2>/dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("data",{}).get("status")=="ready" else 1)' 2>/dev/null
+}
+
+wait_container_ready(){
+  local name="$1" i
+  for i in $(seq 1 "$REPLICA_READY_TRIES"); do
+    if container_ready "$name"; then return 0; fi
+    sleep 2
+  done
+  log "Replica $name failed readiness within ${REPLICA_READY_TRIES} tries"
+  return 1
+}
+
+# Restore both peers into upstream (best-effort) after a failed drain/roll step.
+lb_restore_both(){
+  render_lb_conf up up || true
+  lb_reload || true
+}
+
+# Drain one peer from upstream, recreate it on $image, then re-attach.
+# Args: image compose_service container peer_container drain_api_state drain_api2_state
+roll_replica(){
+  local image="$1" service="$2" container="$3" peer="$4" drain_api="$5" drain_api2="$6"
+  log "Roll begin: $container (peer=$peer drain=${drain_api}/${drain_api2} drain_sec=$DRAIN_SEC)"
+  container_ready "$peer" || { log "Peer $peer not ready — refusing to drain $container"; return 1; }
+  wait_ready || { log 'LB not ready before drain — abort'; return 1; }
+
+  render_lb_conf "$drain_api" "$drain_api2" || return 1
+  lb_reload || { lb_restore_both; return 1; }
+  # Traffic must still succeed via the peer alone.
+  if ! wait_ready; then
+    log "LB not ready after draining $container — restoring dual upstream"
+    lb_restore_both
+    return 1
+  fi
+  log "Drained $container; sleeping ${DRAIN_SEC}s for in-flight/keepalive settle"
+  sleep "$DRAIN_SEC"
+
+  if ! compose_up_service "$image" "$service"; then
+    log "compose recreate $service failed — keeping $container drained; peer sole upstream"
+    return 1
+  fi
+  if ! wait_container_ready "$container"; then
+    # CRITICAL: do NOT re-attach an unhealthy replica (would poison LB).
+    # Leave drain in place; ERR/rollback will roll both peers to the last-good image.
+    log "New $container not ready — keeping drained; peer sole upstream pending rollback"
+    return 1
+  fi
+
+  render_lb_conf up up || return 1
+  lb_reload || return 1
+  wait_ready || return 1
+  log "Roll complete: $container"
+}
+
+# Zero-downtime path: migrate already applied; switch replicas one-by-one.
+roll_to_image(){
+  local image="$1"
+  if [[ "${bootstrap:-0}" == 1 ]] || ! dual_topology; then
+    log 'Topology not dual-ready — falling back to simultaneous compose_up'
+    render_lb_conf up up || true
+    compose_up "$image"
+    wait_ready
+    return 0
+  fi
+  # Ensure canonical dual upstream before starting.
+  render_lb_conf up up
+  lb_reload
+  wait_ready
+  container_ready ugb-api || { log 'ugb-api not ready before roll'; return 1; }
+  container_ready ugb-api-2 || { log 'ugb-api-2 not ready before roll'; return 1; }
+
+  # Drain api → upgrade → reattach (api2 serves 100%).
+  roll_replica "$image" api ugb-api ugb-api-2 down up || return 1
+  public_ready || { log 'Public ready failed after first replica roll'; return 1; }
+
+  # Drain api2 → upgrade → reattach (api serves 100%).
+  roll_replica "$image" api2 ugb-api-2 ugb-api up down || return 1
+  wait_ready || return 1
+  log "Rolling deploy finished for $image"
+}
+
 label(){
   local value
   value=$(docker image inspect --format "{{ index .Config.Labels \"com.ugb.schema.$2\" }}" "$1") || return 1
@@ -110,10 +260,13 @@ restore(){
   docker image inspect "$image" >/dev/null || return 1
   protocol_compatible "$image" || { log 'Rollback security protocol is incompatible'; return 1; }
   install -m 0600 "$dir/docker-compose.yml" "$RUN/docker-compose.yml" || return 1
-  if [[ -f "$dir/lb.conf" ]]; then install -m 0644 "$dir/lb.conf" "$RUN/lb.conf" || return 1; fi
   if [[ -f "$dir/nginx-main.conf" ]]; then install -m 0644 "$dir/nginx-main.conf" "$RUN/nginx-main.conf" || return 1; fi
+  # Prefer release lb.conf when present; rolling helpers always end on dual-up.
+  if [[ -f "$dir/lb.conf" ]]; then install -m 0644 "$dir/lb.conf" "$RUN/lb.conf" || return 1; fi
   set_image "$image" || return 1
-  compose_up "$image" || return 1
+  # Rolling rollback when dual topology is up; otherwise cold compose_up.
+  bootstrap=0
+  roll_to_image "$image" || return 1
   wait_ready || { log 'Rollback API readiness failed'; return 1; }
   if [[ -f "$dir/proxy.conf" ]]; then install -m 0644 "$dir/proxy.conf" "$PROXY" || return 1
   elif [[ -f "$dir/proxy-absent" ]]; then rm -f "$PROXY" || return 1
@@ -121,7 +274,7 @@ restore(){
   docker exec "$OPENRESTY" nginx -t || return 1
   docker exec "$OPENRESTY" nginx -s reload || return 1
   public_ready || { log 'Rollback public readiness failed'; return 1; }
-  log "Rollback restored $target"
+  log "Rollback restored $target (rolling)"
 }
 if [[ "${1:-}" == --rollback ]]; then
   current=$(cat "$RUN/.current-release" 2>/dev/null || true)
@@ -264,15 +417,24 @@ atomic "$RUN/.schema-version" "$target"
 atomic "$release/status" SWITCHING
 changed=1
 install -m 0600 docker-compose.yml "$RUN/docker-compose.yml"
+# Seed dual-up lb.conf; roll_to_image rewrites with drain flags then restores dual-up.
 install -m 0644 lb.conf "$RUN/lb.conf"
 if [[ -f nginx-main.conf ]]; then install -m 0644 nginx-main.conf "$RUN/nginx-main.conf"; fi
 set_image "$image"
-compose_up "$image"
+# Zero-downtime: drain → recreate one replica → reattach → repeat (see roll_to_image).
+roll_to_image "$image"
 wait_ready
 install -m 0644 ugb-api.conf "$PROXY"
 docker exec "$OPENRESTY" nginx -t
 docker exec "$OPENRESTY" nginx -s reload
 # Public probe validates the route after reloading OpenResty.
+public_ready
+# Final safety: both peers up in upstream + both containers ready.
+render_lb_conf up up
+lb_reload
+container_ready ugb-api
+container_ready ugb-api-2
+wait_ready
 public_ready
 mkdir -p "$RUN/deploy"
 if [[ -f "$STAGE/ugb-paths.sh" ]]; then
@@ -285,4 +447,4 @@ atomic "$RUN/.current-release" "$id"
 atomic "$RUN/.last-good-image" "$(cat "$release/image")"
 atomic "$release/status" COMMITTED
 trap - ERR
-log "Deployed $id"
+log "Deployed $id (rolling zero-downtime)"

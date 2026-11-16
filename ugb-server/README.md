@@ -74,7 +74,8 @@ bash scripts/deploy/deploy-server.sh
 |---|---|
 | 本机 `.ps1` | Agent 本会话刚改完行为 |
 | Gitea `pipeline-server.yml` | 合入 `main` 且 paths 命中 → CI 绿后自动 CD |
-| 失败 | 脚本尝试 `ugb_deploy.sh --rollback` → 复验 ready |
+| 失败 | 脚本尝试 `ugb_deploy.sh --rollback`（同样滚动）→ 复验 ready |
+| 零停机 | 双副本逐台：摘 upstream → 排水 → 单副本重建 → 回挂；见 `deploy/ugb_deploy.sh` `roll_to_image` |
 
 默认 SSH：`shanghai_cvm_ugb.pem` / `id_ed25519_1panel` → `root@124.220.198.219`。  
 换机：`server-handoff/MANIFEST.txt` + `docs/ops/disaster-recovery.md`。

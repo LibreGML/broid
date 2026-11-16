@@ -36,7 +36,7 @@
 
 | 模块 | 检查 |
 |---|---|
-| server | `https://minip.jsxzygb.com/ugb-api/ready`；失败 `ugb_deploy.sh --rollback` |
+| server | `https://minip.jsxzygb.com/ugb-api/ready`；**滚动摘流升级**（`ugb_deploy.sh`）；失败滚动 `--rollback` |
 | admin | `/ugb-admin/` 200/304 |
 | office | `/` 200/304；rsync exclude `ugb-admin/` `download/` `404.html` |
 | android | `/download/GemorinIM-android-latest.apk` 200/206 且体积合理 |

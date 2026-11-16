@@ -36,6 +36,7 @@
 - Redis：`UGB_REDIS_POOL_SIZE`（默认 32，上限 128；生产常用 64）
 - LB：`keepalive 2048` / `worker_connections 16384` / 容器 `nofile 65535`（见 `deploy/lb.conf` · `nginx-main.conf`）
 - 现网双实例：`api` + `api2` + 主机侧 `lb` → `127.0.0.1:8080`
+- **滚动发布**：摘 upstream → 排水 → 单副本重建 → 回挂（`ugb_deploy.sh` `roll_to_image`）；LB `proxy_next_upstream` 遇 502/503 打另一台
 
 ## 4. 万级长连接 + 写满载入口
 
