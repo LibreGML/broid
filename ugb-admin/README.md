@@ -1,7 +1,10 @@
 # ugb-admin — 游个伴 Web 管理后台
 
-> 方案：`docs/specs/web-admin-console.md`  
-> 基路径：`/ugb-admin/` · API：`/ugb-api/api/ugb/admin/*`（Vite 代理至 `https://minip.jsxzygb.com`）
+> **用途**: 管理端入口、栈、本地开发、构建与自动部署  
+> **最后更新**: 2026-11-16  
+> **状态**: 最新  
+> **方案**: `docs/specs/web-admin-console.md`  
+> **基路径**: `/ugb-admin/` · API：`/ugb-api/api/ugb/admin/*`（Vite 代理至 `https://minip.jsxzygb.com`）
 
 ## 栈
 
@@ -30,9 +33,27 @@ npm run dev
 
 三套主题（极光紫 `aurora` / 深海蓝 `ocean` / 青峦绿 `verdant`）× 明暗（可跟随系统），默认 `aurora`。顶栏「主题」弹层切换，或命令面板（Ctrl+K）跳转页面。
 
-## 构建
+## 构建 / 验证
 
 ```powershell
 npm run build
 npm run preview
 ```
+
+```bash
+# CI 权威（国内镜像 + 重试）
+bash scripts/build/verify-admin.sh
+# 内部：scripts/ci/npm-cn.sh → npmmirror；断言 base='/ugb-admin/'
+# npm audit 默认告警；UGB_NPM_AUDIT_STRICT=1 才硬失败
+```
+
+## 部署 / CI·CD
+
+| 通道 | 命令 / 工作流 |
+|---|---|
+| 本机 | `scripts/deploy/deploy-admin.ps1` |
+| Runner | `scripts/deploy/deploy-admin.sh` |
+| 自动 | `.gitea/workflows/pipeline-admin.yml`（main + paths → CI 绿后 CD） |
+| 冒烟 | `https://minip.jsxzygb.com/ugb-admin/` → 200/304 |
+
+运维：`docs/ops/gitea-actions.md` · 导航 `docs/00-INDEX.md` §B4a。

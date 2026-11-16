@@ -2,7 +2,7 @@
 
 > **用途**: 规定「文件放哪、谁是权威、禁止复制什么」——一人可维护、AI 友好  
 > **适用对象**: 任何改目录结构或新增文档/脚本的人  
-> **最后更新**: 2026-11-10  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新 · **最终版**（冻结结构；增文件只登记不另起体系）  
 > **可信度**: 高
 
@@ -48,10 +48,11 @@ Test/
 ├── PROGRESS.md               # ★ 仅产品/代码进度
 ├── README.md                 # 仓说明（产品名 Gemorin IM）
 ├── .gitignore
+├── .gitea/workflows/         # Gitea Actions（security + 四域 pipeline）
 ├── docs/                     # 契约与导航（§3）
 ├── memory/                   # 决定 / 坑 / 词
 ├── reference/                # 平台摘录；经 reference-index 进入
-├── scripts/                  # ★ 可执行（.ps1 权威；含 stress/）
+├── scripts/                  # ★ 可执行（本机 .ps1 + Runner .sh；含 ci/ deploy/ stress/）
 ├── ugb-android/              # 客户端 + README
 ├── ugb-server/               # 服务端 + README + deploy/
 ├── ugb-admin/                # Web 管理后台（Vite/React）
@@ -86,7 +87,7 @@ Test/
 | `README.md` | 指向 INDEX + 本宪法 | 入口文案变时 |
 | `product-overview.md` | 产品长什么样 | 产品形态变时 |
 | `conventions/` | 协作元规范（清单见 INDEX §C2） | 流程/质量标准变时 |
-| `workflow/` | 零干预总章程 + Android 闭环 + 服务端自部署 | 流程变时 |
+| `workflow/` | 零干预 · Android 闭环 · 服务端自部署 · **Gitea CI/CD** | 流程变时 |
 | `ops/` | 排障 · 代码图 · 容灾 · 凭证 · **并发报告** | 运维事实变时 |
 | `specs/` | 功能**行为**与约束（非字段百科；含 high-concurrency） | 功能变前/后 |
 | `adr/` | 架构取舍（短文） | 有取舍时 |

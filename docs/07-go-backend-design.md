@@ -2,12 +2,12 @@
 
 > **用途**: 写或部署 Go 后端的唯一总规  
 > **适用对象**: 任何 `ugb-server` 改动；生产发布前  
-> **最后更新**: 2026-10-24  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新  
-> **可信度**: 高  
-> **配对**: 动库必加读 `docs/08`；自部署 `docs/workflow/server-autodeploy.md`；安全总表 `docs/conventions/ai-manual.md` §3
+> **可信度**: 高（Go **1.26.10** · schema **112** ← `embed.go`）  
+> **配对**: 动库必加读 `docs/08`；自部署 `docs/workflow/server-autodeploy.md`；CI/CD `docs/ops/gitea-actions.md`；安全总表 `docs/conventions/ai-manual.md` §3
 
-开篇三句：后端架构、同构策略与部署红线。行为变更 = **本会话自部署**（§7.5），零请示。总章程 `docs/workflow/ai-full-automation.md`。读完应能按模块落代码并走部署闭环。
+开篇三句：后端架构、同构策略与部署红线。行为变更 = **本会话自部署**（§7.5），零请示；合入 `main` 后 `pipeline-server` 再跑同构 bash CD。总章程 `docs/workflow/ai-full-automation.md`。读完应能按模块落代码并走部署闭环。
 
 ---
 
@@ -67,9 +67,11 @@ Client(ugb-android)
 | 会话/IM | `chat` `im` `sticker` | conversations + usersig + callback |
 | 广场 | `trend` `post` | `/api/ugb/trends` 等（`family`/圈子已下线） |
 | 商业 | `gift` `wallet` `vip` `mine` `home` `pay` `mall` | 礼物钱包会员商城支付 |
-| 匹配/其它 | `fate` `notice` `cs` `upload` `geo` | — |
-| 游戏 | `gomoku` `littlego` `mines` `cards` `fight` `drawguess` `minigame` | 双人局 |
-| 基建 | `config` `server` `store` `risk` `schema_guard` | — |
+| 匹配/其它 | `fate` `notice` `cs` `upload` `geo` `presence` `office` | presence 在线；office 官网计数 |
+| 游戏 | `gomoku` `littlego` `mines` `cards` `fight` `drawguess` `minigame` `pool` | 双人局 / 台球 |
+| 掼蛋 2v2 | `guandan` `matchmaking` | 大厅桌 + 匹配（ADR 0007；旧 `cards` 冻结） |
+| 管理端 | `admin` | `/api/ugb/admin/*` |
+| 基建 | `config` `server` `store` `risk` `schema_guard` `cos` `sensitive` | — |
 
 工具命令：`cmd/migrate`、`cmd/imcleanup`。
 
@@ -103,11 +105,13 @@ Client(ugb-android)
 | 项 | 值 |
 |---|---|
 | 表 | `ugb_schema_migrations` |
-| 当前版本 | **73**（`migrations/embed.go` → `LatestVersion`） |
-| 文件 | `migrations/NNNNNN_*.up.sql` + `.down.sql` |
-| 纪律 | 只增 `ugb_*`；禁止改 Nest 表；部署脚本校验 LatestVersion |
+| 当前版本 | **112**（`migrations/embed.go` → `LatestVersion`；以源码为准） |
+| 迁移来源下限 | `MinMigrationVersion=73` |
+| 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=112` |
+| 文件 | `migrations/NNNNNN_*.up.sql`（embed；部署脚本校验 Latest） |
+| 纪律 | 只增 `ugb_*`；禁止改 Nest 表；`verify-server` 校验 embed 与最高 sql 一致 |
 
-加迁移步骤：先发布兼容回滚基座 → 写sql → bump `LatestVersion`及明确迁移来源/运行兼容范围 → 隔离验证 → 部署。部署脚本从源码读取版本。当前Latest=73，迁移来源MinMigrationVersion=72，新运行守卫73；Wave0基座72..73已实测两版。启用新鉴权/幂等语义后须推进最低回滚版本，不能只按schema判断状态兼容。
+加迁移步骤：写 `.up.sql` → bump `LatestVersion`（必要时抬 `MaxRuntimeVersion`）→ `verify-server` → **本会话自部署** → 生产 `.schema-version` 对齐。启用新鉴权/幂等语义后须推进最低回滚/运行版本，不能只按 schema 判断状态兼容。历史 Wave0 基座叙述已过时，**只认 `embed.go` 常量**。
 
 ---
 
@@ -130,14 +134,17 @@ IM：`TENCENT_IM_*`
 
 | 项 | 值 |
 |---|---|
-| 主机 | `root@124.220.198.219`（换机后改 `deploy.ps1`） |
-| 脚本 | 本地 `deploy/deploy.ps1` → 远端 `/opt/200gb-ssd/ugb-server/deploy/ugb_deploy.sh` |
+| 主机 | `root@124.220.198.219`（换机后改 deploy 脚本） |
+| 仓根入口 | `scripts/deploy/deploy-server.ps1`（本机）· **`deploy-server.sh`（Actions 权威）** |
+| 实现 | 本地/CI 调 `ugb-server/deploy/deploy.ps1` 或打包 → 远端 `ugb_deploy.sh` |
+| 自动 CD | `.gitea/workflows/pipeline-server.yml`（main + paths · CI 绿后） |
 | 运行目录 | `/opt/200gb-ssd/ugb-server`（`.env` + compose + certs） |
-| 源码构建 | `/opt/200gb-ssd/ugb-server/releases/<release>/src`；每次独立staging、摘要与配置快照 |
-| 端口 | `127.0.0.1:8080` |
+| 源码构建 | `/opt/200gb-ssd/ugb-server/releases/<release>/src`；每次独立 staging |
+| 端口 | `127.0.0.1:8080`（双副本 + lb，见 `deploy/lb.conf`） |
 | 公网 | `https://minip.jsxzygb.com/ugb-api/` |
 | 网络 | Docker `1panel-network` |
 | 卷 | `ugb-media`；证书 `./certs/wechat` |
+| schema | 生产 `.schema-version` 应对齐 `LatestVersion`（现网 **112**） |
 
 ### 7.2 红线
 
@@ -154,6 +161,6 @@ IM：`TENCENT_IM_*`
 
 ## 8. 完成定义
 
-后端任务完成 = `go build` 绿 + **（行为变）本会话强制自部署**（`scripts/deploy/deploy-server.ps1`，见 `docs/workflow/server-autodeploy.md` / `AGENTS` §7.5）+ `/ready` 与相关 API 冒烟 + `PROGRESS` DELTA 已写（含 release id）+ migrate 版本一致。
+后端任务完成 = `verify-server` 绿 + **（行为变）本会话强制自部署**（`deploy-server.ps1` / `.sh`，见 `server-autodeploy.md` / `AGENTS` §7.5）+ `/ready` 与相关 API 冒烟 + `PROGRESS` DELTA 已写（含 release id）+ migrate 版本一致。
 
-**禁止**：只本地 verify 就声称完成；把文档里「危险」理解成「等用户下令再部署」；`-PackageOnly` 当交付。
+**禁止**：只本地 verify 就声称完成；「等 Gitea 跑就行」代替本会话交付；把文档里「危险」理解成「等用户下令再部署」；`--package-only` / `-PackageOnly` 当交付。

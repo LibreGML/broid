@@ -27,11 +27,12 @@ description: Gemorin/UGB 生产运维排障入口。线上 ready/5xx/延迟/连�
 |---|---|
 | API 双副本 | Docker `ugb-api` + `ugb-api-2` |
 | LB | `ugb-server`（nginx；配置在 `ugb-server/deploy/lb.conf` · `nginx-main.conf`） |
-| 部署脚本 | `scripts/deploy/deploy-server.ps1` → `ugb-server/deploy/deploy.ps1` |
+| 部署脚本 | `deploy-server.ps1` / **`.sh`** → `ugb-server/deploy/` |
+| Actions | `.gitea/workflows/pipeline-server.yml` · `docs/ops/gitea-actions.md` |
 | 池上限 | MySQL MaxOpen ≤24；Redis ≤128（见 `internal/config` / 并发报告） |
-| 迁移版本 | `ugb-server/migrations/embed.go` → `LatestVersion` |
+| 迁移版本 | `migrations/embed.go` → `LatestVersion`（现网 **112**） |
 | 灾备/凭证路径 | `docs/ops/disaster-recovery.md` · `credentials-ledger.md` · `server-handoff/` |
-| 管理端 | `ugb-admin/` · `scripts/deploy/deploy-admin.ps1` |
+| 管理端 / 官网 | `deploy-admin.*` · `deploy-office.*` |
 
 ## 3. 症状分流 → 加载哪个通用 skill
 
