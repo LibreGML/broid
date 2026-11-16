@@ -1,5 +1,10 @@
-// Package engine：掼蛋出牌规则与机器人策略。
-// 对 Java：纯规则引擎，尽量无 IO。
+// Package engine — 掼蛋出牌规则与机器人。
+//
+// 【Java对照】纯规则引擎（尽量无 IO）。
+// 【路由】—
+// 【入口】bot.go / combo 等
+// 【表】—
+// 【排查】合法牌型：EnumeratePlays；机器人策略 BotAct。
 package engine
 
 import (

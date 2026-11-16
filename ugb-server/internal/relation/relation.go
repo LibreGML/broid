@@ -1,4 +1,10 @@
-// Package relation：关注/好友关系写接口。
+// Package relation — 关注等关系写接口。
+//
+// 【Java对照】RelationService。
+// 【路由】/api/ugb/relations
+// 【入口】relation.go
+// 【表】Follow 等（docs/08 A 类可写）
+// 【排查】关注失败：是否拉黑、是否写对 follower/following。
 package relation
 
 import (
@@ -637,7 +643,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/relations、/api/users/media/platform-avatars/。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/relations")

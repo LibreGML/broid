@@ -1,5 +1,10 @@
-// Package mall：商城店铺、商品、订单、结算。
-// 对 Java：Mall 领域服务。
+// Package mall — 商城店铺/商品/订单/结算。
+//
+// 【Java对照】Mall 领域服务。
+// 【路由】/api/ugb/mall ；管理 /api/ugb/mall/admin
+// 【入口】mall.go 与同包拆分文件
+// 【表】ugb_mall_*
+// 【排查】订单/结算：MallOrder / Payable；管理台 handlers_mall。
 package mall
 
 import (

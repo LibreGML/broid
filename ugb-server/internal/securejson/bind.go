@@ -1,4 +1,10 @@
-// Package securejson：绑定/校验请求 JSON 的安全辅助。
+// Package securejson — 请求 JSON 安全绑定。
+//
+// 【Java对照】安全 Bind/校验辅助。
+// 【路由】—
+// 【入口】bind.go
+// 【表】—
+// 【排查】绑定失败看校验错误细节。
 package securejson
 
 import (

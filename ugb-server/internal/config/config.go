@@ -1,5 +1,10 @@
-// Package config：环境变量/配置加载。
-// 对 Java：@ConfigurationProperties。
+// Package config — 配置加载。
+//
+// 【Java对照】@ConfigurationProperties。
+// 【路由】—
+// 【入口】config.go：Load
+// 【表】—
+// 【排查】缺环境变量：Load 错误信息；.env / 部署环境。
 package config
 
 import (

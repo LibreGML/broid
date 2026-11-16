@@ -1,4 +1,10 @@
-// Package cs：用户侧客服会话。
+// Package cs — 用户侧客服。
+//
+// 【Java对照】CS Controller/Service。
+// 【路由】/api/ugb/cs
+// 【入口】cs.go 等
+// 【表】ugb_cs_message / ugb_cs_config
+// 【排查】游客与登录：guest_id vs user_id 互斥。
 package cs
 
 import (

@@ -93,7 +93,9 @@ type handler struct {
 	afterImage  ImageAuditHook
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/media、/api/ugb/media/file/、/api/ugb/media/file/*filepath。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool), opts ...Options) {
 	h := &handler{
 		db:          db,

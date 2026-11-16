@@ -779,7 +779,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/vip、/api/users/media/platform-avatars/。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/vip")

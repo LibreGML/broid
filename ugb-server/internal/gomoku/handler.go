@@ -1,4 +1,10 @@
-// Package gomoku：五子棋对局（聊天邀请开局）。
+// Package gomoku — 五子棋。
+//
+// 【Java对照】双人棋类 Service。
+// 【路由】/api/ugb/gomoku
+// 【入口】handler.go → service/engine
+// 【表】ugb_gomoku_game
+// 【排查】邀请开局 + WithGameLock；棋盘字段 board。
 package gomoku
 
 import (
@@ -19,7 +25,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/gomoku。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/gomoku")

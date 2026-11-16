@@ -1,5 +1,10 @@
-// Package guandan：掼蛋对局、出牌、练习场、视图裁剪。
-// 对 Java：GuandanService + 规则引擎。
+// Package guandan — 掼蛋对局与练习场。
+//
+// 【Java对照】GuandanService + 规则引擎。
+// 【路由】/api/ugb/guandan
+// 【入口】handler.go → 同包；规则 engine/
+// 【表】ugb_guandan_game / ugb_guandan_player
+// 【排查】出牌非法：engine 枚举；练习场 Practice / BotAct。
 package guandan
 
 import (
@@ -20,7 +25,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/guandan。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/guandan")

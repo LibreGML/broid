@@ -1,5 +1,10 @@
-// Package response：统一成功/失败 JSON 信封（data/meta 或 error）。
-// 对 Java：类似全局 ResponseBodyAdvice + 错误对象。
+// Package response — 统一 JSON 信封。
+//
+// 【Java对照】ResponseBodyAdvice：成功 {data,meta}，失败 {error:{code,message,...}}。
+// 【路由】（被所有 Handler 调用）
+// 【入口】response.go：Data / Paged / Error / NoContent。
+// 【表】—
+// 【排查】前端报错先看 error.code 与 requestId（meta/error 内）。
 package response
 
 import (

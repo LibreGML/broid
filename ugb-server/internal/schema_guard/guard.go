@@ -1,5 +1,10 @@
-// Package schema_guard：启动前核对表结构/归属/迁移版本，不对就拒绝启动。
-// 对 Java：类似 Flyway validate + 自定义断言。
+// Package schema_guard — 启动前 schema 守卫。
+//
+// 【Java对照】Flyway validate + 自定义断言。
+// 【路由】—
+// 【入口】guard.go：Run
+// 【表】migrations 版本；ugb_* 归属
+// 【排查】启动即退出：迁移版本/表归属/索引基线不符。
 package schema_guard
 
 import (

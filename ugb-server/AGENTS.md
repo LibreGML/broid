@@ -4,7 +4,7 @@
 > **最后更新**: 2026-11-16  
 > **状态**: 最新
 
-完整说明见同目录 `README.md`。全局：`docs/00-INDEX.md` → 根 `AGENTS.md`。
+完整说明见同目录 `README.md`。Java 同事上手：`docs/JAVA-ONBOARDING.md`。全局：`docs/00-INDEX.md` → 根 `AGENTS.md`。
 
 | 项 | 值 |
 |---|---|

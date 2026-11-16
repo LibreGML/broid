@@ -1,5 +1,10 @@
-// Package pay：微信 APP 支付下单、回调入账、订单状态。
-// 对 Java：PayService + 回调 Controller；务必幂等。
+// Package pay — 微信 APP 下单、支付回调入账、查单。
+//
+// 【Java对照】PayController + PayService；回调必须幂等。
+// 【路由】/api/ugb/pay ；回调 /api/ugb/pay/wechat/notify
+// 【入口】handler.go → service.go（Create* / MarkPaid）
+// 【表】ugb_recharge_order ；钱包流水
+// 【排查】已扣款未到账：notify 是否进 MarkPaid；requestId 幂等；金额分核对。
 package pay
 
 import (
@@ -22,7 +27,9 @@ type handler struct {
 	handler     *notify.Handler
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/pay、/api/ugb/pay/wechat/notify。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(
 	router *gin.Engine,
 	service *Service,

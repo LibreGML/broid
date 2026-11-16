@@ -1,6 +1,10 @@
-// Package matchmaking：匹配——单人排队、组队入队、六位码私房（ADR 0007）。
-// 掼蛋已接入；标枪匹配暂未开放。
-// 对 Java：MatchService；状态机在表 ugb_match_*。
+// Package matchmaking — 排队 / 组队 / 六位码私房（ADR 0007）。
+//
+// 【Java对照】MatchService；状态在 ugb_match_*。
+// 【路由】/api/ugb/matchmaking
+// 【入口】handler.go → service.go / party.go / room.go
+// 【表】ugb_match_ticket / party / room / seat
+// 【排查】匹配不上：Enqueue/ensureNotInGame；私房码 CreateRoom。掼蛋已接入，标枪预留。
 package matchmaking
 
 import (
@@ -20,7 +24,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/matchmaking。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/matchmaking")

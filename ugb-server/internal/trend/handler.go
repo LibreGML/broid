@@ -1,5 +1,10 @@
-// Package trend：动态（帖子）点赞评论。
-// 对 Java：Feed/Post 服务。
+// Package trend — 动态（帖子）赞评。
+//
+// 【Java对照】Feed/Post Service。
+// 【路由】/api/ugb/trends
+// 【入口】handler.go → comment_*.go
+// 【表】ugb_trend / comment / like
+// 【排查】删评：归属校验 + 计数；搜 DeleteComment。
 package trend
 
 import (
@@ -20,7 +25,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/trends。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/trends")

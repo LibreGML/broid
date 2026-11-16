@@ -1,3 +1,8 @@
-// Package legacy：映射 Nest 仍持有的旧表（会话/用户等），多数只读。
-// 对 Java：像只读的旧库 Entity；不要擅自改表结构。
+// Package legacy — Nest 旧表只读映射。
+//
+// 【Java对照】只读旧库 Entity。
+// 【路由】—
+// 【入口】conversation.go / user.go / social.go …
+// 【表】Conversation / User 等 Nest 表
+// 【排查】禁止改表结构；写权限见 docs/08。
 package legacy

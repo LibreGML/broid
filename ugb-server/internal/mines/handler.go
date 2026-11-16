@@ -1,4 +1,10 @@
-// Package mines：双人扫雷。
+// Package mines — 双人扫雷。
+//
+// 【Java对照】双人棋类 Service。
+// 【路由】/api/ugb/mines
+// 【入口】handler.go
+// 【表】ugb_mines_game
+// 【排查】翻格/插旗冲突查 revision 锁。
 package mines
 
 import (
@@ -19,7 +25,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/mines。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/mines")

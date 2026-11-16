@@ -1,5 +1,10 @@
-// Package securityops：敏感资金/资产操作闸门与审计落库。
-// 对 Java：像带审计的编程式事务模板。
+// Package securityops — 敏感资金操作闸门。
+//
+// 【Java对照】带审计的编程式事务模板。
+// 【路由】—
+// 【入口】gate.go / operation.go
+// 【表】ugb_security_operation / AssetLedger
+// 【排查】资金操作无审计行：是否走 Execute/gate。
 package securityops
 
 import (

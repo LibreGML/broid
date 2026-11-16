@@ -1,3 +1,8 @@
-// Package ugb：Go 侧自有表实体（表名 ugb_*）。
-// 对 Java：JPA @Entity；改字段要同步迁移，勿手改 Nest 旧表。
+// Package ugb — Go 自有表实体（ugb_*）。
+//
+// 【Java对照】JPA @Entity；改字段必须走迁移。
+// 【路由】—
+// 【入口】各 *.go 模型；总览 doc.go
+// 【表】ugb_* （勿与 Nest 表混改）
+// 【排查】字段对不上：看结构体 gorm 标签 + migrations。
 package ugb

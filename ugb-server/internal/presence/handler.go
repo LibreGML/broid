@@ -1,5 +1,10 @@
-// Package presence：在线心跳（Redis TTL，DB 兜底）。
-// 对 Java：在线状态缓存服务。
+// Package presence — 在线心跳。
+//
+// 【Java对照】在线状态缓存（Redis TTL，DB 兜底）。
+// 【路由】/api/ugb/presence
+// 【入口】handler.go → presence.go
+// 【表】Redis key + DB 兜底
+// 【排查】显示离线：心跳 TTL；Redis 故障降级路径。
 package presence
 
 import (
@@ -20,7 +25,9 @@ type handler struct {
 	db      *gorm.DB
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/presence。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
 	if tracker == nil {
 		return

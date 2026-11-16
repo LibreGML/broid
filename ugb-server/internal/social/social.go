@@ -1,4 +1,10 @@
-// Package social：社交展示、角标、已读等。
+// Package social — 社交展示与角标。
+//
+// 【Java对照】Social 查询服务。
+// 【路由】/api/ugb/social
+// 【入口】social.go
+// 【表】ugb 社交角标/已读相关
+// 【排查】角标不准：读游标 SocialReadCursor / ProfileVisit。
 package social
 
 import (
@@ -303,7 +309,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/social、/api/users/media/platform-avatars/。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/social")

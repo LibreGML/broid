@@ -1,5 +1,10 @@
-// Package redis：Redis 客户端封装。
-// 对 Java：类似 Lettuce/Jedis 模板。
+// Package redis — Redis 客户端。
+//
+// 【Java对照】Lettuce/Jedis 模板。
+// 【路由】—
+// 【入口】store.go
+// 【表】—
+// 【排查】超时/宕机：各业务 fail-open 或降级说明见调用方。
 package redis
 
 import (

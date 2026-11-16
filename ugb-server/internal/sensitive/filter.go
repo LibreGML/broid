@@ -1,4 +1,10 @@
-// Package sensitive：敏感词过滤。
+// Package sensitive — 敏感词过滤。
+//
+// 【Java对照】敏感词过滤器。
+// 【路由】—
+// 【入口】filter.go
+// 【表】ugb_sensitive_word
+// 【排查】误杀/漏杀：词库 level/status。
 package sensitive
 
 import (

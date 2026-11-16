@@ -1,4 +1,10 @@
-// Package pool：台球对局。
+// Package pool — 台球对局。
+//
+// 【Java对照】双人小游戏 Service。
+// 【路由】/api/ugb/pool
+// 【入口】handler.go
+// 【表】ugb_pool_game
+// 【排查】结算快照与击球帧不同步时对 revision。
 package pool
 
 import (
@@ -19,7 +25,9 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/pool。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/pool")

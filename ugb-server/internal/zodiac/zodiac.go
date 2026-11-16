@@ -1,4 +1,10 @@
-// Package zodiac：生日 → 星座。
+// Package zodiac — 生日转星座。
+//
+// 【Java对照】工具方法。
+// 【路由】—
+// 【入口】zodiac.go
+// 【表】—
+// 【排查】筛选条件可用 SQLExpr。
 package zodiac
 
 import (

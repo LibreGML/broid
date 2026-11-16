@@ -1,5 +1,10 @@
-// Package party：语聊房/派对房（麦位、进出、可见性）。
-// 对 Java：RoomService。
+// Package party — 语聊房/派对房。
+//
+// 【Java对照】RoomService（麦位、进出）。
+// 【路由】/api/party
+// 【入口】handler.go → 同包
+// 【表】Nest/派对相关表 + ugb 扩展
+// 【排查】上麦失败：seat / 房间状态；封面媒体路径见 Register。
 package party
 
 import (
@@ -47,7 +52,9 @@ var (
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/party、/api/party/media/room-cover-catalog、/api/party/media/room-covers/:filename。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := handler{service: service}
 	// AI 房间封面公开静态资源（建房缺省封面 / 列表展示）。

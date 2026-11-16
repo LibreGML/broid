@@ -1,5 +1,10 @@
-// Package cos：腾讯云 COS/CI 回调与工具。
-// 对 Java：COS SDK 封装。
+// Package cos — 腾讯云 COS/CI 回调与工具。
+//
+// 【Java对照】COS SDK 适配。
+// 【路由】管理台/集成回调（见 admin register）
+// 【入口】callback.go
+// 【表】对象键与审核回调字段
+// 【排查】回调失败：ParseReviewImageCallback 桶/地域校验。
 package cos
 
 import (

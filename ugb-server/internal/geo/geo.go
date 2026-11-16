@@ -1,4 +1,10 @@
-// Package geo：地理距离等。
+// Package geo — 地理距离等。
+//
+// 【Java对照】Geo 工具。
+// 【路由】（用户资料等会调用）
+// 【入口】geo.go
+// 【表】—
+// 【排查】距离异常：坐标字段与单位。
 package geo
 
 import (
