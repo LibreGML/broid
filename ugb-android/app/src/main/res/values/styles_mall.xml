@@ -3,8 +3,9 @@
     <style name="MallApplyLabel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">16dp</item>
-        <item name="android:textColor">#FF1C1630</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">#FF1D1D1F</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
     </style>
@@ -13,14 +14,14 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">8dp</item>
-        <item name="android:background">@drawable/bg_mall_seg_off</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingEnd">14dp</item>
-        <item name="android:paddingBottom">12dp</item>
-        <item name="android:textColor">#FF1C1630</item>
-        <item name="android:textColorHint">#FFB0A8C0</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:background">@drawable/bg_mall_neo_inset</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:textColor">#FF1D1D1F</item>
+        <item name="android:textColorHint">#FFAEAEB2</item>
+        <item name="android:textSize">15sp</item>
     </style>
 </resources>

@@ -31,7 +31,7 @@ class MallShopTileAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_mall_shop_tile, parent, false)
-        val radius = 22f * parent.resources.displayMetrics.density
+        val radius = 24f * parent.resources.displayMetrics.density
         view.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
                 outline.setRoundRect(0, 0, v.width, v.height, radius)

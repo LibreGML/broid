@@ -93,6 +93,15 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     /** 对方真实前台在线（资料/presence 批量），禁止用「最近消息时间」冒充。 */
     private var peerOnline: Boolean = false
     private var presencePollJob: Job? = null
+    /** 对端「正在输入」气泡（列表尾部 ChatRow.Typing）。 */
+    private var peerTypingVisible: Boolean = false
+    private var peerTypingHideJob: Job? = null
+    private val typingEmitter by lazy {
+        ge.mo.lin.common.realtime.ChatTypingEmitter(lifecycleScope) { state ->
+            if (!canEmitTyping()) return@ChatTypingEmitter
+            TimChatClient.sendTypingC2C(peerImUserId, conversationId, state)
+        }
+    }
     /** True when the list is pinned near the latest message. */
     private var atBottom: Boolean = true
     /** Main-thread source of truth; ListAdapter.currentList can lag behind queued diffs. */
@@ -440,6 +449,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     override fun onPause() {
         presencePollJob?.cancel()
         presencePollJob = null
+        typingEmitter.stop()
         super.onPause()
     }
 
@@ -1718,7 +1728,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     private fun submitChatRows(rows: List<ChatRow>, onCommitted: (() -> Unit)? = null) {
-        latestChatRows = rows.toList()
+        latestChatRows = withTypingRow(rows)
         chatRowsVersion++
         adapter.submitList(latestChatRows) {
             onCommitted?.invoke()
@@ -1728,11 +1738,53 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
+    private fun withTypingRow(rows: List<ChatRow>): List<ChatRow> {
+        val base = rows.filterNot { it is ChatRow.Typing }
+        return if (peerTypingVisible) base + ChatRow.Typing else base
+    }
+
+    private fun canEmitTyping(): Boolean {
+        if (conversationId.isBlank() || peerImUserId.isBlank()) return false
+        if (convType.equals("FAMILY", ignoreCase = true) ||
+            convType.equals("GROUP", ignoreCase = true)
+        ) {
+            return false
+        }
+        if (editingMessage != null) return false
+        return true
+    }
+
+    private fun setPeerTyping(visible: Boolean) {
+        if (visible) {
+            peerTypingHideJob?.cancel()
+            peerTypingHideJob = lifecycleScope.launch {
+                delay(ge.mo.lin.common.realtime.ChatTypingEmitter.PEER_HIDE_MS)
+                setPeerTyping(false)
+            }
+        } else {
+            peerTypingHideJob?.cancel()
+            peerTypingHideJob = null
+        }
+        if (peerTypingVisible == visible) return
+        peerTypingVisible = visible
+        val nearBottom = isNearBottom()
+        submitChatRows(latestChatRows.filterNot { it is ChatRow.Typing }) {
+            if (visible && nearBottom) {
+                scrollToBottom(force = true)
+                hideScrollToBottomButton()
+            }
+        }
+        if (visible) {
+            // 进场动画在 TypingHolder.bind 里触发一次
+        }
+    }
+
     private fun chatRowKey(row: ChatRow): String = when (row) {
         is ChatRow.Message -> "message:${row.message.id}"
         is ChatRow.Time -> "time:${row.label}"
         is ChatRow.PeerCard -> "peer-card"
         ChatRow.SafetyTip -> "safety-tip"
+        ChatRow.Typing -> "typing"
     }
 
     private fun captureViewportAnchor(excluded: Set<String> = emptySet(), removedHeights: Map<Int, Int> = emptyMap()): ViewportAnchor? {
@@ -1853,6 +1905,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     override fun onDestroy() {
         refreshJob?.cancel()
+        peerTypingHideJob?.cancel()
+        peerTypingHideJob = null
+        typingEmitter.release()
         stopHistorySkeletonPulse()
         sandEffects.toList().forEach { it.dispose() }
         sandEffects.clear()
@@ -1885,6 +1940,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 val draftKey = chatDraftKey()
                 if (draftKey.isNotBlank() && editingMessage == null) {
                     ChatPrefs.setDraft(draftKey, s?.toString().orEmpty())
+                }
+                if (editingMessage == null) {
+                    typingEmitter.onUserText(!s.isNullOrBlank())
                 }
             }
         })
@@ -2764,8 +2822,16 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     else -> false
                 }
                 if (!relevant) return@ensureListener
+                if (incoming.msgType.equals(TimChatClient.TYPE_TYPING, ignoreCase = true)) {
+                    val stop = incoming.text.equals("stop", ignoreCase = true)
+                    runOnUiThread {
+                        if (stop) setPeerTyping(false) else setPeerTyping(true)
+                    }
+                    return@ensureListener
+                }
                 val isRefreshPing = incoming.msgType.equals("ugb_chat_refresh", ignoreCase = true)
                 runOnUiThread {
+                    if (!isRefreshPing) setPeerTyping(false)
                     lifecycleScope.launch {
                         // 刷新信令不是聊天内容，不记已读；短延迟后拉两次，吃掉落库时序差
                         if (!isRefreshPing) markLocalRead()
@@ -3911,8 +3977,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         presencePollJob = lifecycleScope.launch {
             while (isActive) {
                 refreshPeerPresence()
-                // 无 presence 推送时的轮询节奏：主流 IM 开聊页约 15s 量级（有推送则近实时）
-                delay(15_000L)
+                // 开聊页加快轮询：对方进出前台约 3s 内反映（无推送时的折中）
+                delay(3_000L)
             }
         }
     }
@@ -4307,6 +4373,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         adapter.animateNext(request.clientMsgId)
         appendMessage(message)
         binding.messageInput.text?.clear()
+        typingEmitter.stop()
         chatDraftKey().takeIf { it.isNotBlank() }?.let { ChatPrefs.clearDraft(it) }
         clearQuote()
         retryOptimisticMessage(request.clientMsgId)
@@ -4493,6 +4560,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         data object SafetyTip : ChatRow()
         data class Time(val label: String) : ChatRow()
         data class Message(val message: ChatMessage) : ChatRow()
+        /** 对端正在输入：列表尾部气泡三点，不落库。 */
+        data object Typing : ChatRow()
     }
 
     private class ChatListAdapter(
@@ -4563,6 +4632,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             is ChatRow.PeerCard -> TYPE_CARD
             is ChatRow.SafetyTip -> TYPE_TIP
             is ChatRow.Time -> TYPE_TIME
+            is ChatRow.Typing -> TYPE_TYPING
             is ChatRow.Message -> {
                 val msg = (getItem(position) as ChatRow.Message).message
                 if (msg.senderId == myUserId) TYPE_MINE else TYPE_PEER
@@ -4575,6 +4645,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 TYPE_CARD -> PeerCardHolder(inflater.inflate(R.layout.item_chat_peer_card, parent, false))
                 TYPE_TIP -> TipHolder(inflater.inflate(R.layout.item_chat_tip, parent, false))
                 TYPE_TIME -> TimeHolder(inflater.inflate(R.layout.item_chat_time, parent, false))
+                TYPE_TYPING -> TypingHolder(inflater.inflate(R.layout.item_chat_typing, parent, false))
                 TYPE_MINE -> MsgHolder(inflater.inflate(R.layout.item_chat_message_mine, parent, false), mine = true)
                 else -> MsgHolder(inflater.inflate(R.layout.item_chat_message_peer, parent, false), mine = false)
             }
@@ -4600,6 +4671,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 is ChatRow.PeerCard -> (holder as PeerCardHolder).bind(row, onPeerCardClick)
                 is ChatRow.SafetyTip -> Unit
                 is ChatRow.Time -> (holder as TimeHolder).bind(row.label)
+                is ChatRow.Typing -> (holder as TypingHolder).bind(peerAvatarUrl, chatTheme)
                 is ChatRow.Message -> (holder as MsgHolder).bind(
                     row.message,
                     if (holder.mine) myAvatarUrl else peerAvatarUrl,
@@ -4630,7 +4702,35 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             holder.itemView.alpha = 1f
             holder.itemView.translationY = 0f
             if (holder is MsgHolder) { holder.resetBubbleMotion(); holder.bindVoicePlaying(false) }
+            if (holder is TypingHolder) holder.resetMotion()
             super.onViewRecycled(holder)
+        }
+
+        class TypingHolder(view: View) : RecyclerView.ViewHolder(view) {
+            private val avatar: ImageView = view.findViewById(R.id.avatar)
+            private val bubble: ge.mo.lin.common.ui.OutgoingMessageLayout = view.findViewById(R.id.outgoingBubble)
+            private val dots: ge.mo.lin.common.ui.TypingDotsView = view.findViewById(R.id.typingDots)
+            private var entered = false
+
+            fun bind(avatarUrl: String, theme: ChatThemePalette) {
+                ge.mo.lin.common.ui.CircularAvatar.load(avatar, avatarUrl)
+                bubble.background = ge.mo.lin.common.ui.OutgoingBubbleDrawable(
+                    bubble.context,
+                    incoming = true,
+                )
+                dots.setDotColor(theme.accent)
+                if (!entered) {
+                    entered = true
+                    ge.mo.lin.common.ui.UgbMotion.enterChatBubble(bubble)
+                }
+            }
+
+            fun resetMotion() {
+                entered = false
+                bubble.animate().cancel()
+                bubble.alpha = 1f
+                bubble.translationY = 0f
+            }
         }
 
         class PeerCardHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -6180,6 +6280,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             const val TYPE_TIME = 3
             const val TYPE_PEER = 4
             const val TYPE_MINE = 5
+            const val TYPE_TYPING = 6
             private const val PAYLOAD_VOICE_PLAY = "voice_play"
             private const val PAYLOAD_DELIVERY_AGE = "delivery_age"
 
@@ -6218,6 +6319,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 override fun areItemsTheSame(oldItem: ChatRow, newItem: ChatRow): Boolean = when {
                     oldItem is ChatRow.PeerCard && newItem is ChatRow.PeerCard -> true
                     oldItem is ChatRow.SafetyTip && newItem is ChatRow.SafetyTip -> true
+                    oldItem is ChatRow.Typing && newItem is ChatRow.Typing -> true
                     oldItem is ChatRow.Time && newItem is ChatRow.Time -> oldItem.label == newItem.label
                     oldItem is ChatRow.Message && newItem is ChatRow.Message ->
                         oldItem.message.id == newItem.message.id ||

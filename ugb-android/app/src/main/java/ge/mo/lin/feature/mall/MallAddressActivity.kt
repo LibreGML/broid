@@ -46,7 +46,22 @@ class MallAddressActivity : BaseActivity<ActivityMallListBinding>() {
         binding.primaryButton.setText(R.string.mall_address_add)
         binding.primaryButton.setOnClickListener { edit(null) }
         binding.emptyText.setOnClickListener { load() }
+        applyMallTheme()
         load()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyMallTheme()
+    }
+
+    private fun applyMallTheme() {
+        val theme = MallTheme.current()
+        MallTheme.pageBg(binding.root, theme)
+        MallTheme.tintBack(binding.backButton, theme)
+        MallTheme.inkText(binding.titleText, theme)
+        MallTheme.mutedText(binding.emptyText, theme)
+        MallTheme.buyButton(binding.primaryButton, theme)
     }
 
     private fun load() {

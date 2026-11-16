@@ -31,7 +31,7 @@ interface ApiService {
     @POST("api/ugb/security/risk")
     suspend fun reportRisk(@Body request: ClientRiskReport): ApiEnvelope<ClientRiskResult>
 
-    /** 仅 App 前台（RESUMED）心跳（约 30s）；后台必须 leave。服务端 TTL≈90s。 */
+    /** 仅 App 前台（RESUMED）心跳（约 20s）；后台必须 leave。服务端 TTL≈45s。 */
     @POST("api/ugb/presence/heartbeat")
     suspend fun presenceHeartbeat(): ApiEnvelope<PresenceHeartbeatResult>
 
@@ -936,7 +936,7 @@ data class ClientRiskReport(
 data class ClientRiskResult(val accepted: Boolean, val mode: String)
 
 @Serializable
-data class PresenceHeartbeatResult(val ok: Boolean = false, val ttlSec: Int = 90)
+data class PresenceHeartbeatResult(val ok: Boolean = false, val ttlSec: Int = 45)
 
 @Serializable
 data class PresenceOkResult(val ok: Boolean = false)

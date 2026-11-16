@@ -41,8 +41,8 @@ class MallHubActivity : BaseActivity<ActivityMallHubBinding>() {
         super.onCreate(savedInstanceState)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            // 状态栏下再留一截呼吸区，避免返回键贴齐系统栏
-            val extraTop = (20 * resources.displayMetrics.density).toInt()
+            // 状态栏下留一点呼吸，保持 Display 标题不顶头
+            val extraTop = (8 * resources.displayMetrics.density).toInt()
             binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams.also {
                 it.height = bars.top + extraTop
             }
@@ -84,13 +84,30 @@ class MallHubActivity : BaseActivity<ActivityMallHubBinding>() {
         })
         binding.shopGrid.layoutManager = GridLayoutManager(this, 2)
         binding.shopGrid.adapter = shopAdapter
-
+        applyMallTheme()
         load()
     }
 
     override fun onResume() {
         super.onResume()
+        applyMallTheme()
         load()
+    }
+
+    private fun applyMallTheme() {
+        val theme = MallTheme.current()
+        MallTheme.pageBg(binding.root, theme)
+        MallTheme.tintBack(binding.backButton, theme)
+        MallTheme.navAction(binding.ordersChip, theme)
+        MallTheme.badge(binding.kickerBadge, theme)
+        MallTheme.inkText(binding.titleText, theme)
+        MallTheme.mutedText(binding.subtitleText, theme)
+        MallTheme.heroPanel(binding.applyBanner, theme)
+        MallTheme.glassCta(binding.applyCta, theme)
+        MallTheme.inkText(binding.sectionTitle, theme)
+        MallTheme.sectionChip(binding.shopCountText, theme)
+        MallTheme.mutedText(binding.listError, theme)
+        tabAdapter.applyTheme(theme)
     }
 
     private fun load() {
@@ -103,7 +120,7 @@ class MallHubActivity : BaseActivity<ActivityMallHubBinding>() {
                     if (tabs.none { it.key == selectedTabKey }) {
                         selectedTabKey = tabs.firstOrNull()?.key ?: "__all__"
                     }
-                    tabAdapter.submit(tabs, selectedTabKey)
+                    tabAdapter.submit(tabs, selectedTabKey, MallTheme.current())
                     renderShops()
                 }
                 .onFailure {
@@ -111,7 +128,7 @@ class MallHubActivity : BaseActivity<ActivityMallHubBinding>() {
                     binding.listError.text = getString(R.string.mine_profile_retry, ApiErrorMapper.message(it))
                     binding.shopGrid.visibility = View.GONE
                     binding.shopCountText.text = ""
-                    tabAdapter.submit(emptyList(), selectedTabKey)
+                    tabAdapter.submit(emptyList(), selectedTabKey, MallTheme.current())
                 }
         }
     }

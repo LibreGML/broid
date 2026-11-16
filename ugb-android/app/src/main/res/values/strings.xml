@@ -657,7 +657,7 @@
     <string name="mall_hub_title">周边商家</string>
     <string name="mall_hub_kicker">NEARBY</string>
     <string name="mall_hub_subtitle">入驻品牌馆一站逛完。左右滑探索品牌，点进店直接用 U币 选购。</string>
-    <string name="mall_hub_subtitle_v2">按品类逛入驻品牌馆；想开店？点下方商家入驻提交申请。</string>
+    <string name="mall_hub_subtitle_v2">精选入驻品牌，按品类浏览。开店请点下方入驻。</string>
     <string name="mall_hub_empty">暂无店铺，请稍后重试</string>
     <string name="ugb_mall_title">UGB商城</string>
     <string name="ugb_mall_kicker">UGB MALL</string>
@@ -686,7 +686,7 @@
     <string name="mall_switch_count_fmt">%1$d 家</string>
     <string name="mall_apply_banner_kicker">OPEN A STORE</string>
     <string name="mall_apply_banner_title">商家入驻</string>
-    <string name="mall_apply_banner_sub">提交品牌资料，审核通过后开通店铺；用户用 U币 购买，平台按期与商家结算。</string>
+    <string name="mall_apply_banner_sub">提交品牌资料，审核通过即开通店铺。用户以 U币 购买，平台定期结算。</string>
     <string name="mall_apply_cta">申请入驻</string>
     <string name="mall_apply_title">商家入驻申请</string>
     <string name="mall_apply_intro">请如实填写，提交后将直接进入运营审核队列，我们会尽快电话联系您。</string>
@@ -1575,3 +1575,4 @@
     <string name="pool_end_reason">%1$s（%2$s）</string>
     <string name="pool_rules_ok">知道了</string>
 </resources>
+

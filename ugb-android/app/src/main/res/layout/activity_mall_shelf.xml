@@ -1,106 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- 整页一体滚动：顶区（返回/标题/订单/余额）是列表头，下滑一起划走 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_mall_hub_root"
-    android:orientation="vertical">
+    android:background="@drawable/bg_mall_liquid_mesh">
 
     <View
         android:id="@+id/statusBarSpace"
         android:layout_width="match_parent"
-        android:layout_height="0dp" />
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <ImageButton
-            android:id="@+id/backButton"
-            style="@style/Widget.Ugb.BackButton"
-            android:layout_gravity="center_vertical|start"
-            app:tint="#FF1C1630" />
-
-        <TextView
-            android:id="@+id/titleText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:ellipsize="end"
-            android:maxWidth="220dp"
-            android:maxLines="1"
-            android:textColor="#FF1C1630"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/actionText"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical|end"
-            android:background="@drawable/bg_mall_chip"
-            android:gravity="center"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:textColor="#FF7C5CFF"
-            android:textSize="13sp"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="16dp"
-        android:background="@drawable/bg_mall_glass"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:padding="14dp">
-
-        <TextView
-            android:id="@+id/balanceText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#FF1C1630"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/payHintText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#FF8A8199"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <FrameLayout
-        android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_gravity="top" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/productGrid"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="24dp" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/productGrid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="28dp" />
 
-        <TextView
-            android:id="@+id/emptyText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:padding="24dp"
-            android:textColor="#FF8A8199"
-            android:textSize="14sp"
-            android:visibility="gone" />
-    </FrameLayout>
-</LinearLayout>
+    <TextView
+        android:id="@+id/emptyText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="32dp"
+        android:textColor="#FF5C5468"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</FrameLayout>

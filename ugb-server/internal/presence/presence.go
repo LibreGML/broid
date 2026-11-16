@@ -14,10 +14,9 @@ import (
 
 const (
 	// Online = client currently in foreground (RESUMED) and heartbeating.
-	// Cadence aligns with mainstream IM (WhatsApp/Telegram/Discord-class):
-	// client heartbeat ≈30s, server TTL ≈90s (≈3× beat for mobile network slack).
-	// Background / OEM-kept process must still call leave immediately; TTL is kill-safety only.
-	TTL = 90 * time.Second
+	// Client heartbeat ≈20s, server TTL ≈45s (≈2× beat). Leave must clear Redis immediately;
+	// TTL is only for kill / leave-failed safety — keep short so false-online dies fast.
+	TTL = 45 * time.Second
 	// Throttle MySQL lastActiveAt writes used for discovery ranking.
 	dbBumpMin = 60 * time.Second
 )
