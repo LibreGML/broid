@@ -1,22 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid Glass 商品卡：透底玻璃 + 顶部高光 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
-    android:background="@drawable/bg_mall_card"
+    android:background="@drawable/bg_mall_liquid_card"
+    android:clipChildren="true"
+    android:clipToOutline="true"
+    android:elevation="4dp"
     android:foreground="?attr/selectableItemBackground"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:orientation="vertical">
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:layout_margin="10dp">
 
         <ImageView
             android:id="@+id/productImage"
             android:layout_width="match_parent"
             android:layout_height="148dp"
-            android:background="#FFF4F0FA"
+            android:background="#33FFFFFF"
             android:contentDescription="@null"
             android:scaleType="centerCrop" />
 
@@ -25,14 +30,16 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:background="@drawable/bg_mall_badge"
+            android:background="@drawable/bg_mall_liquid_glass_pill"
+            android:includeFontPadding="false"
             android:paddingStart="12dp"
-            android:paddingTop="4dp"
+            android:paddingTop="5dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="4dp"
+            android:paddingBottom="5dp"
             android:text="@string/mall_sold_out"
-            android:textColor="#FFFFFFFF"
+            android:textColor="#FF1C1630"
             android:textSize="12sp"
+            android:textStyle="bold"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -40,34 +47,47 @@
         android:id="@+id/productTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:lineSpacingExtra="2dp"
         android:maxLines="2"
         android:minLines="2"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:textColor="#FF1C1630"
-        android:textSize="13sp" />
+        android:textSize="13sp"
+        tools:text="商品名称" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:id="@+id/productPrice"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="#FF7C5CFF"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FF8068BA"
             android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            tools:text="128 U币" />
 
         <TextView
             android:id="@+id/productStock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#FF8A8199"
-            android:textSize="11sp" />
+            android:includeFontPadding="false"
+            android:textColor="#FF5C5468"
+            android:textSize="11sp"
+            tools:text="库存 12" />
     </LinearLayout>
 </LinearLayout>

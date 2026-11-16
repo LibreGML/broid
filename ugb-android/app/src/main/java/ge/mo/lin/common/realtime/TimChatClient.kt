@@ -34,6 +34,7 @@ import org.json.JSONObject
 object TimChatClient {
 
     private const val TAG = "TimChatClient"
+    const val TYPE_TYPING = "ugb_typing"
 
     data class Incoming(
         val peerImUserId: String,
@@ -76,7 +77,10 @@ object TimChatClient {
             override fun onRecvNewMessage(msg: V2TIMMessage?) {
                 if (msg == null) return
                 val incoming = mapIncoming(msg)
-                mutableInbound.tryEmit(incoming)
+                // typing 信令不进全局 hub，避免消息 Tab / 角标无谓刷新
+                if (!incoming.msgType.equals(TYPE_TYPING, ignoreCase = true)) {
+                    mutableInbound.tryEmit(incoming)
+                }
                 sessionIncoming?.onMessage(incoming)
             }
 
@@ -133,6 +137,28 @@ object TimChatClient {
         return sendMessage(msg, peerImUserId, null)
     }
 
+    /**
+     * 「正在输入」信令：不计未读、不改会话最后一条；失败由调用方静默忽略。
+     * @param state `start` | `stop`
+     */
+    suspend fun sendTypingC2C(peerImUserId: String, conversationId: String, state: String): String {
+        val payload = JSONObject()
+            .put("type", TYPE_TYPING)
+            .put("state", state)
+            .put("cid", conversationId)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+        val msg = V2TIMManager.getMessageManager().createCustomMessage(payload, TYPE_TYPING, null)
+        msg.setExcludedFromUnreadCount(true)
+        msg.setExcludedFromLastMessage(true)
+        return sendMessage(
+            msg,
+            peerImUserId,
+            null,
+            priority = V2TIMMessage.V2TIM_PRIORITY_LOW,
+        )
+    }
+
     suspend fun sendImageC2C(peerImUserId: String, localPath: String, cloudCustomData: String): String {
         val msg = V2TIMManager.getMessageManager().createImageMessage(localPath)
         msg.cloudCustomData = cloudCustomData
@@ -180,18 +206,23 @@ object TimChatClient {
         )
     }
 
-    private suspend fun sendMessage(message: V2TIMMessage, userId: String?, groupId: String?): String {
+    private suspend fun sendMessage(
+        message: V2TIMMessage,
+        userId: String?,
+        groupId: String?,
+        priority: Int = V2TIMMessage.V2TIM_PRIORITY_NORMAL,
+    ): String {
         // 发前再确认一次真实 TIM 登录态，避免 LoginStore 有缓存但 SDK 未就绪。
         appContext?.let { ctx ->
             runCatching { ensureLoggedIn(ctx) }
         }
-        val ctx = appContext ?: return sendMessageOnce(message, userId, groupId)
+        val ctx = appContext ?: return sendMessageOnce(message, userId, groupId, priority)
         var attempt = 0
         return sendWithCredentialRecovery(
             send = {
                 attempt++
                 Log.i(TAG, "credential-recovery stage=send attempt=$attempt")
-                sendMessageOnce(message, userId, groupId)
+                sendMessageOnce(message, userId, groupId, priority)
             },
             refresh = {
                 Log.i(TAG, "credential-recovery stage=refresh_begin")
@@ -201,7 +232,12 @@ object TimChatClient {
         )
     }
 
-    private suspend fun sendMessageOnce(message: V2TIMMessage, userId: String?, groupId: String?): String =
+    private suspend fun sendMessageOnce(
+        message: V2TIMMessage,
+        userId: String?,
+        groupId: String?,
+        priority: Int = V2TIMMessage.V2TIM_PRIORITY_NORMAL,
+    ): String =
         suspendCancellableCoroutine { cont ->
             // Do NOT set isNeedReadReceipt: requires TIM Premium (error 7013) and
             // blocks the entire send on standard edition. Read state uses markC2C +
@@ -215,7 +251,7 @@ object TimChatClient {
                 message,
                 userId,
                 groupId,
-                V2TIMMessage.V2TIM_PRIORITY_NORMAL,
+                priority,
                 false,
                 null,
                 object : V2TIMSendCallback<V2TIMMessage> {
@@ -263,6 +299,11 @@ object TimChatClient {
                             val name = o.optString("giftName").ifBlank { "礼物" }
                             val count = o.optInt("giftCount", 1).coerceAtLeast(1)
                             text = "[礼物] ${name}×$count"
+                        }
+                        customType.equals(TYPE_TYPING, ignoreCase = true) -> {
+                            type = TYPE_TYPING
+                            // text 承载 start|stop，供 ChatActivity 短路处理
+                            text = o.optString("state", "start").ifBlank { "start" }
                         }
                         else -> {
                             type = customType

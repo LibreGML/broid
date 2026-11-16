@@ -3,16 +3,21 @@ package ge.mo.lin.feature.mall
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
@@ -30,18 +35,24 @@ import ge.mo.lin.ui.common.UgbDialog
 import kotlinx.coroutines.launch
 
 /**
- * 原生货架：UGB 商城（独立入口，shopKey="ugb_official"）与入驻商家店内货架（shopKey=shelfShopId）共用。
- * 价格/扣款拆分全由服务端计算；客户端只提交 productId / qty / addressId / requestId。
+ * 原生货架：整页一体滚动——返回/大标题/订单/余额作为列表头，下滑整块划走；仅商品网格接在后面。
  */
 class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
     override val fitsSystemWindowInsets = false
 
     private val api = NetworkModule.api
-    private val adapter = ProductAdapter { openProduct(it) }
+    private val adapter by lazy {
+        ProductAdapter(
+            officialShelf = shopKey == OFFICIAL_CODE,
+            onBack = { finish() },
+            onOrders = { MallOrdersActivity.start(this) },
+            onProduct = { openProduct(it) },
+        )
+    }
     private var shelf: MallShelf? = null
     private var defaultAddress: MallAddress? = null
+    private var statusBarPx: Int = 0
 
-    /** 商品面板等待地址簿回填：参数为最新地址列表 + 用户选中的 id（返回键则为 null）。 */
     private var pendingAddressPick: ((List<MallAddress>, String?) -> Unit)? = null
 
     private val pickAddress = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -53,7 +64,6 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             null
         }
         lifecycleScope.launch {
-            // 用户可能在地址簿里增删改过：总是刷新一次
             val list = runCatching { api.mallAddresses().data.items }.getOrDefault(emptyList())
             defaultAddress = list.firstOrNull { it.isDefault } ?: list.firstOrNull()
             cb(list, pickedId)
@@ -66,22 +76,53 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        MallUi.applyInsets(this, binding.root, binding.statusBarSpace)
-        binding.backButton.setOnClickListener { finish() }
-        binding.titleText.text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        binding.actionText.visibility = View.VISIBLE
-        binding.actionText.setText(R.string.mall_my_orders)
-        binding.actionText.setOnClickListener { MallOrdersActivity.start(this) }
-        binding.balanceText.setText(R.string.mall_balance_loading)
-        binding.productGrid.layoutManager = GridLayoutManager(this, 2)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            statusBarPx = bars.top
+            binding.statusBarSpace.layoutParams = binding.statusBarSpace.layoutParams.also { it.height = 0 }
+            binding.productGrid.setPadding(
+                binding.productGrid.paddingLeft,
+                0,
+                binding.productGrid.paddingRight,
+                bars.bottom + (20 * resources.displayMetrics.density).toInt(),
+            )
+            adapter.statusBarPx = statusBarPx
+            adapter.notifyItemChanged(0)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
+        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+            .ifBlank { getString(R.string.ugb_mall_title) }
+        adapter.setTitle(title)
+        adapter.setBalanceLoading(getString(R.string.mall_balance_loading))
+
+        val glm = GridLayoutManager(this, 2)
+        glm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int =
+                if (adapter.getItemViewType(position) == ProductAdapter.TYPE_HEADER) 2 else 1
+        }
+        binding.productGrid.layoutManager = glm
         binding.productGrid.adapter = adapter
         binding.emptyText.setOnClickListener { load() }
+        applyMallTheme()
         load()
     }
 
     override fun onResume() {
         super.onResume()
+        applyMallTheme()
         refreshBalance()
+    }
+
+    private fun applyMallTheme() {
+        val theme = MallTheme.current()
+        MallTheme.liquidMesh(binding.root, theme)
+        MallTheme.mutedText(binding.emptyText, theme)
+        adapter.accent = theme.accent
+        adapter.ink = theme.ink
+        adapter.hint = theme.hint
+        adapter.notifyDataSetChanged()
     }
 
     private fun load() {
@@ -89,8 +130,11 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             runCatching { api.mallShelf(shopKey).data }
                 .onSuccess { data ->
                     shelf = data
-                    if (binding.titleText.text.isNullOrBlank()) binding.titleText.text = data.shop.name
-                    binding.payHintText.text = data.payHint
+                    val name = data.shop.name.ifBlank {
+                        intent.getStringExtra(EXTRA_TITLE).orEmpty()
+                    }.ifBlank { getString(R.string.ugb_mall_title) }
+                    adapter.setTitle(name)
+                    adapter.setPayHint(data.payHint)
                     adapter.submit(data.items)
                     binding.emptyText.visibility = if (data.items.isEmpty()) View.VISIBLE else View.GONE
                     binding.emptyText.setText(R.string.mall_shelf_empty)
@@ -110,7 +154,9 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
     private fun refreshBalance() {
         lifecycleScope.launch {
             runCatching { api.walletMe().data }.onSuccess { w ->
-                binding.balanceText.text = getString(R.string.mall_balance_fmt, w.uBalance(), w.balancePaid, w.balanceWelfare)
+                adapter.setBalance(
+                    getString(R.string.mall_balance_fmt, w.uBalance(), w.balancePaid, w.balanceWelfare),
+                )
             }
         }
     }
@@ -134,7 +180,6 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
         var address: MallAddress? = defaultAddress
         var stockLeft = item.stock
         var buying = false
-        // 一次面板一个 requestId：网络重试/连点幂等，换数量/地址则换新 id
         var requestId = MallUi.newRequestId()
 
         fun renderAddress() {
@@ -158,23 +203,44 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             stock.text = getString(R.string.mall_stock_sold_fmt, stockLeft.coerceAtLeast(0), item.sold)
         }
 
-        MallUi.loadRounded(image, item.iconUrl, 14f)
+        val theme = MallTheme.current()
+        view.setBackgroundResource(R.drawable.bg_mall_liquid_sheet)
+        MallTheme.inkText(title, theme)
+        MallTheme.accentText(price, theme)
+        MallTheme.mutedText(stock, theme)
+        MallTheme.mutedText(desc, theme)
+        MallTheme.mutedText(payHint, theme)
+        MallTheme.liquidCard(view.findViewById(R.id.addressRow), 16f)
+        MallTheme.inkText(addressText, theme)
+        MallTheme.liquidBuyButton(buy, theme)
+        MallUi.loadProductIcon(image, item.iconUrl, officialShelf = shopKey == OFFICIAL_CODE, radiusDp = 12f)
         title.text = item.title
         price.text = getString(R.string.mall_price_fmt, item.uPrice())
-        desc.text = item.subtitle
-        desc.visibility = if (item.subtitle.isBlank()) View.GONE else View.VISIBLE
+        val brief = item.subtitle.trim()
+        if (brief.isBlank()) {
+            desc.visibility = View.GONE
+        } else {
+            desc.visibility = View.VISIBLE
+            desc.text = brief
+        }
         payHint.text = data.payHint
         renderAddress()
         render()
 
-        // 详情（描述 / 最新库存）
         lifecycleScope.launch {
             runCatching { api.mallProduct(item.id).data }.onSuccess { d ->
-                val text = listOf(d.subtitle, d.description).filter { it.isNotBlank() }.joinToString("\n\n")
-                desc.text = text
-                desc.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
                 stockLeft = d.stock
                 if (qty > stockLeft.coerceAtLeast(1)) qty = stockLeft.coerceAtLeast(1)
+                val briefLine = listOf(d.subtitle, d.description)
+                    .map { it.trim() }
+                    .firstOrNull { it.isNotBlank() }
+                    .orEmpty()
+                if (briefLine.isBlank()) {
+                    desc.visibility = View.GONE
+                } else {
+                    desc.visibility = View.VISIBLE
+                    desc.text = briefLine
+                }
                 render()
             }
         }
@@ -231,7 +297,6 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
                     onBought(result)
                 }.onFailure { err ->
                     buying = false
-                    // 失败后换新 requestId，允许用户充值/改数量后重试
                     requestId = MallUi.newRequestId()
                     render()
                     onBuyFailed(err)
@@ -240,16 +305,28 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
         }
 
         sheet.setContentView(view)
-        (view.parent as? ViewGroup)?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        (view.parent as? ViewGroup)?.setBackgroundColor(Color.TRANSPARENT)
+        sheet.setOnShowListener {
+            val bottom = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return@setOnShowListener
+            bottom.layoutParams = bottom.layoutParams.apply {
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+            val behavior = BottomSheetBehavior.from(bottom)
+            behavior.skipCollapsed = true
+            behavior.isFitToContents = true
+            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        }
         sheet.show()
     }
 
     private fun onBought(result: MallBuyResult) {
-        binding.balanceText.text = getString(
-            R.string.mall_balance_fmt,
-            result.uBalance(),
-            result.balancePaid,
-            result.balanceWelfare,
+        adapter.setBalance(
+            getString(
+                R.string.mall_balance_fmt,
+                result.uBalance(),
+                result.balancePaid,
+                result.balanceWelfare,
+            ),
         )
         load()
         refreshBalance()
@@ -289,9 +366,19 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
     }
 
     private class ProductAdapter(
-        private val onClick: (MallProductItem) -> Unit,
-    ) : RecyclerView.Adapter<ProductAdapter.Holder>() {
+        private val officialShelf: Boolean,
+        private val onBack: () -> Unit,
+        private val onOrders: () -> Unit,
+        private val onProduct: (MallProductItem) -> Unit,
+    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private val items = ArrayList<MallProductItem>()
+        private var titleText: String = ""
+        private var balanceText: String = ""
+        private var payHintText: String = ""
+        var statusBarPx: Int = 0
+        var accent: Int = MallTheme.current().accent
+        var ink: Int = MallTheme.current().ink
+        var hint: Int = MallTheme.current().hint
 
         @SuppressLint("NotifyDataSetChanged")
         fun submit(list: List<MallProductItem>) {
@@ -300,30 +387,95 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             notifyDataSetChanged()
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_mall_product, parent, false))
-
-        override fun getItemCount() = items.size
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val item = items[position]
-            val ctx = holder.itemView.context
-            MallUi.loadRounded(holder.image, item.iconUrl, 12f)
-            holder.title.text = item.title
-            holder.price.text = ctx.getString(R.string.mall_price_fmt, item.uPrice())
-            holder.stock.text = ctx.getString(R.string.mall_stock_fmt, item.stock.coerceAtLeast(0))
-            val soldOut = item.isSoldOut()
-            holder.soldOut.visibility = if (soldOut) View.VISIBLE else View.GONE
-            holder.image.alpha = if (soldOut) 0.5f else 1f
-            holder.itemView.setOnClickListener { onClick(item) }
+        fun setTitle(text: String) {
+            titleText = text
+            notifyItemChanged(0)
         }
 
-        class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        fun setBalanceLoading(text: String) {
+            balanceText = text
+            notifyItemChanged(0)
+        }
+
+        fun setBalance(text: String) {
+            balanceText = text
+            notifyItemChanged(0)
+        }
+
+        fun setPayHint(text: String) {
+            payHintText = text
+            notifyItemChanged(0)
+        }
+
+        override fun getItemViewType(position: Int): Int =
+            if (position == 0) TYPE_HEADER else TYPE_PRODUCT
+
+        override fun getItemCount(): Int = items.size + 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(parent.context)
+            return if (viewType == TYPE_HEADER) {
+                HeaderHolder(inflater.inflate(R.layout.item_mall_shelf_header, parent, false))
+            } else {
+                ProductHolder(inflater.inflate(R.layout.item_mall_product, parent, false))
+            }
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            if (holder is HeaderHolder) {
+                holder.statusPad.layoutParams = holder.statusPad.layoutParams.also { it.height = statusBarPx }
+                holder.back.setOnClickListener { onBack() }
+                holder.action.setOnClickListener { onOrders() }
+                holder.title.text = titleText
+                holder.title.setTextColor(ink)
+                holder.action.setTextColor(accent)
+                holder.action.background = null
+                holder.balance.text = balanceText
+                holder.balance.setTextColor(ink)
+                holder.payHint.text = payHintText
+                holder.payHint.setTextColor(hint)
+                MallTheme.tintBack(holder.back, MallTheme.current())
+                MallTheme.liquidGlass(holder.balanceCard, 22f)
+                return
+            }
+            val productHolder = holder as ProductHolder
+            val item = items[position - 1]
+            val ctx = holder.itemView.context
+            MallTheme.liquidCard(productHolder.itemView, 22f)
+            MallUi.loadProductIcon(productHolder.image, item.iconUrl, officialShelf = officialShelf, radiusDp = 16f)
+            productHolder.title.text = item.title
+            productHolder.title.setTextColor(ink)
+            productHolder.price.text = ctx.getString(R.string.mall_price_fmt, item.uPrice())
+            productHolder.price.setTextColor(accent)
+            productHolder.stock.text = ctx.getString(R.string.mall_stock_fmt, item.stock.coerceAtLeast(0))
+            productHolder.stock.setTextColor(hint)
+            val soldOut = item.isSoldOut()
+            productHolder.soldOut.visibility = if (soldOut) View.VISIBLE else View.GONE
+            productHolder.image.alpha = if (soldOut) 0.5f else 1f
+            productHolder.itemView.setOnClickListener { onProduct(item) }
+        }
+
+        class HeaderHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val statusPad: View = view.findViewById(R.id.headerStatusPad)
+            val back: ImageButton = view.findViewById(R.id.backButton)
+            val action: TextView = view.findViewById(R.id.actionText)
+            val title: TextView = view.findViewById(R.id.titleText)
+            val balanceCard: View = view.findViewById(R.id.balanceCard)
+            val balance: TextView = view.findViewById(R.id.balanceText)
+            val payHint: TextView = view.findViewById(R.id.payHintText)
+        }
+
+        class ProductHolder(view: View) : RecyclerView.ViewHolder(view) {
             val image: ImageView = view.findViewById(R.id.productImage)
             val title: TextView = view.findViewById(R.id.productTitle)
             val price: TextView = view.findViewById(R.id.productPrice)
             val stock: TextView = view.findViewById(R.id.productStock)
             val soldOut: TextView = view.findViewById(R.id.soldOutTag)
+        }
+
+        companion object {
+            const val TYPE_HEADER = 0
+            const val TYPE_PRODUCT = 1
         }
     }
 
@@ -334,7 +486,6 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
         private const val MAX_QTY = 10
         private val RECHARGE_REASONS = setOf("MALL_PAID_ONLY", "BALANCE_SHORT", "WELFARE_DAILY_LIMITED")
 
-        /** UGB 商城（平台自营，独立入口，不出现在周边商家列表）。 */
         fun startOfficial(context: Context) {
             context.startActivity(
                 Intent(context, MallShelfActivity::class.java)
@@ -343,7 +494,6 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             )
         }
 
-        /** 入驻商家店内货架（按 shopId）。 */
         fun startShop(context: Context, shopId: String, title: String) {
             context.startActivity(
                 Intent(context, MallShelfActivity::class.java)

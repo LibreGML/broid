@@ -38,19 +38,10 @@ class UgbApplication : Application(), ImageLoaderFactory {
         java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             runCatching { ge.mo.lin.common.security.SensitiveWords.warm(this@UgbApplication) }
         }
-        // Soft risk + 在线双保险：ProcessLifecycle 的 pause/resume = 是否有 Activity RESUMED。
+        // Soft risk：进程可见（STARTED）。在线态见 PresenceLifecycleCallbacks（严格 RESUMED）。
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 ge.mo.lin.common.security.SoftRiskReporter.onForeground(this@UgbApplication)
-            }
-
-            override fun onResume(owner: LifecycleOwner) {
-                ge.mo.lin.common.presence.PresenceReporter.onForeground()
-            }
-
-            override fun onPause(owner: LifecycleOwner) {
-                // 一切非前台（含 OEM 保活后台）→ 立刻离线
-                ge.mo.lin.common.presence.PresenceReporter.onBackground()
             }
         })
     }
@@ -97,9 +88,9 @@ class UgbApplication : Application(), ImageLoaderFactory {
     }
 
     /**
-     * 严格前台：至少一个 Activity **RESUMED** 才在线。
-     * 回桌面 / 切走 / 划掉后进程仍被 OEM 保活 → 无 RESUMED → 立刻 leave。
-     * 与 ProcessLifecycle onPause/onResume 双通道；PresenceReporter 幂等。
+     * 严格前台：至少一个「业务」Activity **RESUMED** 才在线。
+     * 回桌面 / 切走 → 立刻 leave（不再与 ProcessLifecycle 双通道，避免 leave 后又被 restore）。
+     * 透明支付/权限 trampoline 不计入，避免误上线。
      */
     private object PresenceLifecycleCallbacks : ActivityLifecycleCallbacks {
         private val mainHandler = Handler(Looper.getMainLooper())
@@ -110,7 +101,18 @@ class UgbApplication : Application(), ImageLoaderFactory {
             }
         }
 
+        private fun countsForPresence(activity: Activity): Boolean {
+            val name = activity.javaClass.name
+            // 支付/权限等透明跳板不计入前台，避免误上线
+            if (name.endsWith("WXPayEntryActivity")) return false
+            if (name.endsWith("PermissionActivity")) return false
+            if (name.contains(".wxapi.")) return false
+            if (name.startsWith("com.tencent.") && name.contains("Permission")) return false
+            return true
+        }
+
         override fun onActivityResumed(activity: Activity) {
+            if (!countsForPresence(activity)) return
             val becameFg = resumedCount == 0
             resumedCount++
             mainHandler.removeCallbacks(leaveRunnable)
@@ -120,10 +122,11 @@ class UgbApplication : Application(), ImageLoaderFactory {
         }
 
         override fun onActivityPaused(activity: Activity) {
+            if (!countsForPresence(activity)) return
             resumedCount = (resumedCount - 1).coerceAtLeast(0)
             if (resumedCount == 0) {
-                // 配置变更：旧 Activity onPause 往往略早于新 Activity onResume
-                mainHandler.postDelayed(leaveRunnable, 120L)
+                // 页间跳转：旧 onPause 略早于新 onResume；略延长避免误 leave
+                mainHandler.postDelayed(leaveRunnable, 400L)
             }
         }
 

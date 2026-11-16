@@ -45,11 +45,26 @@ class MallOrdersActivity : BaseActivity<ActivityMallListBinding>() {
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
         binding.emptyText.setOnClickListener { load() }
+        applyMallTheme()
     }
 
     override fun onResume() {
+        applyMallTheme()
         super.onResume()
         load()
+    }
+
+    private fun applyMallTheme() {
+        val theme = MallTheme.current()
+        MallTheme.pageBg(binding.root, theme)
+        MallTheme.tintBack(binding.backButton, theme)
+        MallTheme.inkText(binding.titleText, theme)
+        MallTheme.navAction(binding.actionText, theme)
+        MallTheme.mutedText(binding.emptyText, theme)
+        adapter.accent = theme.accent
+        adapter.ink = theme.ink
+        adapter.hint = theme.hint
+        adapter.notifyDataSetChanged()
     }
 
     private fun load() {
@@ -104,6 +119,9 @@ class MallOrdersActivity : BaseActivity<ActivityMallListBinding>() {
         private val onClick: (MallOrderItem) -> Unit,
     ) : RecyclerView.Adapter<OrderAdapter.Holder>() {
         private val items = ArrayList<MallOrderItem>()
+        var accent: Int = MallTheme.current().accent
+        var ink: Int = MallTheme.current().ink
+        var hint: Int = MallTheme.current().hint
 
         @SuppressLint("NotifyDataSetChanged")
         fun submit(list: List<MallOrderItem>) {
@@ -121,13 +139,17 @@ class MallOrdersActivity : BaseActivity<ActivityMallListBinding>() {
             val o = items[position]
             holder.tag.text = tagText(o)
             holder.tag.setBackgroundResource(if (o.isOfficial) R.drawable.bg_mall_tag_official else R.drawable.bg_mall_tag_merchant)
-            holder.tag.setTextColor(if (o.isOfficial) 0xFF7C5CFF.toInt() else 0xFFE0702A.toInt())
+            holder.tag.setTextColor(if (o.isOfficial) accent else 0xFF8A5A2B.toInt())
             holder.shop.text = o.shopName
+            holder.shop.setTextColor(hint)
             holder.status.text = o.statusLabel.ifBlank { o.status }
-            holder.status.setTextColor(if (o.status == "REFUNDED") 0xFF8A8199.toInt() else 0xFF7C5CFF.toInt())
+            holder.status.setTextColor(if (o.status == "REFUNDED") hint else accent)
             holder.title.text = o.title
+            holder.title.setTextColor(ink)
             holder.amount.text = getString(R.string.mall_order_amount_fmt, o.qty.coerceAtLeast(1), o.amount)
-            MallUi.loadRounded(holder.image, o.iconUrl, 10f)
+            holder.amount.setTextColor(hint)
+            // UGB 官方单与货架一致，强制本地方块图，避免订单里仍显示圆形 LOGO
+            MallUi.loadProductIcon(holder.image, o.iconUrl, officialShelf = o.isOfficial, radiusDp = 10f)
             holder.itemView.setOnClickListener { onClick(o) }
         }
 

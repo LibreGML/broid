@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid Glass 内容层：流体彩雾底，供玻璃控件折射 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:endColor="#FFE8E4F5"
+                android:startColor="#FFF7F5FA"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item
+        android:bottom="120dp"
+        android:left="-40dp"
+        android:right="80dp"
+        android:top="-60dp">
+        <shape android:shape="oval">
+            <solid android:color="#668068BA" />
+        </shape>
+    </item>
+    <item
+        android:bottom="-80dp"
+        android:left="40dp"
+        android:right="-60dp"
+        android:top="280dp">
+        <shape android:shape="oval">
+            <solid android:color="#559A78C9" />
+        </shape>
+    </item>
+    <item
+        android:bottom="200dp"
+        android:left="100dp"
+        android:right="-20dp"
+        android:top="120dp">
+        <shape android:shape="oval">
+            <solid android:color="#44A8C5FF" />
+        </shape>
+    </item>
+</layer-list>

@@ -620,14 +620,12 @@ class WebViewActivity : BaseActivity<ActivityWebViewBinding>() {
         }
     }
 
-    /** 打开周边商家；已在商家页或短时间内重复调用则忽略，避免返回栈叠两层。 */
+    /** 打开周边商家：统一走原生 MallHub，避免还停在旧 H5 灰页。 */
     private fun openMallPage() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastMallOpenAtMs < 800L) return
-        val current = binding.webView.url.orEmpty().ifBlank { url }
-        if (current.contains("mall.html")) return
         lastMallOpenAtMs = now
-        start(this, "file:///android_asset/h5/mall.html", "周边商家")
+        ge.mo.lin.feature.mall.MallHubActivity.start(this)
     }
 
     private fun injectSafeAreaIfNeeded() {

@@ -11,38 +11,29 @@
         android:layout_width="match_parent"
         android:layout_height="0dp" />
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="12dp">
+        android:layout_height="52dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="16dp">
 
-        <ImageView
+        <ImageButton
             android:id="@+id/backButton"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_mall_seg_off"
+            style="@style/Widget.Ugb.BackButton"
+            android:layout_gravity="center_vertical|start"
             android:contentDescription="@string/back"
-            android:padding="10dp"
-            android:src="@drawable/bar_icon_back_black"
-            app:tint="#FF1C1630" />
+            app:tint="#FF1D1D1F" />
 
         <TextView
-            android:layout_width="0dp"
+            android:id="@+id/titleText"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
+            android:layout_gravity="center"
             android:text="@string/mall_apply_title"
-            android:textColor="#FF1C1630"
+            android:textColor="#FF1D1D1F"
             android:textSize="17sp"
             android:textStyle="bold" />
-
-        <View
-            android:layout_width="40dp"
-            android:layout_height="40dp" />
-    </LinearLayout>
+    </FrameLayout>
 
     <ScrollView
         android:layout_width="match_parent"
@@ -56,28 +47,31 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingStart="20dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="36dp">
 
-            <!-- 我的入驻申请状态（待审 / 通过 / 未通过 + 原因）；无申请时隐藏 -->
             <TextView
                 android:id="@+id/applyStatusText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
-                android:background="@drawable/bg_mall_hint"
+                android:background="@drawable/bg_mall_neo_inset"
                 android:lineSpacingExtra="3dp"
-                android:padding="12dp"
-                android:textColor="#FF4A3A78"
+                android:padding="14dp"
+                android:textColor="#FF1D1D1F"
                 android:textSize="13sp"
                 android:visibility="gone" />
 
             <TextView
+                android:id="@+id/introText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:lineSpacingExtra="2dp"
+                android:lineSpacingExtra="3dp"
                 android:text="@string/mall_apply_intro"
-                android:textColor="#FF8A8199"
-                android:textSize="13sp" />
+                android:textColor="#FF6E6E73"
+                android:textSize="14sp" />
 
             <TextView
                 style="@style/MallApplyLabel"
@@ -87,7 +81,7 @@
                 style="@style/MallApplyField"
                 android:hint="@string/mall_apply_brand_hint"
                 android:inputType="text"
-                android:maxLength="64" />
+                android:maxLength="40" />
 
             <TextView
                 style="@style/MallApplyLabel"
@@ -97,7 +91,7 @@
                 style="@style/MallApplyField"
                 android:hint="@string/mall_apply_contact_hint"
                 android:inputType="textPersonName"
-                android:maxLength="32" />
+                android:maxLength="20" />
 
             <TextView
                 style="@style/MallApplyLabel"
@@ -107,7 +101,7 @@
                 style="@style/MallApplyField"
                 android:hint="@string/mall_apply_phone_hint"
                 android:inputType="phone"
-                android:maxLength="11" />
+                android:maxLength="20" />
 
             <TextView
                 style="@style/MallApplyLabel"
@@ -117,7 +111,7 @@
                 style="@style/MallApplyField"
                 android:hint="@string/mall_apply_category_hint"
                 android:inputType="text"
-                android:maxLength="32" />
+                android:maxLength="40" />
 
             <TextView
                 style="@style/MallApplyLabel"
@@ -127,41 +121,39 @@
                 style="@style/MallApplyField"
                 android:hint="@string/mall_apply_city_hint"
                 android:inputType="text"
-                android:maxLength="32" />
+                android:maxLength="40" />
 
             <TextView
                 style="@style/MallApplyLabel"
-                android:text="@string/mall_apply_collect"
-                android:visibility="gone" />
+                android:text="@string/mall_apply_collect" />
+
             <RadioGroup
                 android:id="@+id/collectGroup"
-                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical">
+                android:layout_marginTop="8dp">
 
                 <RadioButton
                     android:id="@+id/collectSelf"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:checked="true"
                     android:text="@string/mall_apply_collect_self"
-                    android:textColor="#FF1C1630" />
+                    android:textColor="#FF1D1D1F" />
 
                 <RadioButton
                     android:id="@+id/collectPlatform"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/mall_apply_collect_platform"
-                    android:textColor="#FF1C1630" />
+                    android:textColor="#FF1D1D1F" />
 
                 <RadioButton
                     android:id="@+id/collectUnsure"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:checked="true"
                     android:text="@string/mall_apply_collect_unsure"
-                    android:textColor="#FF1C1630" />
+                    android:textColor="#FF1D1D1F" />
             </RadioGroup>
 
             <TextView
@@ -179,13 +171,14 @@
             <TextView
                 android:id="@+id/submitButton"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="22dp"
-                android:background="@drawable/bg_mall_seg_on"
+                android:layout_height="52dp"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_mall_buy_btn"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:text="@string/mall_apply_submit"
                 android:textColor="#FFFFFFFF"
-                android:textSize="15sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </ScrollView>

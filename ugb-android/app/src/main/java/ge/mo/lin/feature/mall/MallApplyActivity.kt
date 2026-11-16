@@ -2,8 +2,10 @@ package ge.mo.lin.feature.mall
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.widget.RadioButton
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -36,7 +38,36 @@ class MallApplyActivity : BaseActivity<ActivityMallApplyBinding>() {
         ViewCompat.requestApplyInsets(binding.root)
         binding.backButton.setOnClickListener { finish() }
         binding.submitButton.setOnClickListener { submit() }
+        applyMallTheme()
         loadMyApplies()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyMallTheme()
+    }
+
+    private fun applyMallTheme() {
+        val theme = MallTheme.current()
+        MallTheme.pageBg(binding.root, theme)
+        MallTheme.tintBack(binding.backButton, theme)
+        MallTheme.inkText(binding.titleText, theme)
+        MallTheme.mutedText(binding.introText, theme)
+        MallTheme.softFill(binding.applyStatusText, theme, 16f)
+        binding.applyStatusText.setTextColor(theme.ink)
+        MallTheme.buyButton(binding.submitButton, theme)
+        // 收款意向单选：选中=主题色，未选=hint，避免系统默认绿
+        val radioTint = ColorStateList(
+            arrayOf(
+                intArrayOf(android.R.attr.state_checked),
+                intArrayOf(-android.R.attr.state_checked),
+            ),
+            intArrayOf(theme.accent, theme.hint),
+        )
+        listOf(binding.collectSelf, binding.collectPlatform, binding.collectUnsure).forEach { radio: RadioButton ->
+            radio.buttonTintList = radioTint
+            radio.setTextColor(theme.ink)
+        }
     }
 
     private var hasPending = false

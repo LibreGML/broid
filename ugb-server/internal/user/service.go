@@ -24,7 +24,7 @@ import (
 
 // onlineWindow is fallback-only when Redis presence is unavailable.
 // Keep aligned with presence.TTL so lastActiveAt cannot inflate "online".
-const onlineWindow = 90 * time.Second
+const onlineWindow = 45 * time.Second
 
 // maxPhotos caps the 形象照片 gallery per user (reference copy: 最多上传6张).
 const maxPhotos = 6
