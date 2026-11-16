@@ -169,7 +169,7 @@ docs/00-INDEX.md（§B / §B4a）→ FILE-LOCATOR.md → PROGRESS.md 交接区 �
 | 层 | 技术 |
 |:---|:---|
 | Android | Kotlin · AGP 9.3.2 · Gradle 9.5 · minSdk 24 / target 37 · Retrofit · Coil · TIM/TRTC（vendored） |
-| Server | Go 1.26.9 · Gin · GORM · MySQL · Redis · embed migrations（版本见 `migrations/embed.go`） |
+| Server | Go 1.26.10 · Gin · GORM · MySQL · Redis · embed migrations（版本见 `migrations/embed.go`，现网 **112**） |
 | Admin | React 19 · Vite 8 · TypeScript · Ant Design 5 · TanStack Query · Zustand · ECharts |
 | 边缘 | OpenResty（API 反代 · 管理端静态 SPA） |
 | 主机 | 生产主机与 SSH 密钥路径见 `scripts/deploy/*.ps1` 与 `docs/ops/`（**勿把主机名/密钥写进公开文案**） |

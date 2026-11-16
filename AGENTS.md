@@ -28,8 +28,8 @@
 
 ## 1. 目标与产品
 
-**Gemorin IM** = Android `ugb-android`（`ge.mo.lin`）+ Go `ugb-server` + Web `ugb-admin`。  
-主线：功能增删 + 界面迭代 + 长期维护。产品：`@docs/product-overview.md`。  
+**Gemorin IM** = Android `ugb-android`（`ge.mo.lin`）+ Go `ugb-server` + Web `ugb-admin` + 官网 `ugb-office`。  
+主线：功能增删 + 界面迭代 + 长期维护 + **Gitea main 自动 CI/CD**。产品：`@docs/product-overview.md`。  
 阶段：`PROGRESS.md` 交接区 + §SNAPSHOT。
 
 ## 2. 仓库地图
@@ -71,18 +71,18 @@
 | 目标 | 命令 |
 |---|---|
 | 环境 | `scripts\bootstrap\prepare-env.ps1` / `scripts\android\env-check.ps1` |
-| Android 仅编译 | `scripts\build\verify-android.ps1` |
+| Android 仅编译 | `scripts\build\verify-android.sh`（CI）/ `.ps1`（本机） |
 | 闭环安装 | `scripts\android\build-install.ps1` |
 | 单轮闭环 | `scripts\android\verify-loop.ps1 -EvidenceDir ...` |
-| Go | `scripts\build\verify-server.ps1` |
-| **生产自部署** | `scripts\deploy\deploy-server.ps1` / `.sh`（行为变更**强制**；有回滚≠可跳过） |
-| **Gitea Actions** | `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` · `.gitea/workflows/`（main 自动 CD） |
+| Go | `scripts\build\verify-server.sh`（CI）/ `.ps1`（本机） |
+| **生产自部署** | `deploy-server.ps1` / **`.sh`（Actions 权威）**（行为变更**强制**；有回滚≠可跳过） |
+| **Gitea Actions** | `docs/00-INDEX.md` §B4a · `docs/ops/gitea-actions.md` · `.gitea/workflows/` |
 | 诊断 | `scripts\diagnose\diagnose.ps1` |
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
 | Metrics | `GET https://minip.jsxzygb.com/ugb-api/metrics` |
 | 万级/写压测 | `scripts\stress\run-conn-ladder.ps1` · `run-write-load.ps1` |
-| LatestVersion | `ugb-server/migrations/embed.go`（现网 **102**；以 `embed.go` + 生产 `.schema-version` 为准） |
-| 官网 / APK | `scripts/deploy/deploy-office.ps1` · `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
+| LatestVersion | `ugb-server/migrations/embed.go`（现网 **112**；以 `embed.go` + 生产 `.schema-version` 为准） |
+| 官网 / APK | `deploy-office.sh` · `deploy-android-apk.sh` · `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
 
 ## 5. NEVER
 

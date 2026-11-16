@@ -2,9 +2,9 @@
 
 > **用途**: 内网 Gitea Actions、Runner、Secrets、自动部署与密钥红线  
 > **适用对象**: 运维 / Agent 发布  
-> **最后更新**: 2026-11-15  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新  
-> **可信度**: 高（与现网 Runner / 生产路径对齐）
+> **可信度**: 高（与现网 Runner / 生产路径对齐 · schema **112** · Go **1.26.10**）
 
 开篇三句：Actions 跑在内网 Gitea（`192.168.1.111` / `git.zgugb.com:3001`）。  
 **密钥永不进 Git**；CD 用 Repo Secrets + Runner 主机 `/etc/ugb-ci`。  
@@ -71,6 +71,11 @@ Runner 主机备份（仅 root / CI 可读）：
 | `scripts/deploy/deploy-office.sh` | 官网静态（保留 admin/download） |
 | `scripts/deploy/deploy-android-apk.sh` | 正式 APK → `/download/GemorinIM-android-latest.apk` |
 | `scripts/ci/secret-scan.sh` | 密钥扫描 |
+| `scripts/ci/validate-workflows.sh` | workflow 契约静态检查 |
+| `scripts/ci/npm-cn.sh` | 国内 npm（npmmirror）+ `npm ci` 重试 |
+| `scripts/ci/setup-android-sdk.sh` · `setup-gradle-mirrors.sh` | Android CI |
+| `scripts/ci/install-go.sh` · `install-node22.sh` | CI 工具链 |
+| `scripts/deploy/lib/ssh.sh` · `lib/smoke.sh` | CD SSH / 冒烟（可叠加 EXIT hook） |
 | `scripts/deploy/*.ps1` | Windows 本机应急（同构目标） |
 
 ## 5. 分支保护建议
@@ -99,8 +104,8 @@ ssh -i /etc/ugb-ci/prod_deploy_key root@124.220.198.219 'hostname'
 |---|---|
 | Docker Hub | 宿主机 `/etc/docker/daemon.json` → `registry-mirrors`（腾讯云 / DaoCloud 等）；`gai.conf` 优先 IPv4 |
 | Go modules | `GOPROXY=https://goproxy.cn,direct`（`verify-server.sh` / `Dockerfile.ugb`） |
-| npm | CI 用国内 Node 安装源；`npm ci` 可走默认或项目 `.npmrc` |
-| Gradle / Maven | `scripts/ci/setup-gradle-mirrors.sh`（Aliyun + Tencent Gradle 发行版） |
+| npm | **`scripts/ci/npm-cn.sh`** → npmmirror + `npm ci` 重试；Node 安装走国内源 |
+| Gradle / Maven | settings Aliyun repos + `scripts/ci/setup-gradle-mirrors.sh`（Tencent Gradle 发行版） |
 | Android JDK | `gradle/gradle-daemon-jvm.properties` 固定 `toolchainVersion=17`；禁止 foojay 拉 GitHub Temurin 25 |
 
 CI 镜像门禁需能拉 `golang:1.26.10-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。

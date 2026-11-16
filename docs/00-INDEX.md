@@ -4,7 +4,7 @@
 > **适用对象**: 任何 AI / 运维 / 接手开发  
 > **最后更新**: 2026-11-16  
 > **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **Gitea Actions CI/CD** + **生产机路径** + **FILE-LOCATOR**）  
-> **可信度**: 高（对照 tip `6c249ae` · schema **112** · 现网 Actions 绿）
+> **可信度**: 高（对照 tip `5e903b6`+ · schema **112** · Go **1.26.10** · 现网 Actions 绿）
 
 **读完应知道**：规则在哪、进度在哪、质量杠在哪、当前任务打开哪一篇、源码落在哪一棵树、**推 main 后哪条 pipeline 会跑**、生产机 App 目录在哪。  
 **找不到具体文件时**：立刻打开 [`docs/FILE-LOCATOR.md`](./FILE-LOCATOR.md)（关键词 / Activity / internal / workflows / iOS / **生产机**）。

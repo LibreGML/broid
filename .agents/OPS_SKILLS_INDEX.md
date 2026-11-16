@@ -8,7 +8,7 @@
 
 1. 线上异常 → 先加载 **`ugb-ops`**  
 2. 按症状再开 1～2 个通用 skill（勿一次全塞）  
-3. 部署动作仍走 **`server-deploy`** + `scripts/deploy/deploy-server.ps1`
+3. 部署动作仍走 **`server-deploy`** + `deploy-server.ps1` / **`.sh`**（main 另有 Gitea `pipeline-server`）
 
 ## 本仓专用
 
