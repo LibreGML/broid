@@ -22,7 +22,7 @@ import (
 // 文件 ugb-server/internal/presence/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/presence/handler.go
-// 搜: 在线 心跳 离线 Register /api/ugb/presence PRESENCE_UNAVAILABLE
+// 搜: 在线 心跳 离线 TTL Redis 降级 DB Register /api/ugb/presence PRESENCE_UNAVAILABLE
 // API: /api/ugb/presence
 // ERR: PRESENCE_UNAVAILABLE
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。

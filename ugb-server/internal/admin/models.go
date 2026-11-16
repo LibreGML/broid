@@ -5,7 +5,7 @@ import "time"
 // 文件 ugb-server/internal/admin/models.go — 本域持久化模型（类似 JPA Entity）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/models.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin AdminAudit AdminUser CSConfig MediaAudit PartyRoomBan Report SensitiveWord SysDict TableName WelfarePoolRow ugb_admin_audit ugb_admin_user ugb_auth_session ugb_cs_config ugb...
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 AdminAudit AdminUser CSConfig MediaAudit PartyRoomBan Report SensitiveWord SysDict TableName WelfarePoolRow ugb_admin_audi...
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // 表: ugb_admin_audit ugb_admin_user ugb_auth_session ugb_cs_config ugb_media_audit ugb_party_room_ban ugb_report ugb_sensitive_word ugb_sys_dict ugb_wallet_welfare_daily ugb_welfare_pool

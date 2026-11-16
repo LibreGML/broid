@@ -18,7 +18,7 @@ import (
 // 文件 ugb-server/internal/server/server.go — 本文件职责：server（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/server/server.go
-// 搜: 中间件 限流 降级 指标 HealthChecker Metrics New NewWithOptions Options Router Server /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 HealthChecker Metrics New NewWithOptions Options Router Server /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /...
 // API: /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click
 // ERR: INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
 // HealthChecker 接口：健康检查Checker（≈ Java interface）。

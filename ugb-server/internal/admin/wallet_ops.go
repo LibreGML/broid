@@ -12,7 +12,7 @@ import (
 // 文件 ugb-server/internal/admin/wallet_ops.go — 本文件职责：钱包运营（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/wallet_ops.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin DebitWelfareOnly
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 DebitWelfareOnly
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // DebitWelfareOnly 只扣福利池（运营调账）。

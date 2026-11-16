@@ -8,7 +8,7 @@ import (
 // 文件 ugb-server/internal/im/accounts.go — 本文件职责：accounts（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/im/accounts.go
-// 搜: IM 腾讯云 回调 账号导入 AccountValidator NewAccountValidator
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope AccountValidator NewAccountValidator
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // AccountValidator：AccountValidator（见实现）。

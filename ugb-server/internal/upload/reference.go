@@ -14,7 +14,7 @@ import (
 // 文件 ugb-server/internal/upload/reference.go — 本文件职责：reference（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/upload/reference.go
-// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind Reference ReferencePath /api/ugb/media/file/
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 Reference ReferencePath /api/ugb/media/file/
 // API: /api/ugb/media/file/
 // ERR: （本文件无直接 response.Error/Failure 码）
 var ErrMediaReference = errors.New("media not found")

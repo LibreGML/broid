@@ -23,9 +23,9 @@ import (
 // 文件 ugb-server/internal/chat/outbound.go — 本文件职责：outbound（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/chat/outbound.go
-// 搜: 聊天 会话 消息 conversation 历史 已读 BindConversationGroup MarkConversationRead MarkPeerMessagesRead MemberWireCandidates OutboundPrepared OutboundRequest PrepareOutbound ValidateOutboundEnvelope
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 BindConversationGroup MarkConversationRead MarkPeerMessagesRead MemberWireCandidates OutboundPrepared OutboundRequest PrepareOutbound Validate...
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: FAMILY_RETIRED MEDIA_AUDIT_BLOCKED MEDIA_AUDIT_PENDING MEDIA_NOT_FOUND MESSAGE_REQUEST_CONFLICT VALIDATION_FAILED VIP_REQUIRED
 // OutboundRequest 结构体：OutboundRequest（见实现）。
 type OutboundRequest struct {
 	Type         string `json:"type"`

@@ -1,50 +1,195 @@
-# 后端全局搜索索引（人 / 轻量编辑器 / AI）
-> 用法：在整个仓库或 `ugb-server/` 下 **全文搜索** 下表左侧关键词，或源码里的 `LOC:` / `搜:` / `ERR:` / `API:` 前缀。
-> 配合：`JAVA-ONBOARDING.md`；每个 `.go` 文件在首个声明上方都有同结构锚点。
+# 后端全局搜索索引（真实生产问题向）
 
-## 1. 现象 → 建议搜索词
+> 全文搜索源码锚点：`LOC:` / `搜:` / `ERR:` / `API:` / `表:`  
+> 本表按**真实代码里的 error.code、slog、环境变量、降级开关**整理，覆盖线上常见故障。
 
-| 你脑子里想的 | 请搜索（任一） | 优先打开 |
+## 1. 生产现象 → 搜索词（优先看这张表）
+
+| 线上现象 / 你可能想到的词 | 全局搜索这些 | 优先文件 |
 |---|---|---|
-| 登录失败 / 401 / 未授权 | `AUTH_UNAUTHORIZED 登录 session JWT /api/auth` | `internal/auth` |
-| 被踢下线 / 其它设备 | `RevokeOthers 踢下线 session` | `internal/auth` |
-| 支付已扣款未到账 | `MarkPaid 支付回调 notify 到账 /api/ugb/pay/wechat/notify` | `internal/pay/service.go` |
-| 充值下单失败 | `CreateWechatAppOrder requestId 幂等 /api/ugb/pay` | `internal/pay` |
-| 钻石余额不对 | `钱包 Credit Debit ledger wallet` | `internal/wallet` |
-| 会员权益不通 | `MemberActive ActiveTier 紫钻 /api/ugb/vip` | `internal/vip` |
-| 图片/视频看不了 | `GatedImageKind 审核 Media 403 /api/ugb/media` | `internal/upload` |
-| COS 审核回调 | `ParseReviewImageCallback CI 图片审核` | `internal/cos` |
-| 匹配不上 / 排队 | `Enqueue ensureNotInGame /api/ugb/matchmaking` | `internal/matchmaking` |
-| 私房码进不去 | `CreateRoom 房间码 JoinRoom` | `internal/matchmaking/room.go` |
-| 掼蛋出牌报错 | `BotAct EnumeratePlays /api/ugb/guandan` | `internal/guandan` |
-| 对局冲突 / 版本冲突 | `GAME_VERSION_CONFLICT revision WithGameLock` | `internal/minigame/lock.go` |
-| 语聊房上麦失败 | `seat 语聊房 /api/party` | `internal/party` |
-| 动态评论 | `TrendComment 删评 /api/ugb/trends` | `internal/trend` |
-| 管理台没权限 | `ADMIN_FORBIDDEN CurrentAdmin HasPerm /api/ugb/admin` | `internal/admin` |
-| 触发限流 429 | `RATE_LIMITED 限流 abuse Apply` | `internal/abuse` |
-| 启动直接退出 | `schema_guard 迁移 表结构 Run` | `internal/schema_guard` |
-| 响应格式 / requestId | `response.Error Data meta requestId` | `internal/server/response` |
-| JSON 参数报错 | `DecodeJSON 未知字段 重复键 VALIDATION_FAILED` | `internal/server/request` |
-| IM 收不到 | `IM callback /api/integrations/im` | `internal/im` |
-| 缘分次数用尽 | `FateDaily day_key unlimited_unlocked` | `internal/fate` |
-| 商城订单 | `MallOrder 发货 退款 /api/ugb/mall` | `internal/mall` |
+| 登录失败 / 401 | `AUTH_UNAUTHORIZED /api/auth session JWT` | `internal/auth` |
+| 被踢下线 | `RevokeOthers 踢下线` | `internal/auth` |
+| 支付已扣款未到账 | `MarkPaid notify 到账 /api/ugb/pay/wechat/notify` | `internal/pay/service.go` |
+| 钻石余额不对 | `wallet Credit Debit ledger FOR UPDATE` | `internal/wallet` |
+| 会员权益不通 | `MemberActive ActiveTier` | `internal/vip` |
+| 媒体 403 / 审核 | `GatedImageKind MediaAudit /api/ugb/media` | `internal/upload` |
+| 匹配/排队异常 | `Enqueue ensureNotInGame /api/ugb/matchmaking` | `internal/matchmaking` |
+| 对局版本冲突 | `GAME_VERSION_CONFLICT revision WithGameLock` | `internal/minigame/lock.go` |
+| 管理台无权限 | `ADMIN_FORBIDDEN CurrentAdmin` | `internal/admin` |
+| 进程起不来 / 配置加载失败 | `load configuration cannot load .env UGB_MYSQL_DSN` | `cmd/server/main.go / internal/config` |
+| MySQL 连不上 | `open mysql ping UGB_MYSQL_DSN Dial` | `internal/store/mysql/store.go` |
+| Redis 连不上或超时 | `UGB_REDIS_ADDR PoolTimeout DialTimeout fail-open` | `internal/store/redis/store.go` |
+| 启动被 schema 守卫拒绝 | `schema_guard Run MinRuntimeVersion LatestVersion 归属` | `internal/schema_guard/guard.go` |
+| 迁移 dirty / 版本不一致 | `dirty migration reviewed migration ended dirty` | `cmd/migrate` |
+| 就绪探针失败 | `ready 探针 /ready 2s timeout` | `internal/server/ready.go` |
+| 生产管理台 JWT 密钥过短告警 | `ADMIN_JWT_ACCESS_SECRET short or empty` | `internal/config/config.go` |
+| 登录被打回 / 疑似刷接口 | `auth login rejected backoff` | `internal/auth/backoff.go` |
+| 刷新令牌无效 | `invalid refresh receipt refresh` | `internal/auth/refresh.go` |
+| 短信验证码环境配错 | `sms dev fixed code auth secrets must` | `internal/auth/types.go` |
+| 会话失效进 IM | `AUTH_SESSION_INVALID` | `internal/im/handler.go` |
+| 高峰返回 503 DEGRADED | `DEGRADED UGB_DEGRADE_NONCRITICAL_WRITES 高峰降级` | `internal/server/degrade.go` |
+| 限流但 Redis 故障仍放行 | `Fail open redis_rate_limit abuse budget unavailable` | `internal/server/redis_rate_limit.go / abuse` |
+| 429 限流 | `RATE_LIMITED UGB_ABUSE_LIMITS Apply` | `internal/abuse/limits.go` |
+| 支付回调验签失败 | `notify validateNotify 验签 微信` | `internal/pay/handler.go` |
+| 支付回调金额不一致 | `MarkPaid amountFen 金额` | `internal/pay/service.go` |
+| 重复支付通知 / 幂等 | `requestId 幂等 MarkPaid IDEMPOTENCY` | `internal/pay / securityops` |
+| 资金操作参数与幂等键冲突 | `ErrConflict idempotency key different parameters` | `internal/securityops` |
+| 缺幂等键 | `ErrMissingID IDEMPOTENCY_REQUIRED` | `internal/securityops / admin` |
+| 钱包不足 | `INSUFFICIENT Spend 钻石` | `internal/wallet` |
+| 钱包不变量被破坏 | `WALLET_INVARIANT` | `internal/admin/handlers.go / wallet` |
+| 福利池耗尽 | `WELFARE_POOL_EXHAUSTED DebitWelfareOnly` | `internal/admin / wallet` |
+| 冻结金额异常 | `FROZEN_FLOOR INVALID_FROZEN` | `internal/admin/handlers_finance.go` |
+| 会员重复开通冲突 | `IDEMPOTENCY_CONFLICT vip` | `internal/vip` |
+| 送礼失败 TIM 发不出 | `gift tim custom send failed` | `internal/gift/service.go` |
+| 送礼消息落库失败 | `gift chat persist failed` | `internal/gift/service.go` |
+| 非房间成员送礼 | `GIFT_ROOM_MEMBER_REQUIRED` | `internal/gift/handler.go` |
+| 审核回调密钥/URL | `IMAGE_AUDIT_CALLBACK_SECRET COS_IMAGE_AUDIT_CALLBACK_URL` | `internal/cos / admin/register` |
+| 视频转码卡住 | `needsMobileEncode ffprobe 15s Timeout stream_video` | `internal/upload/stream_video.go` |
+| 媒体已焚毁仍访问 | `已焚毁 flash 阅后即焚` | `internal/upload / chat/flash.go` |
+| IM REST 报错 | `im rest error TENCENT_IM` | `internal/im/admin_rest.go` |
+| IM 厂商配置缺失 | `IM_VENDOR_CONFIG_MISSING TENCENT_IM_SDK_APP_ID` | `internal/im/handler.go` |
+| IM 账号导入失败 | `IM_IMPORT_FAILED import sender` | `internal/im` |
+| IM 信封不可用 | `IM_ENVELOPE_UNAVAILABLE MESSAGE_ENVELOPE_SECRET` | `internal/im` |
+| 对局锁抢不到 | `GAME_BUSY GET_LOCK WithGameLock` | `internal/minigame/lock.go` |
+| 对局被新局替代 | `GAME_SUPERSEDED SupersedeOpen` | `internal/minigame/lifecycle.go` |
+| 对局过期/废弃 | `GAME_EXPIRED GAME_ABANDONED` | `internal/minigame/lifecycle.go` |
+| 掼蛋 tick 失败 | `guandan tick failed live` | `internal/guandan/live.go` |
+| 台球仍在滚动不能打 | `BALLS_MOVING` | `internal/pool/service.go` |
+| 不是你的回合 | `NOT_YOUR_TURN` | `各游戏 service` |
+| 语聊房状态冲突需刷新 | `PARTY_ROOM_REVISION_CONFLICT BaseRevision` | `internal/party/settings.go` |
+| 建单聊失败 | `direct conversation failed` | `internal/chat/handler.go` |
+| 已读时间不准（安静读） | `quiet read membership lookup failed` | `internal/chat/outbound.go` |
+| 缘分配额失败 | `fate quota failed` | `internal/fate/fate.go` |
+| 缘分匹配失败 | `fate match failed` | `internal/fate/fate.go` |
+| 管理台要 MFA | `need mfa MFA_NOT_SETUP MFA` | `internal/admin` |
+| 客服 AI 不可用 | `AI_UNAVAILABLE UGB_CS_AI_API_KEY` | `internal/cs/ai_stream.go` |
+| 特殊账号发放失败 | `special account grant failed` | `internal/auth/service.go` |
+| 家庭号清理 / TIM destroy | `destroy_group FAMILY_PURGE TENCENT_IM` | `cmd/familypurge` |
+| IM 清理任务失败 | `cleanup failed sweep failed IMCLEANUP` | `cmd/imcleanup` |
 
-## 2. error.code → 文件
+## 2. 环境变量 / 开关异常 → 搜索
 
-| ERR 码 | 出现文件（搜 `ERR: CODE` 或码本身） |
+| 变量/开关 | 典型问题 | 搜索 |
+|---|---|---|
+| `UGB_MYSQL_DSN` | 库连不上/迁移失败 | `UGB_MYSQL_DSN open mysql` |
+| `UGB_REDIS_ADDR / PASSWORD` | 限流/在线/缓存异常 | `UGB_REDIS_ADDR fail-open` |
+| `UGB_DEGRADE_NONCRITICAL_WRITES=true` | 非关键写返回 503 | `DEGRADED NonCriticalWriteDegrade` |
+| `UGB_ABUSE_LIMITS` | 接口被限流 | `RATE_LIMITED abuse` |
+| `UGB_JWT_* / UGB_AUTH_HMAC_SECRET` | 登录/刷新失败 | `auth secrets JWT` |
+| `ADMIN_JWT_ACCESS_SECRET` | 管理台鉴权/告警 | `ADMIN_JWT short or empty` |
+| `ADMIN_MFA_ENCRYPTION_KEY` | MFA 无法启用 | `MFA_NOT_SETUP mfa` |
+| `TENCENT_IM_*` | IM 全挂 | `IM_VENDOR_CONFIG_MISSING im rest error` |
+| `TENCENT_IM_CALLBACK_TOKEN` | IM 回调拒收 | `callback token IM` |
+| `IMAGE_AUDIT_CALLBACK_SECRET` | 审核回调 403 | `IMAGE_AUDIT_CALLBACK_SECRET` |
+| `COS_IMAGE_AUDIT_CALLBACK_URL` | 审核回调配错 | `COS_IMAGE_AUDIT_CALLBACK_URL` |
+| `UGB_CS_AI_*` | 客服 AI 挂 | `AI_UNAVAILABLE` |
+| `UGB_RASP_MODE` | 风控模式 | `UGB_RASP_MODE risk` |
+| `UGB_MALL_ADMIN_TOKEN` | 商城管理口 | `UGB_MALL_ADMIN_TOKEN` |
+| `UGB_MEDIA_*` | 媒体读写路径 | `UGB_MEDIA_DIR PUBLIC_BASE_URL` |
+
+## 3. 日志原文（slog Error/Warn）→ 文件
+
+| 日志关键字（搜原文） | 文件 |
+|---|---|
+| `TENCENT_IM_SDK_APP_ID / TENCENT_IM_SECRET_KEY required` | `ugb-server/cmd/imcleanup/main.go` |
+| `TENCENT_IM_SDK_APP_ID / TENCENT_IM_SECRET_KEY required for TIM destroy` | `ugb-server/cmd/familypurge/main.go` |
+| `UGB_MYSQL_DSN is required for migration` | `ugb-server/cmd/migrate/main.go` |
+| `abuse budget unavailable` | `ugb-server/internal/abuse/limits.go` |
+| `admin JWT secret is short or empty in production; set ADMIN_JWT_ACCESS_SECRET or UGB_JWT_ACCESS_SECRET` | `ugb-server/internal/config/config.go` |
+| `anonymous visit membership lookup failed; skip visit write` | `ugb-server/internal/user/service.go` |
+| `appears online privacy lookup failed; hide online` | `ugb-server/internal/vip/privacy.go` |
+| `auth backoff reset unavailable` | `ugb-server/internal/auth/backoff.go` |
+| `auth backoff update unavailable` | `ugb-server/internal/auth/backoff.go` |
+| `auth login rejected` | `ugb-server/internal/auth/backoff.go` |
+| `auto-reply cooldown redis failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply envelope failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply friend check failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply load failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply persist failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply ping failed` | `ugb-server/internal/im/auto_reply.go` |
+| `auto-reply send failed` | `ugb-server/internal/im/auto_reply.go` |
+| `backup conversations` | `ugb-server/cmd/familypurge/main.go` |
+| `cascade delete` | `ugb-server/cmd/familypurge/main.go` |
+| `cleanup failed` | `ugb-server/cmd/imcleanup/main.go` |
+| `cos put object failed` | `ugb-server/internal/upload/upload.go` |
+| `cos submit image audit failed` | `ugb-server/internal/upload/upload.go` |
+| `create migration driver` | `ugb-server/cmd/migrate/main.go` |
+| `destroy_group failed (rerunnable)` | `ugb-server/cmd/familypurge/main.go` |
+| `direct conversation failed` | `ugb-server/internal/chat/handler.go` |
+| `fate match failed` | `ugb-server/internal/fate/fate.go` |
+| `fate match log insert failed` | `ugb-server/internal/fate/fate.go` |
+| `fate planet preview failed` | `ugb-server/internal/fate/fate.go` |
+| `fate quota failed` | `ugb-server/internal/fate/fate.go` |
+| `fate records failed` | `ugb-server/internal/fate/fate.go` |
+| `fate unlock unlimited failed` | `ugb-server/internal/fate/fate.go` |
+| `get mysql handle` | `ugb-server/cmd/migrate/main.go` |
+| `gift audit append failed` | `ugb-server/internal/gift/service.go` |
+| `gift chat persist failed` | `ugb-server/internal/gift/service.go` |
+| `gift request failed with unknown error` | `ugb-server/internal/gift/handler.go` |
+| `gift tim custom send failed` | `ugb-server/internal/gift/service.go` |
+| `guandan tick failed` | `ugb-server/internal/guandan/live.go` |
+| `im callback after-send rejected` | `ugb-server/internal/im/callback.go` |
+| `im callback read-report rejected` | `ugb-server/internal/im/callback.go` |
+| `im callback rejected` | `ugb-server/internal/im/callback.go` |
+| `im deleted orphan account` | `ugb-server/internal/im/admin_rest.go` |
+| `im freed account slot` | `ugb-server/internal/im/admin_rest.go` |
+| `im import peer` | `ugb-server/internal/im/outbound_http.go` |
+| `im import sender` | `ugb-server/internal/im/outbound_http.go` |
+| `im import sender for admin c2c` | `ugb-server/internal/im/admin_rest.go` |
+| `im import sender for custom c2c` | `ugb-server/internal/im/admin_rest.go` |
+| `im orphan delete batch failed` | `ugb-server/internal/im/admin_rest.go` |
+| `im rest error` | `ugb-server/internal/im/admin_rest.go` |
+| `init im` | `ugb-server/cmd/familypurge/main.go`, `ugb-server/cmd/imcleanup/main.go` |
+| `list FAMILY conversations` | `ugb-server/cmd/familypurge/main.go` |
+| `load active users` | `ugb-server/cmd/imcleanup/main.go` |
+| `load configuration` | `ugb-server/cmd/familypurge/main.go`, `ugb-server/cmd/imcleanup/main.go`, `ugb-server/cmd/migrate/main.go`, `ugb-server/cmd/server/main.go` |
+| `load embedded migrations` | `ugb-server/cmd/migrate/main.go` |
+| `load migrations` | `ugb-server/cmd/migrate/main.go` |
+| `mkdir backup` | `ugb-server/cmd/familypurge/main.go` |
+| `open mysql` | `ugb-server/cmd/familypurge/main.go`, `ugb-server/cmd/imcleanup/main.go`, `ugb-server/cmd/migrate/main.go` |
+| `party request failed with unknown error` | `ugb-server/internal/party/handler.go` |
+| `quiet read membership lookup failed; skip peer readAt` | `ugb-server/internal/chat/outbound.go` |
+| `relation envelope sign failed; fallback ping` | `ugb-server/internal/relation/relation.go` |
+| `relation status tim notify failed` | `ugb-server/internal/relation/relation.go` |
+| `relation tim deliver failed; fallback ping` | `ugb-server/internal/relation/relation.go` |
+| `relation tim ping failed` | `ugb-server/internal/relation/relation.go` |
+| `reviewed migration failed` | `ugb-server/cmd/migrate/main.go` |
+| `special account grant failed` | `ugb-server/internal/auth/service.go` |
+| `sweep failed` | `ugb-server/cmd/imcleanup/main.go` |
+| `tim withdraw c2c failed` | `ugb-server/internal/im/outbound_http.go` |
+| `tim withdraw group failed` | `ugb-server/internal/im/outbound_http.go` |
+| `trend request failed` | `ugb-server/internal/trend/handler.go` |
+| `user notice insert failed` | `ugb-server/internal/notice/publisher.go` |
+| `vip allow view fans lookup failed` | `ugb-server/internal/vip/privacy.go` |
+| `vip block share lookup failed` | `ugb-server/internal/vip/privacy.go` |
+| `vip hide popularity lookup failed` | `ugb-server/internal/vip/privacy.go` |
+| `wechat app prepay failed` | `ugb-server/internal/pay/service.go` |
+
+## 4. error.code → 文件（含 errorCode 字段）
+
+| ERR | 文件 |
 |---|---|
 | `ADMIN_DISABLED` | `ugb-server/internal/admin/handlers.go` |
 | `ADMIN_FORBIDDEN` | `ugb-server/internal/admin/auth.go` |
 | `ADMIN_LOGIN_FAILED` | `ugb-server/internal/admin/handlers.go` |
 | `ADMIN_UNAUTHORIZED` | `ugb-server/internal/admin/auth.go` |
 | `AI_UNAVAILABLE` | `ugb-server/internal/cs/ai_stream.go` |
+| `ALREADY_ACTIVE` | `ugb-server/internal/relation/relation.go` |
+| `ALREADY_PURPLE` | `ugb-server/internal/vip/vip.go` |
 | `AUTH_SESSION_INVALID` | `ugb-server/internal/im/handler.go` |
 | `AUTH_UNAUTHORIZED` | `ugb-server/internal/cards/handler.go`, `ugb-server/internal/chat/handler.go`, `ugb-server/internal/drawguess/handler.go`, `ugb-server/internal/fate/fate.go`, `ugb-server/internal/gift/handler.go`, `ugb-server/internal/gomoku/handler.go` 等25处 |
 | `BALLS_MOVING` | `ugb-server/internal/pool/service.go` |
+| `COMMENT_NOT_FOUND` | `ugb-server/internal/trend/comment_delete.go` |
 | `CONFLICT` | `ugb-server/internal/admin/handlers.go` |
 | `CONVERSATION_NOT_FOUND` | `ugb-server/internal/minigame/peer.go` |
+| `COUPLE_LIMIT` | `ugb-server/internal/relation/relation.go` |
 | `DEGRADED` | `ugb-server/internal/server/degrade.go` |
-| `FORBIDDEN` | `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/drawguess/service.go`, `ugb-server/internal/mine/mine.go` |
+| `DIAMOND_INSUFFICIENT` | `ugb-server/internal/fate/fate.go` |
+| `DOWNGRADE_FORBIDDEN` | `ugb-server/internal/vip/vip.go` |
+| `FAMILY_RETIRED` | `ugb-server/internal/chat/outbound.go` |
+| `FATE_NO_CANDIDATE` | `ugb-server/internal/fate/fate.go` |
+| `FATE_QUOTA_EXHAUSTED` | `ugb-server/internal/fate/fate.go` |
+| `FORBIDDEN` | `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/chat/flash.go`, `ugb-server/internal/drawguess/service.go`, `ugb-server/internal/mine/mine.go`, `ugb-server/internal/relation/relation.go` |
 | `FROZEN_FLOOR` | `ugb-server/internal/admin/handlers_finance.go` |
 | `GAME_ABANDONED` | `ugb-server/internal/minigame/lifecycle.go` |
 | `GAME_ACTIVE` | `ugb-server/internal/cards/service.go`, `ugb-server/internal/drawguess/service.go`, `ugb-server/internal/littlego/service.go`, `ugb-server/internal/mines/service.go`, `ugb-server/internal/pool/service.go` |
@@ -57,8 +202,16 @@
 | `GAME_REMOVED` | `ugb-server/internal/fight/handler.go` |
 | `GAME_SUPERSEDED` | `ugb-server/internal/minigame/lifecycle.go` |
 | `GAME_VERSION_CONFLICT` | `ugb-server/internal/guandan/service.go`, `ugb-server/internal/minigame/lock.go` |
-| `GIFT_ROOM_MEMBER_REQUIRED` | `ugb-server/internal/gift/handler.go` |
-| `IDEMPOTENCY_CONFLICT` | `ugb-server/internal/admin/handlers.go` |
+| `GIFT_BLOCKED` | `ugb-server/internal/gift/service.go` |
+| `GIFT_NOT_FOUND` | `ugb-server/internal/gift/service.go` |
+| `GIFT_RECEIVER_INVALID` | `ugb-server/internal/gift/service.go` |
+| `GIFT_RECEIVER_REQUIRED` | `ugb-server/internal/gift/service.go` |
+| `GIFT_RETRY_CONFLICT` | `ugb-server/internal/gift/service.go` |
+| `GIFT_ROOM_MEMBER_REQUIRED` | `ugb-server/internal/gift/handler.go`, `ugb-server/internal/gift/service.go` |
+| `GIFT_SELF_FORBIDDEN` | `ugb-server/internal/gift/service.go` |
+| `GIFT_SPENT` | `ugb-server/internal/vip/vip.go` |
+| `GIFT_WALLET_INVARIANT` | `ugb-server/internal/gift/service.go` |
+| `IDEMPOTENCY_CONFLICT` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/fate/fate.go`, `ugb-server/internal/gift/service.go`, `ugb-server/internal/vip/vip.go` |
 | `IDEMPOTENCY_REQUIRED` | `ugb-server/internal/admin/handlers.go` |
 | `IM_ACCOUNTS_UNAVAILABLE` | `ugb-server/internal/im/handler.go` |
 | `IM_ENVELOPE_UNAVAILABLE` | `ugb-server/internal/im/outbound_http.go` |
@@ -67,7 +220,8 @@
 | `IM_PEER_UNAVAILABLE` | `ugb-server/internal/im/outbound_http.go` |
 | `IM_VENDOR_CONFIG_MISSING` | `ugb-server/internal/im/handler.go` |
 | `INSUFFICIENT` | `ugb-server/internal/admin/handlers.go` |
-| `INTERNAL_ERROR` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_content.go`, `ugb-server/internal/admin/handlers_cs.go`, `ugb-server/internal/admin/handlers_finance.go`, `ugb-server/internal/admin/handlers_im.go`, `ugb-server/internal/admin/handlers_ims.go` 等42处 |
+| `INSUFFICIENT_BALANCE` | `ugb-server/internal/gift/service.go` |
+| `INTERNAL_ERROR` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_content.go`, `ugb-server/internal/admin/handlers_cs.go`, `ugb-server/internal/admin/handlers_finance.go`, `ugb-server/internal/admin/handlers_im.go`, `ugb-server/internal/admin/handlers_ims.go` 等44处 |
 | `INVALID_CODE` | `ugb-server/internal/admin/handlers_mfa.go` |
 | `INVALID_CONFIRM` | `ugb-server/internal/drawguess/service.go` |
 | `INVALID_FROZEN` | `ugb-server/internal/admin/handlers_finance.go` |
@@ -81,35 +235,71 @@
 | `INVALID_POOL` | `ugb-server/internal/admin/handlers.go` |
 | `INVALID_REQUEST` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_content.go`, `ugb-server/internal/admin/handlers_cs.go`, `ugb-server/internal/admin/handlers_finance.go`, `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/admin/handlers_mall.go` 等16处 |
 | `INVALID_STATE` | `ugb-server/internal/admin/handlers_finance.go` |
-| `INVALID_STATUS` | `ugb-server/internal/admin/handlers.go` |
+| `INVALID_STATUS` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/relation/relation.go` |
+| `LEGAL_AGREEMENT_VERSION_MISMATCH` | `ugb-server/internal/auth/password.go`, `ugb-server/internal/auth/service.go` |
+| `MEDIA_AUDIT_BLOCKED` | `ugb-server/internal/chat/outbound.go`, `ugb-server/internal/trend/trend.go` |
+| `MEDIA_AUDIT_PENDING` | `ugb-server/internal/chat/outbound.go`, `ugb-server/internal/trend/trend.go` |
+| `MEDIA_NOT_FOUND` | `ugb-server/internal/chat/outbound.go` |
 | `MEDIA_STREAM_UNAVAILABLE` | `ugb-server/internal/upload/upload.go` |
 | `MEDIA_TOO_LARGE` | `ugb-server/internal/upload/upload.go` |
 | `MEDIA_TYPE_UNSUPPORTED` | `ugb-server/internal/upload/upload.go` |
+| `MESSAGE_REQUEST_CONFLICT` | `ugb-server/internal/chat/outbound.go` |
 | `METHOD_NOT_ALLOWED` | `ugb-server/internal/server/server.go` |
 | `MFA_NOT_SETUP` | `ugb-server/internal/admin/handlers_mfa.go` |
 | `NOT_CONFIGURED` | `ugb-server/internal/admin/handlers_ims.go` |
-| `NOT_FOUND` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_content.go`, `ugb-server/internal/admin/handlers_games.go`, `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/admin/handlers_ops.go`, `ugb-server/internal/admin/handlers_p2.go` 等14处 |
+| `NOT_FOUND` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_content.go`, `ugb-server/internal/admin/handlers_games.go`, `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/admin/handlers_ops.go`, `ugb-server/internal/admin/handlers_p2.go` 等18处 |
 | `NOT_ROLLING` | `ugb-server/internal/pool/service.go` |
 | `NOT_SHOOTER` | `ugb-server/internal/pool/service.go` |
 | `NOT_YOUR_TURN` | `ugb-server/internal/cards/service.go`, `ugb-server/internal/littlego/service.go`, `ugb-server/internal/mines/service.go`, `ugb-server/internal/pool/service.go` |
-| `PARTY_ROOM_NOT_FOUND` | `ugb-server/internal/gift/handler.go` |
-| `PARTY_ROOM_NOT_OPEN` | `ugb-server/internal/gift/handler.go` |
+| `ORDER_NOT_FOUND` | `ugb-server/internal/vip/vip.go` |
+| `ORDER_NOT_PAID` | `ugb-server/internal/vip/vip.go` |
+| `PARTY_CATEGORY_INVALID` | `ugb-server/internal/party/createroom.go` |
+| `PARTY_MEMBER_NOT_ACTIVE` | `ugb-server/internal/party/seats.go` |
+| `PARTY_MEMBER_REQUIRED` | `ugb-server/internal/party/barrage.go` |
+| `PARTY_MEMBER_STATE_INVALID` | `ugb-server/internal/party/membership.go`, `ugb-server/internal/party/seats.go` |
+| `PARTY_ROOM_ALREADY_OPEN` | `ugb-server/internal/party/createroom.go` |
+| `PARTY_ROOM_FORBIDDEN` | `ugb-server/internal/party/membership.go` |
+| `PARTY_ROOM_FULL` | `ugb-server/internal/party/membership.go` |
+| `PARTY_ROOM_ID_INVALID` | `ugb-server/internal/party/handler.go` |
+| `PARTY_ROOM_NOT_FOUND` | `ugb-server/internal/gift/handler.go`, `ugb-server/internal/party/membership.go` |
+| `PARTY_ROOM_NOT_OPEN` | `ugb-server/internal/gift/handler.go`, `ugb-server/internal/party/membership.go` |
+| `PARTY_ROOM_OWNER_REQUIRED` | `ugb-server/internal/party/membership.go`, `ugb-server/internal/party/seats.go`, `ugb-server/internal/party/settings.go` |
+| `PARTY_ROOM_REVISION_CONFLICT` | `ugb-server/internal/party/settings.go` |
+| `PARTY_SEAT_INVALID` | `ugb-server/internal/party/seats.go` |
+| `PARTY_SEAT_LOCKED` | `ugb-server/internal/party/seats.go` |
+| `PARTY_SEAT_NOT_FOUND` | `ugb-server/internal/party/seats.go` |
+| `PARTY_SEAT_OCCUPIED` | `ugb-server/internal/party/seats.go` |
+| `PARTY_SEAT_STATE_INVALID` | `ugb-server/internal/party/seats.go` |
 | `PAY_CHANNEL_UNAVAILABLE` | `ugb-server/internal/mall/hub.go` |
 | `PAY_UNAVAILABLE` | `ugb-server/internal/pay/status.go` |
+| `PENDING_EXISTS` | `ugb-server/internal/relation/relation.go` |
+| `PLAN_NOT_FOUND` | `ugb-server/internal/vip/vip.go` |
 | `PRESENCE_UNAVAILABLE` | `ugb-server/internal/presence/handler.go` |
 | `RATE_LIMITED` | `ugb-server/internal/abuse/limits.go`, `ugb-server/internal/risk/handler.go`, `ugb-server/internal/server/redis_rate_limit.go`, `ugb-server/internal/server/security.go` |
+| `REFUND_NOT_LATEST` | `ugb-server/internal/vip/vip.go` |
+| `REFUND_WINDOW` | `ugb-server/internal/vip/vip.go` |
 | `RESOURCE_NOT_FOUND` | `ugb-server/internal/server/server.go` |
 | `RISK_UNAVAILABLE` | `ugb-server/internal/risk/handler.go` |
+| `SENSITIVE_WORD` | `ugb-server/internal/trend/trend.go`, `ugb-server/internal/vip/auto_reply.go` |
 | `SERVICE_UNAVAILABLE` | `ugb-server/internal/server/ready.go` |
+| `SMS_PROVIDER_DISABLED` | `ugb-server/internal/auth/sms.go` |
+| `SMS_PROVIDER_UNAVAILABLE` | `ugb-server/internal/auth/sms.go` |
+| `TREND_CLEANUP_REQUIRED` | `ugb-server/internal/trend/trend.go` |
+| `TREND_FORBIDDEN` | `ugb-server/internal/trend/trend.go` |
+| `TREND_LIMIT_REACHED` | `ugb-server/internal/trend/trend.go` |
+| `TREND_NOT_FOUND` | `ugb-server/internal/trend/trend.go` |
 | `UNAUTHORIZED` | `ugb-server/internal/admin/handlers.go`, `ugb-server/internal/admin/handlers_ims.go`, `ugb-server/internal/cs/ai_stream.go`, `ugb-server/internal/cs/cs.go`, `ugb-server/internal/relation/relation.go`, `ugb-server/internal/vip/vip.go` |
-| `USER_NOT_FOUND` | `ugb-server/internal/minigame/peer.go` |
-| `VALIDATION_ERROR` | `ugb-server/internal/mine/mine.go`, `ugb-server/internal/risk/handler.go` |
-| `VALIDATION_FAILED` | `ugb-server/internal/cards/handler.go`, `ugb-server/internal/cards/service.go`, `ugb-server/internal/chat/handler.go`, `ugb-server/internal/cs/ai_stream.go`, `ugb-server/internal/cs/cs.go`, `ugb-server/internal/drawguess/handler.go` 等34处 |
+| `USER_NOT_FOUND` | `ugb-server/internal/gift/service.go`, `ugb-server/internal/minigame/peer.go` |
+| `VALIDATION_ERROR` | `ugb-server/internal/auth/handler.go`, `ugb-server/internal/mine/mine.go`, `ugb-server/internal/risk/handler.go` |
+| `VALIDATION_FAILED` | `ugb-server/internal/cards/handler.go`, `ugb-server/internal/cards/service.go`, `ugb-server/internal/chat/direct.go`, `ugb-server/internal/chat/flash.go`, `ugb-server/internal/chat/handler.go`, `ugb-server/internal/chat/outbound.go` 等51处 |
+| `VIP_CASH_ONLY` | `ugb-server/internal/vip/vip.go` |
+| `VIP_REQUIRED` | `ugb-server/internal/chat/outbound.go`, `ugb-server/internal/vip/auto_reply.go`, `ugb-server/internal/vip/privacy.go` |
 | `WALLET_INVARIANT` | `ugb-server/internal/admin/handlers.go` |
+| `WELFARE_DAILY_LIMIT` | `ugb-server/internal/gift/service.go` |
 | `WELFARE_POOL_EXHAUSTED` | `ugb-server/internal/admin/handlers.go` |
 | `WRONG_PHASE` | `ugb-server/internal/drawguess/service.go` |
 
-## 3. API 路径 → 文件
+## 5. API → 文件
 
 | API | 文件 |
 |---|---|
@@ -169,18 +359,18 @@
 | `/api/users/media/platform-avatars/` | `ugb-server/internal/chat/service.go`, `ugb-server/internal/fate/fate.go`, `ugb-server/internal/guandan/avatar.go`, `ugb-server/internal/notice/inbox.go` |
 | `/api/users/media/platform-avatars/:filename` | `ugb-server/internal/user/handler.go` |
 
-## 4. 给 AI Agent 的固定提问模板
+## 6. AI / 同事排障口令（可直接粘贴）
 
 ```
-请在 ugb-server 内搜索锚点：
-1) LOC: ugb-server/internal/<包>/<文件>.go
-2) 或 ERR: <error.code>
-3) 或 API: <路径>
-4) 或 搜: <中文现象词>
-定位到文件后，从 Register / Service 方法继续向下读。
+在 ugb-server 搜索：
+- 若有 error.code：搜 ERR: <CODE> 或裸 CODE
+- 若有 HTTP 路径：搜 API: <path> 或裸 path
+- 若有日志行：把 slog 引号内原文整段搜索
+- 若只有现象：用本文件 §1 表格左侧现象对应的搜索词
+- 落到文件后看 LOC: 行确认路径，再读 Register → Service
 ```
 
-## 5. 文件 LOC 一览（全文搜 `LOC: ugb-server/`）
+## 7. 全量 LOC 列表
 
 - `ugb-server/cmd/familypurge/main.go`
 - `ugb-server/cmd/imcleanup/diagnose.go`

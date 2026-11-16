@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/server/security.go — 本文件职责：安全（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/server/security.go
-// 搜: 中间件 限流 降级 指标 IPRateLimit Middleware NewIPRateLimit SecurityHeaders RATE_LIMITED
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 IPRateLimit Middleware NewIPRateLimit SecurityHeaders RATE_LIMITED
 // API: （本文件无直接路由字符串）
 // ERR: RATE_LIMITED
 // SecurityHeaders 下发安全响应头（HSTS、nosniff 等）。

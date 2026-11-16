@@ -27,7 +27,7 @@ import (
 // 文件 ugb-server/internal/cs/ai_stream.go — 本文件职责：ai_stream（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/cs/ai_stream.go
-// 搜: 客服 AI 流式 AI_UNAVAILABLE INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// 搜: 客服 AI 流式 AI_UNAVAILABLE UGB_CS_AI_API_KEY UGB_CS_AI_BASE_URL stream INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 // API: （本文件无直接路由字符串）
 // ERR: AI_UNAVAILABLE INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 const defaultAIBase = "https://frp-mix.com:64363/p/llamacpp"

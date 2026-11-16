@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/guandan/practice.go — 本文件职责：练习场（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/guandan/practice.go
-// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice AUTH_UNAUTHORIZED
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice guandan tick failed live hosting 托管 AUTH_UNAUTHORIZED
 // API: （本文件无直接路由字符串）
 // ERR: AUTH_UNAUTHORIZED
 const practiceBotBase int64 = 8888000001

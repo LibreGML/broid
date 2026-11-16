@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/cos/client.go — 本文件职责：client（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/cos/client.go
-// 搜: COS CI 图片审核 回调 ParseReviewImageCallback BizFromObjectKey Bucket CDNBaseURL Client Config DeleteObject ExtFromMime ManagedPrefix New ObjectKey PublicURL PutObject
+// 搜: COS CI 图片审核 回调 ParseReviewImageCallback 桶 地域 不一致 IMAGE_AUDIT_CALLBACK_SECRET COS_IMAGE_AUDIT_CALLBACK_URL BizFromObjectKey Bucket CDNBaseURL Client Config DeleteObject ExtFromMime ManagedPrefix New ObjectKey PublicURL...
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // Config 结构体：配置。

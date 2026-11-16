@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/gift/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/gift/handler.go
-// 搜: 礼物 赠送 Register /api/ugb AUTH_UNAUTHORIZED GIFT_ROOM_MEMBER_REQUIRED INTERNAL_ERROR PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN VALIDATION_FAILED
+// 搜: 礼物 赠送 gift tim custom send failed chat persist 房间成员 GIFT_ROOM_MEMBER_REQUIRED Register /api/ugb AUTH_UNAUTHORIZED INTERNAL_ERROR PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN VALIDATION_FAILED
 // API: /api/ugb
 // ERR: AUTH_UNAUTHORIZED GIFT_ROOM_MEMBER_REQUIRED INTERNAL_ERROR PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN VALIDATION_FAILED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。

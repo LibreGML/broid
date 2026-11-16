@@ -29,9 +29,9 @@ import (
 // 文件 ugb-server/internal/vip/vip.go — 本文件职责：会员（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/vip/vip.go
-// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 EnsureWallet Error Find FindPlan FulfillCashPaid HasPrivilege IsActive ListVisitors New NewService Plan Plans /api/ugb/vip /api/users/media/platform-avatars/ INTERNAL_ERROR UNAUTHOR...
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 IDEMPOTENCY_CONFLICT 会员购买 重复开通 grantVip EnsureWallet Error Find FindPlan FulfillCashPaid HasPrivilege IsActive ListVisitors New NewService Plan Plans /api/ugb/vip /api/users/media/p...
 // API: /api/ugb/vip /api/users/media/platform-avatars/
-// ERR: INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// ERR: ALREADY_PURPLE DOWNGRADE_FORBIDDEN GIFT_SPENT IDEMPOTENCY_CONFLICT INTERNAL_ERROR ORDER_NOT_FOUND ORDER_NOT_PAID PLAN_NOT_FOUND REFUND_NOT_LATEST REFUND_WINDOW UNAUTHORIZED VALIDATION_FAILED VIP_CASH_ONLY
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

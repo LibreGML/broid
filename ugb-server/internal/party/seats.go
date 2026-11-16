@@ -10,9 +10,9 @@ import (
 // 文件 ugb-server/internal/party/seats.go — 本文件职责：seats（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/seats.go
-// 搜: 语聊房 派对 上麦 座位 seat ApplyForSeat ApproveHand CancelHand DenyHand HandList HandRow HostMuteSeat KickFromSeat LeaveSeat RaiseHand SeatList SeatRow
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 ApplyForSeat ApproveHand CancelHand DenyHand HandList HandRow HostMuteSeat KickFromSeat LeaveSeat RaiseHand SeatList SeatRow PARTY_MEMBE...
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: PARTY_MEMBER_NOT_ACTIVE PARTY_MEMBER_STATE_INVALID PARTY_ROOM_OWNER_REQUIRED PARTY_SEAT_INVALID PARTY_SEAT_LOCKED PARTY_SEAT_NOT_FOUND PARTY_SEAT_OCCUPIED PARTY_SEAT_STATE_INVALID VALIDATION_FAILED
 // SeatRow 结构体：座位Row。
 type SeatRow struct {
 	legacy.PartySeat

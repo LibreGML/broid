@@ -20,7 +20,7 @@ import (
 // 文件 ugb-server/internal/abuse/limits.go — 本文件职责：limits（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/abuse/limits.go
-// 搜: 限流 429 冷却 RATE_LIMITED Apply /api/conversations/ /api/party/rooms/ /api/ugb/gift/send /api/ugb/media
+// 搜: 限流 429 冷却 RATE_LIMITED abuse budget unavailable UGB_ABUSE_LIMITS fail-open Apply /api/conversations/ /api/party/rooms/ /api/ugb/gift/send /api/ugb/media
 // API: /api/conversations/ /api/party/rooms/ /api/ugb/gift/send /api/ugb/media
 // ERR: RATE_LIMITED
 // budget 结构体：budget（见实现）。

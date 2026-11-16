@@ -15,9 +15,9 @@ import (
 // 文件 ugb-server/internal/vip/privacy.go — 本文件职责：隐私（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/vip/privacy.go
-// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 AllowViewFansActive AppearsOnline BlockShareActive HidePopularityActive LoadPrivacy PopularityLevel PrivacyPrefs QuietReadActive SetHideOnline SetPrivacy
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 IDEMPOTENCY_CONFLICT 会员购买 重复开通 grantVip AllowViewFansActive AppearsOnline BlockShareActive HidePopularityActive LoadPrivacy PopularityLevel PrivacyPrefs QuietReadActive SetHideOnlin...
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: VALIDATION_FAILED VIP_REQUIRED
 // PrivacyPrefs 结构体：隐私Prefs。
 type PrivacyPrefs struct {
 	HideOnline     bool `json:"hideOnline"`

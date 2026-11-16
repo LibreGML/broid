@@ -7,6 +7,6 @@
 // 【排查】无权限：CurrentAdmin / HasPerm；写操作查 AppendAudit。
 package admin
 // LOC: ugb-server/internal/admin/doc.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）

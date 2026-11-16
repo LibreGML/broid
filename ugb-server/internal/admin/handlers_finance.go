@@ -18,7 +18,7 @@ import (
 // 文件 ugb-server/internal/admin/handlers_finance.go — 管理台 HTTP：财务 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/handlers_finance.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin FROZEN_FLOOR INTERNAL_ERROR INVALID_FROZEN INVALID_REQUEST INVALID_STATE
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 FROZEN_FLOOR INTERNAL_ERROR INVALID_FROZEN INVALID_REQUEST INVALID_STATE
 // API: （本文件无直接路由字符串）
 // ERR: FROZEN_FLOOR INTERNAL_ERROR INVALID_FROZEN INVALID_REQUEST INVALID_STATE
 // closeFinanceOrder：关闭财务订单。

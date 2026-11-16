@@ -10,7 +10,7 @@ package minigame
 // 文件 ugb-server/internal/minigame/errors.go — 本域错误类型/哨兵错误。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/minigame/errors.go
-// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 Error Failure
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 GAME_BUSY GAME_SUPERSEDED GAME_EXPIRED GET_LOCK 参与者校验 Error Failure
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // Error 小游戏域错误：自带 HTTP 状态、业务 code、文案。

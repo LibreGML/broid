@@ -7,7 +7,7 @@ import (
 // 文件 ugb-server/internal/admin/register.go — 路由总注册。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/register.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin Register /api/ugb/admin /api/ugb/integrations/cos/image-audit/callback/:secret
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 Register /api/ugb/admin /api/ugb/integrations/cos/image-audit/callback/:secret
 // API: /api/ugb/admin /api/ugb/integrations/cos/image-audit/callback/:secret
 // ERR: （本文件无直接 response.Error/Failure 码）
 // Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。

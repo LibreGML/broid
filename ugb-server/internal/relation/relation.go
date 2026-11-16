@@ -34,9 +34,9 @@ import (
 // 文件 ugb-server/internal/relation/relation.go — 本文件职责：relation（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/relation/relation.go
-// 搜: 关注 取关 Accept Apply ApplyRequest ApplyResult BumpUnread CountActiveCouple Dissolve Error FindActiveOrPending FindByID Insert InsertInviteMessage /api/ugb/relations /api/users/media/platform-avatars/ INTERNAL_ERROR UNAU...
+// 搜: 关注 取关 Accept Apply ApplyRequest ApplyResult BumpUnread CountActiveCouple Dissolve Error FindActiveOrPending FindByID Insert InsertInviteMessage /api/ugb/relations /api/users/media/platform-avatars/ ALREADY_ACTIVE COUP...
 // API: /api/ugb/relations /api/users/media/platform-avatars/
-// ERR: INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// ERR: ALREADY_ACTIVE COUPLE_LIMIT FORBIDDEN INTERNAL_ERROR INVALID_STATUS NOT_FOUND PENDING_EXISTS UNAUTHORIZED VALIDATION_FAILED
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

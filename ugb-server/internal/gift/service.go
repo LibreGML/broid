@@ -29,9 +29,9 @@ import (
 // 文件 ugb-server/internal/gift/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/gift/service.go
-// 搜: 礼物 赠送 BlockedEitherWay Catalog CatalogItem ChatGiftPersister CreditBalance DeductBalance EnsureWallet Error GiftByID IMSender InsertRecord Membership
+// 搜: 礼物 赠送 gift tim custom send failed chat persist 房间成员 GIFT_ROOM_MEMBER_REQUIRED BlockedEitherWay Catalog CatalogItem ChatGiftPersister CreditBalance DeductBalance EnsureWallet Error GiftByID IMSender InsertRecord Member...
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: GIFT_BLOCKED GIFT_NOT_FOUND GIFT_RECEIVER_INVALID GIFT_RECEIVER_REQUIRED GIFT_RETRY_CONFLICT GIFT_ROOM_MEMBER_REQUIRED GIFT_SELF_FORBIDDEN GIFT_WALLET_INVARIANT IDEMPOTENCY_CONFLICT INSUFFICIENT_BALANCE USER_NOT_FOUND VALIDATION_FAILED WELFARE_DAILY_LIMIT
 var (
 	ErrGiftNotFound        = &Error{Status: http.StatusNotFound, Code: "GIFT_NOT_FOUND", Message: "礼物不存在或已下架"}
 	ErrInvalidCount        = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "赠送数量不合法"}

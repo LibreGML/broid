@@ -15,7 +15,7 @@ import (
 // 文件 ugb-server/internal/admin/handlers_virtual.go — 管理台 HTTP：virtual（见实现） 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/handlers_virtual.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
 // API: （本文件无直接路由字符串）
 // ERR: INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
 // patchGiftCatalog：部分更新礼物目录。

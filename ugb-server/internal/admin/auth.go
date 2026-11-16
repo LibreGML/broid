@@ -20,7 +20,7 @@ import (
 // 文件 ugb-server/internal/admin/auth.go — 本文件职责：auth（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/auth.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin HasPerm HasRole Identity ADMIN_FORBIDDEN ADMIN_UNAUTHORIZED
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 HasPerm HasRole Identity ADMIN_FORBIDDEN ADMIN_UNAUTHORIZED
 // API: （本文件无直接路由字符串）
 // ERR: ADMIN_FORBIDDEN ADMIN_UNAUTHORIZED
 const (

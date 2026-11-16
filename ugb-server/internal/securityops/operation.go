@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/securityops/operation.go — 本文件职责：operation（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/securityops/operation.go
-// 搜: 资金闸门 审计 Execute Ledger RequestID RequireRequestID
+// 搜: 资金闸门 审计 Execute idempotency key ErrConflict ErrMissingID ugb_security_operation FOR UPDATE Ledger RequestID RequireRequestID
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 var ErrConflict = errors.New("idempotency key has different parameters")

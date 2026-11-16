@@ -5,7 +5,7 @@ import "strings"
 // 文件 ugb-server/internal/cos/reason.go — 本文件职责：reason（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/cos/reason.go
-// 搜: COS CI 图片审核 回调 ParseReviewImageCallback BlockNoticeBody ReasonZH
+// 搜: COS CI 图片审核 回调 ParseReviewImageCallback 桶 地域 不一致 IMAGE_AUDIT_CALLBACK_SECRET COS_IMAGE_AUDIT_CALLBACK_URL BlockNoticeBody ReasonZH
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // ReasonZH：ReasonZH（见实现）。

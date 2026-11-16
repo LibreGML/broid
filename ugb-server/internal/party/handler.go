@@ -27,9 +27,9 @@ import (
 // 文件 ugb-server/internal/party/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/handler.go
-// 搜: 语聊房 派对 上麦 座位 seat Error Register /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 Error Register /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename INTERNAL_ERROR PARTY_ROOM_ID_INVALI...
 // API: /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: INTERNAL_ERROR PARTY_ROOM_ID_INVALID VALIDATION_FAILED
 // serviceError 结构体：service错误。
 type serviceError struct {
 	status    int

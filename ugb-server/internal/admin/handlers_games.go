@@ -14,7 +14,7 @@ import (
 // 文件 ugb-server/internal/admin/handlers_games.go — 管理台 HTTP：游戏 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/handlers_games.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin INVALID_ID INVALID_KIND NOT_FOUND ugb_cards_game ugb_drawguess_game ugb_fight_game ugb_gomoku_game ugb_littlego_game ugb_mines_game ugb_pool_game
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INVALID_ID INVALID_KIND NOT_FOUND ugb_cards_game ugb_drawguess_game ugb_fight_game ugb_gomoku_game ugb_littlego_game ugb_m...
 // API: （本文件无直接路由字符串）
 // ERR: INVALID_ID INVALID_KIND NOT_FOUND
 // 表: ugb_cards_game ugb_drawguess_game ugb_fight_game ugb_gomoku_game ugb_littlego_game ugb_mines_game ugb_pool_game

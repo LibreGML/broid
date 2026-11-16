@@ -6,7 +6,7 @@ import "time"
 // 文件 ugb-server/internal/party/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/types.go
-// 搜: 语聊房 派对 上麦 座位 seat ApproveHandRequest Category CategoryList CategoryTotals CreateRoomRequest HandItem HandList JoinRequest ListQuery MemberFlagsSnapshot PreviewUser Room
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 ApproveHandRequest Category CategoryList CategoryTotals CreateRoomRequest HandItem HandList JoinRequest ListQuery MemberFlagsSnapshot Pr...
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // ListQuery 结构体：列出Query。

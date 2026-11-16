@@ -17,7 +17,7 @@ import (
 // 文件 ugb-server/internal/wallet/wallet.go — 本文件职责：钱包（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/wallet/wallet.go
-// 搜: 钱包 钻石 余额 扣款 入账 ledger Credit Debit Balances ConsumeVipGiftRemaining CreditPaid CreditResult CreditWelfare DayKey DebitPaidOnly DiagnoseSpendFailure Ensure Lock PlanSpend
+// 搜: 钱包 钻石 余额 扣款 入账 ledger Credit Debit FOR UPDATE Spend todayLeft 福利池 welfare INSUFFICIENT WALLET_INVARIANT Balances ConsumeVipGiftRemaining CreditPaid CreditResult CreditWelfare DayKey DebitPaidOnly DiagnoseSpendFailure ...
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 const (
