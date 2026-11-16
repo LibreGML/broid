@@ -54,6 +54,10 @@
 | API Base | `.../common/config/ApiConfig.kt`（及 BuildConfig） |
 | 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **112**） |
 | Ready | `https://minip.jsxzygb.com/ugb-api/ready` · `scripts/diagnose/ready-check.ps1` |
+| **私聊 / IM** | `docs/specs/chat-im.md` · `feature/mine/ChatActivity.kt` · `common/realtime/` |
+| **私聊 Markdown / 剧透 / 代码块 / 表格** | `docs/specs/chat-im.md` §3 · `feature/mine/ChatLimitedMarkdown.kt` · `ChatMarkdownTableView.kt` · `ChatSpoilerSpan.kt` |
+| **私聊任务清单** | `feature/mine/ChatTaskList.kt` · `ChatTaskListView.kt` |
+| **私聊引用 / 闪照 / 链接预览** | `ChatQuoteFormat.kt` · `ChatActivity`（FLASH_IMAGE）· `ChatLinkPreview.kt` |
 | **在线 / presence** | `docs/specs/presence-online.md` · `common/presence/` · `internal/presence` |
 | **产品官网源码** | `ugb-office/` · 文案/下载链 `ugb-office/src/data/site.ts` |
 | **官网部署** | `deploy-office.ps1` / **`deploy-office.sh`** → `https://minip.jsxzygb.com/` |
