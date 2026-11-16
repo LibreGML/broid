@@ -254,7 +254,7 @@ func loadEnvironment() (Config, error) {
 	if cfg.RedisDB < 0 {
 		return Config{}, errors.New("UGB_REDIS_DB must be non-negative")
 	}
-	// Multi-instance budget: N × MaxOpen + Nest < MySQL max_connections.
+	// Multi-instance budget: N × MaxOpen < MySQL max_connections.
 	// Ceiling 24：双副本 + 写压满载时仍需低于主机 max_connections（默认 151，压测可临时抬升）。
 	if cfg.MySQLMaxOpenConns < 1 || cfg.MySQLMaxOpenConns > 24 {
 		return Config{}, fmt.Errorf("UGB_MYSQL_MAX_OPEN_CONNS must be between 1 and 24")

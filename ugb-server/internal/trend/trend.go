@@ -66,7 +66,7 @@ type Store interface {
 	TopicInfo(ctx context.Context, topic string) (int64, string, error)
 	TrendByID(ctx context.Context, id int64) (*ugb.Trend, error)
 	Insert(ctx context.Context, trend *ugb.Trend) error
-	// AuthorProfileCity returns Nest User.city for GPS-miss publish fallback (read-only).
+	// AuthorProfileCity returns User.city for GPS-miss publish fallback.
 	AuthorProfileCity(ctx context.Context, userID int64) (string, error)
 	// PurgeOwn hard-deletes the owner's trend and cascades likes/comments/notices/media refs.
 	PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSON string) error

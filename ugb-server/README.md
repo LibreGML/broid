@@ -6,7 +6,7 @@
 > **状态**: 最新  
 > **可信度**: 高（Go ← `go.mod`；schema ← `migrations/embed.go`；CD ← `scripts/deploy/deploy-server.sh`）
 
-开篇三句：Go API 为 App 唯一自建后端；共享 MySQL 但禁改 Nest 表 / yougeban-api。密钥在 `.env` 与 `certs/`。导航 `docs/00-INDEX.md`；设计 `docs/07`；容灾 `docs/ops/disaster-recovery.md`；自动发布 `docs/ops/gitea-actions.md`。
+开篇三句：Go API 为 App **唯一**后端；MySQL `yougeban` 由 Go 全权（原 Nest 已下线）。密钥在 `.env` 与 `certs/`。导航 `docs/00-INDEX.md`；设计 `docs/07`；容灾 `docs/ops/disaster-recovery.md`；自动发布 `docs/ops/gitea-actions.md`。
 
 **Java 后端上手（不会 Go 也行）**：先读 [`docs/JAVA-ONBOARDING.md`](docs/JAVA-ONBOARDING.md)；排错/全局搜索用 [`docs/SEARCH-INDEX.md`](docs/SEARCH-INDEX.md)（搜 `LOC:` / `搜:` / `ERR:` / `API:`）。包注释另有 `【路由】【入口】【表】【排查】`。
 
@@ -85,8 +85,8 @@ bash scripts/deploy/deploy-server.sh
 ## 6. 与客户端边界
 
 - 路径前缀经 OpenResty `/ugb-api/`。  
-- 新能力优先 `/api/ugb/...` 或同构旧 Nest。  
-- 动库只加 `ugb_*`（`docs/08`）。  
+- 新能力优先 `/api/ugb/...`；稳定旧路径保持。  
+- 新表优先 `ugb_*`；历史表变更走迁移（`docs/08`）。  
 - 改授权同步 `docs/13a`。  
 - 字段权威：`ApiService.kt` + 对应 handler。
 

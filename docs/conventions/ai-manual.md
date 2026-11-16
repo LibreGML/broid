@@ -61,8 +61,8 @@
 
 | ID | 规则 |
 |---|---|
-| S1 | 不改 `yougeban/`；不动生产 `yougeban-api` 容器与小程序既有路由 |
-| S2 | 不对 Nest 既有表 `ALTER/DROP/RENAME`；新表仅 `ugb_*` |
+| S1 | 不改无关目录；勿复活已下线 Nest/小程序栈 |
+| S2 | 表结构变更必须走迁移；新表优先 `ugb_*`（Nest 已下线，库归 Go 全权） |
 | S3 | 不把密钥、UserSig、DSN 密码写进代码/文档/commit message |
 | S4 | 不接 `*.wemogu.net`；不用旧 App 密钥/SDKAppID |
 | S5 | 用户 ID：共享库原始 ID；TIM wire=`{gen}_u_{id}`；Android 用 String，禁 Long 截断 |

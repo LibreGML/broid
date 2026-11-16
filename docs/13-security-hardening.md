@@ -25,7 +25,7 @@
 | 功能优先 | 加固回归先恢复已验证行为；不得关闭对象权限或支付验签凑通过 |
 | 固定验证码 | 暂保持现有范围；真实短信另议（R01） |
 | 密钥 | 仅 `ugb-server/.env` / `server-handoff`；不进 APK/普通文档/日志 |
-| 数据 | 仅兼容新增 `ugb_*`；不清余额；不改共享表；不动 yougeban-api |
+| 数据 | 新表优先 `ugb_*`；不清余额；结构变更走迁移（Nest 已下线） |
 | Pin | 强制 pin 关闭，待主备公钥可控与生产换钥（R04） |
 | RASP | 默认 report；debug 不阻断 |
 
@@ -35,7 +35,7 @@
 |---|---|
 | schema | ≥76（以生产 verified 与 `LatestVersion` 为准） |
 | auth / asset / client / chat | ≥2 / ≥1 / ≥1 / ≥1 |
-| 禁止 | 降 floor、移除 ASSETS_V3_ACTIVE（覆盖未明时）、动共享表结构 |
+| 禁止 | 降 floor、移除 ASSETS_V3_ACTIVE（覆盖未明时）；表结构须走迁移 |
 | 部署 | 仅主线程；失败先 rollback；冒烟 `/ready` |
 
 具体迁移版本以 `ugb-server/migrations/embed.go` 的 `LatestVersion` 为准（当前 **77**）。
@@ -56,7 +56,7 @@
 | R10 | 存储/OEM/供应商 | root/hook/OEM 不宣称消除 |
 | R11 | 组件/导航全覆盖 | 负向与全机型未齐 |
 | R12 | 账号/内容运营滥用 | 需运营闭环 |
-| R13 | 运维/私仓例外 | 按约定保留灾备；禁动 yougeban-api |
+| R13 | 运维/私仓例外 | 按约定保留灾备；勿手工改生产表结构 |
 | R14 | 旧客户端与限额 | 无 requestId 旧写入无跨请求幂等 |
 | R15 | 指定 ADB ≠ 全 OEM | 不把单机当全平台证明 |
 

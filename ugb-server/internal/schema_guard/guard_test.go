@@ -17,11 +17,11 @@ func TestRequireTablesAcceptsProductionLowercaseNames(t *testing.T) {
 	}
 	defer db.Close()
 	rows := sqlmock.NewRows([]string{"TABLE_NAME"})
-	for table := range nestTables {
+	for table := range legacyTables {
 		rows.AddRow(table)
 	}
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")).WillReturnRows(rows)
-	if err := requireTables(context.Background(), db, nestTables); err != nil {
+	if err := requireTables(context.Background(), db, legacyTables); err != nil {
 		t.Fatal(err)
 	}
 }

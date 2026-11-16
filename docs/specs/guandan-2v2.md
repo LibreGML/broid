@@ -228,7 +228,7 @@ Client                    matchmaking                      guandan
 - `ugb_guandan_game`：id, match_ref(`solo`/`party`/`room:<id>`), level_rank, status, **winner_team**, state_json, version, updated_at  
 - `ugb_guandan_player`：game_id, user_id, seat, team, hand_count, **active**（手牌只在 state_json，按视角裁剪下发）
 
-**禁止** `ALTER` Nest 表。
+表结构变更必须走迁移（新表优先 `ugb_*`）。
 
 ---
 

@@ -2212,7 +2212,7 @@ function flipExpand(node, target) {
 |---|---|---|---|
 | `User.status` 非 ACTIVE 的精确字面量集合 | 用户封禁 | 使用 `DISABLED` 表示封禁，登录拒绝一切非 `ACTIVE` | 后端 |
 | 禁言与禁登互斥否 | 用户 | 允许并存 | 产品 |
-| 钱包冻结是否新建 `ugb_*` 列 | 资金 | 新建 `freeze_welfare/paid` 布尔，禁改 Nest | 后端 |
+| 钱包冻结是否新建 `ugb_*` 列 | 资金 | 新建 `freeze_welfare/paid` 布尔（走迁移） | 后端 |
 | IMS 业务 BizType 枚举与回调字段 | 审核 | 同步检测为主，回调验签用 `IMAGE_AUDIT_CALLBACK_SECRET` | 后端+安全 |
 | 举报表字段与客户端改造排期 | 举报 | P0 先建表+管理端录入，App 下一迭代改真提交 | 产品+客户端 |
 | 敏感词读 Nest 还是新建 | 系统 | 新建 `ugb_sensitive_word` 免碰 Nest 结构 | 后端 |

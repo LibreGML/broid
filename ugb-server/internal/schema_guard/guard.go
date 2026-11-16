@@ -43,7 +43,8 @@ var requiredUserColumns = map[string]string{
 	"updatedAt": "datetime",
 }
 
-var nestTables = lowerStringSet(
+// legacyTables：历史业务表（原早期栈表名；现网仅 Go 使用）。
+var legacyTables = lowerStringSet(
 	"User", "PlatformAvatar", "GeoCodeCache", "AdminAccount", "AdminRole", "AdminPermission", "AdminRoleBinding", "AdminRolePermission", "AdminSession", "AdminAccessToken", "AdminRefreshToken", "AdminLoginChallenge", "AdminOperationApproval", "LegalConsent", "ExternalAuthIdentity", "RefreshSession", "CreatorProfile", "MerchantProfile", "MembershipEntitlement", "PointAccount", "PointLot", "PointLedgerEntry", "MembershipPlan", "MembershipPromotion", "MembershipPromotionUsage", "PointPackage", "VirtualProduct", "PointSpendOrder", "PointSpendAllocation", "ManualPointAdjustment", "PaymentOrder", "PaymentCallbackEvent", "RefundOrder", "MembershipPurchaseOrder", "YsepayPaymentEvent", "YsepayMembershipRefund", "YsepayReconciliationRun", "YsepayReconciliationIssue", "MembershipSpendAllocation", "ConversationAccess", "CreatorMessageQuota", "Post", "FriendRequest", "Friendship", "Conversation", "ConversationMember", "MessageRecord", "BlockRelation", "Report", "Follow", "PostLike", "PostComment", "PostFavorite", "Circle", "CircleMember", "Notification", "CallRecord", "SensitiveWord", "ModerationRecord", "UserProfileRevision", "RiskEvent", "AuditLog", "ApplicationReview", "ProviderCapabilityState", "ThirdPartyBinding", "ProviderCallbackEvent", "MatchAction", "MatchPair", "RecommendationExposure", "UserPreference", "PartyRoom", "PartyCategory", "PartyMember", "PartySeat", "PartyAuditEvent",
 )
 
@@ -63,7 +64,7 @@ func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) 
 	if err := redis.Health(ctx); err != nil {
 		return fmt.Errorf("schema guard redis ping: %w", err)
 	}
-	if err := requireTables(ctx, db, nestTables); err != nil {
+	if err := requireTables(ctx, db, legacyTables); err != nil {
 		return err
 	}
 	if err := requireColumns(ctx, db, "User", requiredUserColumns); err != nil {
@@ -109,7 +110,7 @@ func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		return fmt.Errorf("schema guard missing Nest tables: %s", strings.Join(missing, ", "))
+		return fmt.Errorf("schema guard missing legacy tables: %s", strings.Join(missing, ", "))
 	}
 	return nil
 }
@@ -153,7 +154,7 @@ func assertOwnership(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("schema guard ownership scan: %w", err)
 		}
 		normalized := strings.ToLower(table)
-		if _, ok := nestTables[normalized]; ok {
+		if _, ok := legacyTables[normalized]; ok {
 			continue
 		}
 		if _, ok := infrastructureTables[normalized]; ok {

@@ -32,26 +32,26 @@
 Client(ugb-android)
   → https://minip.jsxzygb.com/ugb-api/   (OpenResty)
   → 127.0.0.1:8080  ugb-server (Docker)
-       ├─ MySQL yougeban（共享 User 等 + ugb_*）
+       ├─ MySQL yougeban（Go 全权：历史表 + ugb_*）
        └─ Redis（UGB 独立 DB/前缀，见 docs/08）
-小程序 → yougeban-api (Nest)  同机同库；互不改对方容器
 ```
 
 原则：
 
 - 同一用户（同手机号）= 同一 `User` 行  
-- Nest 表结构零破坏；新能力 `ugb_*`  
+- **原 Nest / yougeban-api / 小程序栈已下线**；现网只服务 App，勿再按「共库迁就」设计  
+- 新能力优先 `ugb_*`；历史表结构变更走迁移（`docs/08`）  
 - 响应统一走 `internal/server/response`（或项目既有 envelope）；禁 handler 自造格式  
 
 ---
 
-## 2. 同构与自由扩展
+## 2. API 形状
 
 | 情况 | 规则 |
 |---|---|
-| Nest 已有等价 API | 路径/方法/字段名尽量逐字符一致；Go 挂 `/api/...` |
-| Nest 没有 | 自由设计，推荐 `/api/ugb/...` + `ugb_` 表 |
-| 冲突 | 以不影响小程序为准；扩展字段加新列/新表，不改语义 |
+| 已有 `/api/...` 路径 | 保持稳定；字段以 handler + `ApiService.kt` 为准 |
+| 新能力 | 推荐 `/api/ugb/...` + `ugb_` 表 |
+| 扩展 | 加新列/新表；勿 silently 改旧字段语义 |
 
 ---
 
@@ -109,7 +109,7 @@ Client(ugb-android)
 | 迁移来源下限 | `MinMigrationVersion=73` |
 | 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=112` |
 | 文件 | `migrations/NNNNNN_*.up.sql`（embed；部署脚本校验 Latest） |
-| 纪律 | 只增 `ugb_*`；禁止改 Nest 表；`verify-server` 校验 embed 与最高 sql 一致 |
+| 纪律 | 新表优先 `ugb_*`；历史表变更走迁移；`verify-server` 校验 embed 与最高 sql 一致 |
 
 加迁移步骤：写 `.up.sql` → bump `LatestVersion`（必要时抬 `MaxRuntimeVersion`）→ `verify-server` → **本会话自部署** → 生产 `.schema-version` 对齐。启用新鉴权/幂等语义后须推进最低回滚/运行版本，不能只按 schema 判断状态兼容。历史 Wave0 基座叙述已过时，**只认 `embed.go` 常量**。
 
@@ -150,8 +150,8 @@ IM：`TENCENT_IM_*`
 
 ### 7.2 红线
 
-1. 不重启/不改装 `yougeban-api`  
-2. 不改小程序既有 OpenResty 路由（只维护 `ugb-api.conf`）  
+1. 勿毁 OpenResty / 生产数据；Nest/小程序栈已下线，勿再为其加约束  
+2. 只维护 UGB 相关 OpenResty 配置（`ugb-api.conf` 等）  
 3. 稳定入口 `bash /opt/200gb-ssd/ugb-server/deploy/ugb_deploy.sh --rollback [release]` 恢复上一发布镜像/compose/UGB代理；必须复验就绪，失败明确报告；`.current-release`/`.previous-release`与`.last-good-image`原子推进。
 4. 不在部署日志打印密钥  
 

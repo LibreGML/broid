@@ -37,7 +37,7 @@ type handler struct{ service *Service }
 // 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := handler{service: service}
-	// 平台预设头像：公开静态资源（对照 Nest GET /api/users/media/platform-avatars/:filename）。
+	// 平台预设头像：公开静态资源。
 	router.GET("/api/users/media/platform-avatars/:filename", h.platformAvatar)
 	group := router.Group("/api/users")
 	group.Use(authMiddleware)
@@ -53,7 +53,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.DELETE("/me/photos/:id", h.photoDelete)
 	group.GET("/:id", h.profile)
 
-	// 交友页全量用户列表（筛选/搜索）；挂 /api/ugb 避免与 Nest /users/:id 冲突语义。
+	// 交友页全量用户列表（筛选/搜索）；挂 /api/ugb，与 /api/users/:id 资料路由分离。
 	ugbUsers := router.Group("/api/ugb/users")
 	ugbUsers.Use(authMiddleware)
 	ugbUsers.GET("", h.listUsers)
@@ -76,7 +76,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/block", h.blockUser)
 	group.DELETE("/:id/block", h.unblockUser)
 
-	// Nest SafetyController isomorphic routes (yougeban /api/blocks).
+	// /api/blocks — 拉黑列表（稳定路径，App 在用）。
 	blocks := router.Group("/api/blocks")
 	blocks.Use(authMiddleware)
 	blocks.GET("", h.blocksNest)

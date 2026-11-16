@@ -32,7 +32,7 @@
 
 ## 3. 连接预算
 
-- MySQL：`N × UGB_MYSQL_MAX_OPEN_CONNS + Nest < max_connections`（默认 MaxOpen=12，上限 24；生产双副本常用 16）
+- MySQL：`N × UGB_MYSQL_MAX_OPEN_CONNS < max_connections`（默认 MaxOpen=12，上限 24；生产双副本常用 16；Nest 已下线无共库预留）
 - Redis：`UGB_REDIS_POOL_SIZE`（默认 32，上限 128；生产常用 64）
 - LB：`keepalive 2048` / `worker_connections 16384` / 容器 `nofile 65535`（见 `deploy/lb.conf` · `nginx-main.conf`）
 - 现网双实例：`api` + `api2` + 主机侧 `lb` → `127.0.0.1:8080`

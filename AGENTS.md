@@ -61,9 +61,9 @@
 1. 安全：`@docs/conventions/ai-manual.md`。  
 2. 质量：`@docs/conventions/ai-quality-bar.md`（健壮/性能/架构；**图片圆角**；**标准返回无圆底**；**顶栏标题整栏居中**）。  
 3. 契约→`docs/`；**产品/代码状态**→`PROGRESS.md`（**禁记纯文档改动**）；导航→`docs/00-INDEX.md`。  
-4. 新表仅 `ugb_*`；禁动 yougeban-api / Nest 表结构。  
+4. 库归 Go 全权（原 Nest 已下线）；新表优先 `ugb_*`，历史表变更走迁移（`docs/08`）。  
 5. 底栏：**交友 \| 广场 \| 首页 \| 消息 \| 我的**；简体中文。  
-6. API：Nest 同构优先否则 `/api/ugb/...`（`docs/07`）。  
+6. API：稳定路径保持；新能力 `/api/ugb/...`（`docs/07`）。勿再按 Nest 共库假设排障。  
 7. PowerShell 5.1；**真机 adb**；密钥灾备且文档禁抄明文。  
 
 ## 4. 验证命令
@@ -87,7 +87,7 @@
 ## 5. NEVER
 
 1. 专项技术先查 `docs/00-INDEX.md` / `reference/`；读不到写 `TODO：待补充`。  
-2. 不对 Nest 表 `ALTER/DROP/RENAME`；不用旧密钥 / `*.wemogu.net`。  
+2. 生产表结构变更必须走迁移；不用旧密钥 / `*.wemogu.net`。  
 3. 用户 ID 用 String；TIM wire=`{gen}_u_{id}`。  
 4. 支付服务端计价；上传禁路径穿越；需登录必鉴权。  
 5. 禁无差别 Glob；禁扫已删历史目录。  
@@ -131,7 +131,7 @@
 
 1. 改 `ugb-server` 且影响 API/过滤/鉴权/消息/支付等**线上行为**：本会话内 **verify → deploy → /ready 冒烟**（**自动执行，不请示**）。  
 2. 命令：`scripts/build/verify-server.sh`（或本机 `.ps1`）→ `scripts/deploy/deploy-server.ps1`/`.sh` → ready-check。合入 `main` 后 Gitea 亦会自动 CD。  
-3. **无生产部署不得声称后端完成**；禁止「先本地绿、部署等你说」；有回滚/禁毁 Nest **≠ 可跳过**。  
+3. **无生产部署不得声称后端完成**；禁止「先本地绿、部署等你说」；有回滚/禁毁生产 **≠ 可跳过**。  
 4. 仅主线程部署；失败 rollback 后报告；SSH/主机不可达立即报阻塞（仍禁止问「要不要我部署」）。  
 5. `PROGRESS` 写明 release id 与 ready 事实。  
 6. 不确定是否算「行为变」→ **按要部署处理**。  

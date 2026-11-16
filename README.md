@@ -252,7 +252,7 @@
 ### 3.12 明确不做 / 已下线（禁私自加回）
 
 圈子 Family · 签到任务中心 · 公会 · 宠物家园 · 靓号 / 装扮中心入口等 — 见 `PROGRESS.md` §REMOVED。  
-**禁止**改 yougeban-api / Nest 表结构；新表仅 `ugb_*`。
+库 `yougeban` 归 **Go 全权**（原 Nest 已下线）；新表优先 `ugb_*`，历史表变更走迁移。
 
 ---
 
@@ -527,7 +527,7 @@ bash scripts/deploy/deploy-server.sh
 | 零停机 | **逐台滚动**：摘 upstream → 排水 → 单副本重建 → 回挂；迁移须向前兼容 |
 | 仅打包 | `-PackageOnly` / `--package-only` **≠ 交付** |
 | 迁移 | bump `LatestVersion` 后必须部署；生产 `.schema-version` 对齐 |
-| 红线 | 不毁 Nest / yougeban-api；新表仅 `ugb_*` |
+| 红线 | 勿毁 OpenResty/生产数据；新表优先 `ugb_*`；历史表走迁移 |
 
 ### 9.2 管理端 · 官网 · APK
 
@@ -625,7 +625,7 @@ powershell -NoProfile -File .\scripts\diagnose\metrics-check.ps1
 |:---|:---|
 | 1 | 安全 / 质量服从 `docs/conventions/`；**图片四角圆角**；返回键无圆底；顶栏标题整栏居中 |
 | 2 | 契约 → `docs/`；产品代码状态 → `PROGRESS.md`（**禁记纯文档**）；导航 → `docs/00-INDEX.md` |
-| 3 | 新表仅 `ugb_*`；不动 Nest / yougeban-api 表结构 |
+| 3 | 新表优先 `ugb_*`；历史表变更走迁移（Nest 已下线，勿再当活依赖） |
 | 4 | 底栏顺序固定；文案简体中文 |
 | 5 | 用户 ID 用 String；TIM wire 与业务 ID 分离 |
 | 6 | 支付服务端计价；上传防路径穿越；需登录必鉴权 |

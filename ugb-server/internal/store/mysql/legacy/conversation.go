@@ -5,10 +5,10 @@ import "time"
 // 文件 ugb-server/internal/store/mysql/legacy/conversation.go — 本文件职责：conversation（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/store/mysql/legacy/conversation.go
-// 搜: Nest 旧表 只读 Conversation ConversationMember MessageRecord TableName
+// 搜: legacy 历史表 Conversation ConversationMember MessageRecord TableName
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
-// Conversation Nest 会话表（只读，别改表结构）。
+// Conversation 会话表（历史表名；结构变更走迁移）。
 type Conversation struct {
 	ID            int64      `gorm:"column:id;primaryKey"`
 	Type          string     `gorm:"column:type"`
@@ -27,7 +27,7 @@ type Conversation struct {
 // TableName GORM 表名（≈ @Table）。
 func (Conversation) TableName() string { return "Conversation" }
 
-// ConversationMember Nest 会话成员（置顶/免打扰/未读）。
+// ConversationMember 会话成员（置顶/免打扰/未读）。
 type ConversationMember struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	ConversationID int64      `gorm:"column:conversationId"`
@@ -44,7 +44,7 @@ type ConversationMember struct {
 // TableName GORM 表名（≈ @Table）。
 func (ConversationMember) TableName() string { return "ConversationMember" }
 
-// MessageRecord Nest 消息台账（审核 + 外发状态）。
+// MessageRecord 消息台账（审核 + 外发状态）。
 type MessageRecord struct {
 	ID                int64      `gorm:"column:id;primaryKey"`
 	ConversationID    int64      `gorm:"column:conversationId"`

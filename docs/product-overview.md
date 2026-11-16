@@ -23,7 +23,7 @@
 
 - **产品**: Gemorin IM — 交友 / 广场动态 / 语聊房 / 私聊 / 我的（钱包会员商城）。  
 - **阶段**: 主体能力维护迭代；生产 schema **112**；Gitea Actions 全栈 CI/CD 已接通。  
-- **不做什么**: 不复刻旧 CUCU App；不改 yougeban-api / Nest 表结构；**iOS 复刻不进本仓主进度**（见 `ugb-ios/`）。
+- **不做什么**: 不复刻旧 CUCU App；不复活已下线 Nest/小程序栈；**iOS 复刻不进本仓主进度**（见 `ugb-ios/`）。
 
 ## 2. 用户可见结构
 

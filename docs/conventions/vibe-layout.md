@@ -101,7 +101,7 @@ Test/
 | 任务「打开哪篇」 | `docs/00-INDEX.md` |
 | 铁律 / NEVER / 闭环 | `AGENTS.md` |
 | 商城设计 | `docs/12` > `specs/mall.md` |
-| API 形状 | Nest 同构见 `docs/07`；否则 `/api/ugb/...`；**字段以源码为准** |
+| API 形状 | 稳定路径见 `docs/07`；新能力 `/api/ugb/...`；**字段以源码为准** |
 | 安全 | `ai-manual.md` + `docs/13` / `13a` |
 | 代码与 UI 质量 | `ai-quality-bar.md`（含**图片四角圆角**） |
 | 进度记什么 | `progress-ledger.md`（**禁记纯文档**） |
