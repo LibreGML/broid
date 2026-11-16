@@ -63,7 +63,7 @@ MySQL 主机（同机 1Panel，2026-11-02 18:06）：
 | `Threads_connected` | 40 |
 | `Max_used_connections` | 48 |
 
-双副本 ugb 预算：`2 × 16 = 32` 打开连接 + Nest 等同机消费者；相对 `max_connections=151` 有余量，**未**再抬 MySQL 全局上限作为常驻配置。
+双副本 ugb 预算：`2 × 16 = 32` 打开连接（Nest 已下线，不再预留共库份额）；相对 `max_connections=151` 有余量，**未**再抬 MySQL 全局上限作为常驻配置。
 
 ### 1.3 压测工具与脚本（与仓内代码一致）
 
@@ -210,7 +210,7 @@ Header：`X-Ugb-Stress: 1`。熔断：工具错误率 &gt;5% 或 `/ready` 失败
 2. vegeta 受控档 QPS **封顶 3000**，不是「单机无限吞吐」。  
 3. 写满载 VU=**29**（账号 mint 受 `/api/auth` IP 60/min 限制）；证明的是**写路径正确性与延迟**，不是「写路径也到 1 万 VU」。  
 4. 未覆盖：真实支付/礼物扣款、进房信令洪峰、异地多源 1k、分副本独立 `/metrics` 拆解。  
-5. 现网 `max_connections=151` 为 MySQL 默认；若未来持续抬 MaxOpen，需同步评估 Nest 占用。  
+5. 现网 `max_connections=151` 为 MySQL 默认；若未来持续抬 MaxOpen，按 `N × MaxOpen` 重算即可（无 Nest 共库占用）。  
 6. 进程累计 `errors5xx`（刷新时见 11935）含探索窗 503，解读时必须对照单次 vegeta/k6 文本。
 
 ### 7.3 综合打分（满分 5，锚定数据）
@@ -229,7 +229,7 @@ Header：`X-Ugb-Stress: 1`。熔断：工具错误率 &gt;5% 或 `/ready` 失败
 1. 公网多源对鉴权 `GET /api/ugb/trends` 的 1k 对照（体验，非容量）。  
 2. 提高压测账号池（错峰 mint 或专用签发）后再做写 VU 上台阶。  
 3. 分副本 metrics（lb 打散后的 mysqlWait）。  
-4. 若常驻需要更高 MySQL 打开连接，先改 `max_connections` 并重算 Nest 预算，再动代码上限。
+4. 若常驻需要更高 MySQL 打开连接，先改 `max_connections` 并按副本数重算，再动代码上限。
 
 ---
 

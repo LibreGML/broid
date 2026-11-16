@@ -17,7 +17,7 @@
 公网入口（OpenResty / nginx LB）
     │
     ├─ ugb-api × N（Go，Docker）  ← 业务真相在这里
-    ├─ MySQL（可与 Nest 共库，禁乱改 Nest 表）
+    ├─ MySQL（库 yougeban，Go 全权；原 Nest 已下线）
     ├─ Redis
     └─ 外部：微信、腾讯云 IM/COS/CI、短信、地图…
 ```
@@ -135,7 +135,7 @@ free -h
 
 | 可以 | 不要 |
 |---|---|
-| 重启 API 容器、看日志、扩盘、查 ready/metrics | 直接改 Nest 旧表结构 |
+| 重启 API 容器、看日志、扩盘、查 ready/metrics | 生产手工 ALTER 表（必须走迁移） |
 | 按 deploy 脚本发版/回滚 | 把 `.env` / 证书贴到群里或 PR |
 | 临时打开/关闭文档记载的降级开关 | 手工改 `ugb_*` 表「先救火」却不记迁移 |
 | 在台账登记轮换密钥 | 在流水线日志 `echo` 密钥 |
