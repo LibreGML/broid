@@ -100,4 +100,14 @@
 
 `Handler` ≈ Controller；`Service` ≈ Service；`store/mysql/ugb` 里的 struct ≈ Entity。
 
-每个 `.go` 文件在首个类型/函数上方还有 **文件级注释**（`文件 ugb-server/...`），说明本文件职责；其下每个主要 `type` / `func` 都有一行中文说明，可用编辑器按「文件 ugb-server」或函数名搜索定位。
+每个 `.go` 文件在首个类型/函数上方还有 **可搜索锚点**（轻量编辑器全局搜索即可）：
+
+| 前缀 | 搜什么 | 例子 |
+|---|---|---|
+| `LOC:` | 精确文件路径 | `LOC: ugb-server/internal/pay/service.go` |
+| `搜:` | 中文现象 + 英文符号 | `搜: 支付回调 MarkPaid` |
+| `ERR:` | 接口返回的 error.code | `ERR: AUTH_UNAUTHORIZED` |
+| `API:` | HTTP 路径 | `API: /api/ugb/pay/wechat/notify` |
+| `表:` | 表名（若有） | `表: ugb_recharge_order` |
+
+完整对照表（现象→搜索词→文件、全部 ERR/API）：**[`SEARCH-INDEX.md`](SEARCH-INDEX.md)**。

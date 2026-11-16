@@ -3,7 +3,11 @@ package cos
 import "strings"
 
 // 文件 ugb-server/internal/cos/reason.go — 本文件职责：reason（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cos/reason.go
+// 搜: COS CI 图片审核 回调 ParseReviewImageCallback BlockNoticeBody ReasonZH
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // ReasonZH：ReasonZH（见实现）。
 func ReasonZH(label string) string {
 	s := strings.TrimSpace(strings.ToLower(label))

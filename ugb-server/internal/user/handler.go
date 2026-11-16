@@ -20,6 +20,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/user/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/handler.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput Register /api/blocks /api/ugb/geo/cities /api/ugb/social /api/ugb/users /api/users /api/users/media/platform-avatars/:filename
+// API: /api/blocks /api/ugb/geo/cities /api/ugb/social /api/ugb/users /api/users /api/users/media/platform-avatars/:filename
+// ERR: （本文件无直接 response.Error/Failure 码）
 // voiceTypes is the closed set of selectable 声线 labels (未设置 = null).
 var voiceTypes = map[string]bool{"甜妹音": true, "御姐音": true, "萝莉音": true, "正太音": true, "少年音": true, "大叔音": true}
 

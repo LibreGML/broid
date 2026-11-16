@@ -28,7 +28,11 @@ import (
 )
 
 // 文件 ugb-server/internal/mine/mine.go — 本文件职责：mine（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mine/mine.go
+// 搜: 我的页 Backpack BackpackItem BackpackRow BuyDress BuyDressRequest BuyDressResult CreditDiamond DeductDiamond DiamondLedger DiamondLedgerItem DiamondLedgerRow DressCatalog /api/ugb/mine /api/ugb/users AUTH_UNAUTHORIZED FO...
+// API: /api/ugb/mine /api/ugb/users
+// ERR: AUTH_UNAUTHORIZED FORBIDDEN INTERNAL_ERROR VALIDATION_ERROR VALIDATION_FAILED
 // Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	GiftWall(ctx context.Context, userID int64, limit int) ([]GiftWallRow, error)

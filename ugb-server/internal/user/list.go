@@ -13,6 +13,12 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/user/list.go — 本文件职责：列出（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/list.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput DiscoverUser ListUsers ListUsersQuery UserList
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // ListUsersQuery filters the交友页全量用户列表。
 // ListUsersQuery 结构体：列出用户Query。
 type ListUsersQuery struct {

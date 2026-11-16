@@ -17,7 +17,11 @@ import (
 )
 
 // 文件 ugb-server/internal/upload/stream_video.go — 本文件职责：stream_video（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/stream_video.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind Write
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // streamVideoCache 结构体：streamVideoCache（见实现）。
 type streamVideoCache struct {
 	mu         sync.Mutex

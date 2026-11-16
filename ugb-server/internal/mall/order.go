@@ -19,7 +19,11 @@ import (
 )
 
 // 文件 ugb-server/internal/mall/order.go — 本文件职责：订单（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/order.go
+// 搜: 商城 订单 发货 退款 结算 AdminRefundOrder AdminShipOrder Buy OrderDetail Orders RefundResult
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 var errNoDB = errors.New("mall: database not configured")
 
 // requireDB：要求DB。

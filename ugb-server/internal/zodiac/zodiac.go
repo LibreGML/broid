@@ -12,6 +12,12 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/zodiac/zodiac.go — 本文件职责：zodiac（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/zodiac/zodiac.go
+// 搜: 星座 FromMonthDay FromTime Names Normalize SQLExpr Valid
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Canonical Chinese names (with 座 suffix).
 var names = []string{
 	"白羊座", "金牛座", "双子座", "巨蟹座",

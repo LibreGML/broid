@@ -12,7 +12,11 @@ import (
 )
 
 // 文件 ugb-server/internal/auth/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/handler.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers Register /api/auth /api/ugb/mine/password
+// API: /api/auth /api/ugb/mine/password
+// ERR: （本文件无直接 response.Error/Failure 码）
 var phonePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 var codePattern = regexp.MustCompile(`^[0-9]{6}$`)
 var consentPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-(?:draft\.)?\d+$`)

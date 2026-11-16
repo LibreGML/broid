@@ -18,7 +18,11 @@ import (
 )
 
 // 文件 ugb-server/internal/cs/cs.go — 本文件职责：客服（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cs/cs.go
+// 搜: 客服 AI 流式 Error HasRecentUser Insert List ListByGuest ListByUser MessageItem MessageList New NewService PersistAgent Register /api/ugb/cs INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// API: /api/ugb/cs
+// ERR: INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 const (
 	roleUser  = "user"
 	roleAgent = "agent"

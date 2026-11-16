@@ -17,7 +17,11 @@ import (
 )
 
 // 文件 ugb-server/internal/auth/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/types.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers Config CurrentUser Error Identity New OptionalAuth RequireAuth SMSMessage SMSProvider Service WriteError
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Config 结构体：配置。
 type Config struct {
 	Environment, AccessSecret, RefreshSecret, HMACSecret string

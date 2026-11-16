@@ -2,6 +2,13 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/mall.go — 本文件职责：商城（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/mall.go
+// 搜: 实体 表 ugb_ Entity gorm MallAddress MallMerchantPayable MallOrder MallProduct MallUserAddress TableName ugb_mall_address ugb_mall_merchant_payable ugb_mall_order ugb_mall_product ugb_mall_user_address
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_mall_address ugb_mall_merchant_payable ugb_mall_order ugb_mall_product ugb_mall_user_address
 // MallProduct is a physical merch SKU in 周边商家.
 // MallProduct 商城商品。
 type MallProduct struct {

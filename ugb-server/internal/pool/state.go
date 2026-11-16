@@ -7,7 +7,11 @@ import (
 )
 
 // 文件 ugb-server/internal/pool/state.go — 状态机或桌面状态。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/pool/state.go
+// 搜: 台球 ClientSettledState
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const stateSchema = 2
 
 var errInvalidState = errors.New("invalid pool state")

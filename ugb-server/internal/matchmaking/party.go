@@ -12,7 +12,11 @@ import (
 )
 
 // 文件 ugb-server/internal/matchmaking/party.go — 本文件职责：派对/语聊房（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/matchmaking/party.go
+// 搜: 匹配 排队 组队 私房 房间码 Enqueue CreateRoom CreateParty GetParty InviteParty LeaveParty MemberView PartyInviteText PartyView ReadyParty
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // MemberView 结构体：成员View。
 type MemberView struct {
 	UserID   string `json:"userId"`

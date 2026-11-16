@@ -13,7 +13,11 @@ import (
 )
 
 // 文件 ugb-server/internal/admin/handlers_social.go — 管理台 HTTP：社交 相关接口。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_social.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
 // deleteSocialFollow：删除社交关注。
 func (h handler) deleteSocialFollow(c *gin.Context) {
 	var body struct {

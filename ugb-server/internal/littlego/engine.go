@@ -1,8 +1,14 @@
 package littlego
 
+
+// 文件 ugb-server/internal/littlego/engine.go — 规则/状态引擎（尽量纯计算，少 IO）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/littlego/engine.go
+// 搜: 小围棋
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 九路吃子棋规则引擎（对齐 verify.py / 中国规则禁自杀 + 普通劫）。
 // 边界标注：求块 B、数气 B、提子 C、判自杀 D、设劫点 E。
-
 const boardSize = 9
 
 const (

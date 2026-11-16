@@ -7,6 +7,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/money.go — 本文件职责：money（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/money.go
+// 搜: 商城 订单 发货 退款 结算 CheckPaidOnly ComputePayable PayablePlan PlanRefund RefundPlan
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 资金口径（ADR 0009）：所有金额只由服务端计算，客户端只传 productId / qty / addressId / requestId。
 const (
 	orderPaid     = "PAID"

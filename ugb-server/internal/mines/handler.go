@@ -20,7 +20,11 @@ import (
 )
 
 // 文件 ugb-server/internal/mines/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mines/handler.go
+// 搜: 扫雷 Register /api/ugb/mines AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/ugb/mines
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service

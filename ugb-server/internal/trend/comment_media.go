@@ -9,7 +9,11 @@ import (
 )
 
 // 文件 ugb-server/internal/trend/comment_media.go — 本文件职责：评论媒体（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/trend/comment_media.go
+// 搜: 动态 帖子 评论 点赞 CommentMedia /api/ugb/media/file/
+// API: /api/ugb/media/file/
+// ERR: （本文件无直接 response.Error/Failure 码）
 const commentMediaPrefix = "\x1eugb-comment-v1:"
 
 // CommentMedia 结构体：评论媒体。

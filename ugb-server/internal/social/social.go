@@ -27,7 +27,11 @@ import (
 )
 
 // 文件 ugb-server/internal/social/social.go — 本文件职责：社交（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/social/social.go
+// 搜: 社交 角标 AreFriends Error FriendItem Friends FriendsList GetRemark ListFriends ListRemarks New NewService Register Relation /api/ugb/social /api/users/media/platform-avatars/ AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_F...
+// API: /api/ugb/social /api/users/media/platform-avatars/
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 var (
 	socialPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	socialManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

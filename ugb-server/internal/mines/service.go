@@ -13,7 +13,11 @@ import (
 )
 
 // 文件 ugb-server/internal/mines/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mines/service.go
+// 搜: 扫雷 Accept CellView Chord Flag GameView Get Invite InviteText Leave New Rematch Resign GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_MOVE NOT_YOUR_TURN VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_MOVE NOT_YOUR_TURN VALIDATION_FAILED
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 

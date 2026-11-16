@@ -6,3 +6,7 @@
 // 【表】ugb_media ；审核 ugb_media_audit
 // 【排查】看图 403：GatedImageKind / 审核状态；转码查 needsMobileEncode。
 package upload
+// LOC: ugb-server/internal/upload/doc.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）

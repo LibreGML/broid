@@ -18,7 +18,11 @@ import (
 )
 
 // 文件 ugb-server/internal/im/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/handler.go
+// 搜: IM 腾讯云 回调 账号导入 CurrentUserID Register /api/integrations/im AUTH_SESSION_INVALID IM_ACCOUNTS_UNAVAILABLE IM_IMPORT_FAILED IM_VENDOR_CONFIG_MISSING NOT_FOUND VALIDATION_FAILED
+// API: /api/integrations/im
+// ERR: AUTH_SESSION_INVALID IM_ACCOUNTS_UNAVAILABLE IM_IMPORT_FAILED IM_VENDOR_CONFIG_MISSING NOT_FOUND VALIDATION_FAILED
 // CurrentUserID：Current用户ID。
 type CurrentUserID func(*gin.Context) (int64, bool)
 

@@ -13,7 +13,11 @@ import (
 )
 
 // 文件 ugb-server/internal/server/ready.go — 本文件职责：就绪（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/server/ready.go
+// 搜: 中间件 限流 降级 指标 SERVICE_UNAVAILABLE
+// API: （本文件无直接路由字符串）
+// ERR: SERVICE_UNAVAILABLE
 // dependencyStatus 结构体：dependency状态。
 type dependencyStatus struct {
 	Status string `json:"status"`

@@ -18,9 +18,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+
+// 文件 ugb-server/internal/mall/merchant_admin.go — 本文件职责：商户管理员（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/merchant_admin.go
+// 搜: 商城 订单 发货 退款 结算 ApproveApply ApproveInput ApproveResult CreateProduct PatchProduct PatchShop PayableSummaries PayableSummary ProductInput RejectApply SettlePayables SettleResult
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 运营后台（/api/ugb/admin/mall/*，走管理端 JWT + RBAC）调用的业务方法。
 // 只做业务校验与事务；鉴权、审计在 admin 包。
-
 var errApplyNotFound = &serviceError{http.StatusNotFound, "MALL_APPLY_NOT_FOUND", "申请不存在"}
 
 // ApproveInput 结构体：通过Input。

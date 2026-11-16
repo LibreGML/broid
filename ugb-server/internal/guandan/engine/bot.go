@@ -13,7 +13,11 @@ import (
 )
 
 // 文件 ugb-server/internal/guandan/engine/bot.go — 本文件职责：bot（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/engine/bot.go
+// 搜: 规则引擎 出牌 合法牌 BotAct BotActForced EnumeratePlays
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // BotAct 机器人出牌：随机选一手合法牌。
 // 跟牌约 30% 直接过牌；领出方从不过牌。
 func (st *State) BotAct(rng *rand.Rand, now time.Time) {
