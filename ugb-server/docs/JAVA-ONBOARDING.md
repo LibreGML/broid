@@ -99,3 +99,5 @@
 - `【排查】` — 出问题先查什么  
 
 `Handler` ≈ Controller；`Service` ≈ Service；`store/mysql/ugb` 里的 struct ≈ Entity。
+
+每个 `.go` 文件在首个类型/函数上方还有 **文件级注释**（`文件 ugb-server/...`），说明本文件职责；其下每个主要 `type` / `func` 都有一行中文说明，可用编辑器按「文件 ugb-server」或函数名搜索定位。

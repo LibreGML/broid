@@ -20,6 +20,7 @@ type PointPackage struct {
 	UpdatedAt   time.Time `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PointPackage) TableName() string { return "PointPackage" }
 
 // PaymentOrder 表实体（GORM model，类似 JPA Entity）。
@@ -36,4 +37,5 @@ type PaymentOrder struct {
 	CreatedAt   time.Time  `gorm:"column:createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PaymentOrder) TableName() string { return "PaymentOrder" }

@@ -24,21 +24,26 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/cs/ai_stream.go — 本文件职责：ai_stream（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const defaultAIBase = "https://frp-mix.com:64363/p/llamacpp"
 
 // Upstream llama.cpp expects the loaded GGUF path; override with UGB_CS_AI_MODEL in prod.
 const defaultAIModel = `E:\models\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ3_M.gguf`
 
+// aiTurn 结构体：aiTurn（见实现）。
 type aiTurn struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
+// aiStreamRequest 结构体：aiStreamRequest（见实现）。
 type aiStreamRequest struct {
 	Messages []aiTurn `json:"messages"`
 	GuestID  string   `json:"guestId"`
 }
 
+// aiStream：aiStream（见实现）。
 func (h handler) aiStream(c *gin.Context) {
 	userID, guestID, ok := resolveIdentity(c)
 	if !ok {
@@ -205,7 +210,7 @@ func (h handler) aiStream(c *gin.Context) {
 	flusher.Flush()
 }
 
-// writeFilteredSSE only forwards content deltas / [DONE]; drops errors, usage, and raw upstream junk.
+// writeFilteredSSE：写入FilteredSSE。
 func writeFilteredSSE(w http.ResponseWriter, flusher http.Flusher, line []byte) {
 	raw := strings.TrimRight(string(line), "\r\n")
 	if raw == "" || strings.HasPrefix(raw, ":") {
@@ -257,7 +262,7 @@ func writeFilteredSSE(w http.ResponseWriter, flusher http.Flusher, line []byte) 
 	flusher.Flush()
 }
 
-// trimAIHistory keeps recent turns and drops canned welcome loops that cause the model to re-greet.
+// trimAIHistory：trimAIHistory（见实现）。
 func trimAIHistory(in []aiTurn) []aiTurn {
 	out := make([]aiTurn, 0, len(in))
 	for _, m := range in {
@@ -282,6 +287,7 @@ func trimAIHistory(in []aiTurn) []aiTurn {
 	return out
 }
 
+// isCannedGreeting：isCannedGreeting（见实现）。
 func isCannedGreeting(s string) bool {
 	if utf8.RuneCountInString(s) > 220 {
 		return false

@@ -17,6 +17,7 @@ import (
 )
 
 // ShelfResponse is GET /shops/:id/products — UGB 商城与商家店内货架共用。
+// ShelfResponse 结构体：ShelfResponse（见实现）。
 type ShelfResponse struct {
 	Shop ShopDescriptor `json:"shop"`
 	// PaidOnly=true：仅充值 U币可付（周边商家实物）；false：福利优先 + 充值。
@@ -25,7 +26,7 @@ type ShelfResponse struct {
 	Items    []ProductItem `json:"items"`
 }
 
-// ProductDetail is GET /products/:id.
+// ProductDetail 结构体：商品Detail。
 type ProductDetail struct {
 	ProductItem
 	ShopName string `json:"shopName"`
@@ -34,6 +35,7 @@ type ProductDetail struct {
 	PayHint  string `json:"payHint"`
 }
 
+// payHint：payHint（见实现）。
 func payHint(paidOnly bool) string {
 	if paidOnly {
 		return "仅可使用充值 U币，福利 U币不可用于周边商家实物"
@@ -41,6 +43,7 @@ func payHint(paidOnly bool) string {
 	return "优先使用福利 U币（每日限额），不足部分扣充值 U币"
 }
 
+// findShop：find店铺。
 func (s *Service) findShop(ctx context.Context, idOrCode string) (*ugb.MallShop, error) {
 	idOrCode = strings.TrimSpace(idOrCode)
 	if id, err := strconv.ParseInt(idOrCode, 10, 64); err == nil && id > 0 {
@@ -49,7 +52,7 @@ func (s *Service) findShop(ctx context.Context, idOrCode string) (*ugb.MallShop,
 	return s.store.FindShopByCode(ctx, idOrCode)
 }
 
-// Shelf lists a buyable shop's active products (by id or code, e.g. "ugb_official").
+// Shelf：Shelf（见实现）。
 func (s *Service) Shelf(ctx context.Context, idOrCode string) (ShelfResponse, error) {
 	shop, err := s.findShop(ctx, idOrCode)
 	if err != nil {
@@ -70,7 +73,7 @@ func (s *Service) Shelf(ctx context.Context, idOrCode string) (ShelfResponse, er
 	return ShelfResponse{Shop: toDescriptor(shop), PaidOnly: paidOnly, PayHint: payHint(paidOnly), Items: items}, nil
 }
 
-// Product returns one active product of a buyable shop.
+// Product：商品。
 func (s *Service) Product(ctx context.Context, productID int64) (ProductDetail, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -102,6 +105,7 @@ func (s *Service) Product(ctx context.Context, productID int64) (ProductDetail, 
 }
 
 // MyApply is one row of「我的入驻申请」.
+// MyApply 结构体：My应用。
 type MyApply struct {
 	ID           string `json:"id"`
 	BrandName    string `json:"brandName"`
@@ -114,7 +118,7 @@ type MyApply struct {
 	ReviewedAt   string `json:"reviewedAt,omitempty"`
 }
 
-// MyApplies lists the caller's merchant applications.
+// MyApplies：MyApplies（见实现）。
 func (s *Service) MyApplies(ctx context.Context, userID int64) ([]MyApply, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -142,8 +146,9 @@ func (s *Service) MyApplies(ctx context.Context, userID int64) ([]MyApply, error
 	return out, nil
 }
 
-// ---------- handlers ----------
 
+// ---------- handlers ----------
+// uid：uid（见实现）。
 func (h handler) uid(c *gin.Context) (int64, bool) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -152,6 +157,7 @@ func (h handler) uid(c *gin.Context) (int64, bool) {
 	return userID, ok
 }
 
+// pathID：pathID（见实现）。
 func pathID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(strings.TrimSpace(c.Param("id")), 10, 64)
 	if err != nil || id <= 0 {
@@ -161,6 +167,7 @@ func pathID(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// shopProducts：店铺商品。
 func (h handler) shopProducts(c *gin.Context) {
 	if _, ok := h.uid(c); !ok {
 		return
@@ -173,6 +180,7 @@ func (h handler) shopProducts(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// productDetail：商品Detail。
 func (h handler) productDetail(c *gin.Context) {
 	if _, ok := h.uid(c); !ok {
 		return
@@ -189,6 +197,7 @@ func (h handler) productDetail(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// orderDetail：订单Detail。
 func (h handler) orderDetail(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -206,6 +215,7 @@ func (h handler) orderDetail(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// myApplies：myApplies（见实现）。
 func (h handler) myApplies(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -219,6 +229,7 @@ func (h handler) myApplies(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// listAddresses：列出地址。
 func (h handler) listAddresses(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -232,6 +243,7 @@ func (h handler) listAddresses(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// createAddress：创建地址。
 func (h handler) createAddress(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -250,6 +262,7 @@ func (h handler) createAddress(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// updateAddress：更新地址。
 func (h handler) updateAddress(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -272,6 +285,7 @@ func (h handler) updateAddress(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// deleteAddress：删除地址。
 func (h handler) deleteAddress(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {
@@ -288,6 +302,7 @@ func (h handler) deleteAddress(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"ok": true})
 }
 
+// defaultAddress：default地址。
 func (h handler) defaultAddress(c *gin.Context) {
 	userID, ok := h.uid(c)
 	if !ok {

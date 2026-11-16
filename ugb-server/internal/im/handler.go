@@ -17,7 +17,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// CurrentUserID decouples IM routing from the concrete auth identity type.
+// 文件 ugb-server/internal/im/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// CurrentUserID：Current用户ID。
 type CurrentUserID func(*gin.Context) (int64, bool)
 
 // Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。

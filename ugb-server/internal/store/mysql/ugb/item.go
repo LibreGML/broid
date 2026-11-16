@@ -3,6 +3,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/item.go — 本文件职责：道具（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Item 虚拟道具目录。
 type Item struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
@@ -16,6 +18,7 @@ type Item struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Item) TableName() string { return "ugb_item" }
 
 // UserItem 用户持有的道具。
@@ -31,4 +34,5 @@ type UserItem struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (UserItem) TableName() string { return "ugb_user_item" }

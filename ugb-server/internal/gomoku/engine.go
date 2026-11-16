@@ -1,5 +1,7 @@
 package gomoku
 
+// 文件 ugb-server/internal/gomoku/engine.go — 规则/状态引擎（尽量纯计算，少 IO）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const boardSize = 15
 
 const (
@@ -8,6 +10,7 @@ const (
 	cellWhite = byte('2')
 )
 
+// emptyBoard：emptyBoard（见实现）。
 func emptyBoard() string {
 	b := make([]byte, boardSize*boardSize)
 	for i := range b {
@@ -16,6 +19,7 @@ func emptyBoard() string {
 	return string(b)
 }
 
+// stoneFor：stoneFor（见实现）。
 func stoneFor(userID, blackID, whiteID int64) byte {
 	if userID == blackID {
 		return cellBlack
@@ -26,6 +30,7 @@ func stoneFor(userID, blackID, whiteID int64) byte {
 	return cellEmpty
 }
 
+// place：place（见实现）。
 func place(board string, row, col int, stone byte) (string, bool) {
 	if row < 0 || row >= boardSize || col < 0 || col >= boardSize {
 		return board, false
@@ -42,6 +47,7 @@ func place(board string, row, col int, stone byte) (string, bool) {
 	return string(buf), true
 }
 
+// at：at（见实现）。
 func at(board string, row, col int) byte {
 	if row < 0 || row >= boardSize || col < 0 || col >= boardSize || len(board) != boardSize*boardSize {
 		return cellEmpty
@@ -49,6 +55,7 @@ func at(board string, row, col int) byte {
 	return board[row*boardSize+col]
 }
 
+// wins：wins（见实现）。
 func wins(board string, row, col int, stone byte) bool {
 	dirs := [][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}}
 	for _, d := range dirs {
@@ -72,6 +79,7 @@ func wins(board string, row, col int, stone byte) bool {
 	return false
 }
 
+// isFull：isFull（见实现）。
 func isFull(board string) bool {
 	if len(board) != boardSize*boardSize {
 		return false
@@ -84,6 +92,7 @@ func isFull(board string) bool {
 	return true
 }
 
+// boardRows：boardRows（见实现）。
 func boardRows(board string) []string {
 	rows := make([]string, boardSize)
 	if len(board) != boardSize*boardSize {

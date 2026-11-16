@@ -17,6 +17,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/cs/cs.go — 本文件职责：客服（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	roleUser  = "user"
 	roleAgent = "agent"
@@ -24,6 +26,7 @@ const (
 	listLimit = 80
 )
 
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Insert(ctx context.Context, row *ugb.CsMessage) error
 	ListByUser(ctx context.Context, userID int64, limit int) ([]ugb.CsMessage, error)
@@ -31,15 +34,18 @@ type Store interface {
 	HasRecentUser(ctx context.Context, userID int64, guestID string, within time.Duration) (bool, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Insert：Insert（见实现）。
 func (s gormStore) Insert(ctx context.Context, row *ugb.CsMessage) error {
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
+// ListByUser：列出By用户。
 func (s gormStore) ListByUser(ctx context.Context, userID int64, limit int) ([]ugb.CsMessage, error) {
 	var rows []ugb.CsMessage
 	// Newest window first, then chronological for the client timeline.
@@ -55,6 +61,7 @@ func (s gormStore) ListByUser(ctx context.Context, userID int64, limit int) ([]u
 	return rows, nil
 }
 
+// ListByGuest：列出ByGuest。
 func (s gormStore) ListByGuest(ctx context.Context, guestID string, limit int) ([]ugb.CsMessage, error) {
 	var rows []ugb.CsMessage
 	err := s.db.WithContext(ctx).
@@ -69,6 +76,7 @@ func (s gormStore) ListByGuest(ctx context.Context, guestID string, limit int) (
 	return rows, nil
 }
 
+// HasRecentUser：HasRecent用户。
 func (s gormStore) HasRecentUser(ctx context.Context, userID int64, guestID string, within time.Duration) (bool, error) {
 	if within <= 0 {
 		within = 15 * time.Minute
@@ -88,6 +96,7 @@ func (s gormStore) HasRecentUser(ctx context.Context, userID int64, guestID stri
 	return n > 0, nil
 }
 
+// reverseCsRows：reverse客服Rows。
 func reverseCsRows(rows []ugb.CsMessage) {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
@@ -100,6 +109,7 @@ type Service struct{ store Store }
 // NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
+// MessageItem 结构体：消息道具。
 type MessageItem struct {
 	ID        string    `json:"id"`
 	Role      string    `json:"role"`
@@ -108,24 +118,28 @@ type MessageItem struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// MessageList 结构体：消息列出。
 type MessageList struct {
 	Items  []MessageItem `json:"items"`
 	Online bool          `json:"online"`
 	Notice string        `json:"notice"`
 }
 
+// SendResult 结构体：发送Result。
 type SendResult struct {
 	UserMessage  MessageItem `json:"userMessage"`
 	AgentMessage MessageItem `json:"agentMessage"`
 	Online       bool        `json:"online"`
 }
 
+// sendRequest 结构体：发送Request。
 type sendRequest struct {
 	Content   string `json:"content"`
 	GuestID   string `json:"guestId"`
 	SkipAgent bool   `json:"skipAgent"` // client AI stream: persist user only
 }
 
+// persistAgentRequest 结构体：persistAgentRequest（见实现）。
 type persistAgentRequest struct {
 	Content string `json:"content"`
 	GuestID string `json:"guestId"`
@@ -147,6 +161,7 @@ func Register(router *gin.Engine, service *Service, optionalAuth gin.HandlerFunc
 	group.POST("/ai/stream", h.aiStream)
 }
 
+// list：列出。
 func (h handler) list(c *gin.Context) {
 	userID, guestID, ok := resolveIdentity(c)
 	if !ok {
@@ -174,6 +189,7 @@ func (h handler) list(c *gin.Context) {
 	})
 }
 
+// send：发送。
 func (h handler) send(c *gin.Context) {
 	userID, guestID, ok := resolveIdentity(c)
 	if !ok {
@@ -211,6 +227,7 @@ func (h handler) send(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// persistAgent：persistAgent（见实现）。
 func (h handler) persistAgent(c *gin.Context) {
 	userID, guestID, ok := resolveIdentity(c)
 	if !ok {
@@ -246,6 +263,7 @@ func (h handler) persistAgent(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// resolveIdentity：resolveIdentity（见实现）。
 func resolveIdentity(c *gin.Context) (userID int64, guestID string, ok bool) {
 	identity := auth.CurrentUser(c)
 	if identity.ID > 0 {
@@ -263,11 +281,13 @@ func resolveIdentity(c *gin.Context) (userID int64, guestID string, ok bool) {
 	return 0, guestID, true
 }
 
+// hasBearer：hasBearer（见实现）。
 func hasBearer(c *gin.Context) bool {
 	parts := strings.Fields(c.GetHeader("Authorization"))
 	return len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") && strings.TrimSpace(parts[1]) != ""
 }
 
+// validGuestID：validGuestID（见实现）。
 func validGuestID(id string) bool {
 	// Android 生成 g_<32hex>；拒绝过短/可枚举 ID。
 	if len(id) < 18 || len(id) > 64 {
@@ -284,6 +304,7 @@ func validGuestID(id string) bool {
 	return true
 }
 
+// serviceError 结构体：service错误。
 type serviceError struct {
 	Status  int
 	Code    string
@@ -293,6 +314,7 @@ type serviceError struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.Message }
 
+// List：列出。
 func (s *Service) List(ctx context.Context, userID int64, guestID string, limit int) ([]MessageItem, error) {
 	if userID == 0 && guestID == "" {
 		return []MessageItem{}, nil
@@ -316,6 +338,7 @@ func (s *Service) List(ctx context.Context, userID int64, guestID string, limit 
 	return out, nil
 }
 
+// Send：发送。
 func (s *Service) Send(ctx context.Context, userID int64, guestID, content string, skipAgent bool) (*SendResult, error) {
 	if userID == 0 && !validGuestID(guestID) {
 		return nil, &serviceError{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "请提供有效的访客标识"}
@@ -373,8 +396,7 @@ func (s *Service) Send(ctx context.Context, userID int64, guestID, content strin
 	}, nil
 }
 
-// PersistAgent stores a completed AI agent reply so history survives app restart.
-// Requires a recent user message for the same identity to reduce forged agent spam.
+// PersistAgent：PersistAgent（见实现）。
 func (s *Service) PersistAgent(ctx context.Context, userID int64, guestID, content string) (*MessageItem, error) {
 	if userID == 0 && !validGuestID(guestID) {
 		return nil, &serviceError{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "请提供有效的访客标识"}
@@ -416,6 +438,7 @@ func (s *Service) PersistAgent(ctx context.Context, userID int64, guestID, conte
 	return &item, nil
 }
 
+// toItem：to道具。
 func toItem(row ugb.CsMessage) MessageItem {
 	return MessageItem{
 		ID:        strconv.FormatInt(row.ID, 10),
@@ -426,6 +449,7 @@ func toItem(row ugb.CsMessage) MessageItem {
 	}
 }
 
+// classify：classify（见实现）。
 func classify(text string) string {
 	switch {
 	case strings.HasPrefix(text, "[cs:image]"):
@@ -443,6 +467,7 @@ func classify(text string) string {
 	}
 }
 
+// autoReply：autoReply（见实现）。
 func autoReply(text, category string, now time.Time) string {
 	online := isOnlineNow(now)
 	tail := "人工客服将在在线时段优先跟进。"
@@ -468,6 +493,7 @@ func autoReply(text, category string, now time.Time) string {
 	}
 }
 
+// containsAny：containsAny（见实现）。
 func containsAny(text string, keys ...string) bool {
 	for _, k := range keys {
 		if strings.Contains(text, k) {
@@ -477,7 +503,7 @@ func containsAny(text string, keys ...string) bool {
 	return false
 }
 
-// isOnlineNow: 08:30 → next day 03:00 (local server time).
+// isOnlineNow：is在线Now。
 func isOnlineNow(t time.Time) bool {
 	minutes := t.Hour()*60 + t.Minute()
 	return minutes >= 8*60+30 || minutes < 3*60

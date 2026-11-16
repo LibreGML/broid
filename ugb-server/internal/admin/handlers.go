@@ -20,12 +20,15 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/admin/handlers.go — 管理台 HTTP 入口：各业务列表/详情/处置接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	svc  *Service
 	opts RegisterOptions
 }
 
+// login：登录。
 func (h handler) login(c *gin.Context) {
 	var body struct {
 		Username string `json:"username"`
@@ -58,6 +61,7 @@ func (h handler) login(c *gin.Context) {
 	})
 }
 
+// me：当前用户。
 func (h handler) me(c *gin.Context) {
 	actor := CurrentAdmin(c)
 	response.Data(c, http.StatusOK, gin.H{
@@ -68,6 +72,7 @@ func (h handler) me(c *gin.Context) {
 	})
 }
 
+// dashboard：仪表盘。
 func (h handler) dashboard(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := h.svc.db
@@ -102,6 +107,7 @@ func (h handler) dashboard(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// parseLimit：解析Limit。
 func parseLimit(c *gin.Context, def, max int) int {
 	limit := def
 	if raw := c.Query("limit"); raw != "" {
@@ -115,7 +121,7 @@ func parseLimit(c *gin.Context, def, max int) int {
 	return limit
 }
 
-// queryUserID returns optional userId filter from query string.
+// queryUserID：query用户ID。
 func queryUserID(c *gin.Context) (int64, bool) {
 	raw := strings.TrimSpace(c.Query("userId"))
 	if raw == "" {
@@ -128,6 +134,7 @@ func queryUserID(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// listUsers：列出用户。
 func (h handler) listUsers(c *gin.Context) {
 	limit := parseLimit(c, 30, 100)
 	q := strings.TrimSpace(c.Query("q"))
@@ -164,6 +171,7 @@ func (h handler) listUsers(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// userWire：用户Wire。
 func userWire(u legacy.User, w ugb.Wallet) gin.H {
 	out := gin.H{
 		"id":             strconv.FormatInt(u.ID, 10),
@@ -188,6 +196,7 @@ func userWire(u legacy.User, w ugb.Wallet) gin.H {
 	return out
 }
 
+// getUser：获取用户。
 func (h handler) getUser(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -234,6 +243,7 @@ func (h handler) getUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// patchUser：部分更新用户。
 func (h handler) patchUser(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -277,6 +287,7 @@ func (h handler) patchUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// banUser：封禁用户。
 func (h handler) banUser(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -299,6 +310,7 @@ func (h handler) banUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// unbanUser：解封用户。
 func (h handler) unbanUser(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	now := time.Now().UTC()
@@ -313,6 +325,7 @@ func (h handler) unbanUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// muteUser：禁言用户。
 func (h handler) muteUser(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -334,6 +347,7 @@ func (h handler) muteUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "mutedUntil": until.Format(time.RFC3339)})
 }
 
+// unmuteUser：解除禁言用户。
 func (h handler) unmuteUser(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.User{}).Where("id = ?", id).
@@ -347,6 +361,7 @@ func (h handler) unmuteUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// walletAdjust：钱包调账。
 func (h handler) walletAdjust(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	if id <= 0 {
@@ -394,6 +409,7 @@ func (h handler) walletAdjust(c *gin.Context) {
 		"pool":         pool,
 		"delta":        body.Delta,
 	}
+	// adjustResult 结构体：调账Result。
 	type adjustResult struct {
 		OK             bool  `json:"ok"`
 		Replayed       bool  `json:"replayed"`
@@ -481,8 +497,10 @@ func (h handler) walletAdjust(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// financeLedgers：财务流水。
 func (h handler) financeLedgers(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// ledgerWire 结构体：流水Wire。
 	type ledgerWire struct {
 		ugb.AssetLedger
 		Phone string `json:"phone" gorm:"column:phone"`
@@ -504,6 +522,7 @@ func (h handler) financeLedgers(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// financeOrders：财务订单。
 func (h handler) financeOrders(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	db := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.RechargeOrder{}).Order("id DESC").Limit(limit)
@@ -521,6 +540,7 @@ func (h handler) financeOrders(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// financeWelfarePool：财务福利池池/台球。
 func (h handler) financeWelfarePool(c *gin.Context) {
 	var row WelfarePoolRow
 	err := h.svc.db.WithContext(c.Request.Context()).Take(&row, 1).Error
@@ -565,8 +585,10 @@ func (h handler) financeWelfarePool(c *gin.Context) {
 	})
 }
 
+// vipMembers：会员成员。
 func (h handler) vipMembers(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// vipWire 结构体：会员Wire。
 	type vipWire struct {
 		UserID   int64      `json:"userId" gorm:"column:user_id"`
 		Tier     string     `json:"tier"`
@@ -589,6 +611,7 @@ func (h handler) vipMembers(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// listMediaAudits：列出媒体Audits。
 func (h handler) listMediaAudits(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	q := h.svc.db.WithContext(c.Request.Context()).Model(&MediaAudit{})
@@ -610,6 +633,7 @@ func (h handler) listMediaAudits(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// decideMediaAudit：裁决媒体审核。
 func (h handler) decideMediaAudit(c *gin.Context) {
 	auditID, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -649,6 +673,7 @@ func (h handler) decideMediaAudit(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listTrends：列出Trends。
 func (h handler) listTrends(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.Trend
@@ -660,6 +685,7 @@ func (h handler) listTrends(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// deleteTrend：删除动态。
 func (h handler) deleteTrend(c *gin.Context) {
 	tid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.Trend{}).Where("id = ?", tid).
@@ -673,6 +699,7 @@ func (h handler) deleteTrend(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listReports：列出Reports。
 func (h handler) listReports(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []Report
@@ -684,6 +711,7 @@ func (h handler) listReports(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// closeReport：关闭举报。
 func (h handler) closeReport(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	actor := CurrentAdmin(c)
@@ -698,6 +726,7 @@ func (h handler) closeReport(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listNotices：列出Notices。
 func (h handler) listNotices(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.Notice
@@ -709,6 +738,7 @@ func (h handler) listNotices(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// createNotice：创建通知。
 func (h handler) createNotice(c *gin.Context) {
 	var body struct {
 		Title      string `json:"title"`
@@ -735,6 +765,7 @@ func (h handler) createNotice(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
+// patchNotice：部分更新通知。
 func (h handler) patchNotice(c *gin.Context) {
 	nid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -764,6 +795,7 @@ func (h handler) patchNotice(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listPartyRooms：列出派对/语聊房Rooms。
 func (h handler) listPartyRooms(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []legacy.PartyRoom
@@ -794,6 +826,7 @@ func (h handler) listPartyRooms(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// closePartyRoom：关闭派对/语聊房房间。
 func (h handler) closePartyRoom(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	now := time.Now().UTC()
@@ -808,6 +841,7 @@ func (h handler) closePartyRoom(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// banPartyRoom：封禁派对/语聊房房间。
 func (h handler) banPartyRoom(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -837,7 +871,9 @@ func (h handler) banPartyRoom(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listCSThreads：列出客服会话线程。
 func (h handler) listCSThreads(c *gin.Context) {
+	// threadRow 结构体：会话线程Row。
 	type threadRow struct {
 		ThreadKey   string    `gorm:"column:thread_key" json:"key"`
 		UserID      *int64    `gorm:"column:user_id" json:"userId"`
@@ -879,6 +915,7 @@ func (h handler) listCSThreads(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// parseCSKey：解析客服Key。
 func parseCSKey(key string) (userID int64, guestID string, ok bool) {
 	if strings.HasPrefix(key, "u:") {
 		id, err := strconv.ParseInt(key[2:], 10, 64)
@@ -891,6 +928,7 @@ func parseCSKey(key string) (userID int64, guestID string, ok bool) {
 	return 0, "", false
 }
 
+// csThreadMessages：客服会话线程消息。
 func (h handler) csThreadMessages(c *gin.Context) {
 	userID, guestID, ok := parseCSKey(c.Param("key"))
 	if !ok {
@@ -912,6 +950,7 @@ func (h handler) csThreadMessages(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// csThreadReply：客服会话线程Reply。
 func (h handler) csThreadReply(c *gin.Context) {
 	userID, guestID, ok := parseCSKey(c.Param("key"))
 	if !ok {
@@ -938,6 +977,7 @@ func (h handler) csThreadReply(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
+// csThreadClose：客服会话线程关闭。
 func (h handler) csThreadClose(c *gin.Context) {
 	userID, guestID, ok := parseCSKey(c.Param("key"))
 	if !ok {
@@ -957,6 +997,7 @@ func (h handler) csThreadClose(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listAdminAudits：列出管理员Audits。
 func (h handler) listAdminAudits(c *gin.Context) {
 	limit := parseLimit(c, 100, 500)
 	var rows []AdminAudit
@@ -968,6 +1009,7 @@ func (h handler) listAdminAudits(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// listAdmins：列出Admins。
 func (h handler) listAdmins(c *gin.Context) {
 	var rows []AdminUser
 	err := h.svc.db.WithContext(c.Request.Context()).Order("id ASC").Find(&rows).Error
@@ -985,6 +1027,7 @@ func (h handler) listAdmins(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// createAdmin：创建管理员。
 func (h handler) createAdmin(c *gin.Context) {
 	var body struct {
 		Username    string   `json:"username"`
@@ -1017,6 +1060,7 @@ func (h handler) createAdmin(c *gin.Context) {
 	response.Data(c, http.StatusCreated, gin.H{"id": row.ID})
 }
 
+// listSensitiveWords：列出SensitiveWords。
 func (h handler) listSensitiveWords(c *gin.Context) {
 	var rows []SensitiveWord
 	err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(500).Find(&rows).Error
@@ -1027,6 +1071,7 @@ func (h handler) listSensitiveWords(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// createSensitiveWord：创建SensitiveWord。
 func (h handler) createSensitiveWord(c *gin.Context) {
 	var body struct {
 		Word   string `json:"word"`
@@ -1051,6 +1096,7 @@ func (h handler) createSensitiveWord(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
+// deleteSensitiveWord：删除SensitiveWord。
 func (h handler) deleteSensitiveWord(c *gin.Context) {
 	wid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Delete(&SensitiveWord{}, wid)
@@ -1061,6 +1107,7 @@ func (h handler) deleteSensitiveWord(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// systemHealth：系统健康检查。
 func (h handler) systemHealth(c *gin.Context) {
 	ctx := c.Request.Context()
 	sqlDB, err := h.svc.db.DB()
@@ -1082,12 +1129,14 @@ func (h handler) systemHealth(c *gin.Context) {
 	})
 }
 
+// giftCatalog：礼物目录。
 func (h handler) giftCatalog(c *gin.Context) {
 	var rows []ugb.Gift
 	_ = h.svc.db.WithContext(c.Request.Context()).Order("sort_order ASC").Find(&rows).Error
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// giftRecords：礼物Records。
 func (h handler) giftRecords(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.GiftRecord
@@ -1095,6 +1144,7 @@ func (h handler) giftRecords(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// listItems：列出道具。
 func (h handler) listItems(c *gin.Context) {
 	var rows []ugb.Item
 	if err := h.svc.db.WithContext(c.Request.Context()).Order("id ASC").Find(&rows).Error; err != nil {
@@ -1104,8 +1154,10 @@ func (h handler) listItems(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// socialFollows：社交Follows。
 func (h handler) socialFollows(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID         int64     `json:"followerId"`
 		Following  int64     `json:"followingId"`
@@ -1117,8 +1169,10 @@ func (h handler) socialFollows(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// socialBlocks：社交Blocks。
 func (h handler) socialBlocks(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// row 结构体：row（见实现）。
 	type row struct {
 		BlockerID int64     `gorm:"column:blockerId"`
 		BlockedID int64     `gorm:"column:blockedId"`

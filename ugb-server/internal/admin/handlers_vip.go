@@ -12,6 +12,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_vip.go — 管理台 HTTP：会员 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// grantVipMember：发放会员成员。
 func (h handler) grantVipMember(c *gin.Context) {
 	var body struct {
 		UserID int64  `json:"userId"`
@@ -67,6 +70,7 @@ func (h handler) grantVipMember(c *gin.Context) {
 	response.Data(c, http.StatusOK, row)
 }
 
+// revokeVipMember：吊销会员成员。
 func (h handler) revokeVipMember(c *gin.Context) {
 	var body struct {
 		UserID int64 `json:"userId"`
@@ -88,6 +92,7 @@ func (h handler) revokeVipMember(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listVipOrders：列出会员订单。
 func (h handler) listVipOrders(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.VipOrder
@@ -98,6 +103,7 @@ func (h handler) listVipOrders(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// listVipGiftClaims：列出会员礼物领取。
 func (h handler) listVipGiftClaims(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.VipTierGiftClaim

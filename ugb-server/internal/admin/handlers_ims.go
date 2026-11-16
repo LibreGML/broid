@@ -13,6 +13,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_ims.go — 管理台 HTTP：ims（见实现） 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// enqueueContentAudit：入队内容审核。
 func (h handler) enqueueContentAudit(c *gin.Context) {
 	var body struct {
 		UserID    int64  `json:"userId"`
@@ -54,7 +57,7 @@ func (h handler) enqueueContentAudit(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
-// contentAuditCallback keeps the legacy custom JSON callback (auditId/status).
+// contentAuditCallback：内容审核回调。
 func (h handler) contentAuditCallback(c *gin.Context) {
 	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
 	if secret == "" {
@@ -92,7 +95,7 @@ func (h handler) contentAuditCallback(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
-// cosImageAuditCallback accepts Tencent CI ReviewImage webhooks (path secret).
+// cosImageAuditCallback：COSImage审核回调。
 func (h handler) cosImageAuditCallback(c *gin.Context) {
 	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
 	if secret == "" {

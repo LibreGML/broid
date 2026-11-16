@@ -10,12 +10,16 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/trend/comment_delete.go — 本文件职责：评论删除（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var errCommentAbsent = &serviceError{status: http.StatusNotFound, errorCode: "COMMENT_NOT_FOUND", message: "评论不存在或已删除"}
 
+// DeleteComment：删除评论。
 func (s *Service) DeleteComment(ctx context.Context, actor, trendID, commentID int64) error {
 	return s.store.DeleteComment(ctx, actor, trendID, commentID)
 }
 
+// DeleteComment：删除评论。
 func (s gormStore) DeleteComment(ctx context.Context, actor, trendID, commentID int64) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var post ugb.Trend

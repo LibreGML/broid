@@ -11,6 +11,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/notice/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
@@ -27,6 +29,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/user-notices/read-all", h.readAll)
 }
 
+// list：列出。
 func (h handler) list(c *gin.Context) {
 	page, limit, ok := parsePageLimit(c)
 	if !ok {
@@ -41,6 +44,7 @@ func (h handler) list(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// systemFeed：系统Feed。
 func (h handler) systemFeed(c *gin.Context) {
 	page, limit, ok := parsePageLimit(c)
 	if !ok {
@@ -55,6 +59,7 @@ func (h handler) systemFeed(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// unreadCount：unread计数。
 func (h handler) unreadCount(c *gin.Context) {
 	userID := auth.CurrentUser(c).ID
 	out, err := h.service.UnreadCount(c.Request.Context(), userID)
@@ -65,6 +70,7 @@ func (h handler) unreadCount(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// readAll：读取All。
 func (h handler) readAll(c *gin.Context) {
 	userID := auth.CurrentUser(c).ID
 	if err := h.service.ReadAll(c.Request.Context(), userID); err != nil {
@@ -74,6 +80,7 @@ func (h handler) readAll(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// parsePageLimit：解析PageLimit。
 func parsePageLimit(c *gin.Context) (page, limit int, ok bool) {
 	page = 1
 	if raw := c.Query("page"); raw != "" {

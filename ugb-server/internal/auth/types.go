@@ -16,6 +16,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/auth/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Config 结构体：配置。
 type Config struct {
 	Environment, AccessSecret, RefreshSecret, HMACSecret string
 	UserAgreementVersion, PrivacyPolicyVersion           string
@@ -27,14 +30,13 @@ type Config struct {
 	SecuritySessionV2 bool
 }
 
+// SMSMessage 结构体：短信消息。
 type SMSMessage struct {
 	Phone, Code, RequestID string
 	ExpiresInSeconds       int
 }
 
-// Providers must report success only after the supplier accepts the message.
-// A nil provider disables vendor SMS; SmsDevFixedCode can still enable the
-// pre-vendor fixed-code path independently.
+// SMSProvider 接口：短信Provider（≈ Java interface）。
 type SMSProvider interface {
 	Send(context.Context, SMSMessage) error
 	Mode() string
@@ -87,6 +89,7 @@ type Error struct {
 
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Reason + ": " + e.Message }
+// failure：failure（见实现）。
 func failure(status int, reason, message string) *Error {
 	e := &Error{Status: status, Reason: reason, Message: message}
 	if status == 429 {
@@ -106,8 +109,7 @@ var (
 	errPhoneRegistered  = failure(409, "AUTH_PHONE_REGISTERED", "该手机号已注册，请直接登录")
 )
 
-// Infrastructure failures must never masquerade as expired credentials: Android
-// clears its session on 401, whereas a temporary database fault is retryable.
+// authLookupError：authLookup错误。
 func authLookupError(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return errInvalidSession
@@ -115,7 +117,7 @@ func authLookupError(err error) error {
 	return errUnavailable
 }
 
-// WriteError preserves the Nest exception-filter wire contract on cloned routes.
+// WriteError：写入错误。
 func WriteError(c *gin.Context, err error) {
 	var e *Error
 	if !errors.As(err, &e) {
@@ -149,14 +151,17 @@ type Identity struct {
 	Role      string `json:"role"`
 }
 
+// CurrentUser：Current用户。
 func CurrentUser(c *gin.Context) Identity {
 	value, _ := c.Get("auth.identity")
 	user, _ := value.(Identity)
 	return user
 }
+// ready：就绪。
 func (s *Service) ready() bool {
 	return s.db != nil && s.redis != nil && len(s.cfg.AccessSecret) >= 32 && len(s.cfg.RefreshSecret) >= 32 && len(s.cfg.HMACSecret) >= 32
 }
+// RequireAuth：要求Auth。
 func (s *Service) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := strings.Fields(c.GetHeader("Authorization"))
@@ -183,8 +188,7 @@ func (s *Service) RequireAuth() gin.HandlerFunc {
 	}
 }
 
-// OptionalAuth attaches identity when a valid Bearer token is present;
-// missing/invalid tokens leave the request anonymous (no error).
+// OptionalAuth：OptionalAuth（见实现）。
 func (s *Service) OptionalAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := strings.Fields(c.GetHeader("Authorization"))

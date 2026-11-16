@@ -14,12 +14,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/pool/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db} }
 
+// GameView 结构体：游戏View。
 type GameView struct {
 	ID             string  `json:"id"`
 	ConversationID string  `json:"conversationId"`
@@ -46,6 +49,7 @@ type GameView struct {
 	UpdatedAt      string  `json:"updatedAt"`
 }
 
+// viewOf：viewOf（见实现）。
 func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 	var winner *string
 	if g.WinnerUserID != nil {
@@ -97,15 +101,18 @@ func viewOf(g *ugb.PoolGame, me int64, st gameState) GameView {
 	}
 }
 
+// poolSession：池/台球会话/对局。
 func poolSession(g *ugb.PoolGame) *minigame.Session {
 	return minigame.NewSession(g.ID, g.Status, g.CreatedAt, g.UpdatedAt, g.HostUserID, g.GuestUserID,
 		g.HostLastSeenAt, g.GuestLastSeenAt, g.HostAbsent, g.GuestAbsent, g.SoftCloseAt)
 }
 
+// writePoolSession：写入池/台球会话/对局。
 func writePoolSession(g *ugb.PoolGame, sess *minigame.Session) {
 	sess.WriteBack(&g.Status, &g.HostLastSeenAt, &g.GuestLastSeenAt, &g.HostAbsent, &g.GuestAbsent, &g.SoftCloseAt)
 }
 
+// findHotPlaying：findHotPlaying（见实现）。
 func (s *Service) findHotPlaying(ctx context.Context, me, peer, conversationID int64, now time.Time) (*ugb.PoolGame, error) {
 	q := s.db.WithContext(ctx).
 		Where("status = ?", minigame.StatusPlaying).
@@ -132,6 +139,7 @@ func (s *Service) findHotPlaying(ctx context.Context, me, peer, conversationID i
 	return nil, nil
 }
 
+// Invite：邀请。
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
 	if me <= 0 || peer <= 0 || me == peer {
 		return nil, minigame.Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -169,6 +177,7 @@ func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*
 	})
 }
 
+// refreshLifecycle：刷新令牌Lifecycle。
 func (s *Service) refreshLifecycle(ctx context.Context, game *ugb.PoolGame, me int64, touch bool) error {
 	now := time.Now().UTC()
 	sess := poolSession(game)
@@ -185,6 +194,7 @@ func (s *Service) refreshLifecycle(ctx context.Context, game *ugb.PoolGame, me i
 	return nil
 }
 
+// getLocked：获取Locked。
 func (s *Service) getLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -201,6 +211,7 @@ func (s *Service) getLocked(ctx context.Context, me, gameID int64) (*GameView, e
 	return &v, nil
 }
 
+// acceptLocked：接受Locked。
 func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -239,6 +250,7 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// ensurePlaying：确保Playing。
 func (s *Service) ensurePlaying(ctx context.Context, game *ugb.PoolGame, me int64) error {
 	if err := s.refreshLifecycle(ctx, game, me, true); err != nil {
 		return err
@@ -254,7 +266,7 @@ func (s *Service) ensurePlaying(ctx context.Context, game *ugb.PoolGame, me int6
 	return nil
 }
 
-// AimInput is one realtime aim/placement sample from the shooter.
+// AimInput 结构体：瞄准Input。
 type AimInput struct {
 	AimDx, AimDy, AimOffsetDeg, Power, SpinX, SpinY float64
 	// Placing: ball-in-hand drag preview; CueNx/CueNy are table-normalised (0..1).
@@ -262,6 +274,7 @@ type AimInput struct {
 	CueNx, CueNy float64
 }
 
+// clamp01：clamp01（见实现）。
 func clamp01(v float64) float64 {
 	if v != v || v < 0 {
 		return 0
@@ -272,6 +285,7 @@ func clamp01(v float64) float64 {
 	return v
 }
 
+// aimLocked：瞄准Locked。
 func (s *Service) aimLocked(ctx context.Context, me, gameID int64, in AimInput) (*GameView, error) {
 	aimDx, aimDy, aimOffset, power, spinX, spinY := in.AimDx, in.AimDy, in.AimOffsetDeg, in.Power, in.SpinX, in.SpinY
 	game, err := s.loadParticipant(ctx, me, gameID)
@@ -321,6 +335,7 @@ func (s *Service) aimLocked(ctx context.Context, me, gameID int64, in AimInput) 
 	return &v, nil
 }
 
+// strikeLocked：击打Locked。
 func (s *Service) strikeLocked(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -369,6 +384,7 @@ func (s *Service) strikeLocked(ctx context.Context, me, gameID int64, aimDx, aim
 }
 
 // frameLocked：滚动中上传球位帧；不改回合，仅 liveSeq++ 与 table。
+// frameLocked：帧Locked。
 func (s *Service) frameLocked(ctx context.Context, me, gameID int64, stateRaw string) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -412,6 +428,7 @@ func (s *Service) frameLocked(ctx context.Context, me, gameID int64, stateRaw st
 	return &v, nil
 }
 
+// shotLocked：击球Locked。
 func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -488,6 +505,7 @@ func (s *Service) shotLocked(ctx context.Context, me, gameID int64, aimDeg, powe
 	return &v, nil
 }
 
+// resignLocked：认输Locked。
 func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -520,6 +538,7 @@ func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// rematchLocked：再来一局Locked。
 func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -553,6 +572,7 @@ func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameVie
 	return &v, nil
 }
 
+// leaveLocked：离开Locked。
 func (s *Service) leaveLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -569,6 +589,7 @@ func (s *Service) leaveLocked(ctx context.Context, me, gameID int64) (*GameView,
 	return &v, nil
 }
 
+// opponentUser：opponent用户。
 func opponentUser(me, host, guest int64) int64 {
 	if me == host {
 		return guest
@@ -576,6 +597,7 @@ func opponentUser(me, host, guest int64) int64 {
 	return host
 }
 
+// loadParticipant：加载Participant。
 func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.PoolGame, error) {
 	var game ugb.PoolGame
 	if err := s.db.WithContext(ctx).Where("id = ?", gameID).Take(&game).Error; err != nil {
@@ -590,8 +612,10 @@ func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.P
 	return &game, nil
 }
 
+// InviteText：邀请Text。
 func InviteText(gameID int64) string { return minigame.InviteText(minigame.Pool, gameID) }
 
+// Get：获取。
 func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, false, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -608,6 +632,7 @@ func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) 
 	})
 }
 
+// Accept：接受。
 func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -624,6 +649,7 @@ func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
+// withView：withView（见实现）。
 func (s *Service) withView(ctx context.Context, me, gameID int64, write bool, fn func(*Service) (*GameView, error)) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, write, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -640,30 +666,35 @@ func (s *Service) withView(ctx context.Context, me, gameID int64, write bool, fn
 	})
 }
 
+// Aim：瞄准。
 func (s *Service) Aim(ctx context.Context, me, gameID int64, in AimInput) (*GameView, error) {
 	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
 		return scoped.aimLocked(ctx, me, gameID, in)
 	})
 }
 
+// Strike：击打。
 func (s *Service) Strike(ctx context.Context, me, gameID int64, aimDx, aimDy, aimOffset, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
 	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
 		return scoped.strikeLocked(ctx, me, gameID, aimDx, aimDy, aimOffset, power, spinX, spinY, stateRaw)
 	})
 }
 
+// Frame：帧。
 func (s *Service) Frame(ctx context.Context, me, gameID int64, stateRaw string) (*GameView, error) {
 	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
 		return scoped.frameLocked(ctx, me, gameID, stateRaw)
 	})
 }
 
+// Shot：击球。
 func (s *Service) Shot(ctx context.Context, me, gameID int64, aimDeg, power, spinX, spinY float64, stateRaw string) (*GameView, error) {
 	return s.withView(ctx, me, gameID, true, func(scoped *Service) (*GameView, error) {
 		return scoped.shotLocked(ctx, me, gameID, aimDeg, power, spinX, spinY, stateRaw)
 	})
 }
 
+// Resign：认输。
 func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -680,6 +711,7 @@ func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, erro
 	})
 }
 
+// Rematch：再来一局。
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -701,6 +733,7 @@ func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, err
 	})
 }
 
+// Leave：离开。
 func (s *Service) Leave(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_pool_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}

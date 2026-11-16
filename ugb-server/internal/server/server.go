@@ -15,10 +15,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/server/server.go — 本文件职责：server（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// HealthChecker 接口：健康检查Checker（≈ Java interface）。
 type HealthChecker interface {
 	Health(context.Context) error
 }
 
+// Server 结构体：Server（见实现）。
 type Server struct {
 	logger      *slog.Logger
 	mysql       HealthChecker
@@ -29,6 +33,7 @@ type Server struct {
 	register    []func(*gin.Engine)
 }
 
+// Options 结构体：Options（见实现）。
 type Options struct {
 	RedisClient redis.UniversalClient
 	RedisPrefix string
@@ -61,8 +66,10 @@ func NewWithOptions(logger *slog.Logger, mysql, redisHealth HealthChecker, opts 
 	}
 }
 
+// Metrics：Metrics（见实现）。
 func (s *Server) Metrics() *Metrics { return s.metrics }
 
+// Router：Router（见实现）。
 func (s *Server) Router() *gin.Engine {
 	router := gin.New()
 	// OpenResty terminates TLS on the same host and proxies to 127.0.0.1:8080.
@@ -95,7 +102,9 @@ func (s *Server) Router() *gin.Engine {
 	return router
 }
 
+// mountIPRateLimits：mountIPRateLimits（见实现）。
 func (s *Server) mountIPRateLimits(router *gin.Engine) {
+	// limitSpec 结构体：limitSpec（见实现）。
 	type limitSpec struct {
 		path    string
 		maximum int
@@ -119,6 +128,7 @@ func (s *Server) mountIPRateLimits(router *gin.Engine) {
 	}
 }
 
+// requestID：requestID（见实现）。
 func (s *Server) requestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestID := strings.TrimSpace(c.GetHeader("X-Request-ID"))
@@ -131,6 +141,7 @@ func (s *Server) requestID() gin.HandlerFunc {
 	}
 }
 
+// validRequestID：validRequestID（见实现）。
 func validRequestID(id string) bool {
 	if len(id) == 0 || len(id) > 128 {
 		return false
@@ -143,6 +154,7 @@ func validRequestID(id string) bool {
 	return true
 }
 
+// requestLogger：requestLogger（见实现）。
 func (s *Server) requestLogger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
@@ -160,6 +172,7 @@ func (s *Server) requestLogger() gin.HandlerFunc {
 	}
 }
 
+// newRequestID：构造RequestID。
 func newRequestID() string {
 	bytes := make([]byte, 16)
 	if _, err := rand.Read(bytes); err == nil {
@@ -168,11 +181,12 @@ func newRequestID() string {
 	return time.Now().UTC().Format("20060102T150405.000000000Z")
 }
 
+// methodNotAllowed：methodNotAllowed（见实现）。
 func methodNotAllowed(c *gin.Context) {
 	response.Error(c, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "请求方法不支持")
 }
 
-// Capability media names and arbitrary unmatched URLs must not become log credentials.
+// loggedRoute：loggedRoute（见实现）。
 func loggedRoute(c *gin.Context) string {
 	if route := c.FullPath(); route != "" {
 		return route

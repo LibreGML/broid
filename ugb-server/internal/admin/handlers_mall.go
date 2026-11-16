@@ -16,6 +16,7 @@ import (
 
 // 周边商家 / UGB 商城运营后台（ADR 0009）。业务与资金逻辑在 mall 包，这里只做鉴权后的参数绑定、查询与审计。
 
+// registerMall：注册商城。
 func registerMall(authed *gin.RouterGroup, h *handler) {
 	g := authed.Group("/mall")
 	g.GET("/applies", requirePerm("read"), h.listMallApplies)
@@ -39,6 +40,7 @@ func registerMall(authed *gin.RouterGroup, h *handler) {
 	g.POST("/payables/settle", requirePerm("finance"), h.settleMallPayables)
 }
 
+// mallSvc：商城Svc。
 func (h handler) mallSvc() *mall.Service {
 	if h.opts.Mall != nil {
 		return h.opts.Mall
@@ -46,6 +48,7 @@ func (h handler) mallSvc() *mall.Service {
 	return mall.NewService(mall.New(h.svc.db))
 }
 
+// idParam：idParam（见实现）。
 func idParam(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -55,17 +58,20 @@ func idParam(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// queryInt64：queryInt64（见实现）。
 func queryInt64(c *gin.Context, key string) int64 {
 	v, _ := strconv.ParseInt(strings.TrimSpace(c.Query(key)), 10, 64)
 	return v
 }
 
+// mallAudit：商城审核。
 func (h handler) mallAudit(c *gin.Context, action, target, detail string) {
 	_ = AppendAudit(c.Request.Context(), h.svc.db, CurrentAdmin(c), action, target, detail, clientIP(c))
 }
 
 // ---------- 入驻申请 ----------
 
+// listMallApplies：列出商城Applies。
 func (h handler) listMallApplies(c *gin.Context) {
 	limit := parseLimit(c, 100, 500)
 	q := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit)
@@ -95,6 +101,7 @@ func (h handler) listMallApplies(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// approveMallApply：通过商城应用。
 func (h handler) approveMallApply(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -118,6 +125,7 @@ func (h handler) approveMallApply(c *gin.Context) {
 	response.Data(c, http.StatusOK, res)
 }
 
+// rejectMallApply：驳回商城应用。
 func (h handler) rejectMallApply(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -140,8 +148,10 @@ func (h handler) rejectMallApply(c *gin.Context) {
 
 // ---------- 店铺 ----------
 
+// listMallShops：列出商城店铺。
 func (h handler) listMallShops(c *gin.Context) {
 	limit := parseLimit(c, 200, 500)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID            int64     `json:"id" gorm:"column:id"`
 		ShopCode      string    `json:"shopCode" gorm:"column:shop_code"`
@@ -179,6 +189,7 @@ func (h handler) listMallShops(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// patchMallShop：部分更新商城店铺。
 func (h handler) patchMallShop(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -210,8 +221,10 @@ func (h handler) patchMallShop(c *gin.Context) {
 
 // ---------- 商品 ----------
 
+// listMallProducts：列出商城商品。
 func (h handler) listMallProducts(c *gin.Context) {
 	limit := parseLimit(c, 200, 500)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID          int64     `json:"id" gorm:"column:id"`
 		ShopID      int64     `json:"shopId" gorm:"column:shop_id"`
@@ -251,6 +264,7 @@ func (h handler) listMallProducts(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// createMallProduct：创建商城商品。
 func (h handler) createMallProduct(c *gin.Context) {
 	var body mall.ProductInput
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -266,6 +280,7 @@ func (h handler) createMallProduct(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"id": id})
 }
 
+// patchMallProduct：部分更新商城商品。
 func (h handler) patchMallProduct(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -299,8 +314,10 @@ func (h handler) patchMallProduct(c *gin.Context) {
 
 // ---------- 订单 ----------
 
+// listMallOrders：列出商城订单。
 func (h handler) listMallOrders(c *gin.Context) {
 	limit := parseLimit(c, 200, 500)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID             int64      `json:"id" gorm:"column:id"`
 		OrderNo        string     `json:"orderNo" gorm:"column:order_no"`
@@ -354,6 +371,7 @@ func (h handler) listMallOrders(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// shipMallOrder：发货商城订单。
 func (h handler) shipMallOrder(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -367,6 +385,7 @@ func (h handler) shipMallOrder(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// refundMallOrder：退款商城订单。
 func (h handler) refundMallOrder(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
@@ -394,8 +413,10 @@ func (h handler) refundMallOrder(c *gin.Context) {
 
 // ---------- 商家结算 ----------
 
+// listMallPayables：列出商城应付。
 func (h handler) listMallPayables(c *gin.Context) {
 	limit := parseLimit(c, 200, 500)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID            int64      `json:"id" gorm:"column:id"`
 		OrderID       int64      `json:"orderId" gorm:"column:order_id"`
@@ -434,6 +455,7 @@ func (h handler) listMallPayables(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// mallPayableSummary：商城应付汇总。
 func (h handler) mallPayableSummary(c *gin.Context) {
 	svc := h.mallSvc()
 	rows, err := svc.PayableSummaries(c.Request.Context())
@@ -444,6 +466,7 @@ func (h handler) mallPayableSummary(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows, "fenPerU": svc.FenPerU()})
 }
 
+// settleMallPayables：结算商城应付。
 func (h handler) settleMallPayables(c *gin.Context) {
 	var body struct {
 		ShopID    int64   `json:"shopId"`

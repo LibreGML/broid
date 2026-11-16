@@ -2,6 +2,8 @@ package minigame
 
 import "time"
 
+// 文件 ugb-server/internal/minigame/lifecycle_bind.go — 本文件职责：lifecycle_bind（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // NewSession 构造器（类似构造方法 / Bean 工厂）。
 func NewSession(
 	id int64,
@@ -27,7 +29,7 @@ func NewSession(
 	}
 }
 
-// WriteBack copies lifecycle fields onto the caller's local copies (row structs).
+// WriteBack：写入Back。
 func (s *Session) WriteBack(
 	status *string,
 	hostLastSeen, guestLastSeen **time.Time,

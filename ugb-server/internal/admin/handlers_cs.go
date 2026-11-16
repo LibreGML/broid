@@ -10,6 +10,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_cs.go — 管理台 HTTP：客服 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// getCSConfig：获取客服配置。
 func (h handler) getCSConfig(c *gin.Context) {
 	var row CSConfig
 	if err := h.svc.db.WithContext(c.Request.Context()).Take(&row, 1).Error; err != nil {
@@ -23,6 +26,7 @@ func (h handler) getCSConfig(c *gin.Context) {
 	})
 }
 
+// putCSConfig：写入客服配置。
 func (h handler) putCSConfig(c *gin.Context) {
 	var body struct {
 		HoursJSON json.RawMessage `json:"hoursJson"`

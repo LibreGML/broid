@@ -19,6 +19,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/mines/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -43,6 +45,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/leave", h.leave)
 }
 
+// invite：邀请。
 func (h handler) invite(c *gin.Context) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -75,6 +78,7 @@ func (h handler) invite(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"game": game, "inviteText": InviteText(mustID(game.ID))})
 }
 
+// get：获取。
 func (h handler) get(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -88,6 +92,7 @@ func (h handler) get(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// accept：接受。
 func (h handler) accept(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -101,6 +106,7 @@ func (h handler) accept(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// reveal：翻开。
 func (h handler) reveal(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -118,6 +124,7 @@ func (h handler) reveal(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// flag：插旗。
 func (h handler) flag(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -135,6 +142,7 @@ func (h handler) flag(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// chord：chord（见实现）。
 func (h handler) chord(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -152,6 +160,7 @@ func (h handler) chord(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// bindCell：bindCell（见实现）。
 func (h handler) bindCell(c *gin.Context) (int, int, bool) {
 	var body struct {
 		Row int `json:"row"`
@@ -164,6 +173,7 @@ func (h handler) bindCell(c *gin.Context) (int, int, bool) {
 	return body.Row, body.Col, true
 }
 
+// resign：认输。
 func (h handler) resign(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -177,6 +187,7 @@ func (h handler) resign(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// rematch：再来一局。
 func (h handler) rematch(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -190,6 +201,7 @@ func (h handler) rematch(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// leave：离开。
 func (h handler) leave(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -203,6 +215,7 @@ func (h handler) leave(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// meAndID：当前用户AndID。
 func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -217,6 +230,7 @@ func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	return me, id, true
 }
 
+// writeErr：写入Err。
 func (h handler) writeErr(c *gin.Context, err error) {
 	var domain *minigame.Error
 	if errors.As(err, &domain) {
@@ -226,6 +240,7 @@ func (h handler) writeErr(c *gin.Context, err error) {
 	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 }
 
+// mustID：mustID（见实现）。
 func mustID(s string) int64 {
 	id, _ := strconv.ParseInt(s, 10, 64)
 	return id

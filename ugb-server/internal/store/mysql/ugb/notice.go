@@ -16,4 +16,5 @@ type Notice struct {
 	UpdatedAt  time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Notice) TableName() string { return "ugb_notice" }

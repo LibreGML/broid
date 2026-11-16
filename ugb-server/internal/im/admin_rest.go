@@ -15,7 +15,9 @@ import (
 	"time"
 )
 
-// AdminREST calls Tencent IM REST with the admin UserSig.
+// 文件 ugb-server/internal/im/admin_rest.go — 本文件职责：管理员rest（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// AdminREST：管理员REST。
 func (s *Service) AdminREST(ctxDeadline time.Duration, command string, body any) (map[string]any, error) {
 	if s.cfg.SDKAppID <= 0 || strings.TrimSpace(s.cfg.SecretKey) == "" {
 		return nil, fmt.Errorf("tencent im not configured")
@@ -78,13 +80,13 @@ func (s *Service) AdminREST(ctxDeadline time.Duration, command string, body any)
 	return out, nil
 }
 
-// EnsurePublicGroup creates a Public group if missing and returns the group id.
-// When the group already exists, it still tries to add the provided members.
+// EnsurePublicGroup：确保PublicGroup。
 func (s *Service) EnsurePublicGroup(groupID, name string, memberWireIDs []string) (string, error) {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" {
 		groupID = "ugb_" + strconv.FormatInt(s.now().UnixNano(), 36)
 	}
+	// member 结构体：成员。
 	type member struct {
 		MemberAccount string `json:"Member_Account"`
 	}
@@ -119,7 +121,7 @@ func (s *Service) EnsurePublicGroup(groupID, name string, memberWireIDs []string
 	return groupID, nil
 }
 
-// DestroyPublicGroup tears down a TIM group (destroy_group). Idempotent on missing groups.
+// DestroyPublicGroup：DestroyPublicGroup（见实现）。
 func (s *Service) DestroyPublicGroup(groupID string) error {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" {
@@ -139,7 +141,7 @@ func (s *Service) DestroyPublicGroup(groupID string) error {
 	return nil
 }
 
-// RemoveGroupMembers kicks TIM accounts out of a group.
+// RemoveGroupMembers：移除Group成员。
 func (s *Service) RemoveGroupMembers(groupID string, memberWireIDs []string) error {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" {
@@ -173,7 +175,7 @@ func (s *Service) RemoveGroupMembers(groupID string, memberWireIDs []string) err
 	return nil
 }
 
-// ModifyGroupBaseInfo updates TIM group name / face URL.
+// ModifyGroupBaseInfo：ModifyGroupBaseInfo（见实现）。
 func (s *Service) ModifyGroupBaseInfo(groupID, name, faceURL string) error {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" {
@@ -193,12 +195,13 @@ func (s *Service) ModifyGroupBaseInfo(groupID, name, faceURL string) error {
 	return err
 }
 
-// AddGroupMembers adds TIM accounts into an existing group (idempotent per member).
+// AddGroupMembers：添加Group成员。
 func (s *Service) AddGroupMembers(groupID string, memberWireIDs []string) error {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" {
 		return fmt.Errorf("empty group id")
 	}
+	// member 结构体：成员。
 	type member struct {
 		MemberAccount string `json:"Member_Account"`
 	}
@@ -231,7 +234,7 @@ func (s *Service) AddGroupMembers(groupID string, memberWireIDs []string) error 
 	return nil
 }
 
-// ImportAccount ensures a TIM account exists (idempotent).
+// ImportAccount：导入Account。
 func (s *Service) ImportAccount(wireUserID, nick string) error {
 	wireUserID = strings.TrimSpace(wireUserID)
 	if wireUserID == "" {
@@ -265,10 +268,7 @@ func (s *Service) ImportAccount(wireUserID, nick string) error {
 	return err
 }
 
-// SendC2CTextAdmin pushes a C2C TIM text with a signed business envelope so
-// BeforeSend/AfterSend callbacks accept it and the peer's SDK listener fires.
-// Use this for server-originated chat cards (e.g. intimate-relation invites)
-// that already have a MessageRecord row.
+// SendC2CTextAdmin：SendC2CTextAdmin：发送/C/2/C/Text/管理员。
 func (s *Service) SendC2CTextAdmin(fromBusinessID, toBusinessID int64, text, cloudCustomData string) error {
 	from := s.WireUserID(fromBusinessID)
 	to := s.WireUserID(toBusinessID)
@@ -315,9 +315,7 @@ func (s *Service) SendC2CTextAdmin(fromBusinessID, toBusinessID int64, text, clo
 	return err
 }
 
-// SendCustomC2C pushes a TIMCustomElem C2C message (e.g. gift cards).
-// Callbacks are skipped: gift cards are rendered from CustomElem on the client
-// and do not require a chat MessageRecord envelope.
+// SendCustomC2C：SendCustomC2C：发送/Custom/C/2/C。
 func (s *Service) SendCustomC2C(fromBusinessID, toBusinessID int64, data []byte, desc string) error {
 	from := s.WireUserID(fromBusinessID)
 	to := s.WireUserID(toBusinessID)
@@ -360,7 +358,7 @@ func (s *Service) SendCustomC2C(fromBusinessID, toBusinessID int64, data []byte,
 	return err
 }
 
-// WithdrawC2C recalls a C2C message for both sides via TIM admin API.
+// WithdrawC2C：WithdrawC2C（见实现）。
 func (s *Service) WithdrawC2C(fromAccount, toAccount, msgKey string) error {
 	fromAccount = strings.TrimSpace(fromAccount)
 	toAccount = strings.TrimSpace(toAccount)
@@ -377,7 +375,7 @@ func (s *Service) WithdrawC2C(fromAccount, toAccount, msgKey string) error {
 	return err
 }
 
-// WithdrawGroup recalls a group message by MsgSeq when available.
+// WithdrawGroup：WithdrawGroup（见实现）。
 func (s *Service) WithdrawGroup(groupID string, msgSeq uint64) error {
 	groupID = strings.TrimSpace(groupID)
 	if groupID == "" || msgSeq == 0 {
@@ -393,7 +391,7 @@ func (s *Service) WithdrawGroup(groupID string, msgSeq uint64) error {
 	return err
 }
 
-// AccountExists checks whether a TIM userid is already imported.
+// AccountExists：Account是否存在。
 func (s *Service) AccountExists(wireUserID string) (bool, error) {
 	body := map[string]any{
 		"CheckItem": []map[string]string{{"UserID": wireUserID}},
@@ -414,6 +412,7 @@ func (s *Service) AccountExists(wireUserID string) (bool, error) {
 	return false, nil
 }
 
+// freeOneAccountSlot：freeOneAccountSlot（见实现）。
 func (s *Service) freeOneAccountSlot() bool {
 	// Prefer deleting clearly ephemeral test accounts if present.
 	candidates := []string{
@@ -436,9 +435,7 @@ func (s *Service) freeOneAccountSlot() bool {
 	return false
 }
 
-// CleanupOrphanAccounts scans likely TIM UserIDs and deletes those not in
-// keepBusinessIDs. Keeps administrator + current wire IDs only.
-// extraCandidates covers phones / wx openids / other historical identifiers.
+// CleanupOrphanAccounts：CleanupOrphanAccounts（见实现）。
 func (s *Service) CleanupOrphanAccounts(keepBusinessIDs []int64, scanMax int64, extraCandidates ...string) (checked, imported, deleted int, err error) {
 	if scanMax <= 0 {
 		scanMax = 500

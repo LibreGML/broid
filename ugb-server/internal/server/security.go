@@ -14,6 +14,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/server/security.go — 本文件职责：安全（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // SecurityHeaders 下发安全响应头（HSTS、nosniff 等）。
 func SecurityHeaders() gin.HandlerFunc {
 	proxies := trustedProxyIPs()
@@ -41,6 +43,7 @@ func SecurityHeaders() gin.HandlerFunc {
 	}
 }
 
+// trustedProxyIPs：trustedProxyIPs（见实现）。
 func trustedProxyIPs() []string {
 	ips := []string{"127.0.0.1", "::1"}
 	for _, raw := range strings.Split(os.Getenv("UGB_TRUSTED_PROXY_IPS"), ",") {
@@ -51,6 +54,7 @@ func trustedProxyIPs() []string {
 	return ips
 }
 
+// isHTTPSRequest：isHTTPSRequest（见实现）。
 func isHTTPSRequest(r *http.Request, proxies []string) bool {
 	if r.TLS != nil {
 		return true
@@ -71,8 +75,7 @@ func isHTTPSRequest(r *http.Request, proxies []string) bool {
 	return false
 }
 
-// IPRateLimit is a process-local sliding counter. Sufficient for the single
-// ugb-server container behind OpenResty; keys expire after window.
+// IPRateLimit 结构体：IPRateLimit（见实现）。
 type IPRateLimit struct {
 	mu      sync.Mutex
 	window  time.Duration
@@ -80,6 +83,7 @@ type IPRateLimit struct {
 	hits    map[string]*ipBucket
 }
 
+// ipBucket 结构体：ipBucket（见实现）。
 type ipBucket struct {
 	count   int
 	resetAt time.Time
@@ -100,6 +104,7 @@ func NewIPRateLimit(maximum int, window time.Duration) *IPRateLimit {
 	}
 }
 
+// Middleware：中间件。
 func (l *IPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -122,6 +127,7 @@ func (l *IPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	}
 }
 
+// allow：允许。
 func (l *IPRateLimit) allow(key string) bool {
 	now := time.Now()
 	l.mu.Lock()
@@ -144,6 +150,7 @@ func (l *IPRateLimit) allow(key string) bool {
 	return b.count <= l.maximum
 }
 
+// retryAfter：retryAfter（见实现）。
 func (l *IPRateLimit) retryAfter(key string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -153,6 +160,7 @@ func (l *IPRateLimit) retryAfter(key string) int {
 	return int(math.Max(1, math.Ceil(l.window.Seconds())))
 }
 
+// gc：gc（见实现）。
 func (l *IPRateLimit) gc(now time.Time) {
 	for k, b := range l.hits {
 		if now.After(b.resetAt) {

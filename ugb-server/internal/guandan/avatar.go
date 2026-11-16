@@ -19,6 +19,7 @@ func resolveSeatAvatarURL(platformPath, uploadPath *string) string {
 	return platformAvatarURL(platformPath)
 }
 
+// platformAvatarURL：平台头像URL。
 func platformAvatarURL(path *string) string {
 	if path == nil {
 		return ""
@@ -38,6 +39,7 @@ func platformAvatarURL(path *string) string {
 	return safeAvatarURL(value)
 }
 
+// safeAvatarURL：safe头像URL。
 func safeAvatarURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	if value == "" {

@@ -25,6 +25,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
+// 文件 ugb-server/internal/trend/trend.go — 本文件职责：动态（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const FreeTrendLimit = 20
 
 var (
@@ -42,6 +44,7 @@ var (
 	trendManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
 )
 
+// serviceError 结构体：service错误。
 type serviceError struct {
 	status    int
 	errorCode string
@@ -51,8 +54,7 @@ type serviceError struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
-// Store is the persistence seam; Transact hands out the same interface bound
-// to a transaction.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Feed(ctx context.Context, beforeID int64, limit int) ([]FeedRow, error)
 	feed(ctx context.Context, beforeID int64, limit int, filter feedFilter) ([]FeedRow, error)
@@ -84,18 +86,20 @@ type Store interface {
 	Transact(ctx context.Context, fn func(Store) error) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
-// FeedRow is one JOIN projection for the feed with the author summary.
+// FeedRow 结构体：FeedRow（见实现）。
 type FeedRow struct {
 	ugb.Trend
 	Nickname         string  `gorm:"column:nickname"`
@@ -103,7 +107,7 @@ type FeedRow struct {
 	AvatarUploadPath *string `gorm:"column:avatarUploadPath"`
 }
 
-// CommentRow is one JOIN projection for comments with the author nickname.
+// CommentRow 结构体：评论Row。
 type CommentRow struct {
 	ugb.TrendComment
 	Nickname         string  `gorm:"column:nickname"`
@@ -112,7 +116,7 @@ type CommentRow struct {
 	ReplyToNickname  *string `gorm:"column:replyToNickname"`
 }
 
-// LikerRow is one JOIN projection for trend likers.
+// LikerRow 结构体：LikerRow（见实现）。
 type LikerRow struct {
 	UserID           int64   `gorm:"column:user_id"`
 	Nickname         string  `gorm:"column:nickname"`
@@ -121,10 +125,12 @@ type LikerRow struct {
 	Bio              *string `gorm:"column:bio"`
 }
 
+// Feed：Feed（见实现）。
 func (s gormStore) Feed(ctx context.Context, beforeID int64, limit int) ([]FeedRow, error) {
 	return s.feed(ctx, beforeID, limit, feedFilter{})
 }
 
+// feed：feed（见实现）。
 func (s gormStore) feed(ctx context.Context, beforeID int64, limit int, filter feedFilter) ([]FeedRow, error) {
 	var rows []FeedRow
 	query := s.db.WithContext(ctx).
@@ -192,6 +198,7 @@ func (s gormStore) feed(ctx context.Context, beforeID int64, limit int, filter f
 	return rows, nil
 }
 
+// applyVipAuthorCooldownoldown：应用会员AuthorCooldownoldown。
 func applyVipAuthorCooldownoldown(rows []FeedRow, limit int) []FeedRow {
 	if limit <= 0 || len(rows) <= limit {
 		if len(rows) > limit && limit > 0 {
@@ -230,6 +237,7 @@ func applyVipAuthorCooldownoldown(rows []FeedRow, limit int) []FeedRow {
 	return out
 }
 
+// CountActiveByUser：计数ActiveBy用户。
 func (s gormStore) CountActiveByUser(ctx context.Context, userID int64) (int64, error) {
 	var count int64
 	err := s.db.WithContext(ctx).Table("ugb_trend").
@@ -238,7 +246,7 @@ func (s gormStore) CountActiveByUser(ctx context.Context, userID int64) (int64, 
 	return count, err
 }
 
-// TopicInfo returns (trend count, ops description) for one topic.
+// TopicInfo：话题Info。
 func (s gormStore) TopicInfo(ctx context.Context, topic string) (int64, string, error) {
 	var count int64
 	if err := s.db.WithContext(ctx).
@@ -258,13 +266,14 @@ func (s gormStore) TopicInfo(ctx context.Context, topic string) (int64, string, 
 	return count, deref(row.Description), nil
 }
 
-// TopicRow is a raw trend row used for topic aggregation.
+// TopicRow 结构体：话题Row。
 type TopicRow struct {
 	TrendID   int64     `gorm:"column:trendId"`
 	Content   string    `gorm:"column:content"`
 	CreatedAt time.Time `gorm:"column:createdAt"`
 }
 
+// Topics：话题。
 func (s gormStore) Topics(ctx context.Context, limit int) ([]TopicRow, error) {
 	var rows []TopicRow
 	err := s.db.WithContext(ctx).
@@ -280,6 +289,7 @@ func (s gormStore) Topics(ctx context.Context, limit int) ([]TopicRow, error) {
 	return rows, nil
 }
 
+// TrendByID：动态ByID。
 func (s gormStore) TrendByID(ctx context.Context, id int64) (*ugb.Trend, error) {
 	var trend ugb.Trend
 	err := s.db.WithContext(ctx).Where("id = ? AND status = ?", id, "NORMAL").Take(&trend).Error
@@ -292,10 +302,12 @@ func (s gormStore) TrendByID(ctx context.Context, id int64) (*ugb.Trend, error) 
 	return &trend, nil
 }
 
+// Insert：Insert（见实现）。
 func (s gormStore) Insert(ctx context.Context, trend *ugb.Trend) error {
 	return s.db.WithContext(ctx).Create(trend).Error
 }
 
+// AuthorProfileCity：AuthorProfileCity（见实现）。
 func (s gormStore) AuthorProfileCity(ctx context.Context, userID int64) (string, error) {
 	var row struct {
 		City *string `gorm:"column:city"`
@@ -313,6 +325,7 @@ func (s gormStore) AuthorProfileCity(ctx context.Context, userID int64) (string,
 	return strings.TrimSpace(*row.City), nil
 }
 
+// PurgeOwn：PurgeOwn（见实现）。
 func (s gormStore) PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSON string) error {
 	db := s.db.WithContext(ctx)
 	if err := db.Exec(`DELETE FROM ugb_trend_like WHERE trend_id = ?`, trendID).Error; err != nil {
@@ -340,7 +353,7 @@ func (s gormStore) PurgeOwn(ctx context.Context, trendID, userID int64, mediaJSO
 	return nil
 }
 
-// disableTrendMedia marks owned ugb_media rows referenced by media_json as DISABLED (best-effort).
+// disableTrendMedia：disable动态媒体。
 func disableTrendMedia(db *gorm.DB, ownerID int64, mediaJSON string) {
 	mediaJSON = strings.TrimSpace(mediaJSON)
 	if mediaJSON == "" {
@@ -365,6 +378,7 @@ func disableTrendMedia(db *gorm.DB, ownerID int64, mediaJSON string) {
 		Update("status", "DISABLED").Error
 }
 
+// Liked：Liked（见实现）。
 func (s gormStore) Liked(ctx context.Context, trendID, userID int64) (bool, error) {
 	if userID <= 0 || trendID <= 0 {
 		return false, nil
@@ -375,6 +389,7 @@ func (s gormStore) Liked(ctx context.Context, trendID, userID int64) (bool, erro
 	return count > 0, err
 }
 
+// LikedBatch：Liked批量。
 func (s gormStore) LikedBatch(ctx context.Context, trendIDs []int64, userID int64) (map[int64]bool, error) {
 	out := make(map[int64]bool, len(trendIDs))
 	if userID <= 0 || len(trendIDs) == 0 {
@@ -393,6 +408,7 @@ func (s gormStore) LikedBatch(ctx context.Context, trendIDs []int64, userID int6
 	return out, nil
 }
 
+// FollowingBatch：Following批量。
 func (s gormStore) FollowingBatch(ctx context.Context, authorIDs []int64, viewerID int64) (map[int64]bool, error) {
 	out := make(map[int64]bool, len(authorIDs))
 	if viewerID <= 0 || len(authorIDs) == 0 {
@@ -411,8 +427,7 @@ func (s gormStore) FollowingBatch(ctx context.Context, authorIDs []int64, viewer
 	return out, nil
 }
 
-// Like inserts the like row and bumps likes_count by 1;
-// returns false when the like already existed (idempotent).
+// Like：点赞。
 func (s gormStore) Like(ctx context.Context, trendID, userID int64) (bool, error) {
 	res := s.db.WithContext(ctx).
 		Exec("INSERT IGNORE INTO ugb_trend_like (trend_id, user_id, created_at) VALUES (?, ?, NOW(3))", trendID, userID)
@@ -428,6 +443,7 @@ func (s gormStore) Like(ctx context.Context, trendID, userID int64) (bool, error
 	return true, nil
 }
 
+// Unlike：Unlike（见实现）。
 func (s gormStore) Unlike(ctx context.Context, trendID, userID int64) (bool, error) {
 	res := s.db.WithContext(ctx).
 		Exec("DELETE FROM ugb_trend_like WHERE trend_id = ? AND user_id = ?", trendID, userID)
@@ -444,6 +460,7 @@ UPDATE ugb_trend SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = ?`, t
 	return true, nil
 }
 
+// CountLikes：计数点赞。
 func (s gormStore) CountLikes(ctx context.Context, trendID int64) (int, error) {
 	var count int64
 	err := s.db.WithContext(ctx).Model(&ugb.TrendLike{}).
@@ -451,6 +468,7 @@ func (s gormStore) CountLikes(ctx context.Context, trendID int64) (int, error) {
 	return int(count), err
 }
 
+// ReconcileLikesCount：Reconcile点赞计数。
 func (s gormStore) ReconcileLikesCount(ctx context.Context, trendID int64) error {
 	return s.db.WithContext(ctx).Exec(`
 UPDATE ugb_trend t
@@ -458,6 +476,7 @@ SET t.likes_count = (SELECT COUNT(*) FROM ugb_trend_like l WHERE l.trend_id = t.
 WHERE t.id = ?`, trendID).Error
 }
 
+// Likers：Likers（见实现）。
 func (s gormStore) Likers(ctx context.Context, trendID int64, limit int) ([]LikerRow, error) {
 	if limit <= 0 {
 		limit = 30
@@ -477,6 +496,7 @@ func (s gormStore) Likers(ctx context.Context, trendID int64, limit int) ([]Like
 	return rows, err
 }
 
+// Comments：Comments（见实现）。
 func (s gormStore) Comments(ctx context.Context, trendID int64, limit int) ([]CommentRow, error) {
 	var rows []CommentRow
 	err := s.db.WithContext(ctx).
@@ -494,6 +514,7 @@ func (s gormStore) Comments(ctx context.Context, trendID int64, limit int) ([]Co
 	return rows, err
 }
 
+// CommentByID：评论ByID。
 func (s gormStore) CommentByID(ctx context.Context, id int64) (*ugb.TrendComment, error) {
 	var row ugb.TrendComment
 	err := s.db.WithContext(ctx).Where("id = ? AND status = ?", id, "NORMAL").Take(&row).Error
@@ -506,10 +527,12 @@ func (s gormStore) CommentByID(ctx context.Context, id int64) (*ugb.TrendComment
 	return &row, nil
 }
 
+// InsertComment：Insert评论。
 func (s gormStore) InsertComment(ctx context.Context, comment *ugb.TrendComment) error {
 	return s.db.WithContext(ctx).Create(comment).Error
 }
 
+// BumpCounters：BumpCounters（见实现）。
 func (s gormStore) BumpCounters(ctx context.Context, trendID int64, likes, comments int) error {
 	if likes == 0 && comments == 0 {
 		return nil
@@ -521,9 +544,9 @@ func (s gormStore) BumpCounters(ctx context.Context, trendID int64, likes, comme
 		}).Error
 }
 
-// ---------- wire types ----------
 
-// TrendItem is one feed/profile post. IDs stay decimal strings.
+// ---------- wire types ----------
+// TrendItem 结构体：动态道具。
 type TrendItem struct {
 	ID            string    `json:"id"`
 	UserID        string    `json:"userId"`
@@ -539,7 +562,7 @@ type TrendItem struct {
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
-// CommentItem is one comment on a trend.
+// CommentItem 结构体：评论道具。
 type CommentItem struct {
 	ID              string        `json:"id"`
 	UserID          string        `json:"userId"`
@@ -555,7 +578,7 @@ type CommentItem struct {
 	Deleted         bool          `json:"deleted,omitempty"`
 }
 
-// LikerItem is one user who liked a trend.
+// LikerItem 结构体：Liker道具。
 type LikerItem struct {
 	UserID    string `json:"userId"`
 	Nickname  string `json:"nickname"`
@@ -572,9 +595,10 @@ type Service struct {
 // NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+// gormDB：gormDB（见实现）。
 func (s *Service) gormDB() *gorm.DB {
 	if gs, ok := s.store.(gormStore); ok {
 		return gs.db
@@ -582,7 +606,7 @@ func (s *Service) gormDB() *gorm.DB {
 	return nil
 }
 
-// Quota describes free-tier trend capacity for the publisher.
+// Quota 结构体：Quota（见实现）。
 type Quota struct {
 	Limit         int   `json:"limit"`
 	Used          int64 `json:"used"`
@@ -593,6 +617,7 @@ type Quota struct {
 	Unlimited     bool  `json:"unlimited"`
 }
 
+// Quota：Quota（见实现）。
 func (s *Service) Quota(ctx context.Context, userID int64) (Quota, error) {
 	used, err := s.store.CountActiveByUser(ctx, userID)
 	if err != nil {
@@ -626,6 +651,7 @@ func (s *Service) Quota(ctx context.Context, userID int64) (Quota, error) {
 	return out, nil
 }
 
+// toItems：to道具。
 func toItems(rows []FeedRow, viewerID int64, store Store) []TrendItem {
 	likedMap := map[int64]bool{}
 	followingMap := map[int64]bool{}
@@ -677,6 +703,7 @@ func resolveAuthorAvatarURL(platformPath, uploadPath *string) string {
 	return avatarURL(platformPath)
 }
 
+// avatarURL：头像URL。
 func avatarURL(path *string) string {
 	if path == nil || *path == "" {
 		return ""
@@ -705,11 +732,13 @@ func avatarURL(path *string) string {
 	return ""
 }
 
+// containsWemogu：containsWemogu（见实现）。
 func containsWemogu(s string) bool {
 	return len(s) >= 7 && (s[:7] == "http://" || s[:8] == "https://") &&
 		(len(s) > 11 && (s[8:11] == "wem" || containsSub(s, "wemogu")))
 }
 
+// containsSub：containsSub（见实现）。
 func containsSub(s, sub string) bool {
 	for i := 0; i+len(sub) <= len(s); i++ {
 		if s[i:i+len(sub)] == sub {
@@ -719,6 +748,7 @@ func containsSub(s, sub string) bool {
 	return false
 }
 
+// deref：deref（见实现）。
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -729,6 +759,7 @@ func deref(s *string) string {
 // Feed lists the public plaza feed, newest first, cursor = beforeID.
 // authorID>0 时只返回该用户发布的动态（个人主页 / 我的动态 Tab）。
 // city 非空且无 authorID 时按同城过滤（接受「杭州」「杭州市」等变体）。
+// Feed：Feed（见实现）。
 func (s *Service) Feed(ctx context.Context, viewerID, beforeID, limit, authorID int64, city string) ([]TrendItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
@@ -755,13 +786,13 @@ func (s *Service) Feed(ctx context.Context, viewerID, beforeID, limit, authorID 
 // topicPattern matches "#话题#" 双井号话题标签。
 var topicPattern = regexp.MustCompile(`#\s*([^#\s]{1,24})\s*#`)
 
-// TopicAgg is one aggregated topic with its usage count.
+// TopicAgg 结构体：话题Agg。
 type TopicAgg struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
 
-// Topics aggregates topics from recent trends, hottest first.
+// Topics：话题。
 func (s *Service) Topics(ctx context.Context, limit int) ([]TopicAgg, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
@@ -792,7 +823,7 @@ func (s *Service) Topics(ctx context.Context, limit int) ([]TopicAgg, error) {
 	return items, nil
 }
 
-// feedFilter narrows the feed query: optional author / topic / city / hot ordering.
+// feedFilter 结构体：feedFilter（见实现）。
 type feedFilter struct {
 	AuthorID int64
 	Topic    string
@@ -800,7 +831,7 @@ type feedFilter struct {
 	Hot      bool
 }
 
-// TopicFeed lists trends under one topic; hot orders by likes, else newest.
+// TopicFeed：话题Feed。
 func (s *Service) TopicFeed(ctx context.Context, viewerID int64, topic string, beforeID, limit int64, hot bool) ([]TrendItem, error) {
 	if topic == "" || len([]rune(topic)) > 24 {
 		return nil, errTrendAbsent
@@ -815,14 +846,14 @@ func (s *Service) TopicFeed(ctx context.Context, viewerID int64, topic string, b
 	return toItems(rows, viewerID, s.store), nil
 }
 
-// TopicInfo is the topic banner payload for the topic detail page.
+// TopicInfo 结构体：话题Info。
 type TopicInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	TrendCount  int64  `json:"trendCount"`
 }
 
-// TopicInfo returns the topic's ops description plus its aggregated trend count.
+// TopicInfo：话题Info。
 func (s *Service) TopicInfo(ctx context.Context, topic string) (TopicInfo, error) {
 	if topic == "" || len([]rune(topic)) > 24 {
 		return TopicInfo{}, errTrendAbsent
@@ -834,7 +865,7 @@ func (s *Service) TopicInfo(ctx context.Context, topic string) (TopicInfo, error
 	return TopicInfo{Name: topic, Description: description, TrendCount: count}, nil
 }
 
-// Publish creates one trend post.
+// Publish：Publish（见实现）。
 func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON, city string) (TrendItem, error) {
 	if len([]rune(content)) == 0 || len([]rune(content)) > 2000 {
 		return TrendItem{}, errTrendText
@@ -919,7 +950,7 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 	}, nil
 }
 
-// Detail returns one trend with comments.
+// Detail：Detail（见实现）。
 func (s *Service) Detail(ctx context.Context, viewerID, trendID int64) (TrendItem, []CommentItem, error) {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -959,7 +990,7 @@ func (s *Service) Detail(ctx context.Context, viewerID, trendID int64) (TrendIte
 	return item, comments, nil
 }
 
-// Delete thoroughly removes the caller's own trend (likes/comments/notices/media + hard row delete).
+// Delete：删除。
 func (s *Service) Delete(ctx context.Context, userID, trendID int64) error {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -977,8 +1008,7 @@ func (s *Service) Delete(ctx context.Context, userID, trendID int64) error {
 	})
 }
 
-// Like toggles off/on semantics are split: Like sets, Unlike clears.
-// Returned count always comes from ugb_trend_like (source of truth).
+// Like：点赞。
 func (s *Service) Like(ctx context.Context, userID, trendID int64) (int, error) {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -1009,6 +1039,7 @@ func (s *Service) Like(ctx context.Context, userID, trendID int64) (int, error) 
 	return trend.LikesCount, nil
 }
 
+// Unlike：Unlike（见实现）。
 func (s *Service) Unlike(ctx context.Context, userID, trendID int64) (int, error) {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -1030,7 +1061,7 @@ func (s *Service) Unlike(ctx context.Context, userID, trendID int64) (int, error
 	return trend.LikesCount, nil
 }
 
-// Likers returns users who liked the trend, newest first.
+// Likers：Likers（见实现）。
 func (s *Service) Likers(ctx context.Context, trendID int64, limit int) ([]LikerItem, error) {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -1055,7 +1086,7 @@ func (s *Service) Likers(ctx context.Context, trendID int64, limit int) ([]Liker
 	return out, nil
 }
 
-// Comments lists a trend's comments.
+// Comments：Comments（见实现）。
 func (s *Service) Comments(ctx context.Context, trendID int64) ([]CommentItem, error) {
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {
@@ -1075,6 +1106,7 @@ func (s *Service) Comments(ctx context.Context, trendID int64) ([]CommentItem, e
 	return items, nil
 }
 
+// toCommentItem：to评论道具。
 func toCommentItem(row CommentRow) CommentItem {
 	authorAvatar := resolveAuthorAvatarURL(row.AvatarPath, row.AvatarUploadPath)
 	if row.Status == "DELETED" {
@@ -1100,11 +1132,12 @@ func toCommentItem(row CommentRow) CommentItem {
 	return item
 }
 
-// Comment preserves the text-only call contract.
+// Comment：评论。
 func (s *Service) Comment(ctx context.Context, userID, trendID int64, content string, parentID int64) (CommentItem, error) {
 	return s.CommentWithMedia(ctx, userID, trendID, content, parentID, nil)
 }
 
+// CommentWithMedia：评论With媒体。
 func (s *Service) CommentWithMedia(ctx context.Context, userID, trendID int64, content string, parentID int64, media *CommentMedia) (CommentItem, error) {
 	content = strings.TrimSpace(content)
 	if (content == "" && media == nil) || len([]rune(content)) > 200 || strings.Contains(content, commentMediaPrefix) {

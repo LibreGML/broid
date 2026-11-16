@@ -26,6 +26,7 @@ type RechargeOrder struct {
 	UpdatedAt       time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (RechargeOrder) TableName() string { return "ugb_recharge_order" }
 
 const (

@@ -2,6 +2,8 @@ package legacy
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/legacy/party.go — 本文件职责：派对/语聊房（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // PartyRoom 表实体（GORM model，类似 JPA Entity）。
 type PartyRoom struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
@@ -23,6 +25,7 @@ type PartyRoom struct {
 	Revision       int        `gorm:"column:revision"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyRoom) TableName() string { return "PartyRoom" }
 
 // PartyCategory 表实体（GORM model，类似 JPA Entity）。
@@ -37,6 +40,7 @@ type PartyCategory struct {
 	UpdatedAt time.Time `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyCategory) TableName() string { return "PartyCategory" }
 
 // PartyMember 表实体（GORM model，类似 JPA Entity）。
@@ -53,6 +57,7 @@ type PartyMember struct {
 	UpdatedAt  time.Time  `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyMember) TableName() string { return "PartyMember" }
 
 // PartySeat 表实体（GORM model，类似 JPA Entity）。
@@ -67,6 +72,7 @@ type PartySeat struct {
 	UpdatedAt        time.Time  `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartySeat) TableName() string { return "PartySeat" }
 
 // PartyAuditEvent 表实体（GORM model，类似 JPA Entity）。
@@ -82,4 +88,5 @@ type PartyAuditEvent struct {
 	CreatedAt        time.Time `gorm:"column:createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyAuditEvent) TableName() string { return "PartyAuditEvent" }

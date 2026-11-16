@@ -16,6 +16,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/office/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
@@ -29,6 +31,7 @@ func Register(router *gin.Engine, service *Service) {
 	group.POST("/download-click", h.click)
 }
 
+// stats：stats（见实现）。
 func (h handler) stats(c *gin.Context) {
 	out, err := h.service.Stats(c.Request.Context())
 	if err != nil {
@@ -38,6 +41,7 @@ func (h handler) stats(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// click：click（见实现）。
 func (h handler) click(c *gin.Context) {
 	out, err := h.service.RecordUniqueIPClick(c.Request.Context(), requestIP(c))
 	if err != nil {
@@ -47,6 +51,7 @@ func (h handler) click(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// requestIP：requestIP（见实现）。
 func requestIP(c *gin.Context) string {
 	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
 		parts := strings.Split(xff, ",")

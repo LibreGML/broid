@@ -19,7 +19,9 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Config contains only process configuration. Secrets stay in environment files.
+// 文件 ugb-server/internal/config/config.go — 配置加载。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Config 结构体：配置。
 type Config struct {
 	Env                      string
 	HTTPAddr                 string
@@ -78,6 +80,7 @@ type Config struct {
 	COSImageAuditCallbackURL string
 }
 
+// Load：加载。
 func Load() (Config, error) {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, errors.New("cannot load .env: unreadable or malformed configuration")
@@ -85,6 +88,7 @@ func Load() (Config, error) {
 	return loadEnvironment()
 }
 
+// loadEnvironment：加载Environment。
 func loadEnvironment() (Config, error) {
 	maxOpen, err := intValue("UGB_MYSQL_MAX_OPEN_CONNS", 12)
 	if err != nil {
@@ -286,6 +290,7 @@ func loadEnvironment() (Config, error) {
 	return cfg, nil
 }
 
+// LogLevel：LogLevel（见实现）。
 func (c Config) LogLevel() slog.Level {
 	switch strings.ToLower(c.LogLevelName) {
 	case "debug":
@@ -299,6 +304,7 @@ func (c Config) LogLevel() slog.Level {
 	}
 }
 
+// value：value（见实现）。
 func value(key, fallback string) string {
 	if result := strings.TrimSpace(os.Getenv(key)); result != "" {
 		return result
@@ -306,6 +312,7 @@ func value(key, fallback string) string {
 	return fallback
 }
 
+// intValue：intValue（见实现）。
 func intValue(key string, fallback int) (int, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {
@@ -318,6 +325,7 @@ func intValue(key string, fallback int) (int, error) {
 	return parsed, nil
 }
 
+// int64Value：int64Value（见实现）。
 func int64Value(key string, fallback int64) (int64, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {
@@ -330,6 +338,7 @@ func int64Value(key string, fallback int64) (int64, error) {
 	return parsed, nil
 }
 
+// boolValue：boolValue（见实现）。
 func boolValue(key string, fallback bool) (bool, error) {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {

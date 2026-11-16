@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/pool.go — 本文件职责：池/台球（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // PoolGame 台球对局。
 type PoolGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
@@ -22,4 +24,5 @@ type PoolGame struct {
 	SoftCloseAt     *time.Time `gorm:"column:soft_close_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PoolGame) TableName() string { return "ugb_pool_game" }

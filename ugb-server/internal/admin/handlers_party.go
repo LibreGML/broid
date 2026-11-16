@@ -13,6 +13,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
+// 文件 ugb-server/internal/admin/handlers_party.go — 管理台 HTTP：派对/语聊房 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// listPartyCategories：列出派对/语聊房Categories。
 func (h handler) listPartyCategories(c *gin.Context) {
 	var rows []legacy.PartyCategory
 	if err := h.svc.db.WithContext(c.Request.Context()).Order("sortOrder ASC").Find(&rows).Error; err != nil {
@@ -22,6 +25,7 @@ func (h handler) listPartyCategories(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// patchPartyCategory：部分更新派对/语聊房Category。
 func (h handler) patchPartyCategory(c *gin.Context) {
 	cid := c.Param("id")
 	var body struct {
@@ -51,6 +55,7 @@ func (h handler) patchPartyCategory(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listPartyRoomMembers：列出派对/语聊房房间成员。
 func (h handler) listPartyRoomMembers(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var rows []legacy.PartyMember
@@ -62,6 +67,7 @@ func (h handler) listPartyRoomMembers(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// kickPartyRoomMember：踢出派对/语聊房房间成员。
 func (h handler) kickPartyRoomMember(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	uid, _ := strconv.ParseInt(c.Param("userId"), 10, 64)
@@ -78,6 +84,7 @@ func (h handler) kickPartyRoomMember(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listPartyRoomSeats：列出派对/语聊房房间Seats。
 func (h handler) listPartyRoomSeats(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var rows []legacy.PartySeat
@@ -88,6 +95,7 @@ func (h handler) listPartyRoomSeats(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// forceOffPartySeat：强制Off派对/语聊房座位。
 func (h handler) forceOffPartySeat(c *gin.Context) {
 	rid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	seatNo, _ := strconv.Atoi(c.Param("seatNo"))
@@ -108,6 +116,7 @@ func (h handler) forceOffPartySeat(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listPartyAudits：列出派对/语聊房Audits。
 func (h handler) listPartyAudits(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	q := h.svc.db.WithContext(c.Request.Context()).Model(&legacy.PartyAuditEvent{}).Order("id DESC").Limit(limit)

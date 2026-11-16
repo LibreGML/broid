@@ -13,26 +13,30 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/chat/reaction.go — 本文件职责：表情回应（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const maxReactionsPerUserPerMessage = 10
 
-// ReactionItem is one emoji aggregate on a message.
+// ReactionItem 结构体：表情回应道具。
 type ReactionItem struct {
 	Emoji       string `json:"emoji"`
 	Count       int    `json:"count"`
 	ReactedByMe bool   `json:"reactedByMe"`
 }
 
-// ToggleReactionRequest is the body for POST reactions.
+// ToggleReactionRequest 结构体：Toggle表情回应Request。
 type ToggleReactionRequest struct {
 	Emoji string `json:"emoji"`
 }
 
+// reactionRow 结构体：表情回应Row。
 type reactionRow struct {
 	MessageID int64  `gorm:"column:message_id"`
 	UserID    int64  `gorm:"column:user_id"`
 	Emoji     string `gorm:"column:emoji"`
 }
 
+// reactionInsertRow 结构体：表情回应InsertRow。
 type reactionInsertRow struct {
 	MessageID      int64     `gorm:"column:message_id"`
 	ConversationID int64     `gorm:"column:conversation_id"`
@@ -41,6 +45,7 @@ type reactionInsertRow struct {
 	CreatedAt      time.Time `gorm:"column:created_at"`
 }
 
+// normalizeReactionEmoji：normalize表情回应Emoji。
 func normalizeReactionEmoji(raw string) (string, bool) {
 	emoji := strings.TrimSpace(raw)
 	if emoji == "" || !utf8.ValidString(emoji) {
@@ -52,7 +57,7 @@ func normalizeReactionEmoji(raw string) (string, bool) {
 	return emoji, true
 }
 
-// ToggleReaction adds or removes the caller's emoji on a message.
+// ToggleReaction：Toggle表情回应。
 func (s *Service) ToggleReaction(ctx context.Context, conv, actor, messageID int64, emojiRaw string) ([]ReactionItem, error) {
 	emoji, ok := normalizeReactionEmoji(emojiRaw)
 	if !ok || conv <= 0 || actor <= 0 || messageID <= 0 {
@@ -135,6 +140,7 @@ func (s *Service) ToggleReaction(ctx context.Context, conv, actor, messageID int
 	return items, nil
 }
 
+// loadReactionsForMessages：加载表情回应For消息。
 func (s *Service) loadReactionsForMessages(ctx context.Context, viewerID int64, messageIDs []int64) map[int64][]ReactionItem {
 	out := make(map[int64][]ReactionItem, len(messageIDs))
 	if len(messageIDs) == 0 {
@@ -153,6 +159,7 @@ func (s *Service) loadReactionsForMessages(ctx context.Context, viewerID int64, 
 		Find(&rows).Error; err != nil {
 		return out
 	}
+	// aggKey 结构体：aggKey（见实现）。
 	type aggKey struct {
 		MessageID int64
 		Emoji     string
@@ -191,6 +198,7 @@ func (s *Service) loadReactionsForMessages(ctx context.Context, viewerID int64, 
 	return out
 }
 
+// attachReactions：attach表情回应。
 func (s *Service) attachReactions(ctx context.Context, viewerID int64, items []MessageItem) []MessageItem {
 	ids := make([]int64, 0, len(items))
 	for _, item := range items {
@@ -216,6 +224,7 @@ func (s *Service) attachReactions(ctx context.Context, viewerID int64, items []M
 	return items
 }
 
+// parseMessageID：解析消息ID。
 func parseMessageID(raw string) (int64, error) {
 	return strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 }

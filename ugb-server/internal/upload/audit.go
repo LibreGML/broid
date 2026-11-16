@@ -12,7 +12,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// AuditStatusWire is GET /api/ugb/media/:id/audit.
+// 文件 ugb-server/internal/upload/audit.go — 本文件职责：审核（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// AuditStatusWire 结构体：审核状态Wire。
 type AuditStatusWire struct {
 	MediaID string `json:"mediaId"`
 	Status  string `json:"status"` // REVIEW | PASS | BLOCK
@@ -21,6 +23,7 @@ type AuditStatusWire struct {
 	Kind    string `json:"kind"`
 }
 
+// mediaAuditStatus：媒体审核状态。
 func (h *handler) mediaAuditStatus(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -47,6 +50,7 @@ func (h *handler) mediaAuditStatus(c *gin.Context) {
 	})
 }
 
+// mediaAuditWire：媒体审核Wire。
 func mediaAuditWire(c *gin.Context, h *handler, media *ugb.Media) (status, reason string) {
 	switch strings.ToUpper(media.Status) {
 	case "NORMAL":
@@ -76,6 +80,7 @@ func mediaAuditWire(c *gin.Context, h *handler, media *ugb.Media) (status, reaso
 	}
 }
 
+// latestAuditReason：latest审核Reason。
 func latestAuditReason(c *gin.Context, h *handler, mediaID int64) string {
 	var label string
 	_ = h.db.WithContext(c.Request.Context()).Table("ugb_media_audit").
@@ -87,6 +92,7 @@ func latestAuditReason(c *gin.Context, h *handler, mediaID int64) string {
 	return ugbcos.ReasonZH(label)
 }
 
+// displayURL：displayURL（见实现）。
 func displayURL(media *ugb.Media) string {
 	if media == nil {
 		return ""
@@ -97,6 +103,7 @@ func displayURL(media *ugb.Media) string {
 	return PublicURL(media.Path)
 }
 
+// firstNonEmpty：firstNonEmpty（见实现）。
 func firstNonEmpty(a, b string) string {
 	if strings.TrimSpace(a) != "" {
 		return a

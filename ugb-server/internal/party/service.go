@@ -13,12 +13,16 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/party/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// categoryStat 结构体：categoryStat（见实现）。
 type categoryStat struct {
 	Category          string `gorm:"column:category"`
 	OpenRoomCount     int    `gorm:"column:openRoomCount"`
 	ActiveMemberCount int    `gorm:"column:activeMemberCount"`
 }
 
+// roomRow 结构体：房间Row。
 type roomRow struct {
 	legacy.PartyRoom
 	OwnerID               int64   `gorm:"column:ownerId"`
@@ -29,6 +33,7 @@ type roomRow struct {
 	ListenerCount         int     `gorm:"column:listenerCount"`
 }
 
+// previewRow 结构体：previewRow（见实现）。
 type previewRow struct {
 	RoomID           int64   `gorm:"column:roomId"`
 	UserID           int64   `gorm:"column:userId"`
@@ -38,6 +43,7 @@ type previewRow struct {
 	AvatarUploadPath *string `gorm:"column:avatarUploadPath"`
 }
 
+// store 接口：store（见实现）（≈ Java interface）。
 type store interface {
 	categories(context.Context) ([]legacy.PartyCategory, error)
 	categoryStats(context.Context) ([]categoryStat, error)
@@ -48,14 +54,17 @@ type store interface {
 	isFavorite(ctx context.Context, userID, roomID int64) (bool, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
+// categories：categories（见实现）。
 func (s gormStore) categories(ctx context.Context) ([]legacy.PartyCategory, error) {
 	var rows []legacy.PartyCategory
 	err := s.db.WithContext(ctx).Where("enabled = ?", true).Order("sortOrder ASC").Order("id ASC").Find(&rows).Error
 	return rows, err
 }
 
+// categoryStats：categoryStats（见实现）。
 func (s gormStore) categoryStats(ctx context.Context) ([]categoryStat, error) {
 	var rows []categoryStat
 	err := s.db.WithContext(ctx).Table("PartyRoom AS r").
@@ -66,6 +75,7 @@ func (s gormStore) categoryStats(ctx context.Context) ([]categoryStat, error) {
 	return rows, err
 }
 
+// rooms：rooms（见实现）。
 func (s gormStore) rooms(ctx context.Context, query ListQuery) ([]roomRow, int64, error) {
 	applyFilters := func(db *gorm.DB) *gorm.DB {
 		db = db.Where("r.status = ?", "OPEN")
@@ -109,6 +119,7 @@ func (s gormStore) rooms(ctx context.Context, query ListQuery) ([]roomRow, int64
 	return rows, total, err
 }
 
+// previews：previews（见实现）。
 func (s gormStore) previews(ctx context.Context, roomIDs []int64) ([]previewRow, error) {
 	if len(roomIDs) == 0 {
 		return nil, nil
@@ -127,6 +138,7 @@ func (s gormStore) previews(ctx context.Context, roomIDs []int64) ([]previewRow,
 	return rows, err
 }
 
+// addFavorite：添加Favorite。
 func (s gormStore) addFavorite(ctx context.Context, userID, roomID int64) error {
 	return s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
 		tx := gormMembershipTx{db: db}
@@ -144,6 +156,7 @@ func (s gormStore) addFavorite(ctx context.Context, userID, roomID int64) error 
 	})
 }
 
+// removeFavorite：移除Favorite。
 func (s gormStore) removeFavorite(ctx context.Context, userID, roomID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		`DELETE FROM ugb_room_favorite WHERE user_id = ? AND room_id = ?`,
@@ -151,6 +164,7 @@ func (s gormStore) removeFavorite(ctx context.Context, userID, roomID int64) err
 	).Error
 }
 
+// isFavorite：isFavorite（见实现）。
 func (s gormStore) isFavorite(ctx context.Context, userID, roomID int64) (bool, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Raw(
@@ -160,14 +174,17 @@ func (s gormStore) isFavorite(ctx context.Context, userID, roomID int64) (bool, 
 	return n > 0, err
 }
 
+// AddFavorite：添加Favorite。
 func (s *Service) AddFavorite(ctx context.Context, userID, roomID int64) error {
 	return s.store.addFavorite(ctx, userID, roomID)
 }
 
+// RemoveFavorite：移除Favorite。
 func (s *Service) RemoveFavorite(ctx context.Context, userID, roomID int64) error {
 	return s.store.removeFavorite(ctx, userID, roomID)
 }
 
+// IsFavorite：IsFavorite（见实现）。
 func (s *Service) IsFavorite(ctx context.Context, userID, roomID int64) (bool, error) {
 	return s.store.isFavorite(ctx, userID, roomID)
 }
@@ -183,6 +200,7 @@ func New(db *gorm.DB) *Service {
 	return &Service{store: gormStore{db: db}, membership: gormMembershipStore{db: db}}
 }
 
+// Categories：Categories（见实现）。
 func (s *Service) Categories(ctx context.Context) (CategoryList, error) {
 	categories, err := s.store.categories(ctx)
 	if err != nil {
@@ -220,6 +238,7 @@ func (s *Service) Categories(ctx context.Context) (CategoryList, error) {
 	return CategoryList{Items: items, Totals: totals, Version: version}, nil
 }
 
+// Rooms：Rooms（见实现）。
 func (s *Service) Rooms(ctx context.Context, query ListQuery) (RoomList, error) {
 	query.Keyword = strings.TrimSpace(query.Keyword)
 	rows, total, err := s.store.rooms(ctx, query)
@@ -255,6 +274,7 @@ func (s *Service) Rooms(ctx context.Context, query ListQuery) (RoomList, error) 
 	}, nil
 }
 
+// presentRoom：present房间。
 func presentRoom(row roomRow, members []PreviewUser) Room {
 	owner := previewUser(row.OwnerID, row.OwnerNickname, row.OwnerAvatarID, row.OwnerAvatarPath, row.OwnerAvatarUploadPath)
 	if len(members) == 0 {
@@ -284,6 +304,7 @@ func presentRoom(row roomRow, members []PreviewUser) Room {
 	}
 }
 
+// previewUser：preview用户。
 func previewUser(id int64, nickname string, avatarID *int64, platformPath, uploadPath *string) PreviewUser {
 	return PreviewUser{
 		ID: idString(id), Nickname: nickname, AvatarID: optionalID(avatarID),
@@ -302,6 +323,7 @@ func resolvePartyAvatarURL(platformPath, uploadPath *string) *string {
 	return avatarURL(platformPath)
 }
 
+// avatarURL：头像URL。
 func avatarURL(path *string) *string {
 	if path == nil || *path == "" {
 		return nil
@@ -314,6 +336,7 @@ func avatarURL(path *string) *string {
 	return safeMediaURL(&value)
 }
 
+// safeMediaURL：safe媒体URL。
 func safeMediaURL(raw *string) *string {
 	if raw == nil || strings.TrimSpace(*raw) == "" {
 		return nil
@@ -329,11 +352,13 @@ func safeMediaURL(raw *string) *string {
 	return &value
 }
 
+// escapeLike：escape点赞。
 func escapeLike(value string) string {
 	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return replacer.Replace(value)
 }
 
+// optionalID：optionalID（见实现）。
 func optionalID(id *int64) *string {
 	if id == nil {
 		return nil
@@ -342,4 +367,5 @@ func optionalID(id *int64) *string {
 	return &value
 }
 
+// idString：idString（见实现）。
 func idString(id int64) string { return strconv.FormatInt(id, 10) }

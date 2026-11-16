@@ -12,6 +12,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_ops.go — 管理台 HTTP：运营 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// listOpsBanners：列出运营Banner。
 func (h handler) listOpsBanners(c *gin.Context) {
 	limit := parseLimit(c, 100, 500)
 	q := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.HomeBanner{}).Order("sort_order ASC, id ASC").Limit(limit)
@@ -26,6 +29,7 @@ func (h handler) listOpsBanners(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// createOpsBanner：创建运营Banner。
 func (h handler) createOpsBanner(c *gin.Context) {
 	var body ugb.HomeBanner
 	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Title) == "" {
@@ -45,6 +49,7 @@ func (h handler) createOpsBanner(c *gin.Context) {
 	response.Data(c, http.StatusCreated, body)
 }
 
+// patchOpsBanner：部分更新运营Banner。
 func (h handler) patchOpsBanner(c *gin.Context) {
 	bid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body map[string]any
@@ -61,6 +66,7 @@ func (h handler) patchOpsBanner(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listOpsUserNotices：列出运营用户Notices。
 func (h handler) listOpsUserNotices(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.UserNotice

@@ -2,7 +2,9 @@ package cos
 
 import "strings"
 
-// ReasonZH maps Tencent CI labels / suggestion codes to short Chinese reasons.
+// 文件 ugb-server/internal/cos/reason.go — 本文件职责：reason（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// ReasonZH：ReasonZH（见实现）。
 func ReasonZH(label string) string {
 	s := strings.TrimSpace(strings.ToLower(label))
 	switch {
@@ -26,7 +28,7 @@ func ReasonZH(label string) string {
 	}
 }
 
-// BlockNoticeBody builds inbox copy for a blocked media kind/biz.
+// BlockNoticeBody：拉黑通知Body。
 func BlockNoticeBody(biz, label string) string {
 	reason := ReasonZH(label)
 	switch strings.TrimSpace(biz) {

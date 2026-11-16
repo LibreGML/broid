@@ -16,6 +16,7 @@ type GuandanGame struct {
 	UpdatedAt  time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (GuandanGame) TableName() string { return "ugb_guandan_game" }
 
 // GuandanPlayer 掼蛋座位/手牌等玩家行。
@@ -28,4 +29,5 @@ type GuandanPlayer struct {
 	Active    bool  `gorm:"column:active;not null;default:1"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (GuandanPlayer) TableName() string { return "ugb_guandan_player" }

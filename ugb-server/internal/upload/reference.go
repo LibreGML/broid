@@ -11,10 +11,13 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/upload/reference.go — 本文件职责：reference（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var ErrMediaReference = errors.New("media not found")
 var ErrMediaAuditPending = errors.New("media audit pending")
 var ErrMediaAuditBlocked = errors.New("media audit blocked")
 
+// ReferencePath：ReferencePath（见实现）。
 func ReferencePath(raw string) (string, bool) {
 	if len(raw) == 0 || len(raw) > 4096 {
 		return "", false
@@ -35,10 +38,7 @@ func ReferencePath(raw string) (string, bool) {
 	return "", false
 }
 
-// Reference preserves ordinary forwarding: a non-owner may forward an existing
-// non-flash message from a conversation they can read. Knowing a URL alone is
-// insufficient. Flash sends and public posts always require ownership.
-// Gated images must be NORMAL (audit PASS) before attach/publish.
+// Reference：Reference（见实现）。
 func Reference(ctx context.Context, db *gorm.DB, actor int64, raw string, kinds []string, allowForward bool) (*ugb.Media, error) {
 	media, err := lookupMediaByURL(ctx, db, raw)
 	if err != nil {
@@ -78,6 +78,7 @@ func Reference(ctx context.Context, db *gorm.DB, actor int64, raw string, kinds 
 	return media, nil
 }
 
+// lookupMediaByURL：lookupMediaByURL：lookup/媒体/By/URL。
 func lookupMediaByURL(ctx context.Context, db *gorm.DB, raw string) (*ugb.Media, error) {
 	raw = strings.TrimSpace(raw)
 	var media ugb.Media
@@ -114,6 +115,7 @@ func lookupMediaByURL(ctx context.Context, db *gorm.DB, raw string) (*ugb.Media,
 	return nil, ErrMediaReference
 }
 
+// kindAllowed：kindAllowed（见实现）。
 func kindAllowed(kind string, kinds []string) bool {
 	if len(kinds) == 0 {
 		return true

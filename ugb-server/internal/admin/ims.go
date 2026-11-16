@@ -15,7 +15,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
-// EnqueueMediaAuditInput creates or refreshes a machine-audit queue row.
+// 文件 ugb-server/internal/admin/ims.go — 本文件职责：ims（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// EnqueueMediaAuditInput 结构体：入队媒体审核Input。
 type EnqueueMediaAuditInput struct {
 	MediaID    *int64
 	UserID     int64
@@ -27,7 +29,7 @@ type EnqueueMediaAuditInput struct {
 	Suggestion string
 }
 
-// AuditSideEffects carries optional COS delete + inbox notify hooks.
+// AuditSideEffects 结构体：审核SideEffects。
 type AuditSideEffects struct {
 	Cos     *ugbcos.Client
 	Notices *notice.Publisher
@@ -51,7 +53,7 @@ func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInp
 	return row, err
 }
 
-// applyCosAuditNotice updates the latest open audit for object_key and applies media side effects.
+// applyCosAuditNotice：应用COS审核通知。
 func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.AuditNotice, fx AuditSideEffects) error {
 	status := ugbcos.StatusFromResult(noticePayload.Result, noticePayload.State)
 	suggestion := strings.TrimSpace(noticePayload.Label)
@@ -148,6 +150,7 @@ func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, s
 	return nil
 }
 
+// detachMediaAttachments：detach媒体Attachments。
 func detachMediaAttachments(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	if media == nil {
 		return
@@ -162,6 +165,7 @@ func detachMediaAttachments(ctx context.Context, db *gorm.DB, media *ugb.Media) 
 	}
 }
 
+// scrubTrendsForMedia：scrubTrendsForMedia：scrub/Trends/For/媒体。
 func scrubTrendsForMedia(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	if media == nil || media.Kind != upload.KindTrend {
 		return
@@ -199,6 +203,7 @@ func scrubTrendsForMedia(ctx context.Context, db *gorm.DB, media *ugb.Media) {
 	}
 }
 
+// notifyMediaBlocked：回调/通知媒体Blocked。
 func notifyMediaBlocked(ctx context.Context, pub *notice.Publisher, media *ugb.Media, biz, label string) {
 	if pub == nil || media == nil || media.OwnerUserID <= 0 {
 		return

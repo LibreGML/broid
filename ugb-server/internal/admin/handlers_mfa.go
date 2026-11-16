@@ -9,6 +9,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_mfa.go — 管理台 HTTP：mfa（见实现） 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// mfaSetup：mfaSetup（见实现）。
 func (h handler) mfaSetup(c *gin.Context) {
 	actor := CurrentAdmin(c)
 	var row AdminUser
@@ -33,6 +36,7 @@ func (h handler) mfaSetup(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// mfaEnable：mfaEnable（见实现）。
 func (h handler) mfaEnable(c *gin.Context) {
 	var body struct {
 		Code string `json:"code"`
@@ -59,6 +63,7 @@ func (h handler) mfaEnable(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "mfaEnabled": true})
 }
 
+// mfaDisable：mfaDisable（见实现）。
 func (h handler) mfaDisable(c *gin.Context) {
 	var body struct {
 		Code string `json:"code"`

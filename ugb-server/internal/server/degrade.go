@@ -23,8 +23,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// NonCriticalWriteDegrade optionally rejects selected high-volume non-critical writes
-// during extreme stress windows. Default OFF in production.
+// 文件 ugb-server/internal/server/degrade.go — 本文件职责：degrade（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// NonCriticalWriteDegrade：NonCriticalWriteDegrade：Non/Critical/写入/Degrade。
 func NonCriticalWriteDegrade() gin.HandlerFunc {
 	enabled := strings.EqualFold(strings.TrimSpace(os.Getenv("UGB_DEGRADE_NONCRITICAL_WRITES")), "true")
 	paths := []string{

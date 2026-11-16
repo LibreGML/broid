@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/auth/sessions.go — 本文件职责：会话（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // RevokeOthers 踢掉其它设备登录，保留当前会话。
 func (s *Service) RevokeOthers(ctx context.Context, actor Identity) (any, error) {
 	if !s.ready() {

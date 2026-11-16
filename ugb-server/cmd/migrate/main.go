@@ -15,6 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/cmd/migrate/main.go — 进程入口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// mysqlDSNWithMultiStatements：mysqlDSNWithMultiStatements（见实现）。
 func mysqlDSNWithMultiStatements(dsn string) string {
 	if strings.Contains(dsn, "multiStatements=") {
 		return dsn
@@ -25,6 +28,7 @@ func mysqlDSNWithMultiStatements(dsn string) string {
 	return dsn + "?multiStatements=true"
 }
 
+// main：main（见实现）。
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

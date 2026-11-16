@@ -14,8 +14,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
+// 文件 ugb-server/internal/admin/handlers_content.go — 管理台 HTTP：内容 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// listContentAvatars：列出内容头像。
 func (h handler) listContentAvatars(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// row 结构体：row（见实现）。
 	type row struct {
 		UserID    int64     `json:"userId" gorm:"column:user_id"`
 		MediaID   int64     `json:"mediaId" gorm:"column:media_id"`
@@ -40,6 +44,7 @@ func (h handler) listContentAvatars(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// rejectContentAvatar：驳回内容头像。
 func (h handler) rejectContentAvatar(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
@@ -55,8 +60,10 @@ func (h handler) rejectContentAvatar(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listContentPhotos：列出内容照片。
 func (h handler) listContentPhotos(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// row 结构体：row（见实现）。
 	type row struct {
 		ID        int64     `json:"id" gorm:"column:id"`
 		UserID    int64     `json:"userId" gorm:"column:user_id"`
@@ -83,6 +90,7 @@ func (h handler) listContentPhotos(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// rejectContentPhoto：驳回内容照片。
 func (h handler) rejectContentPhoto(c *gin.Context) {
 	pid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
@@ -96,6 +104,7 @@ func (h handler) rejectContentPhoto(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listContentMedia：列出内容媒体。
 func (h handler) listContentMedia(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	q := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.Media{}).Order("id DESC")
@@ -123,6 +132,7 @@ func (h handler) listContentMedia(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// quarantineContentMedia：隔离内容媒体。
 func (h handler) quarantineContentMedia(c *gin.Context) {
 	mid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
@@ -141,6 +151,7 @@ func (h handler) quarantineContentMedia(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listContentComments：列出内容Comments。
 func (h handler) listContentComments(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.TrendComment
@@ -148,6 +159,7 @@ func (h handler) listContentComments(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// deleteContentComment：删除内容评论。
 func (h handler) deleteContentComment(c *gin.Context) {
 	cid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Delete(&ugb.TrendComment{}, cid)
@@ -158,6 +170,7 @@ func (h handler) deleteContentComment(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listContentTopics：列出内容话题。
 func (h handler) listContentTopics(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.Topic
@@ -165,6 +178,7 @@ func (h handler) listContentTopics(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// createContentTopic：创建内容话题。
 func (h handler) createContentTopic(c *gin.Context) {
 	var body struct {
 		Name        string  `json:"name"`
@@ -188,6 +202,7 @@ func (h handler) createContentTopic(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
+// patchContentTopic：部分更新内容话题。
 func (h handler) patchContentTopic(c *gin.Context) {
 	tid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -217,8 +232,10 @@ func (h handler) patchContentTopic(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listContentBackgrounds：列出内容背景。
 func (h handler) listContentBackgrounds(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// row 结构体：row（见实现）。
 	type row struct {
 		UserID  int64  `json:"userId" gorm:"column:user_id"`
 		MediaID int64  `json:"mediaId" gorm:"column:media_id"`

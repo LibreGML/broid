@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/drawguess.go — 本文件职责：drawguess（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // DrawGuessGame 你画我猜对局。
 type DrawGuessGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
@@ -22,4 +24,5 @@ type DrawGuessGame struct {
 	SoftCloseAt     *time.Time `gorm:"column:soft_close_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (DrawGuessGame) TableName() string { return "ugb_drawguess_game" }

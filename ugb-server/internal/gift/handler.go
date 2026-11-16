@@ -14,6 +14,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/gift/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -33,6 +35,7 @@ func Register(router *gin.Engine, service *Service, membership Membership, authM
 	group.POST("/gift/send", h.send)
 }
 
+// recent：recent（见实现）。
 func (h handler) recent(c *gin.Context) {
 	limit := 20
 	if raw := c.Query("limit"); raw != "" {
@@ -51,6 +54,7 @@ func (h handler) recent(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// catalog：目录。
 func (h handler) catalog(c *gin.Context) {
 	items, err := h.service.Catalog(c.Request.Context())
 	if err != nil {
@@ -60,6 +64,7 @@ func (h handler) catalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, items)
 }
 
+// wallet：钱包。
 func (h handler) wallet(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -74,6 +79,7 @@ func (h handler) wallet(c *gin.Context) {
 	response.Data(c, http.StatusOK, balance)
 }
 
+// send：发送。
 func (h handler) send(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -93,9 +99,7 @@ func (h handler) send(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
-// parseSendBody decodes the send request; every identifier arrives as a
-// decimal string and leaves as int64 or a validation error. Count range and
-// requestId semantics are enforced by the service.
+// parseSendBody：解析发送Body。
 func parseSendBody(c *gin.Context) (SendRequest, error) {
 	var payload struct {
 		RoomID           *string `json:"roomId"`
@@ -142,6 +146,7 @@ func parseSendBody(c *gin.Context) (SendRequest, error) {
 	return request, nil
 }
 
+// requiredID：requiredID（见实现）。
 func requiredID(raw *string) (int64, error) {
 	if raw == nil || *raw == "" {
 		return 0, ErrInvalidRequest
@@ -153,6 +158,7 @@ func requiredID(raw *string) (int64, error) {
 	return value, nil
 }
 
+// writeGiftError：写入礼物错误。
 func writeGiftError(c *gin.Context, err error) {
 	var domain *Error
 	switch {

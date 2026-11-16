@@ -18,6 +18,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/vip/active.go — 本文件职责：active（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // MemberActive 是否在期会员（含永久紫钻）。
 func MemberActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	active, _, err := ActiveTier(ctx, db, userID)

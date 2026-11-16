@@ -14,6 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// 文件 ugb-server/internal/server/response/response.go — 本文件职责：response（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const RequestIDKey = "requestID"
 
 // Meta 响应元信息：requestId、时间戳、可选分页。
@@ -29,6 +31,7 @@ type Pagination struct {
 	HasMore    bool    `json:"hasMore"`
 }
 
+// envelope 结构体：envelope（见实现）。
 type envelope struct {
 	Data any  `json:"data"`
 	Meta Meta `json:"meta"`
@@ -40,6 +43,7 @@ type ErrorDetail struct {
 	Reason string `json:"reason"`
 }
 
+// errorBody 结构体：错误Body。
 type errorBody struct {
 	Code      string        `json:"code"`
 	Message   string        `json:"message"`
@@ -47,6 +51,7 @@ type errorBody struct {
 	RequestID string        `json:"requestId"`
 }
 
+// errorEnvelope 结构体：错误Envelope。
 type errorEnvelope struct {
 	Error errorBody `json:"error"`
 }
@@ -84,6 +89,7 @@ func RequestID(c *gin.Context) string {
 	return "unknown"
 }
 
+// meta：meta（见实现）。
 func meta(c *gin.Context, pagination *Pagination) Meta {
 	return Meta{
 		RequestID:  RequestID(c),

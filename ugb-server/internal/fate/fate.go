@@ -33,6 +33,8 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/fate/fate.go — 本文件职责：缘分（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -47,11 +49,12 @@ const (
 	unlockCost     = int64(5)
 )
 
-// ChatDirect opens (or reuses) a DIRECT conversation.
+// ChatDirect 接口：ChatDirect（见实现）（≈ Java interface）。
 type ChatDirect interface {
 	Direct(ctx context.Context, userID, targetID int64) (chat.ConversationItem, error)
 }
 
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Transact(ctx context.Context, fn func(Store) error) error
 	VipTier(ctx context.Context, userID int64, now time.Time) (string, error)
@@ -75,6 +78,7 @@ type Store interface {
 	ListLogs(ctx context.Context, userID int64, limit int) ([]RecordRow, error)
 }
 
+// RecordRow 结构体：RecordRow（见实现）。
 type RecordRow struct {
 	ID             int64
 	PeerID         int64
@@ -84,17 +88,20 @@ type RecordRow struct {
 	CreatedAt      time.Time
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // NewStore 构造器（类似构造方法 / Bean 工厂）。
 func NewStore(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// VipTier：会员Tier。
 func (s gormStore) VipTier(ctx context.Context, userID int64, now time.Time) (string, error) {
 	var row ugb.VipMembership
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
@@ -117,6 +124,7 @@ func (s gormStore) VipTier(ctx context.Context, userID int64, now time.Time) (st
 	}
 }
 
+// UserExists：用户是否存在。
 func (s gormStore) UserExists(ctx context.Context, userID int64) (bool, error) {
 	var n int64
 	err := s.db.WithContext(ctx).
@@ -126,6 +134,7 @@ func (s gormStore) UserExists(ctx context.Context, userID int64) (bool, error) {
 	return n > 0, err
 }
 
+// PickRandomPeer：PickRandom对手。
 func (s gormStore) PickRandomPeer(ctx context.Context, userID int64, gender string) (int64, error) {
 	var peerID int64
 	// MySQL RAND()：服务端真随机，不接受客户端指定对象。
@@ -155,6 +164,7 @@ func (s gormStore) PickRandomPeer(ctx context.Context, userID int64, gender stri
 	return peerID, nil
 }
 
+// normalizeFateGender：normalize缘分Gender。
 func normalizeFateGender(raw string) string {
 	switch strings.TrimSpace(raw) {
 	case "男", "MALE", "male":
@@ -166,6 +176,7 @@ func normalizeFateGender(raw string) string {
 	}
 }
 
+// fateGenderLegacy：缘分GenderLegacy。
 func fateGenderLegacy(canonical string) string {
 	if canonical == "男" {
 		return "MALE"
@@ -176,6 +187,7 @@ func fateGenderLegacy(canonical string) string {
 	return canonical
 }
 
+// GetDaily：获取Daily。
 func (s gormStore) GetDaily(ctx context.Context, userID int64, dayKey string) (*ugb.FateDaily, error) {
 	var row ugb.FateDaily
 	err := s.db.WithContext(ctx).
@@ -190,6 +202,7 @@ func (s gormStore) GetDaily(ctx context.Context, userID int64, dayKey string) (*
 	return &row, nil
 }
 
+// UpsertDailyLimit：UpsertDailyLimit（见实现）。
 func (s gormStore) UpsertDailyLimit(ctx context.Context, userID int64, dayKey string, limit int) error {
 	now := time.Now().UTC()
 	return s.db.WithContext(ctx).Exec(
@@ -200,6 +213,7 @@ func (s gormStore) UpsertDailyLimit(ctx context.Context, userID int64, dayKey st
 	).Error
 }
 
+// Consume：Consume（见实现）。
 func (s gormStore) Consume(ctx context.Context, userID int64, dayKey string, limit int) (int, bool, error) {
 	now := time.Now().UTC()
 	if err := s.UpsertDailyLimit(ctx, userID, dayKey, limit); err != nil {
@@ -236,6 +250,7 @@ func (s gormStore) Consume(ctx context.Context, userID int64, dayKey string, lim
 	return row.Used, true, nil
 }
 
+// MarkUnlimited：MarkUnlimited（见实现）。
 func (s gormStore) MarkUnlimited(ctx context.Context, userID int64, dayKey string, limit int) error {
 	now := time.Now().UTC()
 	return s.db.WithContext(ctx).Exec(
@@ -246,6 +261,7 @@ func (s gormStore) MarkUnlimited(ctx context.Context, userID int64, dayKey strin
 	).Error
 }
 
+// HasUnlockPayment：Has解锁Payment。
 func (s gormStore) HasUnlockPayment(ctx context.Context, userID int64, dayKey string) (bool, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Raw(
@@ -256,10 +272,12 @@ func (s gormStore) HasUnlockPayment(ctx context.Context, userID int64, dayKey st
 	return n > 0, err
 }
 
+// EnsureWallet：确保钱包。
 func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
 	return ugb.EnsureWallet(ctx, s.db, userID)
 }
 
+// DeductDiamond：DeductDiamond（见实现）。
 func (s gormStore) DeductDiamond(ctx context.Context, userID, amount int64) (bool, error) {
 	if amount <= 0 {
 		return false, fmt.Errorf("invalid diamond debit")
@@ -275,6 +293,7 @@ func (s gormStore) DeductDiamond(ctx context.Context, userID, amount int64) (boo
 	return res.RowsAffected == 1, nil
 }
 
+// RefundDiamond：退款Diamond。
 func (s gormStore) RefundDiamond(ctx context.Context, userID, amount int64) error {
 	if amount <= 0 {
 		return fmt.Errorf("invalid diamond credit")
@@ -293,12 +312,14 @@ func (s gormStore) RefundDiamond(ctx context.Context, userID, amount int64) erro
 	return nil
 }
 
+// WalletDiamond：钱包Diamond。
 func (s gormStore) WalletDiamond(ctx context.Context, userID int64) (int64, error) {
 	var bal int64
 	err := s.db.WithContext(ctx).Raw(`SELECT balance_diamond FROM ugb_wallet WHERE user_id = ?`, userID).Scan(&bal).Error
 	return bal, err
 }
 
+// Refund：退款。
 func (s gormStore) Refund(ctx context.Context, userID int64, dayKey string) error {
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE ugb_fate_daily SET used = GREATEST(used - 1, 0), updated_at = ?
@@ -307,14 +328,17 @@ func (s gormStore) Refund(ctx context.Context, userID int64, dayKey string) erro
 	).Error
 }
 
+// InsertLog：InsertLog（见实现）。
 func (s gormStore) InsertLog(ctx context.Context, row *ugb.FateMatchLog) error {
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
+// ListLogs：列出Logs。
 func (s gormStore) ListLogs(ctx context.Context, userID int64, limit int) ([]RecordRow, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
+	// raw 结构体：raw（见实现）。
 	type raw struct {
 		ID             int64     `gorm:"column:id"`
 		PeerID         int64     `gorm:"column:peer_id"`
@@ -384,9 +408,10 @@ func NewService(store Store, chatDirect ChatDirect, redisClient *redis.Client, k
 	}
 }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+// Quota 结构体：Quota（见实现）。
 type Quota struct {
 	Remaining          int    `json:"remaining"`
 	Used               int    `json:"used"`
@@ -398,10 +423,12 @@ type Quota struct {
 	UnlockCost         int64  `json:"unlockCost"`
 }
 
+// UnlockRequest 结构体：解锁Request。
 type UnlockRequest struct {
 	RequestID string `json:"requestId"`
 }
 
+// UnlockResult 结构体：解锁Result。
 type UnlockResult struct {
 	UnlimitedUnlocked bool   `json:"unlimitedUnlocked"`
 	Cost              int64  `json:"cost"`
@@ -410,11 +437,13 @@ type UnlockResult struct {
 	Remaining         int    `json:"remaining"`
 }
 
+// MatchRequest 结构体：匹配Request。
 type MatchRequest struct {
 	PeerID string `json:"peerId"`
 	Gender string `json:"gender"`
 }
 
+// MatchResult 结构体：匹配Result。
 type MatchResult struct {
 	ConversationID string `json:"conversationId"`
 	PeerID         string `json:"peerId"`
@@ -423,6 +452,7 @@ type MatchResult struct {
 	DailyLimit     int    `json:"dailyLimit"`
 }
 
+// RecordItem 结构体：Record道具。
 type RecordItem struct {
 	ID             string  `json:"id"`
 	PeerID         string  `json:"peerId"`
@@ -432,6 +462,7 @@ type RecordItem struct {
 	MatchedAt      string  `json:"matchedAt"`
 }
 
+// RecordList 结构体：Record列出。
 type RecordList struct {
 	Items []RecordItem `json:"items"`
 }
@@ -446,6 +477,7 @@ type Error struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// shanghaiLoc：shanghaiLoc（见实现）。
 func shanghaiLoc() *time.Location {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
@@ -454,6 +486,7 @@ func shanghaiLoc() *time.Location {
 	return loc
 }
 
+// dayKeyOf：dayKeyOf（见实现）。
 func dayKeyOf(t time.Time) (dayKey string, resetAt time.Time) {
 	loc := shanghaiLoc()
 	local := t.In(loc)
@@ -461,6 +494,7 @@ func dayKeyOf(t time.Time) (dayKey string, resetAt time.Time) {
 	return day.Format("20060102"), day.Add(24 * time.Hour)
 }
 
+// dailyLimitForTier：dailyLimitForTier（见实现）。
 func dailyLimitForTier(tier string) (limit, bonus int) {
 	switch strings.ToUpper(strings.TrimSpace(tier)) {
 	case tierSVIP, "GOLD", "PURPLE":
@@ -472,6 +506,7 @@ func dailyLimitForTier(tier string) (limit, bonus int) {
 	}
 }
 
+// resolveLimit：resolveLimit（见实现）。
 func (s *Service) resolveLimit(ctx context.Context, userID int64) (limit, bonus int, err error) {
 	tier, err := s.store.VipTier(ctx, userID, s.now())
 	if err != nil {
@@ -481,6 +516,7 @@ func (s *Service) resolveLimit(ctx context.Context, userID int64) (limit, bonus 
 	return limit, bonus, nil
 }
 
+// Quota：Quota（见实现）。
 func (s *Service) Quota(ctx context.Context, userID int64) (Quota, error) {
 	limit, bonus, err := s.resolveLimit(ctx, userID)
 	if err != nil {
@@ -536,11 +572,7 @@ func (s *Service) Quota(ctx context.Context, userID int64) (Quota, error) {
 	}, nil
 }
 
-// UnlockUnlimited spends 5 U-coin for unlimited matches for the Shanghai day.
-// Safe invariants:
-//   - at most one diamond debit per user per dayKey (ledger unique key)
-//   - already-paid days restore unlimited without charging again
-//   - deduct + mark + ledger share one DB transaction with securityops receipt
+// UnlockUnlimited：解锁Unlimited。
 func (s *Service) UnlockUnlimited(ctx context.Context, userID int64, req UnlockRequest) (UnlockResult, error) {
 	requestID, idErr := securityops.RequireRequestID(req.RequestID)
 	if idErr != nil {
@@ -680,6 +712,7 @@ func (s *Service) UnlockUnlimited(ctx context.Context, userID int64, req UnlockR
 	return out, nil
 }
 
+// isDuplicateKey：isDuplicateKey（见实现）。
 func isDuplicateKey(err error) bool {
 	if err == nil {
 		return false
@@ -689,6 +722,7 @@ func isDuplicateKey(err error) bool {
 }
 
 // Match 服务端真随机选人；peerIDRaw 保留入参兼容旧客户端，一律忽略。gender 可选：男/女。
+// Match：匹配。
 func (s *Service) Match(ctx context.Context, userID int64, _ string, gender string) (MatchResult, error) {
 	peerID, err := s.store.PickRandomPeer(ctx, userID, gender)
 	if err != nil {
@@ -775,6 +809,7 @@ func (s *Service) Match(ctx context.Context, userID int64, _ string, gender stri
 	}, nil
 }
 
+// Records：Records（见实现）。
 func (s *Service) Records(ctx context.Context, userID int64, limit int) (RecordList, error) {
 	rows, err := s.store.ListLogs(ctx, userID, limit)
 	if err != nil {
@@ -802,6 +837,7 @@ func (s *Service) Records(ctx context.Context, userID int64, limit int) (RecordL
 	return RecordList{Items: items}, nil
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(s *string) string {
 	if s == nil {
 		return ""
@@ -809,6 +845,7 @@ func derefStr(s *string) string {
 	return *s
 }
 
+// resolveAvatar：resolve头像。
 func resolveAvatar(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -831,10 +868,12 @@ func resolveAvatar(path string) string {
 	return path
 }
 
+// redisKey：redisKey（见实现）。
 func (s *Service) redisKey(userID int64, dayKey string) string {
 	return fmt.Sprintf("%s:fate:used:%d:%s", s.prefix, userID, dayKey)
 }
 
+// redisGetUsed：redis获取Used。
 func (s *Service) redisGetUsed(ctx context.Context, userID int64, dayKey string) (int, bool) {
 	if s.redis == nil || s.prefix == "" {
 		return 0, false
@@ -846,6 +885,7 @@ func (s *Service) redisGetUsed(ctx context.Context, userID int64, dayKey string)
 	return val, true
 }
 
+// redisSetUsed：redis设置Used。
 func (s *Service) redisSetUsed(ctx context.Context, userID int64, dayKey string, used int, resetAt time.Time) {
 	if s.redis == nil || s.prefix == "" {
 		return
@@ -857,6 +897,7 @@ func (s *Service) redisSetUsed(ctx context.Context, userID int64, dayKey string,
 	_ = s.redis.Set(ctx, s.redisKey(userID, dayKey), used, ttl).Err()
 }
 
+// redisDelUsed：redisDelUsed（见实现）。
 func (s *Service) redisDelUsed(ctx context.Context, userID int64, dayKey string) {
 	if s.redis == nil || s.prefix == "" {
 		return
@@ -884,6 +925,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	g.GET("/records", h.records)
 }
 
+// planetPreview：planetPreview（见实现）。
 func (h handler) planetPreview(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -898,6 +940,7 @@ func (h handler) planetPreview(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// uid：uid（见实现）。
 func (h handler) uid(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	if !ok || id <= 0 {
@@ -907,6 +950,7 @@ func (h handler) uid(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// quota：quota（见实现）。
 func (h handler) quota(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -921,6 +965,7 @@ func (h handler) quota(c *gin.Context) {
 	response.Data(c, http.StatusOK, q)
 }
 
+// match：匹配。
 func (h handler) match(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -945,6 +990,7 @@ func (h handler) match(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// unlockUnlimited：解锁Unlimited。
 func (h handler) unlockUnlimited(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {
@@ -969,6 +1015,7 @@ func (h handler) unlockUnlimited(c *gin.Context) {
 	response.Data(c, http.StatusOK, out)
 }
 
+// records：records（见实现）。
 func (h handler) records(c *gin.Context) {
 	uid, ok := h.uid(c)
 	if !ok {

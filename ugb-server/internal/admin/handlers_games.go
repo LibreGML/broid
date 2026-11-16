@@ -11,9 +11,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_games.go — 管理台 HTTP：游戏 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// listGameSessions：列出游戏会话。
 func (h handler) listGameSessions(c *gin.Context) {
 	limit := parseLimit(c, 30, 100)
 	ctx := c.Request.Context()
+	// sess 结构体：sess（见实现）。
 	type sess struct {
 		Kind      string    `json:"kind"`
 		ID        int64     `json:"id"`
@@ -43,6 +47,7 @@ func (h handler) listGameSessions(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// forceEndGame：强制结束游戏。
 func (h handler) forceEndGame(c *gin.Context) {
 	kind := strings.ToLower(c.Param("kind"))
 	gid, err := parseInt64Param(c.Param("id"))
@@ -64,6 +69,7 @@ func (h handler) forceEndGame(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// gameTable：游戏表名。
 func gameTable(kind string) string {
 	switch kind {
 	case "gomoku":
@@ -85,6 +91,7 @@ func gameTable(kind string) string {
 	}
 }
 
+// parseInt64Param：parseInt64Param：解析/Int/64/Param。
 func parseInt64Param(raw string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
 }

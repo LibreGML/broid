@@ -3,6 +3,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/gift.go — 本文件职责：礼物（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Wallet 用户钻石钱包余额行。
 type Wallet struct {
 	UserID          int64     `gorm:"column:user_id;primaryKey"`
@@ -15,6 +17,7 @@ type Wallet struct {
 	UpdatedAt       time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Wallet) TableName() string { return "ugb_wallet" }
 
 // Gift 礼物目录项。
@@ -31,6 +34,7 @@ type Gift struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Gift) TableName() string { return "ugb_gift" }
 
 // GiftRecord 一次赠礼流水。
@@ -50,4 +54,5 @@ type GiftRecord struct {
 	CreatedAt        time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (GiftRecord) TableName() string { return "ugb_gift_record" }

@@ -9,6 +9,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/wallet/pool.go — 本文件职责：池/台球（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	RegisterWelfareGrant  int64 = 1000
 	RegisterSlotCap             = 1000
@@ -21,6 +23,7 @@ const (
 // AvailableByPlan is the ops display remaining:
 // 5亿 − 公司100万 − 两老总各1亿 − 前1000真实人数×1000。
 // At first1000Count==1000 this equals WelfarePoolFrozen (298_000_000).
+// AvailableByPlan：AvailableByPlan（见实现）。
 func AvailableByPlan(first1000Count int64) int64 {
 	if first1000Count < 0 {
 		first1000Count = 0
@@ -35,9 +38,7 @@ func AvailableByPlan(first1000Count int64) int64 {
 	return avail
 }
 
-// CountOccupiedRegisterSlots returns how many first-1000 register grants were
-// actually issued (distinct users with REGISTER_BONUS), capped at RegisterSlotCap.
-// Always computed live from the ledger — never trust the pool counter alone.
+// CountOccupiedRegisterSlots：计数Occupied注册Slots。
 func CountOccupiedRegisterSlots(ctx context.Context, db *gorm.DB) (int64, error) {
 	if db == nil {
 		return 0, fmt.Errorf("nil db")
@@ -60,8 +61,7 @@ func CountOccupiedRegisterSlots(ctx context.Context, db *gorm.DB) (int64, error)
 	return n, nil
 }
 
-// SyncRegisterSlotsUsed aligns ugb_welfare_pool.register_slots_used to the live
-// ledger count so concurrent grant reservations stay consistent with truth.
+// SyncRegisterSlotsUsed：同步注册SlotsUsed。
 func SyncRegisterSlotsUsed(ctx context.Context, db *gorm.DB) (live int64, err error) {
 	live, err = CountOccupiedRegisterSlots(ctx, db)
 	if err != nil {
@@ -85,8 +85,7 @@ var (
 	ErrWelfareBudgetExhausted = errors.New("welfare pool budget exhausted")
 )
 
-// ReserveIssued moves amount from the pool into circulation (issued += amount).
-// Must run inside the same transaction as the matching CreditWelfare.
+// ReserveIssued：ReserveIssued（见实现）。
 func ReserveIssued(ctx context.Context, db *gorm.DB, amount int64) error {
 	if amount <= 0 {
 		return ErrInvalidAmount
@@ -107,8 +106,7 @@ func ReserveIssued(ctx context.Context, db *gorm.DB, amount int64) error {
 	return nil
 }
 
-// ReturnIssued returns amount from circulation back into the pool (issued -= amount).
-// Must run inside the same transaction as the matching welfare debit.
+// ReturnIssued：ReturnIssued（见实现）。
 func ReturnIssued(ctx context.Context, db *gorm.DB, amount int64) error {
 	if amount <= 0 {
 		return nil
@@ -128,8 +126,7 @@ func ReturnIssued(ctx context.Context, db *gorm.DB, amount int64) error {
 	return nil
 }
 
-// TryReserveRegisterWelfare reserves one of the first-1000 register grants from ugb_welfare_pool.
-// Returns granted amount (1000 or 0). Must run in a transaction.
+// TryReserveRegisterWelfare：TryReserve注册福利池。
 func TryReserveRegisterWelfare(ctx context.Context, db *gorm.DB) (granted int64, err error) {
 	if _, err := SyncRegisterSlotsUsed(ctx, db); err != nil {
 		return 0, err
@@ -153,8 +150,7 @@ func TryReserveRegisterWelfare(ctx context.Context, db *gorm.DB) (granted int64,
 	return 0, nil
 }
 
-// ApplySpecialAccountWelfare credits a large welfare balance for ops accounts (idempotent via ledger biz_id).
-// Reserves from the welfare pool first so issued stays equal to circulating welfare.
+// ApplySpecialAccountWelfare：应用SpecialAccount福利池。
 func ApplySpecialAccountWelfare(ctx context.Context, db *gorm.DB, userID, amount int64, bizID string) error {
 	if userID <= 0 || amount <= 0 || bizID == "" {
 		return fmt.Errorf("invalid special welfare")
@@ -181,8 +177,7 @@ func ApplySpecialAccountWelfare(ctx context.Context, db *gorm.DB, userID, amount
 	})
 }
 
-// GrantSpecialAccountIfNeeded applies §14 ops grants for known phones (idempotent).
-// All three special phones also count as first-1000 register users (+1000 welfare).
+// GrantSpecialAccountIfNeeded：GrantSpecialAccountIfNeeded：发放/Special/Account/If/Needed。
 func GrantSpecialAccountIfNeeded(ctx context.Context, db *gorm.DB, userID int64, phone string) error {
 	if db == nil || userID <= 0 {
 		return nil
@@ -209,8 +204,7 @@ func GrantSpecialAccountIfNeeded(ctx context.Context, db *gorm.DB, userID int64,
 	}
 }
 
-// EnsureRegisterWelfareBonus grants the first-1000 register 1000 welfare U once (idempotent).
-// Never credits without a successful pool+slot reserve (conservation).
+// EnsureRegisterWelfareBonus：确保注册福利池Bonus。
 func EnsureRegisterWelfareBonus(ctx context.Context, db *gorm.DB, userID int64) error {
 	if userID <= 0 {
 		return nil
@@ -256,6 +250,7 @@ func EnsureRegisterWelfareBonus(ctx context.Context, db *gorm.DB, userID int64) 
 	})
 }
 
+// upsertOpsPurple：upsert运营Purple。
 func upsertOpsPurple(ctx context.Context, db *gorm.DB, userID int64) error {
 	now := time.Now().UTC()
 	if err := db.WithContext(ctx).Exec(

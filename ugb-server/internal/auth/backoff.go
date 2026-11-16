@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/auth/backoff.go — 本文件职责：backoff（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var loginFailureBackoff = redis.NewScript(`
 local count=redis.call('INCR',KEYS[1])
 if count==1 then redis.call('EXPIRE',KEYS[1],900) end
@@ -18,6 +20,7 @@ if count>=3 then
 end
 return 0`)
 
+// checkLoginBackoff：检查登录Backoff。
 func (s *Service) checkLoginBackoff(ctx context.Context, phone string) error {
 	if !s.ready() {
 		return errUnavailable
@@ -33,6 +36,7 @@ func (s *Service) checkLoginBackoff(ctx context.Context, phone string) error {
 	}
 	return nil
 }
+// loginOutcome：登录Outcome。
 func (s *Service) loginOutcome(ctx context.Context, phone, method string, err error) error {
 	subject := s.digest("audit-phone:" + phone)[:16]
 	if err == nil {
@@ -60,6 +64,7 @@ func (s *Service) loginOutcome(ctx context.Context, phone, method string, err er
 	}
 	return err
 }
+// PasswordLogin：密码登录。
 func (s *Service) PasswordLogin(ctx context.Context, in PasswordLoginInput) (any, error) {
 	if err := s.checkLoginBackoff(ctx, in.Phone); err != nil {
 		return nil, err
@@ -67,6 +72,7 @@ func (s *Service) PasswordLogin(ctx context.Context, in PasswordLoginInput) (any
 	r, err := s.passwordLoginVerified(ctx, in)
 	return r, s.loginOutcome(ctx, in.Phone, "password", err)
 }
+// Login：登录。
 func (s *Service) Login(ctx context.Context, in LoginInput) (any, error) {
 	if err := s.checkLoginBackoff(ctx, in.Phone); err != nil {
 		return nil, err

@@ -22,8 +22,11 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/auth/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const authSessionCacheTTL = 90 * time.Second
 
+// cachedAuthIdentity 结构体：cachedAuthIdentity（见实现）。
 type cachedAuthIdentity struct {
 	ID        int64  `json:"id"`
 	SessionID int64  `json:"sid"`
@@ -31,6 +34,7 @@ type cachedAuthIdentity struct {
 	RevGen    int64  `json:"rev"`
 }
 
+// session 结构体：会话/对局。
 type session struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -42,8 +46,10 @@ type session struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (session) TableName() string { return "ugb_auth_session" }
 
+// consent 结构体：授权同意。
 type consent struct {
 	UserID           int64     `gorm:"column:user_id"`
 	AgreementType    string    `gorm:"column:agreement_type"`
@@ -55,14 +61,18 @@ type consent struct {
 	UpdatedAt        time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (consent) TableName() string { return "ugb_legal_consent" }
 
+// LoginInput 结构体：登录Input。
 type LoginInput struct{ Phone, Code, Device, UserAgreementVersion, PrivacyPolicyVersion, ClientVersion string }
 
+// PasswordLoginInput 结构体：密码登录Input。
 type PasswordLoginInput struct {
 	Phone, Password, Code, Device, UserAgreementVersion, PrivacyPolicyVersion, ClientVersion string
 }
 
+// passwordLoginVerified：密码登录Verified。
 func (s *Service) passwordLoginVerified(ctx context.Context, in PasswordLoginInput) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable
@@ -116,6 +126,7 @@ func (s *Service) passwordLoginVerified(ctx context.Context, in PasswordLoginInp
 	return result, err
 }
 
+// loginVerified：登录Verified。
 func (s *Service) loginVerified(ctx context.Context, in LoginInput) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable
@@ -167,12 +178,14 @@ func (s *Service) loginVerified(ctx context.Context, in LoginInput) (any, error)
 	return result, err
 }
 
+// maybeGrantSpecial：maybe发放Special。
 func (s *Service) maybeGrantSpecial(ctx context.Context, userID int64, phone string) {
 	if err := walletpkg.GrantSpecialAccountIfNeeded(ctx, s.db, userID, phone); err != nil {
 		slog.Warn("special account grant failed", "userId", userID, "err", err)
 	}
 }
 
+// issue：issue（见实现）。
 func (s *Service) issue(ctx context.Context, user *legacy.User, device *string, clientVersion string) (any, error) {
 	var result map[string]any
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -186,6 +199,7 @@ func (s *Service) issue(ctx context.Context, user *legacy.User, device *string, 
 	return result, err
 }
 
+// issueInTransaction：issueInTransaction（见实现）。
 func (s *Service) issueInTransaction(tx *gorm.DB, user *legacy.User, device *string, clientVersion string, recordConsent bool) (map[string]any, error) {
 	now := time.Now().UTC()
 	expires := now.Add(s.cfg.RefreshTTL)
@@ -227,6 +241,7 @@ func (s *Service) issueInTransaction(tx *gorm.DB, user *legacy.User, device *str
 	return map[string]any{"accessToken": access, "refreshToken": refresh, "expiresIn": int(s.cfg.AccessTTL.Seconds()), "user": wireUser(user)}, nil
 }
 
+// Logout：登出。
 func (s *Service) Logout(ctx context.Context, userID int64, refresh string, currentSession ...int64) (any, error) {
 	now := time.Now().UTC()
 	q := s.db.WithContext(ctx).Model(&session{}).Where("user_id=? AND revoked_at IS NULL", userID)
@@ -244,6 +259,7 @@ func (s *Service) Logout(ctx context.Context, userID int64, refresh string, curr
 	return map[string]any{"success": true}, nil
 }
 
+// Sessions：会话。
 func (s *Service) Sessions(ctx context.Context, userID int64, currentSession ...int64) (any, error) {
 	var rows []session
 	if err := s.db.WithContext(ctx).Where("user_id=? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now().UTC()).Order("created_at DESC").Find(&rows).Error; err != nil {
@@ -261,6 +277,7 @@ func (s *Service) Sessions(ctx context.Context, userID int64, currentSession ...
 	return out, nil
 }
 
+// RevokeSession：吊销会话/对局。
 func (s *Service) RevokeSession(ctx context.Context, userID, sessionID, actorSessionID int64) (any, error) {
 	if actorSessionID > 0 && sessionID == actorSessionID {
 		return nil, failure(400, "AUTH_SESSION_CURRENT", "不能移除当前登录设备")
@@ -275,6 +292,7 @@ func (s *Service) RevokeSession(ctx context.Context, userID, sessionID, actorSes
 	s.invalidateAuthCache(ctx, userID, sessionID)
 	return map[string]any{"success": true}, nil
 }
+// RevokeAll：吊销All。
 func (s *Service) RevokeAll(ctx context.Context, userID int64) (any, error) {
 	res := s.db.WithContext(ctx).Model(&session{}).Where("user_id=? AND revoked_at IS NULL", userID).Update("revoked_at", time.Now().UTC())
 	if res.Error != nil {
@@ -284,20 +302,24 @@ func (s *Service) RevokeAll(ctx context.Context, userID int64) (any, error) {
 	return map[string]any{"success": true, "revokedCount": res.RowsAffected}, nil
 }
 
+// tokenClaims 结构体：令牌领取。
 type tokenClaims struct {
 	UserID    int64
 	SessionID int64
 	Nonce     string
 }
+// jwtClaims 结构体：jwt领取。
 type jwtClaims struct {
 	Role, TokenType string
 	Nonce           string `json:"nonce,omitempty"`
 	jwt.RegisteredClaims
 }
 
+// signToken：签名令牌。
 func (s *Service) signToken(user *legacy.User, sid int64, ttl time.Duration, secret, kind string) (string, error) {
 	return s.signTokenVersion(user, sid, ttl, secret, kind, false)
 }
+// signTokenVersion：签名令牌Version。
 func (s *Service) signTokenVersion(user *legacy.User, sid int64, ttl time.Duration, secret, kind string, v2 bool) (string, error) {
 	now := time.Now().UTC()
 	claims := jwtClaims{Role: user.Role, TokenType: kind, RegisteredClaims: jwt.RegisteredClaims{Subject: strconv.FormatInt(user.ID, 10), ID: strconv.FormatInt(sid, 10), IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl))}}
@@ -310,6 +332,7 @@ func (s *Service) signTokenVersion(user *legacy.User, sid int64, ttl time.Durati
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
+// parseToken：解析令牌。
 func (s *Service) parseToken(raw, secret, kind string) (tokenClaims, error) {
 	claims := jwtClaims{}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (any, error) {
@@ -328,6 +351,7 @@ func (s *Service) parseToken(raw, secret, kind string) (tokenClaims, error) {
 	}
 	return tokenClaims{UserID: uid, SessionID: sid, Nonce: claims.Nonce}, nil
 }
+// Authenticate：Authenticate（见实现）。
 func (s *Service) Authenticate(ctx context.Context, raw string) (Identity, error) {
 	claims, err := s.parseToken(raw, s.cfg.AccessSecret, "access")
 	if err != nil {
@@ -353,14 +377,17 @@ func (s *Service) Authenticate(ctx context.Context, raw string) (Identity, error
 	return identity, nil
 }
 
+// authSessionKey：auth会话/对局Key。
 func (s *Service) authSessionKey(sessionID, userID int64) string {
 	return s.prefix + "auth:sess:" + strconv.FormatInt(sessionID, 10) + ":" + strconv.FormatInt(userID, 10)
 }
 
+// authUserRevKey：authUserRevKey：auth/用户/Rev/Key。
 func (s *Service) authUserRevKey(userID int64) string {
 	return s.prefix + "auth:userrev:" + strconv.FormatInt(userID, 10)
 }
 
+// userRevGeneration：用户RevGeneration。
 func (s *Service) userRevGeneration(ctx context.Context, userID int64) int64 {
 	if s.redis == nil || userID <= 0 {
 		return 0
@@ -372,6 +399,7 @@ func (s *Service) userRevGeneration(ctx context.Context, userID int64) int64 {
 	return n
 }
 
+// loadAuthCache：加载AuthCache。
 func (s *Service) loadAuthCache(ctx context.Context, sessionID, userID int64) (cachedAuthIdentity, bool) {
 	if s.redis == nil {
 		return cachedAuthIdentity{}, false
@@ -387,6 +415,7 @@ func (s *Service) loadAuthCache(ctx context.Context, sessionID, userID int64) (c
 	return cached, true
 }
 
+// storeAuthCache：storeAuthCache（见实现）。
 func (s *Service) storeAuthCache(ctx context.Context, identity Identity, revGen int64) {
 	if s.redis == nil || identity.ID <= 0 || identity.SessionID <= 0 {
 		return
@@ -400,6 +429,7 @@ func (s *Service) storeAuthCache(ctx context.Context, identity Identity, revGen 
 	_ = s.redis.Set(ctx, s.authSessionKey(identity.SessionID, identity.ID), payload, authSessionCacheTTL).Err()
 }
 
+// invalidateAuthCache：invalidateAuthCache（见实现）。
 func (s *Service) invalidateAuthCache(ctx context.Context, userID, sessionID int64) {
 	if s.redis == nil || userID <= 0 {
 		return
@@ -418,6 +448,7 @@ func (s *Service) Me(ctx context.Context, id int64) (any, error) {
 	}
 	return wireUser(&user), nil
 }
+// wireUser：wire用户。
 func wireUser(u *legacy.User) map[string]any {
 	result := map[string]any{"id": strconv.FormatInt(u.ID, 10), "nickname": u.Nickname, "role": u.Role}
 	if len(u.Phone) == 11 && strings.HasPrefix(u.Phone, "1") {
@@ -425,16 +456,19 @@ func wireUser(u *legacy.User) map[string]any {
 	}
 	return result
 }
+// tokenHash：令牌哈希。
 func tokenHash(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
 }
+// emptyToNil：emptyToNil（见实现）。
 func emptyToNil(s string) *string {
 	if s == "" {
 		return nil
 	}
 	return &s
 }
+// randomOpaque：randomOpaque（见实现）。
 func randomOpaque() (string, error) {
 	data := make([]byte, 32)
 	_, err := rand.Read(data)

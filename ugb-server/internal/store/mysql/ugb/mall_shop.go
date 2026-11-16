@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/mall_shop.go — 本文件职责：商城店铺（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // MallMerchant 商户。
 type MallMerchant struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
@@ -16,6 +18,7 @@ type MallMerchant struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallMerchant) TableName() string { return "ugb_mall_merchant" }
 
 // MallShop 商城店铺。
@@ -43,6 +46,7 @@ type MallShop struct {
 	UpdatedAt       time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallShop) TableName() string { return "ugb_mall_shop" }
 
 // MallSettlementOrder 表实体（GORM model，类似 JPA Entity）。
@@ -58,6 +62,7 @@ type MallSettlementOrder struct {
 	UpdatedAt  time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallSettlementOrder) TableName() string { return "ugb_mall_settlement_order" }
 
 // MallPlatformPayment 表实体（GORM model，类似 JPA Entity）。
@@ -74,6 +79,7 @@ type MallPlatformPayment struct {
 	UpdatedAt       time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallPlatformPayment) TableName() string { return "ugb_mall_platform_payment" }
 
 // MallMerchantApply 表实体（GORM model，类似 JPA Entity）。
@@ -97,4 +103,5 @@ type MallMerchantApply struct {
 	UpdatedAt    time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallMerchantApply) TableName() string { return "ugb_mall_merchant_apply" }

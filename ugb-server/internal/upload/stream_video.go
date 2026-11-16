@@ -16,8 +16,9 @@ import (
 	"time"
 )
 
-// Originals are immutable. Only explicitly requested public trend MP4s get a
-// bounded, disposable mobile playback copy. Originals remain available.
+// 文件 ugb-server/internal/upload/stream_video.go — 本文件职责：stream_video（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// streamVideoCache 结构体：streamVideoCache（见实现）。
 type streamVideoCache struct {
 	mu         sync.Mutex
 	dir        string
@@ -29,6 +30,7 @@ type streamVideoCache struct {
 
 var publicVideoStreams = &streamVideoCache{busy: make(chan struct{}, 1)}
 
+// videoStreamMetadata 结构体：videoStreamMetadata（见实现）。
 type videoStreamMetadata struct {
 	Streams []struct {
 		Codec    string `json:"codec_name"`
@@ -55,8 +57,10 @@ func needsMobileEncode(meta videoStreamMetadata, size int64) bool {
 		(v.Codec != "h264" || float64(size)*8/seconds > 2_500_000)
 }
 
+// streamProbeOutput 结构体：streamProbeOutput（见实现）。
 type streamProbeOutput struct{ buffer bytes.Buffer }
 
+// Write：写入。
 func (b *streamProbeOutput) Write(p []byte) (int, error) {
 	if b.buffer.Len()+len(p) > 4096 {
 		return 0, fmt.Errorf("video metadata too large")

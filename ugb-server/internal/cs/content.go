@@ -7,9 +7,11 @@ import (
 	"unicode/utf8"
 )
 
+// 文件 ugb-server/internal/cs/content.go — 本文件职责：内容（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const imagePrefix = "[cs:image]"
 
-// sanitizeInboundContent trims and validates CS message bodies (text / image / voice encodings).
+// sanitizeInboundContent：sanitizeInbound内容。
 func sanitizeInboundContent(raw string) (string, *serviceError) {
 	content := strings.TrimSpace(raw)
 	if content == "" {
@@ -42,6 +44,7 @@ func sanitizeInboundContent(raw string) (string, *serviceError) {
 	}
 }
 
+// parseVoiceContent：解析Voice内容。
 func parseVoiceContent(content string) (sec int, mediaURL string, ok bool) {
 	// [cs:voice:12]\nhttps://...
 	rest := strings.TrimPrefix(content, "[cs:voice:")
@@ -69,6 +72,7 @@ func parseVoiceContent(content string) (sec int, mediaURL string, ok bool) {
 	return n, body, true
 }
 
+// safeMediaURL：safe媒体URL。
 func safeMediaURL(raw string) bool {
 	value := strings.TrimSpace(raw)
 	if value == "" || len(value) > 2048 {
@@ -93,6 +97,7 @@ func safeMediaURL(raw string) bool {
 		strings.HasSuffix(host, "ning.moe")
 }
 
+// itoa：itoa（见实现）。
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

@@ -15,6 +15,9 @@ import (
 	ugb "github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_system.go — 管理台 HTTP：系统 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// patchSystemAdmin：部分更新系统管理员。
 func (h handler) patchSystemAdmin(c *gin.Context) {
 	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -47,6 +50,7 @@ func (h handler) patchSystemAdmin(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// resetSystemAdminPassword：重置系统管理员密码。
 func (h handler) resetSystemAdminPassword(c *gin.Context) {
 	aid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -70,6 +74,7 @@ func (h handler) resetSystemAdminPassword(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listSystemRoles：列出系统角色。
 func (h handler) listSystemRoles(c *gin.Context) {
 	tree := gin.H{
 		"roles": []gin.H{
@@ -83,12 +88,14 @@ func (h handler) listSystemRoles(c *gin.Context) {
 	response.Data(c, http.StatusOK, tree)
 }
 
+// listSystemDict：列出系统字典。
 func (h handler) listSystemDict(c *gin.Context) {
 	var rows []SysDict
 	_ = h.svc.db.WithContext(c.Request.Context()).Order("dict_key ASC").Find(&rows).Error
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// getSystemDict：获取系统字典。
 func (h handler) getSystemDict(c *gin.Context) {
 	key := c.Param("key")
 	var row SysDict
@@ -99,6 +106,7 @@ func (h handler) getSystemDict(c *gin.Context) {
 	response.Data(c, http.StatusOK, row)
 }
 
+// putSystemDict：写入系统字典。
 func (h handler) putSystemDict(c *gin.Context) {
 	key := c.Param("key")
 	var body struct {
@@ -118,8 +126,10 @@ func (h handler) putSystemDict(c *gin.Context) {
 	response.Data(c, http.StatusOK, row)
 }
 
+// listSystemRisk：列出系统风控。
 func (h handler) listSystemRisk(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
+	// riskRow 结构体：风控Row。
 	type riskRow struct {
 		ID        int64     `json:"id"`
 		Kind      string    `json:"kind"`

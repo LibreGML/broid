@@ -20,15 +20,17 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/auth/refresh.go — 本文件职责：刷新令牌（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var refreshRequestPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// A persistent empty-request marker prevents flag rollback from downgrading
-// an already upgraded family, including when an old legacy token is replayed.
+// markSessionV2：markSessionV2：mark/会话/对局/V/2。
 func markSessionV2(tx *gorm.DB, sess *session) error {
 	row := ugb.AuthRefreshRetry{SessionID: sess.ID, UserID: sess.UserID, Kind: "SESSION_V2", ExpiresAt: sess.ExpiresAt, CreatedAt: time.Now().UTC()}
 	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "session_id"}, {Name: "request_id"}}, DoUpdates: clause.AssignmentColumns([]string{"expires_at"})}).Create(&row).Error
 }
 
+// lockAuthDomain：锁Auth域。
 func lockAuthDomain(tx *gorm.DB, userID int64) error {
 	row := ugb.UserDomainLock{UserID: userID, Domain: "auth", CreatedAt: time.Now().UTC()}
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
@@ -37,6 +39,7 @@ func lockAuthDomain(tx *gorm.DB, userID int64) error {
 	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id=? AND domain=?", userID, "auth").Take(&row).Error
 }
 
+// retryCipher：retryCipher（见实现）。
 func (s *Service) retryCipher() (cipher.AEAD, error) {
 	if len(s.cfg.HMACSecret) < 32 {
 		return nil, errUnavailable
@@ -49,9 +52,11 @@ func (s *Service) retryCipher() (cipher.AEAD, error) {
 	}
 	return cipher.NewGCM(block)
 }
+// retryAAD：retryAAD（见实现）。
 func retryAAD(row *ugb.AuthRefreshRetry) []byte {
 	return []byte(fmt.Sprintf("v1\n%d\n%d\n%s\n%s", row.UserID, row.SessionID, row.RequestID, row.OldTokenHash))
 }
+// encryptRetry：encryptRetry（见实现）。
 func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any) error {
 	aead, err := s.retryCipher()
 	if err != nil {
@@ -68,6 +73,7 @@ func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any)
 	row.ResultCipher = aead.Seal(nonce, nonce, plain, retryAAD(row))
 	return nil
 }
+// decryptRetry：decryptRetry（见实现）。
 func (s *Service) decryptRetry(row *ugb.AuthRefreshRetry) (map[string]any, error) {
 	aead, err := s.retryCipher()
 	if err != nil {
@@ -85,17 +91,17 @@ func (s *Service) decryptRetry(row *ugb.AuthRefreshRetry) (map[string]any, error
 	return result, err
 }
 
-// Refresh preserves the original call shape for older clients/tests.
+// Refresh：刷新令牌。
 func (s *Service) Refresh(ctx context.Context, token, device string) (any, error) {
 	return s.RefreshWithRequest(ctx, token, device, "")
 }
 
-// CleanupRetryReceipts bounds encrypted retry-result retention even for users
-// who never refresh again. Persistent session-family markers are not removed.
+// CleanupRetryReceipts：CleanupRetryReceipts（见实现）。
 func (s *Service) CleanupRetryReceipts(ctx context.Context) error {
 	return s.db.WithContext(ctx).Exec("DELETE FROM ugb_auth_refresh_retry WHERE kind='RETRY' AND expires_at<=? LIMIT 1000", time.Now().UTC()).Error
 }
 
+// RefreshWithRequest：刷新令牌WithRequest。
 func (s *Service) RefreshWithRequest(ctx context.Context, token, device, requestID string) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable

@@ -14,7 +14,9 @@ import (
 	tencentcos "github.com/tencentyun/cos-go-sdk-v5"
 )
 
-// Config holds non-secret COS addresses plus CAM credentials.
+// 文件 ugb-server/internal/cos/client.go — 本文件职责：client（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Config 结构体：配置。
 type Config struct {
 	SecretID     string
 	SecretKey    string
@@ -26,7 +28,7 @@ type Config struct {
 	CallbackURL  string // full public CI callback URL including secret path segment
 }
 
-// Client wraps PutObject / CDN URL / CI submit. Nil-safe when Disabled.
+// Client 结构体：Client（见实现）。
 type Client struct {
 	cfg    Config
 	client *tencentcos.Client
@@ -67,24 +69,26 @@ func New(cfg Config) (*Client, error) {
 	return &Client{cfg: cfg, client: tencentcos.NewClient(base, httpClient)}, nil
 }
 
-// Ready reports whether PutObject can run.
+// Ready：就绪。
 func (c *Client) Ready() bool {
 	return c != nil && c.client != nil && c.cfg.Enabled
 }
 
-// Bucket / Region / CDNBaseURL expose address config for callback validation.
+// Bucket：Bucket（见实现）。
 func (c *Client) Bucket() string {
 	if c == nil {
 		return ""
 	}
 	return c.cfg.Bucket
 }
+// Region：Region（见实现）。
 func (c *Client) Region() string {
 	if c == nil {
 		return ""
 	}
 	return c.cfg.Region
 }
+// CDNBaseURL：CDNBaseURL（见实现）。
 func (c *Client) CDNBaseURL() string {
 	if c == nil {
 		return ""
@@ -92,7 +96,7 @@ func (c *Client) CDNBaseURL() string {
 	return c.cfg.CDNBaseURL
 }
 
-// ObjectKey builds a COS key for a media kind (aligns with Java prefix conventions).
+// ObjectKey：ObjectKey（见实现）。
 func ObjectKey(kind, ext string) string {
 	ext = strings.ToLower(ext)
 	if ext != "" && !strings.HasPrefix(ext, ".") {
@@ -119,7 +123,7 @@ func ObjectKey(kind, ext string) string {
 	}
 }
 
-// BizFromObjectKey maps object key prefix to ugb_media_audit.biz.
+// BizFromObjectKey：BizFromObjectKey（见实现）。
 func BizFromObjectKey(objectKey string) string {
 	key := strings.TrimPrefix(objectKey, "/")
 	switch {
@@ -144,12 +148,12 @@ func BizFromObjectKey(objectKey string) string {
 	}
 }
 
-// ManagedPrefix reports whether the key belongs to UGB audited directories.
+// ManagedPrefix：ManagedPrefix（见实现）。
 func ManagedPrefix(objectKey string) bool {
 	return BizFromObjectKey(objectKey) != ""
 }
 
-// PublicURL returns the CDN URL for an object key.
+// PublicURL：PublicURL（见实现）。
 func (c *Client) PublicURL(objectKey string) string {
 	key := strings.TrimPrefix(objectKey, "/")
 	base := "https://pic.jsxzygb.com"
@@ -159,7 +163,7 @@ func (c *Client) PublicURL(objectKey string) string {
 	return base + "/" + key
 }
 
-// PutObject uploads bytes to COS.
+// PutObject：写入Object。
 func (c *Client) PutObject(ctx context.Context, objectKey string, data []byte, contentType string) error {
 	if !c.Ready() {
 		return fmt.Errorf("cos client not ready")
@@ -175,7 +179,7 @@ func (c *Client) PutObject(ctx context.Context, objectKey string, data []byte, c
 	return err
 }
 
-// DeleteObject removes an object from COS (best-effort after BLOCK).
+// DeleteObject：删除Object。
 func (c *Client) DeleteObject(ctx context.Context, objectKey string) error {
 	if !c.Ready() {
 		return fmt.Errorf("cos client not ready")
@@ -188,7 +192,7 @@ func (c *Client) DeleteObject(ctx context.Context, objectKey string) error {
 	return err
 }
 
-// SubmitImageAudit creates an async CI image auditing job (BatchImageAuditing).
+// SubmitImageAudit：SubmitImage审核。
 func (c *Client) SubmitImageAudit(ctx context.Context, objectKey string) (jobID string, err error) {
 	if !c.Ready() {
 		return "", fmt.Errorf("cos client not ready")
@@ -218,7 +222,7 @@ func (c *Client) SubmitImageAudit(ctx context.Context, objectKey string) (jobID 
 	return "", nil
 }
 
-// ExtFromMime maps image MIME to file extension.
+// ExtFromMime：扩展FromMime。
 func ExtFromMime(mime string) string {
 	switch strings.ToLower(mime) {
 	case "image/jpeg":
@@ -232,6 +236,7 @@ func ExtFromMime(mime string) string {
 	}
 }
 
+// valueOr：valueOr（见实现）。
 func valueOr(v, fallback string) string {
 	if v == "" {
 		return fallback

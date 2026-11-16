@@ -19,6 +19,7 @@ type UserNotice struct {
 	CreatedAt   time.Time  `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (UserNotice) TableName() string { return "ugb_user_notice" }
 
 // Event type constants for ugb_user_notice.event_type.

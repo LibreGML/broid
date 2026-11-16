@@ -14,17 +14,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Reserved synthetic user IDs for practice bots (no Nest User row required).
+// 文件 ugb-server/internal/guandan/practice.go — 本文件职责：练习场（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const practiceBotBase int64 = 8888000001
 
+// isPracticeBot：is练习场Bot。
 func isPracticeBot(uid int64) bool {
 	return uid >= practiceBotBase && uid < practiceBotBase+10
 }
 
+// isPracticeMatch：is练习场匹配。
 func isPracticeMatch(ref string) bool {
 	return strings.HasPrefix(ref, "practice:")
 }
 
+// practiceBotNickname：练习场BotNickname。
 func practiceBotNickname(seat int) string {
 	switch seat {
 	case 1:
@@ -93,6 +97,7 @@ func (s *Service) Practice(ctx context.Context, me int64) (*View, error) {
 // for the normal 30s turn timeout) and any 托管 seat in every match. Only one
 // step per call so the client can paint each bot play/pass — collapsing 48
 // steps made every response look like "always my lead" with an empty trick.
+// resolveBots：resolveBots（见实现）。
 func resolveBots(st *engine.State, players []ugb.GuandanPlayer, matchRef string, rng *rand.Rand, now time.Time) {
 	practice := isPracticeMatch(matchRef)
 	seatUser := map[int]int64{}

@@ -15,6 +15,7 @@ import (
 
 // AdminShopPatch is a partial update for one shop (ops / SQL 替身).
 // 指针字段：nil = 不改；传空串可清空 URL。
+// AdminShopPatch 结构体：管理员店铺部分更新。
 type AdminShopPatch struct {
 	Name         *string   `json:"name"`
 	Slogan       *string   `json:"slogan"`
@@ -31,6 +32,7 @@ type AdminShopPatch struct {
 	AllowWelfare *bool `json:"allowWelfare"`
 }
 
+// requireAdmin：要求管理员。
 func (s *Service) requireAdmin(token string) error {
 	want := strings.TrimSpace(s.adminToken)
 	got := strings.TrimSpace(token)
@@ -41,6 +43,7 @@ func (s *Service) requireAdmin(token string) error {
 	return nil
 }
 
+// AdminPatchShop：管理员部分更新店铺。
 func (s *Service) AdminPatchShop(ctx context.Context, idOrCode, adminToken string, patch AdminShopPatch) (*ShopDescriptor, error) {
 	if err := s.requireAdmin(adminToken); err != nil {
 		return nil, err
@@ -48,7 +51,7 @@ func (s *Service) AdminPatchShop(ctx context.Context, idOrCode, adminToken strin
 	return s.PatchShop(ctx, idOrCode, patch)
 }
 
-// validateShopMediaURL accepts absolute http(s), file://, empty (clear), or UGB media path.
+// validateShopMediaURL：校验店铺媒体URL。
 func validateShopMediaURL(raw string) (string, bool) {
 	u := strings.TrimSpace(raw)
 	if u == "" {
@@ -77,6 +80,7 @@ func validateShopMediaURL(raw string) (string, bool) {
 	}
 }
 
+// isHexColor：isHex颜色。
 func isHexColor(s string) bool {
 	s = strings.TrimPrefix(strings.TrimSpace(s), "#")
 	if len(s) != 6 {
@@ -90,6 +94,7 @@ func isHexColor(s string) bool {
 	return true
 }
 
+// adminPatchShop：管理员部分更新店铺。
 func (h handler) adminPatchShop(c *gin.Context) {
 	token := strings.TrimSpace(c.GetHeader("X-Ugb-Mall-Admin"))
 	if err := h.service.requireAdmin(token); err != nil {

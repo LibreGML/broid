@@ -8,8 +8,9 @@ import (
 	"time"
 )
 
-// RoomEvent is one public-screen system message rendered from the audit
-// trail. Payload is display-only; identifiers stay decimal strings.
+// 文件 ugb-server/internal/party/events.go — 本文件职责：events（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// RoomEvent 结构体：房间Event。
 type RoomEvent struct {
 	ID           string    `json:"id"`
 	Action       string    `json:"action"`
@@ -23,7 +24,7 @@ type RoomEvent struct {
 	RecordNo     string    `json:"recordNo,omitempty"`
 }
 
-// EventList is the polling response of the room public screen.
+// EventList 结构体：Event列出。
 type EventList struct {
 	Items    []RoomEvent `json:"items"`
 	Revision int         `json:"revision"`
@@ -34,9 +35,7 @@ const (
 	maxEventLimit     = 50
 )
 
-// EventList returns the room's audit trail as simplified-Chinese system
-// messages. afterId=0 (absent) replays the latest window; otherwise only
-// events newer than the cursor are returned, in chronological order.
+// EventList：Event列出。
 func (s *Service) EventList(ctx context.Context, roomID, afterID int64, limit int, viewers ...int64) (EventList, error) {
 	if limit <= 0 {
 		limit = defaultEventLimit
@@ -80,8 +79,7 @@ func (s *Service) EventList(ctx context.Context, roomID, afterID int64, limit in
 	return list, err
 }
 
-// eventText renders one audit row as a display line; unmapped actions return
-// "" and are dropped from the feed.
+// eventText：eventText（见实现）。
 func eventText(row EventRow) string {
 	actor := row.ActorNickname
 	if actor == "" {
@@ -171,6 +169,7 @@ func eventText(row EventRow) string {
 	}
 }
 
+// fillGiftEventFields：fillGiftEventFields：fill/礼物/Event/Fields。
 func fillGiftEventFields(item *RoomEvent, metadataJSON string) {
 	var metadata struct {
 		Gift         string `json:"gift"`

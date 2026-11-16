@@ -13,10 +13,12 @@ const (
 
 const captureWin = 3
 
+// emptyBoard：emptyBoard（见实现）。
 func emptyBoard() string {
 	return emptyBoardN(boardSize)
 }
 
+// emptyBoardN：emptyBoardN（见实现）。
 func emptyBoardN(n int) string {
 	b := make([]byte, n*n)
 	for i := range b {
@@ -25,6 +27,7 @@ func emptyBoardN(n int) string {
 	return string(b)
 }
 
+// openingBoard：openingBoard（见实现）。
 func openingBoard() string {
 	b := emptyBoard()
 	b = setCellN(b, boardSize, 3, 4, cellBlack)
@@ -34,10 +37,12 @@ func openingBoard() string {
 	return b
 }
 
+// setCell：设置Cell。
 func setCell(board string, row, col int, stone byte) string {
 	return setCellN(board, boardSize, row, col, stone)
 }
 
+// setCellN：设置CellN。
 func setCellN(board string, n, row, col int, stone byte) string {
 	if row < 0 || row >= n || col < 0 || col >= n || len(board) != n*n {
 		return board
@@ -47,11 +52,13 @@ func setCellN(board string, n, row, col int, stone byte) string {
 	return string(buf)
 }
 
+// at：at（见实现）。
 func at(board string, row, col int) byte {
 	return atN(board, boardSize, row, col)
 }
 
 // atN：越界返回 0（既非 EMPTY 也非棋子），禁止把棋盘外当成气。边界 A3。
+// atN：atN（见实现）。
 func atN(board string, n, row, col int) byte {
 	if row < 0 || row >= n || col < 0 || col >= n || len(board) != n*n {
 		return 0
@@ -59,6 +66,7 @@ func atN(board string, n, row, col int) byte {
 	return board[row*n+col]
 }
 
+// stoneFor：stoneFor（见实现）。
 func stoneFor(userID, blackID, whiteID int64) byte {
 	if userID == blackID {
 		return cellBlack
@@ -69,6 +77,7 @@ func stoneFor(userID, blackID, whiteID int64) byte {
 	return cellEmpty
 }
 
+// opponent：opponent（见实现）。
 func opponent(stone byte) byte {
 	if stone == cellBlack {
 		return cellWhite
@@ -79,6 +88,7 @@ func opponent(stone byte) byte {
 	return cellEmpty
 }
 
+// moveResult 结构体：落子/移动Result。
 type moveResult struct {
 	Board         string
 	Captured      int
@@ -90,6 +100,7 @@ type moveResult struct {
 }
 
 // neighbors：仅 4 正交邻点，越界丢弃，对角线永不返回。边界 A1/A5。
+// neighbors：neighbors（见实现）。
 func neighbors(n, i int) []int {
 	r, c := i/n, i%n
 	out := make([]int, 0, 4)
@@ -109,6 +120,7 @@ func neighbors(n, i int) []int {
 }
 
 // getGroup：迭代 BFS + visited，返回 (块内棋子, 气)。气用 set 去重。边界 B7–B12。
+// getGroup：获取Group。
 func getGroup(board []byte, n, i int) (stones map[int]struct{}, libs map[int]struct{}) {
 	color := board[i]
 	stones = make(map[int]struct{})
@@ -137,12 +149,14 @@ func getGroup(board []byte, n, i int) (stones map[int]struct{}, libs map[int]str
 	return stones, libs
 }
 
+// countLiberties：计数Liberties。
 func countLiberties(board []byte, n, i int) int {
 	_, libs := getGroup(board, n, i)
 	return len(libs)
 }
 
 // findCaptured：落子后需提掉的对方棋子（只查 4 邻点所属对方块）。边界 C13–C16。
+// findCaptured：findCaptured（见实现）。
 func findCaptured(board []byte, n, i int, mover byte) map[int]struct{} {
 	o := opponent(mover)
 	captured := make(map[int]struct{})
@@ -162,6 +176,7 @@ func findCaptured(board []byte, n, i int, mover byte) map[int]struct{} {
 }
 
 // placeStoneN：纯函数试算。失败不改动原棋盘。顺序：占点→劫禁→落下→提对方→判自杀→设劫。
+// placeStoneN：placeStoneN（见实现）。
 func placeStoneN(board string, n, row, col int, color byte, koRow, koCol int, koColor byte) (moveResult, bool) {
 	out := moveResult{Board: board, KoRow: -1, KoCol: -1}
 	if n <= 0 || row < 0 || row >= n || col < 0 || col >= n || len(board) != n*n {
@@ -212,6 +227,7 @@ func placeStoneN(board string, n, row, col int, color byte, koRow, koCol int, ko
 	return out, true
 }
 
+// isLegalMoveN：isLegalMoveN：is/Legal/落子/移动/N。
 func isLegalMoveN(board string, n, row, col int, color byte, koRow, koCol int, koColor byte) bool {
 	_, ok := placeStoneN(board, n, row, col, color, koRow, koCol, koColor)
 	return ok
@@ -220,6 +236,7 @@ func isLegalMoveN(board string, n, row, col int, color byte, koRow, koCol int, k
 // applyMove：生产入口（9×9）。ko 禁着色恒为「对方」——由调用方在上一次成劫时记下；
 // 这里用「当前行棋色 == 落子色」：若点落在劫点上则一律按劫禁处理（回合制下仅对方会遇到）。
 // 为精确对齐 verify.py，内部用 opponent(stone) 作为被禁色：仅当劫点有效且行棋方为对方时拒绝。
+// applyMove：应用落子/移动。
 func applyMove(board string, row, col int, stone byte, koRow, koCol, blackCaptures, whiteCaptures int) (moveResult, bool) {
 	koColor := byte(0)
 	if koRow >= 0 && koCol >= 0 {
@@ -248,6 +265,7 @@ func applyMove(board string, row, col int, stone byte, koRow, koCol, blackCaptur
 	return res, true
 }
 
+// boardRows：boardRows（见实现）。
 func boardRows(board string) []string {
 	rows := make([]string, boardSize)
 	if len(board) != boardSize*boardSize {
@@ -264,6 +282,7 @@ func boardRows(board string) []string {
 }
 
 // hasDeadGroup：落子后不变量——盘上不得残留 0 气块。
+// hasDeadGroup：hasDeadGroup（见实现）。
 func hasDeadGroup(board string, n int) bool {
 	if len(board) != n*n {
 		return true

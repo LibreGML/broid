@@ -11,6 +11,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/matchmaking/party.go — 本文件职责：派对/语聊房（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// MemberView 结构体：成员View。
 type MemberView struct {
 	UserID   string `json:"userId"`
 	Nickname string `json:"nickname"`
@@ -20,6 +23,7 @@ type MemberView struct {
 	IsMe     bool   `json:"isMe"`
 }
 
+// PartyView 结构体：派对/语聊房View。
 type PartyView struct {
 	ID           string       `json:"id"`
 	GameType     string       `json:"gameType"`
@@ -31,10 +35,12 @@ type PartyView struct {
 }
 
 // PartyInviteText: IM marker for 组队邀请 (`ugb_guandanparty:<partyId>`).
+// PartyInviteText：派对/语聊房邀请Text。
 func PartyInviteText(partyID int64) string {
 	return minigame.InviteText(minigame.GuandanParty, partyID)
 }
 
+// joinedMembers：joined成员。
 func joinedMembers(members []ugb.MatchPartyMember) []ugb.MatchPartyMember {
 	out := make([]ugb.MatchPartyMember, 0, len(members))
 	for _, m := range members {
@@ -45,7 +51,7 @@ func joinedMembers(members []ugb.MatchPartyMember) []ugb.MatchPartyMember {
 	return out
 }
 
-// lockParty locks the party row; me must be a joined or invited member.
+// lockParty：锁派对/语聊房。
 func (s *Service) lockParty(tx *gorm.DB, partyID, me int64) (*ugb.MatchParty, []ugb.MatchPartyMember, error) {
 	var party ugb.MatchParty
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", partyID).Take(&party).Error; err != nil {
@@ -67,6 +73,7 @@ func (s *Service) lockParty(tx *gorm.DB, partyID, me int64) (*ugb.MatchParty, []
 	return nil, nil, fail(404, "PARTY_NOT_FOUND", "队伍不存在")
 }
 
+// openPartyOf：打开派对/语聊房Of。
 func (s *Service) openPartyOf(tx *gorm.DB, me int64) (int64, error) {
 	var id int64
 	err := tx.Table("ugb_match_party_member AS m").Select("m.party_id").
@@ -76,7 +83,7 @@ func (s *Service) openPartyOf(tx *gorm.DB, me int64) (int64, error) {
 	return id, err
 }
 
-// leaveOpenParties drops me from OPEN parties (not queued ones).
+// leaveOpenParties：离开打开Parties。
 func (s *Service) leaveOpenParties(tx *gorm.DB, me, except int64) error {
 	var ids []int64
 	if err := tx.Table("ugb_match_party_member AS m").Select("m.party_id").
@@ -93,6 +100,7 @@ func (s *Service) leaveOpenParties(tx *gorm.DB, me, except int64) error {
 	return nil
 }
 
+// leavePartyLocked：离开派对/语聊房Locked。
 func (s *Service) leavePartyLocked(tx *gorm.DB, partyID, me int64) error {
 	var party ugb.MatchParty
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", partyID).Take(&party).Error; err != nil {
@@ -146,6 +154,7 @@ func (s *Service) CreateParty(ctx context.Context, me int64, gameType string) (*
 	return out, err
 }
 
+// GetParty：获取派对/语聊房。
 func (s *Service) GetParty(ctx context.Context, me, partyID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -159,6 +168,7 @@ func (s *Service) GetParty(ctx context.Context, me, partyID int64) (*PartyView, 
 	return out, err
 }
 
+// InviteParty：邀请派对/语聊房。
 func (s *Service) InviteParty(ctx context.Context, me, partyID, peer, conversationID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -208,7 +218,7 @@ func (s *Service) InviteParty(ctx context.Context, me, partyID, peer, conversati
 	return out, err
 }
 
-// ReadyParty: an invited user joins; any joined member sets ready.
+// ReadyParty：就绪派对/语聊房。
 func (s *Service) ReadyParty(ctx context.Context, me, partyID int64, ready bool) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -247,6 +257,7 @@ func (s *Service) ReadyParty(ctx context.Context, me, partyID int64, ready bool)
 	return out, err
 }
 
+// LeaveParty：离开派对/语聊房。
 func (s *Service) LeaveParty(ctx context.Context, me, partyID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -285,10 +296,12 @@ func (s *Service) LeaveParty(ctx context.Context, me, partyID int64) (*PartyView
 	return out, err
 }
 
+// partyView：派对/语聊房View。
 func (s *Service) partyView(tx *gorm.DB, partyID, me int64) (*PartyView, error) {
 	return s.partyViewAny(tx, partyID, me)
 }
 
+// partyViewAny：派对/语聊房ViewAny。
 func (s *Service) partyViewAny(tx *gorm.DB, partyID, me int64) (*PartyView, error) {
 	var party ugb.MatchParty
 	if err := tx.Where("id = ?", partyID).Take(&party).Error; err != nil {

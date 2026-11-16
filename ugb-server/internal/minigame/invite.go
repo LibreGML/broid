@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// 文件 ugb-server/internal/minigame/invite.go — 邀请卡解析与文案。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Type：Type（见实现）。
 type Type string
 
 const (
@@ -23,6 +26,7 @@ const (
 	GuandanParty Type = "guandanparty"
 )
 
+// Parsed 结构体：Parsed（见实现）。
 type Parsed struct {
 	Type   Type
 	GameID int64
@@ -30,6 +34,7 @@ type Parsed struct {
 
 var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|pool|drawguess|mines|littlego|guandan|guandanparty):(\d+)\s*$`)
 
+// InviteText：邀请Text。
 func InviteText(t Type, gameID int64) string {
 	switch t {
 	case Gomoku:
@@ -55,6 +60,7 @@ func InviteText(t Type, gameID int64) string {
 	}
 }
 
+// PreviewLabel：PreviewLabel（见实现）。
 func PreviewLabel(t Type) string {
 	switch t {
 	case Gomoku:
@@ -80,6 +86,7 @@ func PreviewLabel(t Type) string {
 	}
 }
 
+// Parse：解析。
 func Parse(content string) (Parsed, bool) {
 	m := markerRe.FindStringSubmatch(content)
 	if len(m) != 3 {
@@ -105,6 +112,7 @@ func Parse(content string) (Parsed, bool) {
 	return Parsed{Type: Type(m[1]), GameID: id}, true
 }
 
+// PreviewOfText：PreviewOfText（见实现）。
 func PreviewOfText(text string) (string, bool) {
 	if p, ok := Parse(text); ok {
 		return PreviewLabel(p.Type), true

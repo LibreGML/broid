@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/security.go — 本文件职责：安全（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // SecurityOperation 敏感操作审计行。
 type SecurityOperation struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
@@ -15,6 +17,7 @@ type SecurityOperation struct {
 	UpdatedAt   time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (SecurityOperation) TableName() string { return "ugb_security_operation" }
 
 // AssetLedger 资产流水。
@@ -34,6 +37,7 @@ type AssetLedger struct {
 	CreatedAt           time.Time `gorm:"column:created_at" json:"createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (AssetLedger) TableName() string { return "ugb_asset_ledger" }
 
 // AuthRefreshRetry 表实体（GORM model，类似 JPA Entity）。
@@ -48,6 +52,7 @@ type AuthRefreshRetry struct {
 	CreatedAt    time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (AuthRefreshRetry) TableName() string { return "ugb_auth_refresh_retry" }
 
 // UserDomainLock 表实体（GORM model，类似 JPA Entity）。
@@ -57,4 +62,5 @@ type UserDomainLock struct {
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (UserDomainLock) TableName() string { return "ugb_user_domain_lock" }
