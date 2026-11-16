@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// UserRemark is a nickname alias set by owner for peer.
+// UserRemark 用户为好友设置的自定义备注名（owner→peer 单向，owner+peer 联合主键）。
 type UserRemark struct {
 	OwnerUserID int64     `gorm:"column:owner_user_id;primaryKey"`
 	PeerUserID  int64     `gorm:"column:peer_user_id;primaryKey"`

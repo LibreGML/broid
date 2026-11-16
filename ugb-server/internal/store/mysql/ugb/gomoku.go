@@ -1,8 +1,8 @@
 package ugb
 
 import "time"
-
-// GomokuGame is a two-player 15×15 match shared via chat invite.
+// GomokuGame 五子棋对局（15×15 双人）主表（对应表 ugb_gomoku_game），经聊天邀请共享开局。
+// board 存棋盘串；last_row/last_col 记最后一手落点，供客户端增量刷新。
 type GomokuGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

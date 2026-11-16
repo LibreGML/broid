@@ -13,12 +13,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
-
+// ReadBody 读取请求体（限长保护）。
 func ReadBody(c *gin.Context, limit int64) ([]byte, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	return io.ReadAll(c.Request.Body)
 }
-
+// DecodeJSON 解码 JSON 请求体到 dst（重复键按大小写折叠判定拒绝；拒绝未知字段）。
 func DecodeJSON(c *gin.Context, dst any, limit int64) error {
 	data, err := ReadBody(c, limit)
 	if err != nil {
@@ -26,7 +26,7 @@ func DecodeJSON(c *gin.Context, dst any, limit int64) error {
 	}
 	return DecodeBytes(data, dst)
 }
-
+// DecodeReader 从任意 reader 解码 JSON。
 func DecodeReader(body io.Reader, dst any, limit int64) error {
 	data, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
@@ -37,7 +37,7 @@ func DecodeReader(body io.Reader, dst any, limit int64) error {
 	}
 	return DecodeBytes(data, dst)
 }
-
+// DecodeBytes 解码字节切片 JSON。
 func DecodeBytes(data []byte, dst any) error {
 	var err error
 
@@ -53,7 +53,7 @@ func DecodeBytes(data []byte, dst any) error {
 	decoder.DisallowUnknownFields()
 	return decoder.Decode(dst)
 }
-
+// uniqueValue 递归校验 JSON 无重复键。
 func uniqueValue(d *json.Decoder, depth int) error {
 	if depth > 64 {
 		return errors.New("JSON nesting exceeds limit")
@@ -101,7 +101,7 @@ func uniqueValue(d *json.Decoder, depth int) error {
 	_, err = d.Token()
 	return err
 }
-
+// foldedKey 字段名折叠（大小写不敏感匹配）。
 func foldedKey(name string) string {
 	var folded strings.Builder
 	for _, r := range name {

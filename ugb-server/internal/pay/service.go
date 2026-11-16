@@ -27,8 +27,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
-
 // Config holds WeChat Pay APP credentials (公钥模式).
+// Config 微信支付 APP 凭证（公钥模式）。
 type Config struct {
 	Enabled        bool
 	AppID          string
@@ -40,8 +40,8 @@ type Config struct {
 	PublicKeyPath  string
 	NotifyURL      string
 }
-
 // Service creates recharge/VIP cash orders and talks to WeChat Pay V3 APP.
+// Service 支付服务（下单/回调入账/通知）。
 type Service struct {
 	db      *gorm.DB
 	cfg     Config
@@ -49,13 +49,13 @@ type Service struct {
 	notices *notice.Publisher
 	vip     *vip.Service
 }
-
 // SetNotices attaches personal inbox fan-out (optional).
+// SetNotices 注入通知发布器。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
-
 // SetVIP wires membership cash fulfillment (required for VIP WeChat checkout).
+// SetVIP 注入 VIP 服务（扣费前核销权益）。
 func (s *Service) SetVIP(v *vip.Service) { s.vip = v }
-
+// New 构造支付服务（初始化微信支付客户端）。
 func New(db *gorm.DB, cfg Config) (*Service, error) {
 	s := &Service{db: db, cfg: cfg}
 	if !cfg.Enabled {
@@ -83,8 +83,8 @@ func New(db *gorm.DB, cfg Config) (*Service, error) {
 	s.client = client
 	return s, nil
 }
-
 // AppPayParams is returned to Android for IWXAPI.requestPay.
+// AppPayParams APP 拉起支付所需参数。
 type AppPayParams struct {
 	OrderNo   string `json:"orderNo"`
 	AppID     string `json:"appId"`
@@ -95,8 +95,8 @@ type AppPayParams struct {
 	Timestamp string `json:"timestamp"`
 	Sign      string `json:"sign"`
 }
-
 // CreateWechatAppOrder creates ugb_recharge_order + WeChat APP prepay.
+// CreateWechatAppOrder 创建充值订单并预支付（幂等：requestIDs 防重）。
 func (s *Service) CreateWechatAppOrder(ctx context.Context, userID int64, packageID int64, clientIP string, requestIDs ...string) (*AppPayParams, error) {
 	if !s.cfg.Enabled || s.client == nil {
 		return nil, errors.New("微信支付未开通")
@@ -138,8 +138,8 @@ func (s *Service) CreateWechatAppOrder(ctx context.Context, userID int64, packag
 	}
 	return s.prepayForOrder(ctx, userID, orderNo, "RECHARGE_PARAMS", requestID, parameters, packageID)
 }
-
 // CreateVipWechatAppOrder creates a cash VIP order + WeChat APP prepay (no U币 debit).
+// CreateVipWechatAppOrder 创建 VIP 套餐订单并预支付。
 func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, planID, clientIP string, requestIDs ...string) (*AppPayParams, error) {
 	if !s.cfg.Enabled || s.client == nil {
 		return nil, errors.New("微信支付未开通")
@@ -186,7 +186,7 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	}
 	return s.prepayForOrder(ctx, userID, orderNo, "VIP_CASH_PARAMS", requestID, parameters, plan.ID)
 }
-
+// prepayForOrder 统一预支付参数下发（Lookup 幂等缓存；未命中调微信 prepay 后登记回执）。
 func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, paramsOp, requestID string, parameters any, logRef any) (*AppPayParams, error) {
 	if cached, found, err := securityops.Lookup[AppPayParams](s.db.WithContext(ctx), userID, paramsOp, requestID, parameters); err != nil {
 		return nil, err
@@ -257,8 +257,8 @@ func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, par
 	}
 	return &result, nil
 }
-
 // MarkPaid settles a successful WeChat notification (U币 recharge or VIP cash).
+// MarkPaid 回调入账：金额核对、幂等、钱包加币、发货。
 func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, amountFen int64) error {
 	if orderNo == "" || len(orderNo) > 32 || transactionID == "" || len(transactionID) > 64 || amountFen <= 0 {
 		return errors.New("invalid payment settlement")
@@ -363,7 +363,7 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 	}
 	return nil
 }
-
+// validateNotify 校验回调字段（商户/订单号/交易类型/币种；金额在 MarkPaid 核对）。
 func (s *Service) validateNotify(in *payments.Transaction) error {
 	if in == nil || deref(in.Appid) != s.cfg.AppID || deref(in.Mchid) != s.cfg.MchID || s.cfg.AppID == "" || s.cfg.MchID == "" {
 		return errors.New("payment merchant mismatch")
@@ -378,14 +378,14 @@ func (s *Service) validateNotify(in *payments.Transaction) error {
 	}
 	return nil
 }
-
+// newOrderNo 生成订单号。
 func newOrderNo() string {
 	// VARCHAR(32) + WeChat out_trade_no max 32: UGB(3)+yyMMddHHmmss(12)+hex8(8)=23
 	var b [4]byte
 	_, _ = rand.Read(b[:])
 	return fmt.Sprintf("UGB%s%s", time.Now().Format("060102150405"), hex.EncodeToString(b[:]))
 }
-
+// wechatPayUserMessage 微信支付错误转用户文案。
 func wechatPayUserMessage(err error) string {
 	raw := err.Error()
 	if i := strings.Index(raw, "Message: "); i >= 0 {
@@ -403,15 +403,15 @@ func wechatPayUserMessage(err error) string {
 	}
 	return "微信下单失败，请稍后重试"
 }
-
+// deref 安全解引用。
 func deref(p *string) string {
 	if p == nil {
 		return ""
 	}
 	return *p
 }
-
 // ParsePackageID converts API string id to int64.
+// ParsePackageID 解析充值套餐 ID。
 func ParsePackageID(raw string) (int64, error) {
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {

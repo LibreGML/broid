@@ -9,7 +9,7 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
-// DebitWelfareOnly subtracts from the welfare pool only (ops adjustment).
+// DebitWelfareOnly 仅扣福利池（运营调账用）。
 func DebitWelfareOnly(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (walletpkg.SpendResult, error) {
 	var zero walletpkg.SpendResult
 	if amount <= 0 {

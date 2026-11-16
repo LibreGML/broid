@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 )
-
 // AuditNotice is the normalized ReviewImage callback payload (Java CosImageAuditNotice).
+// AuditNotice CI 审核回调载荷（图片任务结果）。
 type AuditNotice struct {
 	ObjectKey string
 	State     string
@@ -18,16 +18,16 @@ type AuditNotice struct {
 	Code      int
 	Raw       string
 }
-
 // ParseResult classifies acceptance of a Tencent CI callback body.
+// ParseResult 解析后的回调结果（对象键/标签/是否命中）。
 type ParseResult struct {
 	Accepted bool
 	Ignored  bool // probe / unmanaged / empty
 	Notice   AuditNotice
 	Reason   string
 }
-
 // ParseReviewImageCallback mirrors Java CosImageAuditCallbackService parsing.
+// ParseReviewImageCallback 解析并校验 CI 图片审核回调（桶/地域一致性校验）。
 func ParseReviewImageCallback(contentVersion string, body []byte, bucket, region, cdnBase string) (ParseResult, error) {
 	trimmed := strings.TrimSpace(string(body))
 	if trimmed == "" || trimmed == "{}" || trimmed == "null" {
@@ -148,8 +148,8 @@ func ParseReviewImageCallback(contentVersion string, body []byte, bucket, region
 
 	return ParseResult{Accepted: true, Notice: notice}, nil
 }
-
 // StatusFromResult maps Tencent result to ugb_media_audit.status.
+// StatusFromResult CI 结果码 → 审核状态映射。
 func StatusFromResult(result int, state string) string {
 	if !strings.EqualFold(state, "Success") && state != "" && result < 0 {
 		return "REVIEW"

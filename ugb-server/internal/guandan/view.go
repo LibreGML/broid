@@ -6,9 +6,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/guandan/engine"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-
 // SeatView is what every player may see about a seat. Hands of others are
 // exposed only as counts (spec §2.1 防篡改 / 手牌私密).
+// SeatView 座位视图（手牌仅本人可见）。
 type SeatView struct {
 	Seat       int    `json:"seat"`
 	SeatName   string `json:"seatName"`
@@ -23,8 +23,8 @@ type SeatView struct {
 	Hosted     bool   `json:"hosted"` // 托管中：头像显示 bot 角标
 	Bot        bool   `json:"bot"`    // 练习机器人席位
 }
-
 // View is the per-seat snapshot returned by every guandan endpoint.
+// View 对局整体视图（分座位脱敏后下发）。
 type View struct {
 	ID           string             `json:"id"`
 	Status       string             `json:"status"`
@@ -50,7 +50,7 @@ type View struct {
 	ResignedSeat *int               `json:"resignedSeat"`
 	UpdatedAt    string             `json:"updatedAt"`
 }
-
+// buildView 组装对局视图（按观察者座位裁剪手牌）。
 func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, profiles map[int64]seatProfile) *View {
 	v := &View{
 		ID:         formatID(game.ID),

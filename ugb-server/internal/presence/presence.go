@@ -20,14 +20,14 @@ const (
 	// Throttle MySQL lastActiveAt writes used for discovery ranking.
 	dbBumpMin = 60 * time.Second
 )
-
 // Tracker stores per-user presence keys under the shared ugb Redis prefix.
+// Tracker Redis 在线状态跟踪器（心跳/离开/查询；DB 兜底）。
 type Tracker struct {
 	rdb    redis.UniversalClient
 	prefix string
 	db     *gorm.DB
 }
-
+// New 构造 Tracker（Redis 不可用时降级 DB 查询）。
 func New(rdb redis.UniversalClient, prefix string, db *gorm.DB) *Tracker {
 	return &Tracker{rdb: rdb, prefix: prefix, db: db}
 }
@@ -39,8 +39,8 @@ func (t *Tracker) key(userID int64) string {
 func (t *Tracker) bumpKey(userID int64) string {
 	return t.prefix + "presence:bump:" + strconv.FormatInt(userID, 10)
 }
-
 // Heartbeat marks the user online for TTL and optionally bumps User.lastActiveAt.
+// Heartbeat 记录用户心跳（刷新 TTL 窗口）。
 func (t *Tracker) Heartbeat(ctx context.Context, userID int64) error {
 	if userID <= 0 {
 		return nil
@@ -58,16 +58,16 @@ func (t *Tracker) Heartbeat(ctx context.Context, userID int64) error {
 	}
 	return t.bumpLastActive(ctx, userID)
 }
-
 // Leave clears presence immediately (app background / logout).
+// Leave 用户主动离线（移除在线标记）。
 func (t *Tracker) Leave(ctx context.Context, userID int64) error {
 	if t == nil || t.rdb == nil || userID <= 0 {
 		return nil
 	}
 	return t.rdb.Del(ctx, t.key(userID)).Err()
 }
-
 // Online reports whether the user currently has a live presence key.
+// Online 单人在线查询。
 func (t *Tracker) Online(ctx context.Context, userID int64) bool {
 	if t == nil || t.rdb == nil || userID <= 0 {
 		return false
@@ -75,8 +75,8 @@ func (t *Tracker) Online(ctx context.Context, userID int64) bool {
 	n, err := t.rdb.Exists(ctx, t.key(userID)).Result()
 	return err == nil && n > 0
 }
-
 // OnlineMany batch-checks presence for discover/chat lists.
+// OnlineMany 批量在线查询（列表页一次取回）。
 func (t *Tracker) OnlineMany(ctx context.Context, ids []int64) map[int64]bool {
 	out := make(map[int64]bool, len(ids))
 	if t == nil || t.rdb == nil || len(ids) == 0 {

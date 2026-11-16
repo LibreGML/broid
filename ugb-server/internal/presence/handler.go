@@ -16,8 +16,8 @@ type handler struct {
 	tracker *Tracker
 	db      *gorm.DB
 }
-
 // Register mounts presence heartbeat / leave / batch lookup.
+// Register 挂载在线心跳/查询路由（鉴权保护）。
 func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
 	if tracker == nil {
 		return

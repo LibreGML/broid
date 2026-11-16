@@ -19,7 +19,7 @@ type handler struct {
 	handler     *notify.Handler
 }
 
-// Register mounts recharge create (auth) and WeChat notify (public).
+// Register 挂载充值下单（鉴权）与微信回调（公开）路由。
 func Register(
 	router *gin.Engine,
 	service *Service,

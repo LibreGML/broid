@@ -7,8 +7,8 @@ import (
 
 	"github.com/yougeban/ugb-server/internal/upload"
 )
-
 // resolveSeatAvatarURL mirrors /me 与语聊房：上传头像覆盖平台预设。
+// resolveSeatAvatarURL 座位头像解析（自传优先）。
 func resolveSeatAvatarURL(platformPath, uploadPath *string) string {
 	if uploadPath != nil {
 		if p := strings.TrimSpace(*uploadPath); p != "" {
@@ -18,7 +18,7 @@ func resolveSeatAvatarURL(platformPath, uploadPath *string) string {
 	}
 	return platformAvatarURL(platformPath)
 }
-
+// platformAvatarURL 平台预设头像 URL。
 func platformAvatarURL(path *string) string {
 	if path == nil {
 		return ""
@@ -37,7 +37,7 @@ func platformAvatarURL(path *string) string {
 	}
 	return safeAvatarURL(value)
 }
-
+// safeAvatarURL 头像 URL 旧域名黑名单拦截（wemogu.net 系置空）。
 func safeAvatarURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	if value == "" {

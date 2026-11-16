@@ -18,7 +18,7 @@ const (
 	phaseSettled = "SETTLED"
 )
 
-// ClientSettledState is the table snapshot (pre-strike or post-settle).
+// ClientSettledState 结算面板的桌面快照（开杆前或结算后）。
 type ClientSettledState struct {
 	Schema      int             `json:"schema"`
 	CurrentSeat int             `json:"currentSeat"`

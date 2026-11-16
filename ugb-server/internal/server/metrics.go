@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
-
 // Metrics is a process-local HTTP observability surface for concurrency SLOs.
 // It does not change business API semantics.
+// Metrics Prometheus 指标集（请求/延迟/依赖错误）。
 type Metrics struct {
 	startedUnix int64
 
@@ -28,7 +28,7 @@ type Metrics struct {
 	idx       int
 	filled    bool
 }
-
+// NewMetrics 注册全部指标。
 func NewMetrics() *Metrics {
 	return &Metrics{
 		startedUnix: time.Now().Unix(),
@@ -36,7 +36,7 @@ func NewMetrics() *Metrics {
 		cap:         2048,
 	}
 }
-
+// ObserveRequest 记录一次请求状态与延迟。
 func (m *Metrics) ObserveRequest(status int, latencyMs int64) {
 	if m == nil {
 		return
@@ -50,19 +50,19 @@ func (m *Metrics) ObserveRequest(status int, latencyMs int64) {
 	}
 	m.recordLatency(latencyMs)
 }
-
+// IncRedisError Redis 错误计数。
 func (m *Metrics) IncRedisError() {
 	if m != nil {
 		m.redisErr.Add(1)
 	}
 }
-
+// IncMySQLWait MySQL 连接池等待计数。
 func (m *Metrics) IncMySQLWait() {
 	if m != nil {
 		m.mysqlWait.Add(1)
 	}
 }
-
+// recordLatency 采样延迟（有界环形缓冲）。
 func (m *Metrics) recordLatency(ms int64) {
 	if ms < 0 {
 		ms = 0
@@ -75,21 +75,21 @@ func (m *Metrics) recordLatency(ms int64) {
 		m.filled = true
 	}
 }
-
+// latencySnapshot 延迟样本快照。
 type latencySnapshot struct {
 	Samples int   `json:"samples"`
 	P50     int64 `json:"p50"`
 	P95     int64 `json:"p95"`
 	P99     int64 `json:"p99"`
 }
-
+// sloHints SLO 达标提示（ready 探针用）。
 type sloHints struct {
 	L1ReadP95Ms  int64   `json:"l1ReadP95Ms"`
 	L1WriteP95Ms int64   `json:"l1WriteP95Ms"`
 	L1ErrorRate  float64 `json:"l1ErrorRate"`
 	L2Max5xxRate float64 `json:"l2Max5xxRate"`
 }
-
+// metricsSnapshot 指标只读快照。
 type metricsSnapshot struct {
 	Status      string          `json:"status"`
 	UptimeSec   int64           `json:"uptimeSec"`
@@ -102,7 +102,7 @@ type metricsSnapshot struct {
 	LatencyMs   latencySnapshot `json:"latencyMs"`
 	SLO         sloHints        `json:"slo"`
 }
-
+// snapshot 生成指标快照。
 func (m *Metrics) snapshot() metricsSnapshot {
 	now := time.Now().Unix()
 	uptime := now - m.startedUnix
@@ -134,7 +134,7 @@ func (m *Metrics) snapshot() metricsSnapshot {
 		},
 	}
 }
-
+// copyLatencies 复制延迟样本。
 func (m *Metrics) copyLatencies() []int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -146,7 +146,7 @@ func (m *Metrics) copyLatencies() []int64 {
 	copy(out, m.latencies[:n])
 	return out
 }
-
+// percentile 近似百分位。
 func percentile(samples []int64, p int) int64 {
 	if len(samples) == 0 {
 		return 0
@@ -162,7 +162,7 @@ func percentile(samples []int64, p int) int64 {
 	idx := (len(sorted) - 1) * p / 100
 	return sorted[idx]
 }
-
+// metricsHandler GET /metrics Prometheus 暴露。
 func (s *Server) metricsHandler(c *gin.Context) {
 	format := c.Query("format")
 	snap := s.metrics.snapshot()

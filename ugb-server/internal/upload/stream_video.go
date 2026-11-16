@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 )
-
 // Originals are immutable. Only explicitly requested public trend MP4s get a
 // bounded, disposable mobile playback copy. Originals remain available.
+// streamVideoCache 视频转码探测缓存（LRU）。
 type streamVideoCache struct {
 	mu         sync.Mutex
 	dir        string
@@ -28,7 +28,7 @@ type streamVideoCache struct {
 }
 
 var publicVideoStreams = &streamVideoCache{busy: make(chan struct{}, 1)}
-
+// videoStreamMetadata 视频流元数据（编码/分辨率）。
 type videoStreamMetadata struct {
 	Streams []struct {
 		Codec    string `json:"codec_name"`
@@ -39,7 +39,7 @@ type videoStreamMetadata struct {
 		Duration string `json:"duration"`
 	} `json:"format"`
 }
-
+// needsMobileEncode 短小非 HDR 视频才转码（≤30s 且 ≤32MB，且非 h264 或码率>2.5Mbps；HDR/长素材保持原样）。
 func needsMobileEncode(meta videoStreamMetadata, size int64) bool {
 	if len(meta.Streams) != 1 {
 		return false
@@ -53,16 +53,16 @@ func needsMobileEncode(meta videoStreamMetadata, size int64) bool {
 	return !hdr && err == nil && seconds > 0 && seconds <= 30 && size <= 32<<20 &&
 		(v.Codec != "h264" || float64(size)*8/seconds > 2_500_000)
 }
-
+// streamProbeOutput ffprobe 输出缓冲。
 type streamProbeOutput struct{ buffer bytes.Buffer }
-
+// Write 收集 ffprobe 输出。
 func (b *streamProbeOutput) Write(p []byte) (int, error) {
 	if b.buffer.Len()+len(p) > 4096 {
 		return 0, fmt.Errorf("video metadata too large")
 	}
 	return b.buffer.Write(p)
 }
-
+// open 取（或生成）移动端兼容转码文件。
 func (s *streamVideoCache) open(ctx context.Context, source *os.File, rel string, info os.FileInfo) (*os.File, error) {
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxTrendVideoBytes {
 		return nil, fmt.Errorf("video size rejected")

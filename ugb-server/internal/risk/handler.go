@@ -13,30 +13,30 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/request"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
-
 // Report deliberately has no free-form device identifiers, paths or logs.
 // Client observations are advisory and never authorize an account or asset action.
+// Report 风控上报请求体。
 type Report struct {
 	Version          int  `json:"version"`
 	Debuggable       bool `json:"debuggable"`
 	DebuggerAttached bool `json:"debuggerAttached"`
 	TestKeys         bool `json:"testKeys"`
 }
-
+// Handler 风控上报处理器。
 type Handler struct {
 	Mode   string
 	Logger *slog.Logger
 	Allow  func(context.Context, int64) (bool, error)
 }
-
 // A Redis TTL bounds retained data and shares the budget across replicas.
+// Register 挂载风控上报路由（鉴权+限流）。
 func Register(router *gin.Engine, requireAuth gin.HandlerFunc, client redis.UniversalClient, prefix, mode string, logger *slog.Logger) {
 	h := Handler{Mode: mode, Logger: logger, Allow: func(ctx context.Context, userID int64) (bool, error) {
 		return client.SetNX(ctx, prefix+"risk:report:"+strconv.FormatInt(userID, 10), "1", time.Minute).Result()
 	}}
 	router.POST("/api/ugb/security/risk", requireAuth, h.Handle)
 }
-
+// Handle POST 风控事件上报（按 mode 决定记录/拦截）。
 func (h Handler) Handle(c *gin.Context) {
 	if h.Mode == "off" {
 		response.Data(c, http.StatusAccepted, gin.H{"accepted": false, "mode": "off"})

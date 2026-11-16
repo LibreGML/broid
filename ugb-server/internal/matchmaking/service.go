@@ -1,5 +1,5 @@
-// Package matchmaking is the shared queue / party / private-room skeleton
-// (ADR 0007). Guandan is the first consumer; FIGHT is reserved.
+// Package matchmaking 共享排队/组队/私房骨架（ADR 0007）：
+// 排队票匹配成桌、组队整队入队、6 位房间码私房；掼蛋首个消费方，FIGHT 预留。
 package matchmaking
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-
+// 游戏类型/模式/票务/组队/房间状态常量。
 const (
 	GameGuandan = "GUANDAN"
 	GameFight   = "FIGHT"
@@ -52,16 +52,16 @@ const (
 	partySize      = 2
 	tableSize      = 4
 )
-
+// Service 匹配服务。
 type Service struct {
 	db  *gorm.DB
 	now func() time.Time
 }
-
+// New 构造匹配服务。
 func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now} }
-
+// fail 构造迷你游戏域错误。
 func fail(status int, code, msg string) error { return minigame.Failure(status, code, msg) }
-
+// validateGameType 校验游戏类型枚举。
 func validateGameType(gameType string) error {
 	switch gameType {
 	case GameGuandan:
@@ -72,7 +72,7 @@ func validateGameType(gameType string) error {
 		return fail(400, "VALIDATION_FAILED", "玩法类型不合法")
 	}
 }
-
+// ensureNotInGame 校验用户无进行中的掼蛋对局（占用判定）。
 func (s *Service) ensureNotInGame(tx *gorm.DB, me int64) error {
 	id, err := guandan.ActiveGameID(context.Background(), tx, me)
 	if err != nil {
@@ -83,7 +83,7 @@ func (s *Service) ensureNotInGame(tx *gorm.DB, me int64) error {
 	}
 	return nil
 }
-
+// lockQueue 行锁锁住游戏类型队首行（串行化配对）。
 func (s *Service) lockQueue(tx *gorm.DB, gameType string) error {
 	var row struct{ GameType string }
 	err := tx.Table("ugb_match_queue_lock").Select("game_type").
@@ -93,11 +93,11 @@ func (s *Service) lockQueue(tx *gorm.DB, gameType string) error {
 	}
 	return err
 }
-
 // ---- status / ticket --------------------------------------------------------
 
 // Status is the single resume point for the lobby (断线重连): it tells the
 // client whether it is in a game, queued, seated in a room or in a party.
+// Status 匹配状态视图（排队/匹配/对局/房间/组队互斥）。
 type Status struct {
 	Status         string  `json:"status"` // IDLE | QUEUED | MATCHED | IN_GAME | IN_ROOM | IN_PARTY
 	TicketID       *string `json:"ticketId"`
@@ -109,7 +109,7 @@ type Status struct {
 	QueuedSeconds  int     `json:"queuedSeconds"`
 	TimeoutSeconds int     `json:"timeoutSeconds"`
 }
-
+// strPtr ID 转字符串指针（0 → nil）。
 func strPtr(id int64) *string {
 	if id <= 0 {
 		return nil
@@ -117,7 +117,7 @@ func strPtr(id int64) *string {
 	s := strconv.FormatInt(id, 10)
 	return &s
 }
-
+// Ticket 查询我的匹配状态（轮询入口；顺带触发延迟配对）。
 func (s *Service) Ticket(ctx context.Context, me int64) (*Status, error) {
 	var out *Status
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -165,7 +165,7 @@ func (s *Service) Ticket(ctx context.Context, me int64) (*Status, error) {
 	})
 	return out, err
 }
-
+// statusOf 汇总票据/队伍/房间/对局得出总状态。
 func (s *Service) statusOf(tx *gorm.DB, me int64, now time.Time) (*Status, error) {
 	st := &Status{Status: "IDLE", GameType: GameGuandan, TimeoutSeconds: int(QueueTimeout.Seconds())}
 	if gameID, err := guandan.ActiveGameID(context.Background(), tx, me); err != nil {
@@ -210,9 +210,9 @@ func (s *Service) statusOf(tx *gorm.DB, me int64, now time.Time) (*Status, error
 	}
 	return st, nil
 }
-
 // ---- queue -------------------------------------------------------------------
 
+// Enqueue 入队（SOLO 或整队 PARTY；先校验并退出其它队伍）。
 func (s *Service) Enqueue(ctx context.Context, me int64, gameType, mode string, partyID int64) (*Status, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err
@@ -264,7 +264,7 @@ func (s *Service) Enqueue(ctx context.Context, me int64, gameType, mode string, 
 	})
 	return out, err
 }
-
+// enqueueParty 整队入队（队长触发，队员票跟随队伍）。
 func (s *Service) enqueueParty(tx *gorm.DB, me int64, gameType string, partyID int64, now time.Time) error {
 	party, members, err := s.lockParty(tx, partyID, me)
 	if err != nil {
@@ -308,7 +308,7 @@ func (s *Service) enqueueParty(tx *gorm.DB, me int64, gameType string, partyID i
 	}
 	return tx.Model(&ugb.MatchParty{}).Where("id = ?", party.ID).Update("status", PartyQueued).Error
 }
-
+// Cancel 退队并取消票据。
 func (s *Service) Cancel(ctx context.Context, me int64) (*Status, error) {
 	var out *Status
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -331,9 +331,9 @@ func (s *Service) Cancel(ctx context.Context, me int64) (*Status, error) {
 	})
 	return out, err
 }
-
 // cancelTickets removes a ticket; party tickets are cancelled together and
 // the party returns to OPEN with members un-readied.
+// cancelTickets 按队伍级联取消成员票据。
 func (s *Service) cancelTickets(tx *gorm.DB, ticket ugb.MatchTicket, status string) error {
 	q := tx.Model(&ugb.MatchTicket{}).Where("status = ?", TicketQueued)
 	if ticket.PartyID != nil {
@@ -353,8 +353,8 @@ func (s *Service) cancelTickets(tx *gorm.DB, ticket ugb.MatchTicket, status stri
 	}
 	return tx.Model(&ugb.MatchPartyMember{}).Where("party_id = ?", *ticket.PartyID).Update("ready", false).Error
 }
-
 // tryMatch pairs fresh tickets; caller holds the queue lock row.
+// tryMatch 同模式队列配对成桌（两 SOLO 或两满员队）。
 func (s *Service) tryMatch(tx *gorm.DB, gameType, mode string, now time.Time) error {
 	if gameType != GameGuandan {
 		return nil
@@ -413,7 +413,7 @@ func (s *Service) tryMatch(tx *gorm.DB, gameType, mode string, now time.Time) er
 	}
 	return nil
 }
-
+// seatGame 建局并为四人落座、置票据 MATCHED。
 func (s *Service) seatGame(tx *gorm.DB, seats [4]int64, tickets []ugb.MatchTicket, parties []int64, ref string, now time.Time) error {
 	gameID, err := guandan.CreateGame(tx, seats, ref, false, now)
 	if err != nil {
@@ -435,5 +435,5 @@ func (s *Service) seatGame(tx *gorm.DB, seats [4]int64, tickets []ugb.MatchTicke
 	}
 	return nil
 }
-
+// randomCode 6 位随机房间码。
 func randomCode() string { return fmt.Sprintf("%06d", rand.IntN(1000000)) }
