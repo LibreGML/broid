@@ -192,6 +192,7 @@
 | R01–R15 | `docs/13-security-hardening.md` |
 | 路由授权 | `docs/13a-route-authorization.md` |
 | 从零恢复 | `docs/ops/disaster-recovery.md` |
+| **腾讯云采购 / 经典双机（≤5 万/年）** | `docs/ops/tencent-cloud-deploy-plan.md` |
 | 密钥路径（无明文） | `docs/ops/credentials-ledger.md` |
 | 换机包 | `server-handoff/MANIFEST.txt` · `FILELIST.txt` |
 | 安全冒烟 | `scripts/security/security-smoke.ps1` · `security-authz-smoke.ps1` |
@@ -312,6 +313,7 @@
 | `ops/code-map.md` | 现象→文件 |
 | `ops/bottomsheet-predictive-back.md` | 手势导航预测返回 BottomSheet 底黑条 |
 | `ops/disaster-recovery.md` | 容灾 |
+| `ops/tencent-cloud-deploy-plan.md` | 腾讯云经典双机采购（≤5 万/年） |
 | `ops/credentials-ledger.md` | 密钥路径台账 |
 | `ops/concurrency-report-2026-11-02.md` | 真实并发观测报告 |
 
