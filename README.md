@@ -143,15 +143,42 @@
 
 ### 3.5 私聊 IM
 
-| 能力 | 说明 | 规格 |
+| 能力 | 说明 | 规格 / 落点 |
 |:---|:---|:---|
 | 会话列表 / 未读 | TIM 登录 + UserSig | `docs/specs/chat-im.md` · `docs/05` |
-| 图文语 / 表情 / 引用 | 混合多选媒体；引用内嵌卡 | `ChatActivity` |
-| 聊天主题 | `ChatThemePalette` 跟随染色 | `common/prefs` |
+| 图文语 / 表情 | 图/视频混合多选 ≤10；贴表情 / 反应条 | `ChatActivity` · `ChatReactionPicker` |
+| 引用回复 | 内嵌引用卡；wire `「引用·昵称：摘要」\n正文` | `ChatQuoteFormat` |
+| **有限 Markdown** | Telegram 风格子集，**仅展示端渲染**（发送仍为原文） | ↓ §3.5.1 · `ChatLimitedMarkdown` |
+| **GFM 任务清单** | 整段 `- [ ]` / `- [x]`；**仅发送方可勾选**写回 | `ChatTaskList` |
+| HTTPS 链接预览 | OG / `<title>` 卡片（无鉴权 HTTPS） | `ChatLinkPreview` |
+| 闪照 | VIP；看完即焚（对端）；禁截屏；不可转发 | `FLASH_IMAGE` · VIP Gate |
+| 消息编辑 | 已送达纯文本可原位编辑（revision） | `ChatTextEditPolicy` · `docs/05` |
+| 正在输入 | 对端 typing 气泡 | `ChatTypingEmitter` |
+| 聊天主题 / 背景 | `ChatThemePalette` 跟随染色 | `common/prefs` |
 | 删除沙粒动效 | 气泡粉碎 | `ChatSandView` |
-| 历史搜索 | MD3 搜索栏 + 定位闪 | `ChatHistorySearchActivity` |
-| 随心涂鸦 | 私聊涂鸦（原「你画我猜」入口演进） | `feature/message/doodle` |
+| 历史搜索 | MD3 搜索栏 + 关键词高亮 + 定位闪 | `ChatHistorySearchActivity` |
+| 随心涂鸦 | 私聊涂鸦 | `feature/message/doodle` |
 | 音视频通话 | CallKit **PARTIAL** | `tuicallkit/` |
+
+#### 3.5.1 私聊有限 Markdown（展示端）
+
+权威实现：`ugb-android/.../feature/mine/ChatLimitedMarkdown.kt`（注释「仅支持」清单）。  
+**发送侧发原文**；气泡 / 引用预览 / 搜索摘要在接收侧渲染。代码围栏内不再解析其它标记。
+
+| 语法 | 写法 | 效果 |
+|:---|:---|:---|
+| 粗体 | `**文字**` | 加粗 |
+| 删除线 | `~~文字~~` | 删除线 |
+| 剧透遮罩 | `\|\|文字\|\|` | 颗粒蒙住；**点按揭开**（本地记住揭开态） |
+| 行内代码 | `` `文字` `` | 等宽；须成对、不跨行；单反引号不触发 |
+| 代码块 | ` ``` ` … ` ``` ` | 等宽块；围栏不成对则当普通文本 |
+| GFM 表格 | 表头 + `\|---\|` 分隔行 + 数据行 | 独立可横滑表视图；对齐 ` :--- ` / `:---:` / `---:` |
+| 任务清单 | 整段每行 `- [ ] text` 或 `- [x] text` | 可勾选卡片（≤20 项 · 单项 ≤200 字）；与 Markdown 表/代码块互斥门禁 |
+
+**刻意不支持**（避免误伤普通聊天）：斜体 `*…*` / `_…_`、标题 `#`、引用 `>`、普通列表、嵌套 HTML 等。  
+引用条 / 搜索预览里表格会 **压成一行摘要**（`flattenForPreview`），避免嵌套滚动。
+
+完整行为与坑：[`docs/specs/chat-im.md`](docs/specs/chat-im.md)。
 
 ### 3.6 钱包 · 会员 · 支付
 

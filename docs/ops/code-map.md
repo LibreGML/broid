@@ -28,7 +28,7 @@
 | 首页语聊推荐 | `feature/main` | `VoiceRoomRecommendFragment` | 房卡、建房入口 |
 | 消息列表 | `feature/message` | `MessageFragment` | 会话未读、入口 |
 | 我的 | `feature/mine` | `NewMineFragment` · `fragment_mine.xml` | 个人中心入口聚合 |
-| 私聊 | `feature/mine` | `ChatActivity` `ChatSandView` | 消息收发、主题、删除动效 |
+| 私聊 | `feature/mine` | `ChatActivity` · `ChatLimitedMarkdown` · `ChatTaskList` · `ChatSandView` | 消息、有限 MD、清单、剧透、闪照、主题、沙粒 |
 | 访客 | `feature/mine` | `VisitorsActivity` | 访客列表/聊聊 |
 | 钱包 / 充值 | `feature/mine` | `WalletActivity` `RechargeActivity` | 余额、支付桥 |
 | 语音房会话 | `feature/voiceroom` | `VoiceRoomSessionActivity` | 麦位/房内 UI |

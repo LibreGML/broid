@@ -99,7 +99,7 @@
 | 设备能否验收 | `docs/workflow/android-device-env.md` | `scripts/android/env-check.ps1` |
 | **后端行为变更自部署** | `docs/workflow/server-autodeploy.md` · `AGENTS` §7.5 | `deploy-server.ps1` → `/ready` |
 | 登录 | `docs/specs/auth-login.md` | `feature/login` · `internal/auth` |
-| 私聊 / IM | `docs/specs/chat-im.md` + `docs/05` | `feature/message` · `ChatActivity` · `common/realtime` |
+| 私聊 / IM（含 **有限 MD / 任务清单 / 闪照**） | `docs/specs/chat-im.md` §3 + `docs/05` | `ChatActivity` · `ChatLimitedMarkdown` · `common/realtime` |
 | 交友 | （UI/列表）质量杠 + 闭环 | `feature/friend`（`FriendFragment` · `fragment_friend_tab.xml`） |
 | 访客 | `docs/specs/visitors.md` | `VisitorsActivity` · `internal/user` / social |
 | 广场 | `docs/specs/trends.md` | `feature/trend` · `internal/trend` |
