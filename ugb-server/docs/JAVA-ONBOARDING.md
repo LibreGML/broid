@@ -110,4 +110,4 @@
 | `API:` | HTTP 路径 | `API: /api/ugb/pay/wechat/notify` |
 | `表:` | 表名（若有） | `表: ugb_recharge_order` |
 
-完整对照表（现象→搜索词→文件、全部 ERR/API）：**[`SEARCH-INDEX.md`](SEARCH-INDEX.md)**。
+完整对照表（现象→搜索词→文件、全部 ERR/API）：**[`SEARCH-INDEX.md`](SEARCH-INDEX.md)**（含 slog 日志原文、环境变量、幂等/降级/IM/支付等真实生产故障）。

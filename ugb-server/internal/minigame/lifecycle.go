@@ -10,7 +10,7 @@ import (
 // 文件 ugb-server/internal/minigame/lifecycle.go — 本文件职责：lifecycle（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/minigame/lifecycle.go
-// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 ApplyEnsureFresh ApplyLeave EnsureFresh ErrNotPlayable IsClosedSession IsHotPlaying IsPlayable IsTerminal MarkLeave MarkPresent PairLayout PersistLifecycle GAME_ABANDONED GAME_ENDED...
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 GAME_BUSY GAME_SUPERSEDED GAME_EXPIRED GET_LOCK 参与者校验 ApplyEnsureFresh ApplyLeave EnsureFresh ErrNotPlayable IsClosedSession IsHotPlaying IsPlayable IsTerminal MarkLeave MarkPresent...
 // API: （本文件无直接路由字符串）
 // ERR: GAME_ABANDONED GAME_ENDED GAME_EXPIRED GAME_SUPERSEDED
 const (

@@ -11,7 +11,7 @@ import (
 // 文件 ugb-server/internal/guandan/avatar.go — 本文件职责：头像（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/guandan/avatar.go
-// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice /api/users/media/platform-avatars/
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice guandan tick failed live hosting 托管 /api/users/media/platform-avatars/
 // API: /api/users/media/platform-avatars/
 // ERR: （本文件无直接 response.Error/Failure 码）
 // resolveSeatAvatarURL mirrors /me 与语聊房：上传头像覆盖平台预设。

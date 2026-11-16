@@ -21,7 +21,7 @@ import (
 // 文件 ugb-server/internal/store/redis/store.go — 存储连接封装。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/store/redis/store.go
-// 搜: Redis 缓存 Client Close Health KeyPrefix New Store
+// 搜: Redis 缓存 PoolTimeout DialTimeout fail-open 缓存抖动 Client Close Health KeyPrefix New Store
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 var ErrUnconfigured = errors.New("redis is not configured")

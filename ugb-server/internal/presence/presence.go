@@ -15,7 +15,7 @@ import (
 // 文件 ugb-server/internal/presence/presence.go — 本文件职责：presence（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/presence/presence.go
-// 搜: 在线 心跳 离线 Heartbeat Leave New Online OnlineMany Tracker
+// 搜: 在线 心跳 离线 TTL Redis 降级 DB Heartbeat Leave New Online OnlineMany Tracker
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 const (

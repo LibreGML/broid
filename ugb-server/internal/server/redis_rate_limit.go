@@ -16,7 +16,7 @@ import (
 // 文件 ugb-server/internal/server/redis_rate_limit.go — 本文件职责：redis_rate_limit（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/server/redis_rate_limit.go
-// 搜: 中间件 限流 降级 指标 Middleware NewRedisIPRateLimit RedisIPRateLimit RATE_LIMITED
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 Middleware NewRedisIPRateLimit RedisIPRateLimit RATE_LIMITED
 // API: （本文件无直接路由字符串）
 // ERR: RATE_LIMITED
 // RedisIPRateLimit 结构体：RedisIPRateLimit（见实现）。

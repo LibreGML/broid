@@ -11,7 +11,7 @@ import (
 // 文件 ugb-server/internal/auth/backoff.go — 本文件职责：backoff（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/auth/backoff.go
-// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers Login PasswordLogin
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt Login PasswordLogin
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 var loginFailureBackoff = redis.NewScript(`

@@ -10,9 +10,9 @@ import (
 // 文件 ugb-server/internal/cs/content.go — 本文件职责：内容（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/cs/content.go
-// 搜: 客服 AI 流式
+// 搜: 客服 AI 流式 AI_UNAVAILABLE UGB_CS_AI_API_KEY UGB_CS_AI_BASE_URL stream VALIDATION_FAILED
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: VALIDATION_FAILED
 const imagePrefix = "[cs:image]"
 
 // sanitizeInboundContent：sanitizeInbound内容。

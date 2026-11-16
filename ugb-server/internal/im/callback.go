@@ -21,7 +21,7 @@ import (
 // 文件 ugb-server/internal/im/callback.go — 第三方回调处理。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/im/callback.go
-// 搜: IM 腾讯云 回调 账号导入 RegisterCallback /api/integrations/im/callback
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope RegisterCallback /api/integrations/im/callback
 // API: /api/integrations/im/callback
 // ERR: （本文件无直接 response.Error/Failure 码）
 // callbackHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。

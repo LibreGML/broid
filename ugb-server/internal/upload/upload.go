@@ -30,7 +30,7 @@ import (
 // 文件 ugb-server/internal/upload/upload.go — 本文件职责：upload（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/upload/upload.go
-// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind ImageAuditHook MediaItem Options PublicURL Register /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath AUTH_UNAUTHORIZED INTERNAL_ERROR MEDIA_STREAM_UNAVAILABLE M...
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 ImageAuditHook MediaItem Options PublicURL Register /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath AUTH_UNAUTHORIZ...
 // API: /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath
 // ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR MEDIA_STREAM_UNAVAILABLE MEDIA_TOO_LARGE MEDIA_TYPE_UNSUPPORTED VALIDATION_FAILED
 const (

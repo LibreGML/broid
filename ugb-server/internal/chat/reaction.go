@@ -16,9 +16,9 @@ import (
 // 文件 ugb-server/internal/chat/reaction.go — 本文件职责：表情回应（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/chat/reaction.go
-// 搜: 聊天 会话 消息 conversation 历史 已读 ReactionItem ToggleReaction ToggleReactionRequest
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 ReactionItem ToggleReaction ToggleReactionRequest INTERNAL_ERROR VALIDATION_FAILED
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: INTERNAL_ERROR VALIDATION_FAILED
 const maxReactionsPerUserPerMessage = 10
 
 // ReactionItem 结构体：表情回应道具。

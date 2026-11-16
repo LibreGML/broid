@@ -7,6 +7,6 @@
 // 【排查】搜 session / RevokeOthers / JWT；踢下线查 Revoke。
 package auth
 // LOC: ugb-server/internal/auth/doc.go
-// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）

@@ -17,9 +17,9 @@ import (
 // 文件 ugb-server/internal/vip/auto_reply.go — 本文件职责：auto_reply（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/vip/auto_reply.go
-// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 AutoReplyConfig AutoReplyUpdate EffectiveAutoReplyText LoadAutoReply SaveAutoReply
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 IDEMPOTENCY_CONFLICT 会员购买 重复开通 grantVip AutoReplyConfig AutoReplyUpdate EffectiveAutoReplyText LoadAutoReply SaveAutoReply SENSITIVE_WORD VALIDATION_FAILED VIP_REQUIRED
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: SENSITIVE_WORD VALIDATION_FAILED VIP_REQUIRED
 const (
 	AutoReplyScopeStrangers = "STRANGERS"
 	AutoReplyScopeAll       = "ALL"

@@ -19,7 +19,7 @@ import (
 // 文件 ugb-server/internal/mall/apply.go — 本文件职责：应用（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/mall/apply.go
-// 搜: 商城 订单 发货 退款 结算 ApplyRequest ApplyResult SubmitApply AUTH_UNAUTHORIZED VALIDATION_FAILED
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable ApplyRequest ApplyResult SubmitApply AUTH_UNAUTHORIZED VALIDATION_FAILED
 // API: （本文件无直接路由字符串）
 // ERR: AUTH_UNAUTHORIZED VALIDATION_FAILED
 var phoneRE = regexp.MustCompile(`^1\d{10}$`)

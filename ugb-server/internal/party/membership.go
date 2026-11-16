@@ -16,9 +16,9 @@ import (
 // 文件 ugb-server/internal/party/membership.go — 本文件职责：membership（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/membership.go
-// 搜: 语聊房 派对 上麦 座位 seat ActiveMember AnyMember AppendAudit BumpRevision CategoryByID ClaimSeat ClearRoomSeats Close CloseRoom CountActiveMembers CreateMember CreateRoom
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 ActiveMember AnyMember AppendAudit CategoryByID ClaimSeat ClearRoomSeats Close CloseRoom CountActiveMembers CreateMember CreateRoom PART...
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: PARTY_MEMBER_STATE_INVALID PARTY_ROOM_FORBIDDEN PARTY_ROOM_FULL PARTY_ROOM_NOT_FOUND PARTY_ROOM_NOT_OPEN PARTY_ROOM_OWNER_REQUIRED
 var (
 	errRoomNotFound    = &serviceError{status: 404, errorCode: "PARTY_ROOM_NOT_FOUND", message: "派对房间不存在"}
 	errRoomNotOpen     = &serviceError{status: 409, errorCode: "PARTY_ROOM_NOT_OPEN", message: "房间已关闭"}

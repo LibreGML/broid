@@ -25,7 +25,7 @@ import (
 // 文件 ugb-server/internal/mall/mall.go — 本文件职责：商城（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/mall/mall.go
-// 搜: 商城 订单 发货 退款 结算 Address BuyRequest BuyResult Catalog Error FenPerU FindShopByCode FindShopByID InsertMerchantApply ListHubShops ListProducts New /api/ugb/mall /api/ugb/mall/admin AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDA...
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable Address BuyRequest BuyResult Catalog Error FenPerU FindShopByCode FindShopByID InsertMerchantApply ListHubShops ListProducts New /api/ugb/mall /api/ugb/mall/admin...
 // API: /api/ugb/mall /api/ugb/mall/admin
 // ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 const (

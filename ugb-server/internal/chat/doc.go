@@ -7,6 +7,6 @@
 // 【排查】消息丢失先对 conversationId；审核态看 MessageRecord。
 package chat
 // LOC: ugb-server/internal/chat/doc.go
-// 搜: 聊天 会话 消息 conversation 历史 已读
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）

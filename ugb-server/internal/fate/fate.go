@@ -36,9 +36,9 @@ import (
 // 文件 ugb-server/internal/fate/fate.go — 本文件职责：缘分（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/fate/fate.go
-// 搜: 缘分 匹配次数 day_key ChatDirect Consume DeductDiamond EnsureWallet Error GetDaily HasUnlockPayment InsertLog ListLogs MarkUnlimited Match MatchRequest /api/ugb/fate /api/users/media/platform-avatars/ AUTH_UNAUTHORIZED INTE...
+// 搜: 缘分 匹配次数 day_key fate quota failed match log insert unlock unlimited ChatDirect Consume DeductDiamond EnsureWallet Error GetDaily HasUnlockPayment InsertLog ListLogs MarkUnlimited Match MatchRequest /api/ugb/fate /api/...
 // API: /api/ugb/fate /api/users/media/platform-avatars/
-// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// ERR: AUTH_UNAUTHORIZED DIAMOND_INSUFFICIENT FATE_NO_CANDIDATE FATE_QUOTA_EXHAUSTED IDEMPOTENCY_CONFLICT INTERNAL_ERROR VALIDATION_FAILED
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

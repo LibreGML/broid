@@ -13,7 +13,7 @@ import (
 // 文件 ugb-server/internal/chat/delivered.go — 本文件职责：delivered（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/chat/delivered.go
-// 搜: 聊天 会话 消息 conversation 历史 已读 ConfirmClientDelivery ConfirmProviderDelivery ConversationMemberRole FindMessageForUpdate
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 ConfirmClientDelivery ConfirmProviderDelivery ConversationMemberRole FindMessageForUpdate
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // chatInvalid：chatInvalid（见实现）。

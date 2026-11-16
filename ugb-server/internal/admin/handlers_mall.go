@@ -18,7 +18,7 @@ import (
 // 文件 ugb-server/internal/admin/handlers_mall.go — 管理台 HTTP：商城 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/handlers_mall.go
-// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin INTERNAL_ERROR INVALID_ID INVALID_REQUEST
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_ID INVALID_REQUEST
 // API: （本文件无直接路由字符串）
 // ERR: INTERNAL_ERROR INVALID_ID INVALID_REQUEST
 // 周边商家 / UGB 商城运营后台（ADR 0009）。业务与资金逻辑在 mall 包，这里只做鉴权后的参数绑定、查询与审计。

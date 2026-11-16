@@ -24,7 +24,7 @@ import (
 // 文件 ugb-server/internal/mall/address.go — 本文件职责：地址（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/mall/address.go
-// 搜: 商城 订单 发货 退款 结算 CreateAddress DeleteAddress GetAddress ListAddresses SaveAddress SetDefaultAddress UpdateAddress
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable CreateAddress DeleteAddress GetAddress ListAddresses SaveAddress SetDefaultAddress UpdateAddress
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 const maxAddressesPerUser = 20

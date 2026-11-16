@@ -15,7 +15,7 @@ import (
 // 文件 ugb-server/internal/upload/audit.go — 本文件职责：审核（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/upload/audit.go
-// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind AuditStatusWire AUTH_UNAUTHORIZED INVALID_REQUEST NOT_FOUND
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 AuditStatusWire AUTH_UNAUTHORIZED INVALID_REQUEST NOT_FOUND
 // API: （本文件无直接路由字符串）
 // ERR: AUTH_UNAUTHORIZED INVALID_REQUEST NOT_FOUND
 // AuditStatusWire 结构体：审核状态Wire。

@@ -12,7 +12,7 @@ import (
 // 文件 ugb-server/internal/fate/planet.go — 本文件职责：planet（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/fate/planet.go
-// 搜: 缘分 匹配次数 day_key PlanetPeer PlanetPreview
+// 搜: 缘分 匹配次数 day_key fate quota failed match log insert unlock unlimited PlanetPeer PlanetPreview
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 const (

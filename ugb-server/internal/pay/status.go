@@ -14,7 +14,7 @@ import (
 // 文件 ugb-server/internal/pay/status.go — 本文件职责：状态（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/pay/status.go
-// 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 OrderStatus AUTH_UNAUTHORIZED NOT_FOUND PAY_UNAVAILABLE
+// 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 微信回调验签 amountFen transactionID 重复通知 预支付 prepay validateNotify wechatPayUserMessage OrderStatus AUTH_UNAUTHORIZED NOT_FOUND PAY_UNAVAILABLE
 // API: （本文件无直接路由字符串）
 // ERR: AUTH_UNAUTHORIZED NOT_FOUND PAY_UNAVAILABLE
 var errOrderMissing = errors.New("order not found")

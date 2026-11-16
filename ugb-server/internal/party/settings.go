@@ -13,9 +13,9 @@ import (
 // 文件 ugb-server/internal/party/settings.go — 本文件职责：settings（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/settings.go
-// 搜: 语聊房 派对 上麦 座位 seat RoomDetail TableName UpdateSettings UpdateSettingsRequest ugb_party_room_extra
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 RoomDetail TableName UpdateSettings UpdateSettingsRequest PARTY_ROOM_OWNER_REQUIRED VALIDATION_FAILED ugb_party_room_extra
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: PARTY_ROOM_OWNER_REQUIRED PARTY_ROOM_REVISION_CONFLICT VALIDATION_FAILED
 // 表: ugb_party_room_extra
 // previewUserRow 结构体：preview用户Row。
 type previewUserRow struct {

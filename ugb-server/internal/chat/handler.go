@@ -16,7 +16,7 @@ import (
 // 文件 ugb-server/internal/chat/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/chat/handler.go
-// 搜: 聊天 会话 消息 conversation 历史 已读 Register /api/conversations AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// 搜: 聊天 会话 消息 conversation 历史 已读 direct failed quiet read membership flash 阅后即焚 Register /api/conversations AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // API: /api/conversations
 // ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。

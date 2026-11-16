@@ -20,7 +20,7 @@ import (
 // 文件 ugb-server/internal/cs/cs.go — 本文件职责：客服（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/cs/cs.go
-// 搜: 客服 AI 流式 Error HasRecentUser Insert List ListByGuest ListByUser MessageItem MessageList New NewService PersistAgent Register /api/ugb/cs INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// 搜: 客服 AI 流式 AI_UNAVAILABLE UGB_CS_AI_API_KEY UGB_CS_AI_BASE_URL stream Error HasRecentUser Insert List ListByGuest ListByUser MessageItem MessageList New NewService PersistAgent Register /api/ugb/cs INTERNAL_ERROR UNAUTH...
 // API: /api/ugb/cs
 // ERR: INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 const (

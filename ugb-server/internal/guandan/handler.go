@@ -22,7 +22,7 @@ import (
 // 文件 ugb-server/internal/guandan/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/guandan/handler.go
-// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice Register WriteError /api/ugb/guandan AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice guandan tick failed live hosting 托管 Register WriteError /api/ugb/guandan AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // API: /api/ugb/guandan
 // ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。

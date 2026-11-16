@@ -22,7 +22,7 @@ import (
 // 文件 ugb-server/internal/config/config.go — 配置加载。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/config/config.go
-// 搜: 配置 环境变量 Load Config LogLevel
+// 搜: 配置 环境变量 Load ADMIN_JWT_ACCESS_SECRET short or empty cannot load .env UGB_MYSQL_DSN UGB_REDIS_ADDR Config LogLevel
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // Config 结构体：配置。

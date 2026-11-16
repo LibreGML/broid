@@ -28,9 +28,9 @@ import (
 // 文件 ugb-server/internal/trend/trend.go — 本文件职责：动态（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/trend/trend.go
-// 搜: 动态 帖子 评论 点赞 AuthorProfileCity BumpCounters Comment CommentByID CommentItem CommentRow CommentWithMedia Comments CountActiveByUser CountLikes Delete Detail /api/users/media/platform-avatars/
+// 搜: 动态 帖子 评论 点赞 AuthorProfileCity BumpCounters Comment CommentByID CommentItem CommentRow CommentWithMedia Comments CountActiveByUser CountLikes Delete Detail /api/users/media/platform-avatars/ MEDIA_AUDIT_BLOCKED MEDIA_A...
 // API: /api/users/media/platform-avatars/
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: MEDIA_AUDIT_BLOCKED MEDIA_AUDIT_PENDING SENSITIVE_WORD TREND_CLEANUP_REQUIRED TREND_FORBIDDEN TREND_LIMIT_REACHED TREND_NOT_FOUND VALIDATION_FAILED
 const FreeTrendLimit = 20
 
 var (

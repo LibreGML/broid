@@ -17,9 +17,9 @@ import (
 // 文件 ugb-server/internal/party/barrage.go — 本文件职责：barrage（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/barrage.go
-// 搜: 语聊房 派对 上麦 座位 seat Barrage
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 Barrage PARTY_MEMBER_REQUIRED VALIDATION_FAILED
 // API: （本文件无直接路由字符串）
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: PARTY_MEMBER_REQUIRED VALIDATION_FAILED
 const (
 	maxBarrageRunes = 60
 	barrageAction   = "BARRAGE"

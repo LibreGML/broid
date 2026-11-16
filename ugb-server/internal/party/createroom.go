@@ -15,9 +15,9 @@ import (
 // 文件 ugb-server/internal/party/createroom.go — 本文件职责：createroom（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/party/createroom.go
-// 搜: 语聊房 派对 上麦 座位 seat CoverCatalog CreateRoom MyOpenRoom /api/party/media/room-covers/
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 CoverCatalog CreateRoom MyOpenRoom /api/party/media/room-covers/ PARTY_CATEGORY_INVALID PARTY_ROOM_ALREADY_OPEN VALIDATION_FAILED
 // API: /api/party/media/room-covers/
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: PARTY_CATEGORY_INVALID PARTY_ROOM_ALREADY_OPEN VALIDATION_FAILED
 // 语聊房封面池：建房未选手动封面时按分类随机，避免列表同质化。
 var (
 	goddessCoverFiles = []string{

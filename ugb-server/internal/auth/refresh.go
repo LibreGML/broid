@@ -23,7 +23,7 @@ import (
 // 文件 ugb-server/internal/auth/refresh.go — 本文件职责：刷新令牌（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/auth/refresh.go
-// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers CleanupRetryReceipts Refresh RefreshWithRequest
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt CleanupRetryReceipts Refresh RefreshWithRequest
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 var refreshRequestPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
