@@ -1,8 +1,9 @@
 package ugb
 
 import "time"
-// GomokuGame 五子棋对局（15×15 双人）主表（对应表 ugb_gomoku_game），经聊天邀请共享开局。
-// board 存棋盘串；last_row/last_col 记最后一手落点，供客户端增量刷新。
+
+// GomokuGame 五子棋对局（15×15，聊天邀请开局）。
+// board 棋盘串；last_row/last_col 最近落子。
 type GomokuGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

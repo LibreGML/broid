@@ -12,11 +12,11 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-// // Service 小围棋业务服务。
+
 type Service struct{ db *gorm.DB }
-// // New 构造服务。
+
 func New(db *gorm.DB) *Service { return &Service{db: db} }
-// // GameView 棋局视图。
+
 type GameView struct {
 	ID             string   `json:"id"`
 	ConversationID string   `json:"conversationId"`
@@ -138,7 +138,7 @@ func (s *Service) ensurePlaying(ctx context.Context, game *ugb.LittleGoGame, me 
 	}
 	return nil
 }
-// // Invite 发起对局邀请。
+
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
 	if me <= 0 || peer <= 0 || me == peer {
 		return nil, minigame.Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -417,11 +417,11 @@ func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.L
 	}
 	return &game, nil
 }
-// // InviteText 邀请卡文案。
+
 func InviteText(gameID int64) string {
 	return minigame.InviteText(minigame.LittleGo, gameID)
 }
-// // Get 拉取棋局。
+
 func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_littlego_game", gameID, me, false, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -437,7 +437,7 @@ func (s *Service) Get(ctx context.Context, me, gameID int64) (*GameView, error) 
 		return view, nil
 	})
 }
-// // Accept 接受邀请。
+
 func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_littlego_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -453,7 +453,7 @@ func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, erro
 		return view, nil
 	})
 }
-// // Move 落子。
+
 func (s *Service) Move(ctx context.Context, me, gameID int64, row, col int) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_littlego_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -469,7 +469,7 @@ func (s *Service) Move(ctx context.Context, me, gameID int64, row, col int) (*Ga
 		return view, nil
 	})
 }
-// // Resign 认输。
+
 func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_littlego_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -485,7 +485,7 @@ func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, erro
 		return view, nil
 	})
 }
-// // Rematch 再来一局。
+
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -506,7 +506,7 @@ func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, err
 		return view, nil
 	})
 }
-// // Leave 退出对局（锁封装，回写 updated_at 供乐观锁）。
+
 func (s *Service) Leave(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_littlego_game", gameID, me, true, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}

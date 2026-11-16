@@ -15,9 +15,7 @@ func privateKind(rel string) bool {
 		strings.HasPrefix(rel, KindChatVideo+"/")
 }
 
-// CanReadPrivateMedia does not treat possession of a URL as authorization.
-// 上传者可预览草稿；他人须是对话进行中、且消息存在且过审的参与者。
-// 已焚毁/已删除的媒体一律不可读。
+// 上传者可看草稿；其他人须是会话参与者且消息已过审
 func CanReadPrivateMedia(ctx context.Context, db *gorm.DB, actor int64, rel string) (bool, error) {
 	if actor <= 0 || db == nil || !privateKind(rel) {
 		return false, nil

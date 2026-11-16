@@ -12,7 +12,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// AuditStatusWire 媒体审核状态回执（GET /api/ugb/media/:id/audit）。
+// AuditStatusWire is GET /api/ugb/media/:id/audit.
 type AuditStatusWire struct {
 	MediaID string `json:"mediaId"`
 	Status  string `json:"status"` // REVIEW | PASS | BLOCK
@@ -104,7 +104,7 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-// GatedImageKind 该类图片须审核通过才可挂载/发布/发送。
+// GatedImageKind 这类图必须审核通过才能用
 func GatedImageKind(kind string) bool {
 	switch kind {
 	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindChatImage:

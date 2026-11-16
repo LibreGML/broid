@@ -6,7 +6,8 @@ import (
 	"gorm.io/gorm/clause"
 	"time"
 )
-// RevokeOthers 移除当前会话之外的其它全部登录（登出所有其它设备）。
+
+// RevokeOthers 踢掉其它设备登录，保留当前会话。
 func (s *Service) RevokeOthers(ctx context.Context, actor Identity) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable

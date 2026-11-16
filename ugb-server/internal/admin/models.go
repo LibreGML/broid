@@ -1,7 +1,7 @@
 package admin
 
 import "time"
-// AdminUser 管理台账号（角色存 JSON 数组）。
+
 type AdminUser struct {
 	ID           int64          `gorm:"column:id;primaryKey"`
 	Username     string         `gorm:"column:username"`
@@ -16,7 +16,7 @@ type AdminUser struct {
 }
 
 func (AdminUser) TableName() string { return "ugb_admin_user" }
-// AdminAudit 管理操作审计日志。
+
 type AdminAudit struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	ActorID   int64     `gorm:"column:actor_id"`
@@ -29,7 +29,7 @@ type AdminAudit struct {
 }
 
 func (AdminAudit) TableName() string { return "ugb_admin_audit" }
-// MediaAudit 内容审核记录（机审回调 + 人工复核）。
+
 type MediaAudit struct {
 	ID          int64      `gorm:"column:id;primaryKey" json:"id"`
 	MediaID     *int64     `gorm:"column:media_id" json:"mediaId"`
@@ -50,7 +50,7 @@ type MediaAudit struct {
 }
 
 func (MediaAudit) TableName() string { return "ugb_media_audit" }
-// Report 用户举报工单。
+
 type Report struct {
 	ID           int64      `gorm:"column:id;primaryKey"`
 	ReporterID   int64      `gorm:"column:reporter_id"`
@@ -65,7 +65,8 @@ type Report struct {
 }
 
 func (Report) TableName() string { return "ugb_report" }
-// SensitiveWord 敏感词库（level 分级，status 启停）。
+
+// SensitiveWord 敏感词（level 分级，status 启停）。
 type SensitiveWord struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	Word      string    `gorm:"column:word"`
@@ -75,7 +76,7 @@ type SensitiveWord struct {
 }
 
 func (SensitiveWord) TableName() string { return "ugb_sensitive_word" }
-// CSConfig 客服时段配置（hours_json）。
+
 type CSConfig struct {
 	ID        int8           `gorm:"column:id;primaryKey"`
 	HoursJSON []byte `gorm:"column:hours_json"`
@@ -84,7 +85,7 @@ type CSConfig struct {
 }
 
 func (CSConfig) TableName() string { return "ugb_cs_config" }
-// PartyRoomBan 房间封禁名单。
+
 type PartyRoomBan struct {
 	RoomID    int64     `gorm:"column:room_id;primaryKey"`
 	Reason    string    `gorm:"column:reason"`
@@ -93,7 +94,7 @@ type PartyRoomBan struct {
 }
 
 func (PartyRoomBan) TableName() string { return "ugb_party_room_ban" }
-// WelfarePoolRow 福利池总额/已发/冻结与注册名额。
+
 type WelfarePoolRow struct {
 	ID                int8      `gorm:"column:id;primaryKey" json:"id"`
 	Total             int64     `gorm:"column:total" json:"total"`
@@ -104,7 +105,7 @@ type WelfarePoolRow struct {
 }
 
 func (WelfarePoolRow) TableName() string { return "ugb_welfare_pool" }
-// SysDict 系统字典（key-value 运营开关）。
+
 type SysDict struct {
 	DictKey   string    `gorm:"column:dict_key;primaryKey"`
 	DictValue string    `gorm:"column:dict_value"`
@@ -113,7 +114,7 @@ type SysDict struct {
 }
 
 func (SysDict) TableName() string { return "ugb_sys_dict" }
-// authSession 客户端登录会话（管理台可踢下线/吊销）。
+
 type authSession struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -124,7 +125,7 @@ type authSession struct {
 }
 
 func (authSession) TableName() string { return "ugb_auth_session" }
-// welfareDailyRow 福利金每日消耗汇总。
+
 type welfareDailyRow struct {
 	UserID    int64     `gorm:"column:user_id"`
 	DayKey    string    `gorm:"column:day_key"`

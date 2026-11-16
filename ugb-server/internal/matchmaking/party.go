@@ -10,7 +10,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-// MemberView 队伍成员视图。
+
 type MemberView struct {
 	UserID   string `json:"userId"`
 	Nickname string `json:"nickname"`
@@ -19,7 +19,7 @@ type MemberView struct {
 	IsLeader bool   `json:"isLeader"`
 	IsMe     bool   `json:"isMe"`
 }
-// PartyView 队伍视图。
+
 type PartyView struct {
 	ID           string       `json:"id"`
 	GameType     string       `json:"gameType"`
@@ -29,12 +29,12 @@ type PartyView struct {
 	Members      []MemberView `json:"members"`
 	InviteText   string       `json:"inviteText,omitempty"`
 }
+
 // PartyInviteText: IM marker for 组队邀请 (`ugb_guandanparty:<partyId>`).
-// PartyInviteText 组队邀请卡文案。
 func PartyInviteText(partyID int64) string {
 	return minigame.InviteText(minigame.GuandanParty, partyID)
 }
-// joinedMembers 过滤出已入队成员。
+
 func joinedMembers(members []ugb.MatchPartyMember) []ugb.MatchPartyMember {
 	out := make([]ugb.MatchPartyMember, 0, len(members))
 	for _, m := range members {
@@ -44,8 +44,8 @@ func joinedMembers(members []ugb.MatchPartyMember) []ugb.MatchPartyMember {
 	}
 	return out
 }
+
 // lockParty locks the party row; me must be a joined or invited member.
-// lockParty 行锁读队伍与成员（校验我在队内）。
 func (s *Service) lockParty(tx *gorm.DB, partyID, me int64) (*ugb.MatchParty, []ugb.MatchPartyMember, error) {
 	var party ugb.MatchParty
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", partyID).Take(&party).Error; err != nil {
@@ -66,7 +66,7 @@ func (s *Service) lockParty(tx *gorm.DB, partyID, me int64) (*ugb.MatchParty, []
 	}
 	return nil, nil, fail(404, "PARTY_NOT_FOUND", "队伍不存在")
 }
-// openPartyOf 查我所在未解散队伍。
+
 func (s *Service) openPartyOf(tx *gorm.DB, me int64) (int64, error) {
 	var id int64
 	err := tx.Table("ugb_match_party_member AS m").Select("m.party_id").
@@ -75,8 +75,8 @@ func (s *Service) openPartyOf(tx *gorm.DB, me int64) (int64, error) {
 		Order("m.party_id DESC").Limit(1).Scan(&id).Error
 	return id, err
 }
+
 // leaveOpenParties drops me from OPEN parties (not queued ones).
-// leaveOpenParties 退出除指定队伍外的所有在队。
 func (s *Service) leaveOpenParties(tx *gorm.DB, me, except int64) error {
 	var ids []int64
 	if err := tx.Table("ugb_match_party_member AS m").Select("m.party_id").
@@ -92,7 +92,7 @@ func (s *Service) leaveOpenParties(tx *gorm.DB, me, except int64) error {
 	}
 	return nil
 }
-// leavePartyLocked 锁内退队实现（解散/队长转移规则）。
+
 func (s *Service) leavePartyLocked(tx *gorm.DB, partyID, me int64) error {
 	var party ugb.MatchParty
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", partyID).Take(&party).Error; err != nil {
@@ -111,7 +111,8 @@ func (s *Service) leavePartyLocked(tx *gorm.DB, partyID, me int64) error {
 	}
 	return tx.Model(&ugb.MatchPartyMember{}).Where("party_id = ?", partyID).Update("ready", false).Error
 }
-// CreateParty 创建队伍（校验游戏类型，一人一队）。
+
+// CreateParty 建队（一人只能在一支队伍里）
 func (s *Service) CreateParty(ctx context.Context, me int64, gameType string) (*PartyView, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err
@@ -144,7 +145,7 @@ func (s *Service) CreateParty(ctx context.Context, me int64, gameType string) (*
 	})
 	return out, err
 }
-// GetParty 队伍详情。
+
 func (s *Service) GetParty(ctx context.Context, me, partyID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -157,7 +158,7 @@ func (s *Service) GetParty(ctx context.Context, me, partyID int64) (*PartyView, 
 	})
 	return out, err
 }
-// InviteParty 邀请好友：校验后写 INVITED 成员并发 TIM 邀请卡。
+
 func (s *Service) InviteParty(ctx context.Context, me, partyID, peer, conversationID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -206,8 +207,8 @@ func (s *Service) InviteParty(ctx context.Context, me, partyID, peer, conversati
 	})
 	return out, err
 }
+
 // ReadyParty: an invited user joins; any joined member sets ready.
-// ReadyParty 切换就绪态（全员就绪自动入队由前端触发）。
 func (s *Service) ReadyParty(ctx context.Context, me, partyID int64, ready bool) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -245,7 +246,7 @@ func (s *Service) ReadyParty(ctx context.Context, me, partyID int64, ready bool)
 	})
 	return out, err
 }
-// LeaveParty 退队。
+
 func (s *Service) LeaveParty(ctx context.Context, me, partyID int64) (*PartyView, error) {
 	var out *PartyView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -283,11 +284,11 @@ func (s *Service) LeaveParty(ctx context.Context, me, partyID int64) (*PartyView
 	})
 	return out, err
 }
-// partyView 组装队伍视图。
+
 func (s *Service) partyView(tx *gorm.DB, partyID, me int64) (*PartyView, error) {
 	return s.partyViewAny(tx, partyID, me)
 }
-// partyViewAny 视图组装（容忍非成员查看）。
+
 func (s *Service) partyViewAny(tx *gorm.DB, partyID, me int64) (*PartyView, error) {
 	var party ugb.MatchParty
 	if err := tx.Where("id = ?", partyID).Take(&party).Error; err != nil {

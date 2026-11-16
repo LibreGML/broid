@@ -15,7 +15,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
-// EnqueueMediaAuditInput 创建/刷新机审队列行的输入。
+// EnqueueMediaAuditInput creates or refreshes a machine-audit queue row.
 type EnqueueMediaAuditInput struct {
 	MediaID    *int64
 	UserID     int64
@@ -27,13 +27,13 @@ type EnqueueMediaAuditInput struct {
 	Suggestion string
 }
 
-// AuditSideEffects 可选副作用钩子（COS 删除 + 收件箱通知）。
+// AuditSideEffects carries optional COS delete + inbox notify hooks.
 type AuditSideEffects struct {
 	Cos     *ugbcos.Client
 	Notices *notice.Publisher
 }
 
-// EnqueueMediaAudit 写入 ugb_media_audit 行（人审/机审队列）。
+// EnqueueMediaAudit 进媒体审核队列
 func EnqueueMediaAudit(ctx context.Context, db *gorm.DB, in EnqueueMediaAuditInput) (MediaAudit, error) {
 	now := time.Now().UTC()
 	status := strings.ToUpper(strings.TrimSpace(in.Status))
@@ -113,7 +113,7 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 	return ApplyMediaAuditDecision(ctx, db, row, status, noticePayload.Label, fx)
 }
 
-// ApplyMediaAuditDecision 按审核结论放行或隔离媒体；BLOCK 时通知所有者。
+// ApplyMediaAuditDecision 审核结论：放行或隔离；驳回通知所有者。
 func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, status, label string, fx AuditSideEffects) error {
 	status = strings.ToUpper(strings.TrimSpace(status))
 	if row.MediaID == nil || *row.MediaID <= 0 {

@@ -11,13 +11,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// MemberActive 用户是否有效会员（未到期的档位，或永久 PURPLE）。
+// MemberActive 是否在期会员（含永久紫钻）
 func MemberActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	active, _, err := ActiveTier(ctx, db, userID)
 	return active, err
 }
 
-// ActiveTier 返回会员是否有效及归一档位（无效为 NONE）。
+// ActiveTier 有效会员档位；无效为 NONE
 func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, error) {
 	if db == nil || userID <= 0 {
 		return false, tierNone, nil
@@ -46,8 +46,7 @@ func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, e
 	return true, tier, nil
 }
 
-// EitherMemberActive is true if at least one of the two users is an active member
-// EitherMemberActive 双方任一为有效会员即放行（视频通话规则：一方解锁即可）。
+// EitherMemberActive 双方任一是会员即可（视频通话规则）。
 func EitherMemberActive(ctx context.Context, db *gorm.DB, a, b int64) (bool, error) {
 	okA, err := MemberActive(ctx, db, a)
 	if err != nil {

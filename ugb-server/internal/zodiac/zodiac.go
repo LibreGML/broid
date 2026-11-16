@@ -13,8 +13,8 @@ var names = []string{
 	"狮子座", "处女座", "天秤座", "天蝎座",
 	"射手座", "摩羯座", "水瓶座", "双鱼座",
 }
+
 // FromMonthDay returns the zodiac for month (1-12) and day, or "" if invalid.
-// FromMonthDay 月日 → 星座名。
 func FromMonthDay(month, day int) string {
 	if month < 1 || month > 12 || day < 1 || day > 31 {
 		return ""
@@ -49,8 +49,8 @@ func FromMonthDay(month, day int) string {
 		return ""
 	}
 }
+
 // FromTime derives zodiac from a birthday timestamp.
-// FromTime 时间 → 星座名。
 func FromTime(t time.Time) string {
 	if t.IsZero() {
 		return ""
@@ -77,9 +77,9 @@ func Normalize(raw string) string {
 
 // Valid reports whether raw is a known zodiac (with or without 座).
 func Valid(raw string) bool { return Normalize(raw) != "" }
+
 // SQLExpr returns a MySQL expression that maps a DATE/DATETIME column to a
 // Chinese zodiac name. column should be a qualified name like `e.birthday`.
-// SQLExpr 列星座计算的 SQL 片段（供筛选条件使用）。
 func SQLExpr(column string) string {
 	col := strings.TrimSpace(column)
 	if col == "" {
@@ -101,8 +101,8 @@ func SQLExpr(column string) string {
 		"WHEN " + md + " BETWEEN 219 AND 320 THEN '双鱼座' " +
 		"ELSE NULL END"
 }
+
 // Names returns the 12 canonical zodiac labels.
-// Names 全部星座名（有序）。
 func Names() []string {
 	out := make([]string, len(names))
 	copy(out, names)

@@ -2,7 +2,7 @@ package legacy
 
 import "time"
 
-// Conversation 映射 Nest 持有的 Conversation 表（私聊/群聊）。
+// Conversation Nest 会话表（只读，别改表结构）。
 type Conversation struct {
 	ID            int64      `gorm:"column:id;primaryKey"`
 	Type          string     `gorm:"column:type"`
@@ -20,7 +20,7 @@ type Conversation struct {
 
 func (Conversation) TableName() string { return "Conversation" }
 
-// ConversationMember 映射 Nest 持有的会话成员表（置顶/免打扰/未读/隐藏）。
+// ConversationMember Nest 会话成员（置顶/免打扰/未读）。
 type ConversationMember struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	ConversationID int64      `gorm:"column:conversationId"`
@@ -36,7 +36,7 @@ type ConversationMember struct {
 
 func (ConversationMember) TableName() string { return "ConversationMember" }
 
-// MessageRecord 映射 Nest 持有的消息台账（含审核与 IM 外发状态）。
+// MessageRecord Nest 消息台账（审核 + 外发状态）。
 type MessageRecord struct {
 	ID                int64      `gorm:"column:id;primaryKey"`
 	ConversationID    int64      `gorm:"column:conversationId"`

@@ -5,7 +5,8 @@ import (
 
 	"gorm.io/gorm"
 )
-// ValidatePeer 校验对手可玩状态（存在且 ACTIVE）。
+
+// ValidatePeer 对手必须存在且账号可用
 func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	if peer <= 0 {
 		return Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -20,9 +21,8 @@ func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	}
 	return nil
 }
-// ValidateInviteParticipants binds an optional conversation to the actual players.
-// A zero ID preserves older invitations created outside a conversation.
-// ValidateInviteParticipants 校验邀请双方与会话绑定（会话 ID 0 兼容旧邀请）。
+
+// ValidateInviteParticipants 校验邀请双方；conversationId=0 兼容旧邀请。
 func ValidateInviteParticipants(ctx context.Context, db *gorm.DB, me, peer, conversationID int64) error {
 	if me <= 0 || peer <= 0 || me == peer || conversationID < 0 {
 		return Failure(400, "VALIDATION_FAILED", "对局对象不合法")
