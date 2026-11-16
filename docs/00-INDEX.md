@@ -2,12 +2,12 @@
 
 > **用途**: 按意图跳到正确文档/脚本/源码/生产目录；全仓**禁止**另起第二份全局导航  
 > **适用对象**: 任何 AI / 运维 / 接手开发  
-> **最后更新**: 2026-11-10  
-> **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **生产机路径** + **FILE-LOCATOR**）  
-> **可信度**: 高
+> **最后更新**: 2026-11-16  
+> **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **Gitea Actions CI/CD** + **生产机路径** + **FILE-LOCATOR**）  
+> **可信度**: 高（对照 tip `6c249ae` · schema **112** · 现网 Actions 绿）
 
-**读完应知道**：规则在哪、进度在哪、质量杠在哪、当前任务打开哪一篇、源码落在哪一棵树、生产机 App 目录在哪。  
-**找不到具体文件时**：立刻打开 [`docs/FILE-LOCATOR.md`](./FILE-LOCATOR.md)（关键词 / Activity 全表 / internal 全表 / iOS / **生产机**）。
+**读完应知道**：规则在哪、进度在哪、质量杠在哪、当前任务打开哪一篇、源码落在哪一棵树、**推 main 后哪条 pipeline 会跑**、生产机 App 目录在哪。  
+**找不到具体文件时**：立刻打开 [`docs/FILE-LOCATOR.md`](./FILE-LOCATOR.md)（关键词 / Activity / internal / workflows / iOS / **生产机**）。
 
 ---
 
@@ -16,6 +16,7 @@
 ```
 意图 → 本文件 §B（我要做什么）
      → 源码包/模块 → §F；文件名/关键词 → docs/FILE-LOCATOR.md
+     → CI/CD / 推代码会发生什么 → §B4 · §B4a · docs/ops/gitea-actions.md
      → 生产机目录/域名路由 → §F6 + FILE-LOCATOR §7.4
      → 排障现象 → docs/ops/code-map.md
      → 状态 → PROGRESS.md 交接区（iOS 只用 ugb-ios/PROGRESS.md）
@@ -27,6 +28,7 @@
 | 规则 / NEVER / 闭环 | `AGENTS.md` |
 | **任务路由（本文）** | `docs/00-INDEX.md` §B |
 | **任意文件精定位** | `docs/FILE-LOCATOR.md` |
+| **Gitea 工作流 / 自动部署** | §B4a · `.gitea/workflows/` · `docs/ops/gitea-actions.md` |
 | 产品/代码进度 | `PROGRESS.md` |
 | 目录为什么长这样 | `docs/conventions/vibe-layout.md` |
 | 生产机复刻 / 换机 | §F6 · `docs/ops/disaster-recovery.md` · `server-handoff/MANIFEST.txt` |
@@ -115,7 +117,8 @@
 | XML / 属性防幻觉 | `docs/reference-index.md` | `res/` · `reference/` |
 | 启动 / 动效 | `docs/14-ui-motion.md` | Splash · ChatSand |
 | 新 API | `docs/07` + `docs/13a` + **自部署** | `ugb-server/internal/*` → 部署 |
-| 动库 | `docs/08` + **自部署** | `ugb-server/migrations/` → 部署（`LatestVersion` ← `migrations/embed.go`，现网 **102**） |
+| 动库 | `docs/08` + **自部署** | `ugb-server/migrations/` → 部署（`LatestVersion` ← `migrations/embed.go`，现网 **112**） |
+| **在线状态 / presence** | `docs/specs/presence-online.md` | `common/presence/` · `internal/presence` |
 
 **字段权威**：`ApiService.kt` 与对应 Go handler；specs 只写行为与约束。
 
@@ -124,17 +127,44 @@
 | 我要 | 命令 / 路径 |
 |---|---|
 | 工具链 | `scripts/bootstrap/prepare-env.ps1` |
-| 编 Android（验证） | `scripts/build/verify-android.ps1`（若缺失：`ugb-android/` → `gradlew`） |
+| 编 Android（本机） | `scripts/build/verify-android.ps1` 或 `ugb-android/` → `gradlew` |
+| **编 Android（CI 权威）** | `scripts/build/verify-android.sh`（debug + 单测 + releaseValidation） |
 | 编+装+冷启 | `scripts/android/build-install.ps1` |
-| **正式签名 APK** | `ugb-android/` → `gradlew.bat :app:assembleRelease`（密钥：`ugb-android/keystore.properties` + `app/ugb-release.jks`） |
-| **官网 APK 托管（非 GitHub）** | 公网 `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` · 机上 `.../index/download/`（§F6） |
-| **官网静态部署** | `scripts/deploy/deploy-office.ps1` → 域名根 `/` |
-| 编 Go / 验证 | `ugb-server/` 本地 `go test`；生产以 `deploy-server.ps1` 镜像内测为准 |
-| **生产自部署（强制）** | `scripts/deploy/deploy-server.ps1`（实现：`ugb-server/deploy/deploy.ps1`）· Linux：`deploy-server.sh` |
-| 管理端静态部署 | `scripts/deploy/deploy-admin.ps1` · `deploy-admin.sh` |
-| **Gitea Actions CI/CD** | `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` · `.gitea/workflows/` |
-| Ready / Metrics | `scripts/diagnose/ready-check.ps1` · `metrics-check.ps1` · 公网 `/ugb-api/ready` |
+| **正式签名 APK（本机）** | `gradlew :app:assembleRelease`（密钥本地：`keystore.properties` + `app/ugb-release.jks`，**永不进 Git**） |
+| **正式 APK（自动 CD）** | `scripts/deploy/deploy-android-apk.sh` ← Secrets；公网 `.../download/GemorinIM-android-latest.apk` |
+| **官网静态** | `deploy-office.ps1` / **`deploy-office.sh`（Runner）** → 域名根 `/`（exclude admin/download） |
+| 编 Go（CI） | `scripts/build/verify-server.sh` |
+| **生产自部署** | 本机 `deploy-server.ps1` · **Runner `deploy-server.sh`**（失败 rollback） |
+| 管理端 | `deploy-admin.ps1` / **`deploy-admin.sh`** |
+| **Gitea Actions（主路径）** | **§B4a** · `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` |
+| Ready / Metrics | `scripts/diagnose/ready-check.ps1` · 公网 `/ugb-api/ready` |
 | 脚本台账 | `scripts/README.md` |
+
+### B4a · Gitea Actions（推代码会发生什么 · 全自动）
+
+> **策略 2A**：`main` + `paths` 命中 → CI 绿后自动 CD。PR **只 CI 不部署**。  
+> Runner：`192.168.1.111` · labels `ugb-linux` · Secrets 见 `docs/ops/gitea-actions.md`。
+
+| 工作流文件 | 触发 paths（摘要） | CI 做什么 | CD（仅 main） |
+|---|---|---|---|
+| `.gitea/workflows/ci-security.yml` | 任意 main push/PR | `secret-scan.sh` · `validate-workflows.sh` · 大二进制拦截 | 无 |
+| `.gitea/workflows/pipeline-server.yml` | `ugb-server/**` · verify/deploy-server · `scripts/ci/install-go.sh` · lib | Go 门禁 + Docker 镜像门禁 | `deploy-server.sh` → `/ugb-api/ready` |
+| `.gitea/workflows/pipeline-admin.yml` | `ugb-admin/**` · verify/deploy-admin · node 安装脚本 | npm lint/build（`npm-cn.sh`） | `deploy-admin.sh` → `/ugb-admin/` |
+| `.gitea/workflows/pipeline-office.yml` | `ugb-office/**` · verify/deploy-office · proxy conf | npm lint/build | `deploy-office.sh` → `/` |
+| `.gitea/workflows/pipeline-android.yml` | `ugb-android/**` · verify/deploy-apk · SDK/gradle mirrors | SDK + Gradle CI（无正式 jks） | Secrets 签名 → 上传 latest APK |
+
+**配套脚本（必找）**
+
+| 文件 | 职责 |
+|---|---|
+| `scripts/ci/secret-scan.sh` | 密钥进仓执法 |
+| `scripts/ci/validate-workflows.sh` | workflow 契约静态校验 |
+| `scripts/ci/checkout.sh` | Act Runner 轻量 checkout（避开 actions/checkout 挂死） |
+| `scripts/ci/install-go.sh` · `install-node22.sh` · `ensure-packages.sh` | CI 工具链 |
+| `scripts/ci/npm-cn.sh` | 国内 npm 镜像 + `npm ci` 重试 |
+| `scripts/ci/setup-android-sdk.sh` · `setup-gradle-mirrors.sh` | Android CI |
+| `scripts/deploy/lib/ssh.sh` · `lib/smoke.sh` | CD SSH / 冒烟（可叠加 EXIT hook） |
+| `scripts/ci/_remote_*.sh` | **仅运维机一次性**（装 Runner/Secrets/派发）；非日常开发入口 |
 
 ### B5 · 排障 / 高并发
 
@@ -251,6 +281,7 @@
 | `guandan-2v2.md` | **掼蛋 2v2 匹配重构（交接）** |
 | `profile-mine.md` | 我的 |
 | `web-admin-console.md` | Web 管理端 |
+| `presence-online.md` | 在线状态 / presence |
 | `high-concurrency.md` | 高并发门槛 / 压测隔离 |
 
 ### C4 · adr/（全文件）
@@ -307,6 +338,7 @@
 | `ugb-admin/` | Web 管理后台（Vite/React） |
 | `ugb-office/` | 产品官网（Vite/React） |
 | `ugb-ios/` | **iOS 复刻**（见 §B8） |
+| `.gitea/workflows/` | **Gitea Actions** 五条 pipeline（§B4a） |
 | `scripts/` | 可执行入口（§D） |
 | `memory/` | `decisions.md` · `pitfalls.md` · `glossary.md` |
 | `evidence/` | 真机与压测证据（内容默认 gitignore；`evidence/README.md`） |
@@ -326,10 +358,11 @@
 | 目录 | 用途 |
 |---|---|
 | `scripts/bootstrap/` | 环境检查 |
-| `scripts/build/` | 编译验证（若存在） |
-| `scripts/android/` | **自治闭环** |
+| `scripts/build/` | **CI 编译门禁**（`.sh` 权威 · `.ps1` 本机） |
+| `scripts/ci/` | **Gitea Runner 工具链** · secret-scan · 镜像/SDK · `_remote_*` 运维 |
+| `scripts/android/` | **自治闭环**（真机） |
 | `scripts/diagnose/` | ready / metrics / 综合诊断 |
-| `scripts/deploy/` | 生产自部署 · 管理端 · **官网** |
+| `scripts/deploy/` | 生产自部署 · 管理端 · 官网 · **APK** · `lib/` |
 | `scripts/stress/` | **高并发展压测** |
 | `scripts/ops/` | 运维对账 / 补发 |
 | `scripts/device/` | 旧真机辅助 |
@@ -355,8 +388,10 @@
 | 目录 | 文件 |
 |---|---|
 | `bootstrap/` | `prepare-env.ps1` |
+| `build/` | **`verify-{server,admin,office,android}.sh`**（CI）· 可选 `.ps1` |
+| `ci/` | **`secret-scan.sh` · `validate-workflows.sh` · `checkout.sh` · `ensure-packages.sh` · `install-go.sh` · `install-node22.sh` · `npm-cn.sh` · `setup-android-sdk.sh` · `setup-gradle-mirrors.sh`** · `_remote_*.{sh,py}`（运维一次性） |
 | `android/` | `build-install.ps1` · `verify-loop.ps1` · `capture.ps1` · `env-check.ps1` · `diag.ps1` · `ui-dump.ps1`（及同名 `.sh`） |
-| `deploy/` | `deploy-server.ps1` · `deploy-admin.ps1` · **`deploy-office.ps1`** |
+| `deploy/` | **`deploy-{server,admin,office}.ps1` + `.sh`** · **`deploy-android-apk.sh`** · `lib/ssh.sh` · `lib/smoke.sh` |
 | `diagnose/` | `diagnose.ps1` · `ready-check.ps1` · `metrics-check.ps1` |
 | `ops/` | `reconcile-wallet.ps1` · `credit-paid-u.ps1`（+ `.sh`） |
 | `security/` | `security-smoke.ps1` · `security-authz-smoke.ps1` |
@@ -374,7 +409,9 @@
 5. 纯文档优化**不**写入仓根 `PROGRESS.md`。  
 6. 源码包/模块/Activity/`internal` 增减 → 同步 §F **与** `docs/FILE-LOCATOR.md`。  
 7. `ugb-ios/` 内文件增减 → 同步 `ugb-ios/FILE_INDEX.md` + FILE-LOCATOR §6 + 本文件 §B8/§F4。  
-8. 生产机目录/域名路由变更 → 同步 **§F6** + FILE-LOCATOR §7.4 +（必要时）`server-handoff/site-minip/`。
+8. 生产机目录/域名路由变更 → 同步 **§F6** + FILE-LOCATOR §7.4 +（必要时）`server-handoff/site-minip/`。  
+9. **新增/改名 `.gitea/workflows/*` 或 CI/CD 脚本** → 同步 **§B4a** + FILE-LOCATOR §1/§8 + `scripts/README.md` +（运维）`docs/ops/gitea-actions.md`。  
+10. **迁移 `LatestVersion` 变更** → 同步本文件 §B3/§F2/§F6 + FILE-LOCATOR 关键词表 + `project-map.md`。
 
 ---
 
@@ -398,13 +435,14 @@
 | 交友 UI | `feature/friend/FriendFragment.kt` · `res/layout/fragment_friend_tab.xml` |
 | 我的 UI | `feature/mine/NewMineFragment.kt` · `res/layout/fragment_mine.xml` |
 | 壳 / 微信 | `SplashActivity.kt` · `MainActivity.kt` · `wxapi/WXPayEntryActivity.kt` |
-| 公共 | `common/{auth,base,config,data,location,media,model,navigation,network,prefs,realtime,security,storage,ui,util,widget}` |
-| 网络契约 | `common/network/ApiService.kt`（**187** 路径；复刻附录 `ugb-ios/APPENDIX_API.md`） |
+| 公共 | `common/{auth,base,config,data,location,media,model,navigation,network,prefs,presence,realtime,security,storage,ui,util,widget}` |
+| 网络契约 | `common/network/ApiService.kt`（复刻附录 `ugb-ios/APPENDIX_API.md`） |
 | TIM | `common/realtime/` |
-| 布局 / 图 | `app/src/main/res/layout/` · `res/drawable*` |
-| Vendored | `tuicallkit` · `tuilivekit` · `atomic_x`（工程旁路） |
+| 布局 / 图 | `app/src/main/res/layout/`（约 **169**） · `res/drawable*` |
+| Vendored | `tuicallkit` · `tuilivekit` · `atomic_x` · `svga-player` · `normal-render-check` |
 | 包名 / API | `ge.mo.lin` · `https://minip.jsxzygb.com/ugb-api` |
-| 签名 | `ugb-android/keystore.properties` · `app/ugb-release.jks` |
+| 签名（本地/CD Secrets） | `keystore.properties` · `app/ugb-release.jks`（**gitignore**；CD 见 §B4a） |
+| Gradle daemon | `ugb-android/gradle/gradle-daemon-jvm.properties`（CI 固定 JDK **17**） |
 
 **Activity 逐文件表**: `docs/FILE-LOCATOR.md` §3.2。端说明：`ugb-android/README.md`。
 
@@ -412,16 +450,17 @@
 
 | 域 | 路径 |
 |---|---|
-| 入口 | `cmd/server` · `cmd/migrate` |
+| 入口 | `cmd/server` · `cmd/migrate` · `cmd/familypurge` |
 | HTTP 组装 | `internal/server/` |
 | 配置 / 池上限 | `internal/config/config.go` |
-| 业务包 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,notice,home,admin,cs,abuse,risk,...}` |
+| 业务包 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,notice,home,admin,cs,abuse,risk,presence,office,cos,upload,...}` |
 | 玩法包 | `internal/{gomoku,littlego,mines,drawguess,fight,minigame,fate,cards,guandan,matchmaking}` |
 | **internal 全表** | `docs/FILE-LOCATOR.md` §4.1 |
 | 存储 | `internal/store/mysql` · `internal/store/redis` · `internal/store/mysql/ugb` |
-| 迁移 | `migrations/` · **`LatestVersion` ← `migrations/embed.go`（现网 **102**）** |
+| 迁移 | `migrations/` · **`LatestVersion` ← `migrations/embed.go`（现网 **112**）** |
 | 部署 | `deploy/{deploy.ps1,docker-compose.yml,lb.conf,nginx-main.conf,ugb-api.conf,ugb_deploy.sh,Dockerfile.ugb}` |
 | 环境模板 | `.env.example`（生产密钥只在机上 `.env`，见 §F6） |
+| CI/CD | §B4a · `scripts/build/verify-server.sh` · `scripts/deploy/deploy-server.sh` |
 
 端说明：`ugb-server/README.md`。现网双副本：`ugb-api` + `ugb-api-2` + lb `ugb-server`。
 
@@ -432,7 +471,8 @@
 | 源码 | `ugb-admin/src/`（`pages/{cs,finance,system,users}` + Login/Dashboard…） |
 | 说明 | `ugb-admin/README.md` |
 | 规格 | `docs/specs/web-admin-console.md` |
-| 部署 | `scripts/deploy/deploy-admin.ps1` |
+| 部署 | `deploy-admin.ps1` · **`deploy-admin.sh`（Actions）** |
+| CI | `scripts/build/verify-admin.sh` · `pipeline-admin.yml` |
 | 现网 | `https://minip.jsxzygb.com/ugb-admin/` |
 | 细表 | `docs/FILE-LOCATOR.md` §5 |
 
@@ -448,8 +488,9 @@
 | 样式 | `ugb-office/src/styles/` |
 | 真机图 | `ugb-office/public/assets/devices/`（若有）· `src/assets/` |
 | 本地 | `npm run dev` / `npm run build` |
-| **生产部署** | `scripts/deploy/deploy-office.ps1` → 域名根 `/` |
-| **下载包 URL** | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（非 GitHub） |
+| **生产部署** | `deploy-office.ps1` · **`deploy-office.sh`（Actions）** → `/`（exclude `ugb-admin/` `download/`） |
+| CI | `scripts/build/verify-office.sh` · `pipeline-office.yml` |
+| **下载包 URL** | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（非 GitHub；CD=`deploy-android-apk.sh`） |
 | 灾备 conf | `server-handoff/site-minip/proxy/ugb.conf` · `ugb-apk-download.conf` |
 | 证据 | `evidence/<date>/ugb-office/` |
 
@@ -487,7 +528,7 @@
 | 角色 | 宿主机路径 | 公网 / 说明 |
 |---|---|---|
 | API 运行根 | `/opt/200gb-ssd/ugb-server/` | compose · `.env` · `certs/wechat/` · `releases/<id>/` |
-| 当前 release | `.../ugb-server/.current-release` | 例：`20261108-142029-5b0a728c` · schema **102** |
+| 当前 release | `.../ugb-server/.current-release` | 例：`20261115-171940-*` · schema **112** |
 | 本机媒体 | `/opt/200gb-ssd/docker-volumes/ugb_ugb-media/_data/` | 挂载容器 `/data/ugb-media` |
 | MySQL 数据 | `/opt/200gb-cvm/1panel/apps/mysql/mysql/data/` | 库 **`yougeban`**（`ugb_*` 表） |
 | Redis 数据 | `/opt/200gb-cvm/1panel/apps/redis/redis/data/` | App 用 DB **1** |

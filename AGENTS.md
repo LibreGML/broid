@@ -3,10 +3,10 @@
 @docs/00-INDEX.md
 
 > **用途**: 全仓规则与动作序列；其它工具文件只 `@` 引用，禁止复制正文  
-> **最后更新**: 2026-11-02  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新
 
-**第 0 步：`@docs/00-INDEX.md`（最终版导航 · §0 秒跳 · §B · §F 源码 · **§F6 生产机**）→ `PROGRESS.md` 交接区 → 按 INDEX §B / §F / §F6 跳转；精定位 `@docs/FILE-LOCATOR.md`。**
+**第 0 步：`@docs/00-INDEX.md`（最终版导航 · §0 秒跳 · §B · **§B4a Gitea CI/CD** · §F 源码 · **§F6 生产机**）→ `PROGRESS.md` 交接区 → 按 INDEX §B / §F / §F6 跳转；精定位 `@docs/FILE-LOCATOR.md`（含 **§8 workflows**）。**
 
 ## 0. INDEX
 
@@ -39,14 +39,16 @@
 | `ugb-android/` | 客户端；`ugb-android/README.md` |
 | `ugb-server/` | API；`ugb-server/README.md` · `deploy/` |
 | `ugb-admin/` | Web 管理后台；`ugb-admin/README.md` |
-| `docs/00-INDEX.md` | **唯一任务导航**（§B 意图 · §F 源码 · **§F6 生产机** · §B8 iOS） |
-| `docs/FILE-LOCATOR.md` | **文件精定位**（关键词 / Activity / internal / office / 生产机 §7.4；非第二导航） |
-| `ugb-office/` | 产品官网；部署 `scripts/deploy/deploy-office.ps1` → 域名根 |
+| `docs/00-INDEX.md` | **唯一任务导航**（§B · **§B4a CI/CD** · §F · **§F6 生产机** · §B8 iOS） |
+| `docs/FILE-LOCATOR.md` | **文件精定位**（关键词 / Activity / internal / **§8 workflows** / office / 生产机 §7.4；非第二导航） |
+| `.gitea/workflows/` | Gitea Actions 五条 pipeline（main 路径过滤自动 CD） |
+| `ugb-office/` | 产品官网；`deploy-office.ps1` / `.sh` → 域名根 |
 | `ugb-ios/` | iOS 复刻树（规范/进度隔离；见 INDEX §B8） |
 | `docs/conventions/vibe-layout.md` | 目录宪法（最终版） |
 | `docs/conventions/ai-quality-bar.md` | **代码/架构/性能/UI 质量杠** |
 | `docs/workflow/` | **全自动零干预** + Android 闭环 + 服务端自部署 + **Gitea CI/CD** |
-| `docs/ops/` | 排障 / 容灾 / 凭证 / **并发报告** |
+| `docs/ops/` | 排障 / 容灾 / 凭证 / 并发报告 / **gitea-actions** |
+| `scripts/ci/` | Runner 工具链与 secret-scan（`_remote_*` 仅运维机） |
 | `docs/specs/high-concurrency.md` | 高并发门槛 |
 | `PROGRESS.md` | 产品/代码进度（**禁记纯文档**） |
 | `scripts/android/` | 闭环脚本 |

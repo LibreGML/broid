@@ -2,7 +2,7 @@
 
 > **用途**: 迷路时的路径速查；**任务路由以 INDEX 为准**  
 > **适用对象**: 不知改哪个目录时  
-> **最后更新**: 2026-11-08  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新  
 > **可信度**: 高  
 > **权威**: 导航 → `docs/00-INDEX.md`；目录 → `docs/conventions/vibe-layout.md`；精定位 → `docs/FILE-LOCATOR.md`
@@ -32,9 +32,10 @@
 | **产品官网** | `ugb-office/README.md` · INDEX §F3b | `ugb-office/src/` · `deploy-office.ps1` |
 | 高并发 / 压测 | `specs/high-concurrency.md` · 并发报告 | `scripts/stress/` · `docs/ops/concurrency-report-2026-11-02.md` |
 | 部署 / 换机 | `docs/ops/disaster-recovery.md` | `ugb-server/deploy/` · `server-handoff/` |
+| **Gitea 自动 CI/CD** | INDEX **§B4a** · `ops/gitea-actions.md` | `.gitea/workflows/` · `scripts/ci/` · `scripts/deploy/*.sh` |
 | **生产机目录** | INDEX **§F6** · FILE-LOCATOR §7.4 | `/opt/200gb-cvm/...` |
 | 安全 | `ai-manual` + `docs/13` / `13a` | 依波次 |
-| **找不到具体文件** | `docs/FILE-LOCATOR.md` | 关键词 / Activity / internal / 生产机 |
+| **找不到具体文件** | `docs/FILE-LOCATOR.md` | 关键词 / Activity / internal / **§8 CI** / 生产机 |
 | iOS 复刻 | `ugb-ios/REPLICA_SPEC.md` · `FILE_INDEX.md` | 仅 `ugb-ios/` |
 
 ## 2. 树摘要
@@ -43,6 +44,7 @@
 
 ```
 AGENTS.md · CLAUDE.md · PROGRESS.md · README.md
+.gitea/workflows/（五条 pipeline）
 docs/（含 00-INDEX · FILE-LOCATOR）· memory/ · reference/ · scripts/ · evidence/
 ugb-android/ · ugb-server/ · ugb-admin/ · ugb-office/ · ugb-ios/ · server-handoff/
 tools/（本机压测二进制，gitignore）
@@ -58,7 +60,7 @@ tools/（本机压测二进制，gitignore）
 | 包名 | `ge.mo.lin` |
 | 主工程 | `ugb-android/app/` |
 | Feature | `login friend trend main message mine voiceroom game mall gift web`（`family`/圈子已下线） |
-| Common | `auth base config data location media model navigation network prefs realtime security storage ui util widget` |
+| Common | `auth base config data location media model navigation network prefs presence realtime security storage ui util widget` |
 | 网络 / TIM | `common/network` · `common/realtime` |
 | Vendored | `tuicallkit` · `tuilivekit` · `atomic_x` |
 | API | `https://minip.jsxzygb.com/ugb-api` |
@@ -72,7 +74,7 @@ tools/（本机压测二进制，gitignore）
 | 入口 | `ugb-server/cmd/server` |
 | 业务 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,notice,home,admin,cs,...}` |
 | 玩法 | `internal/{gomoku,littlego,mines,drawguess,fight,minigame,fate}` |
-| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（现网 **102**） |
+| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（现网 **112**） |
 | 配置上限 | MySQL MaxOpen ≤24；Redis pool ≤128（生产常用 16 / 64） |
 | 部署 | `ugb-server/deploy/`（含 `nginx-main.conf` · `lb.conf` keepalive 2048） |
 | 现网形态 | `ugb-api` + `ugb-api-2` + lb `ugb-server` · 运行根 `/opt/200gb-ssd/ugb-server/` |
@@ -82,8 +84,9 @@ tools/（本机压测二进制，gitignore）
 
 | 项 | 路径 |
 |---|---|
-| Admin | `ugb-admin/` · 现网 `/ugb-admin/` · `deploy-admin.ps1` |
-| **官网** | `ugb-office/` · 现网 `/` · `deploy-office.ps1` · 文案 `src/data/site.ts` |
+| Admin | `ugb-admin/` · 现网 `/ugb-admin/` · `deploy-admin.ps1` / `.sh` |
+| **官网** | `ugb-office/` · 现网 `/` · `deploy-office.ps1` / `.sh` · 文案 `src/data/site.ts` |
+| **Actions** | `.gitea/workflows/` · FILE-LOCATOR §8 |
 | 压测脚本 | `scripts/stress/` |
 | 并发报告 | `docs/ops/concurrency-report-2026-11-02.md` |
 | 压测台账 | `server-handoff/stress/<stamp>/` |
