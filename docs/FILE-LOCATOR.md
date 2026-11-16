@@ -374,6 +374,7 @@ Test/
 | 运行时灾备 | `server-handoff/ugb-server-runtime/` |
 | 站点 conf 灾备 | `server-handoff/site-minip/` |
 | 容灾步骤 | `docs/ops/disaster-recovery.md` |
+| 腾讯云经典双机方案 | `docs/ops/tencent-cloud-deploy-plan.md` |
 | iOS 证据 | `ugb-ios/evidence/`（执行时创建） |
 
 ### 7.4 生产机绝对路径（App 相关）
