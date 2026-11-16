@@ -30,7 +30,9 @@ type Handler struct {
 	Allow  func(context.Context, int64) (bool, error)
 }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/security/risk。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, requireAuth gin.HandlerFunc, client redis.UniversalClient, prefix, mode string, logger *slog.Logger) {
 	h := Handler{Mode: mode, Logger: logger, Allow: func(ctx context.Context, userID int64) (bool, error) {
 		return client.SetNX(ctx, prefix+"risk:report:"+strconv.FormatInt(userID, 10), "1", time.Minute).Result()

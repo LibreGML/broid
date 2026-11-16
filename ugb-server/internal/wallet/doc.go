@@ -1,3 +1,8 @@
-// Package wallet：钻石钱包记账、加扣币。
-// 对 Java：WalletService + 流水表。
+// Package wallet — 钻石钱包加扣币与流水。
+//
+// 【Java对照】WalletService。
+// 【路由】（被 pay/gift/admin 调用，少直接暴露）
+// 【入口】wallet.go / pool.go
+// 【表】钱包余额表 + AssetLedger
+// 【排查】余额不对：对流水 ledger；是否经 securityops 闸门。
 package wallet

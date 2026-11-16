@@ -1,5 +1,10 @@
-// Package vip：会员档位、是否在期、权益判断。
-// 对 Java：VipService。
+// Package vip — 会员档位与是否在期。
+//
+// 【Java对照】VipService。
+// 【路由】/api/ugb/vip
+// 【入口】vip.go / active.go
+// 【表】ugb_vip_membership / ugb_vip_order
+// 【排查】权益不通：MemberActive / ActiveTier；永久紫钻分支。
 package vip
 
 import (

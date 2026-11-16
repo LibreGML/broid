@@ -1,5 +1,10 @@
-// Package mysql：GORM 连接池与库入口。
-// 对 Java：类似 DataSource + 基础 Repository 工厂。
+// Package mysql — GORM 连接入口。
+//
+// 【Java对照】DataSource 工厂。
+// 【路由】—
+// 【入口】store.go
+// 【表】全部业务表
+// 【排查】连不上：DSN/连接池；关闭看 Close。
 package mysql
 
 import (

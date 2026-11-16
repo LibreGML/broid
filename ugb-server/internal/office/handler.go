@@ -1,4 +1,10 @@
-// Package office：办公/内部小工具类接口。
+// Package office — 内部办公小接口。
+//
+// 【Java对照】内部工具 Controller。
+// 【路由】/api/ugb/office
+// 【入口】handler.go
+// 【表】—
+// 【排查】按 Register 路由下钻。
 package office
 
 import (
@@ -13,7 +19,9 @@ import (
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/office。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service) {
 	h := &handler{service: service}
 	group := router.Group("/api/ugb/office")

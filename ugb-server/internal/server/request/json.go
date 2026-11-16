@@ -1,5 +1,10 @@
-// Package request：严格 JSON 解码（拒重复键、未知字段）。
-// 对 Java：类似 ObjectMapper + FAIL_ON_UNKNOWN_PROPERTIES。
+// Package request — 严格 JSON 解码。
+//
+// 【Java对照】ObjectMapper + FAIL_ON_UNKNOWN_PROPERTIES；并拒重复键。
+// 【路由】—
+// 【入口】json.go：DecodeJSON。
+// 【表】—
+// 【排查】400 且提示重复键/未知字段 → 查请求体与 DecodeJSON。
 package request
 
 import (

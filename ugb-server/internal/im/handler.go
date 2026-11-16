@@ -1,5 +1,10 @@
-// Package im：腾讯云 IM 账号/消息信封等。
-// 对 Java：IM 开放平台适配层。
+// Package im — 腾讯云 IM 账号与回调。
+//
+// 【Java对照】IM 开放平台适配层。
+// 【路由】/api/integrations/im ；callback /api/integrations/im/callback
+// 【入口】handler.go / callback.go
+// 【表】IM 侧账号映射
+// 【排查】收不到 IM：回调 URL/签名；账号导入 accounts。
 package im
 
 import (
@@ -15,7 +20,9 @@ import (
 // CurrentUserID decouples IM routing from the concrete auth identity type.
 type CurrentUserID func(*gin.Context) (int64, bool)
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/integrations/im。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, requireAuth gin.HandlerFunc, currentUserID CurrentUserID, validators ...AccountValidator) {
 	group := router.Group("/api/integrations/im")
 	group.Use(requireAuth)

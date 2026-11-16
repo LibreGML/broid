@@ -1,11 +1,14 @@
-// UGB App 主进程入口：读配置 → 连 MySQL/Redis → 挂路由 → 优雅退出。
-// 对 Java：相当于 Spring Boot 的 Application.main + 手动组装 Bean（无自动注入容器）。
-// Go 对照 Java（读本仓库够用）：
-//   package ≈ Java package；type Foo struct ≈ class Foo（值类型，*Foo 才像对象引用）。
-//   func (s *Service) Bar(...) (T, error) ≈ 实例方法；error!=nil 即失败（不靠抛异常）。
-//   context.Context ≈ 请求上下文（超时/取消），要一路往下传。
-//   *gin.Context ≈ HttpServletRequest + Response；Handler ≈ @RestController。
-//   Service ≈ @Service；结构体标签 json/gorm ≈ Jackson / JPA @Column。
+// UGB App 主进程：读配置 → MySQL/Redis → 挂各域 Register → 信号优雅退出。
+// 【Java对照】Spring Boot main + 手写组装 Bean（无 IoC 容器）。
+// 【入口】本文件 main()；各业务在 internal/*/handler.go 的 Register。
+// 【排查】启动失败看 schema_guard；路由 404 看是否调用了对应 Register。
+//
+// Go 对照 Java（速查）：
+//   package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
+//   (T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
+//   context.Context=请求上下文；*gin.Context≈Request+Response。
+//   Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
+//   上手指南：ugb-server/docs/JAVA-ONBOARDING.md
 package main
 
 import (
@@ -63,7 +66,6 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
-// main 启动整个后端：配置、DB、Redis、路由、信号优雅退出。
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

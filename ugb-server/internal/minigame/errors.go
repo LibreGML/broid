@@ -1,5 +1,10 @@
-// Package minigame：双人小游戏公共能力（邀请、行锁、revision、错误码）。
-// 对 Java：小游戏基类/模板方法所在包。
+// Package minigame — 双人小游戏公共能力。
+//
+// 【Java对照】小游戏基类/模板（锁、revision、邀请、错误）。
+// 【路由】（被 gomoku/mines/drawguess/… 引用）
+// 【入口】lock.go / peer.go / invite.go / errors.go
+// 【表】各游戏 ugb_*_game 表
+// 【排查】并发冲突：WithGameLock + revision；错误类型 minigame.Error。
 package minigame
 
 // Error 小游戏域错误：自带 HTTP 状态、业务 code、文案。

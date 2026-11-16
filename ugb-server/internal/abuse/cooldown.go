@@ -1,4 +1,10 @@
-// Package abuse：反滥用限额/冷却。
+// Package abuse — 反滥用限额。
+//
+// 【Java对照】Rate limit / cooldown。
+// 【路由】（中间件式，挂在认证后）
+// 【入口】limits.go / cooldown.go
+// 【表】Redis 计数
+// 【排查】突然 429：Apply 限额；Redis 故障可能 fail-open。
 package abuse
 
 import (

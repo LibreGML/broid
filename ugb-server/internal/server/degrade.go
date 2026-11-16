@@ -1,11 +1,17 @@
-// Package server：HTTP 引擎组装、中间件、限流、降级、指标。
-// 对 Java：类似 WebMvcConfigurer + Filter 链 + Actuator 的一小撮。
-// Go 对照 Java（读本仓库够用）：
-//   package ≈ Java package；type Foo struct ≈ class Foo（值类型，*Foo 才像对象引用）。
-//   func (s *Service) Bar(...) (T, error) ≈ 实例方法；error!=nil 即失败（不靠抛异常）。
-//   context.Context ≈ 请求上下文（超时/取消），要一路往下传。
-//   *gin.Context ≈ HttpServletRequest + Response；Handler ≈ @RestController。
-//   Service ≈ @Service；结构体标签 json/gorm ≈ Jackson / JPA @Column。
+// Package server — HTTP 引擎、中间件、限流、降级、指标。
+//
+// 【Java对照】WebMvcConfigurer + Filter 链 + 简易 Actuator。
+// 【路由】（全局中间件，无单一业务前缀）
+// 【入口】server 包内 degrade/metrics/security；由 cmd/server 组装。
+// 【表】—
+// 【排查】5xx 先看中间件/限流；指标在 metrics。
+//
+// Go 对照 Java（速查）：
+//   package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
+//   (T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
+//   context.Context=请求上下文；*gin.Context≈Request+Response。
+//   Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
+//   上手指南：ugb-server/docs/JAVA-ONBOARDING.md
 package server
 
 import (

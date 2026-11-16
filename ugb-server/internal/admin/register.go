@@ -4,7 +4,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/admin、/api/ugb/integrations/cos/image-audit/callback/:secret。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	guard := authGuard{svc: svc, secret: opts.JWTSecret, enabled: opts.Enabled}
 	h := &handler{svc: svc, opts: opts}

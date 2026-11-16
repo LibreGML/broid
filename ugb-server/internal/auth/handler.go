@@ -18,7 +18,9 @@ var consentPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-(?:draft\.)?\d+$`)
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ s *Service }
 
-// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/auth、/api/ugb/mine/password。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, s *Service) {
 	h := handler{s}
 	group := router.Group("/api/auth")

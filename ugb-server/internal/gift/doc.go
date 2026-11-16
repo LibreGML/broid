@@ -1,2 +1,8 @@
-// Package gift：礼物目录与赠送。
+// Package gift — 礼物目录与赠送。
+//
+// 【Java对照】GiftService。
+// 【路由】/api/ugb （礼物相关子路径）
+// 【入口】handler.go
+// 【表】ugb gift / gift_record / wallet
+// 【排查】扣费失败：钱包余额；会员折扣走 membership。
 package gift
