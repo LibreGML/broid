@@ -16,7 +16,7 @@ type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
-// // Register 挂载 /api/ugb/littlego 路由（鉴权 + currentUserId 注入）。
+
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/littlego")

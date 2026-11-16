@@ -13,9 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
-// SecurityHeaders applies browser-hostile defaults. Native Android ignores most of
-// these; they harden any accidental browser / WebView access to the API.
-// SecurityHeaders 安全响应头中间件（HSTS/CORP/nosniff/no-store 等，防浏览器/WebView 误访）。
+
+// SecurityHeaders 下发安全响应头（HSTS、nosniff 等）。
 func SecurityHeaders() gin.HandlerFunc {
 	proxies := trustedProxyIPs()
 	maxAge := int64(86400)
@@ -41,7 +40,7 @@ func SecurityHeaders() gin.HandlerFunc {
 		c.Next()
 	}
 }
-// trustedProxyIPs 可信代理 IP 列表。
+
 func trustedProxyIPs() []string {
 	ips := []string{"127.0.0.1", "::1"}
 	for _, raw := range strings.Split(os.Getenv("UGB_TRUSTED_PROXY_IPS"), ",") {
@@ -51,7 +50,7 @@ func trustedProxyIPs() []string {
 	}
 	return ips
 }
-// isHTTPSRequest 判断请求是否 HTTPS（可信代理 X-Forwarded-Proto）。
+
 func isHTTPSRequest(r *http.Request, proxies []string) bool {
 	if r.TLS != nil {
 		return true
@@ -71,21 +70,21 @@ func isHTTPSRequest(r *http.Request, proxies []string) bool {
 	}
 	return false
 }
+
 // IPRateLimit is a process-local sliding counter. Sufficient for the single
 // ugb-server container behind OpenResty; keys expire after window.
-// IPRateLimit 进程内 IP 限流器（单实例降级用）。
 type IPRateLimit struct {
 	mu      sync.Mutex
 	window  time.Duration
 	maximum int
 	hits    map[string]*ipBucket
 }
-// ipBucket 单 IP 计数桶。
+
 type ipBucket struct {
 	count   int
 	resetAt time.Time
 }
-// NewIPRateLimit 构造进程内限流器。
+
 func NewIPRateLimit(maximum int, window time.Duration) *IPRateLimit {
 	if maximum < 1 {
 		maximum = 60
@@ -99,7 +98,7 @@ func NewIPRateLimit(maximum int, window time.Duration) *IPRateLimit {
 		hits:    make(map[string]*ipBucket),
 	}
 }
-// Middleware 限流中间件（429 + Retry-After）。
+
 func (l *IPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -121,7 +120,7 @@ func (l *IPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 		c.Next()
 	}
 }
-// allow 窗口内放行判定。
+
 func (l *IPRateLimit) allow(key string) bool {
 	now := time.Now()
 	l.mu.Lock()
@@ -143,7 +142,7 @@ func (l *IPRateLimit) allow(key string) bool {
 	b.count++
 	return b.count <= l.maximum
 }
-// retryAfter 剩余等待秒数。
+
 func (l *IPRateLimit) retryAfter(key string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -152,7 +151,7 @@ func (l *IPRateLimit) retryAfter(key string) int {
 	}
 	return int(math.Max(1, math.Ceil(l.window.Seconds())))
 }
-// gc 过期桶回收。
+
 func (l *IPRateLimit) gc(now time.Time) {
 	for k, b := range l.hits {
 		if now.After(b.resetAt) {

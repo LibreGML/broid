@@ -13,12 +13,12 @@ import (
 
 var errOrderMissing = errors.New("order not found")
 var orderNumber = regexp.MustCompile(`^[A-Za-z0-9_-]{1,96}$`)
-// OrderStatus 订单状态查询结果。
+
 type OrderStatus struct {
 	OrderNo string `json:"orderNo"`
 	Status  string `json:"status"`
 }
-// OrderStatus 查询订单状态（仅下单人可见）。
+
 func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (OrderStatus, error) {
 	if actor <= 0 || !orderNumber.MatchString(number) {
 		return OrderStatus{}, errOrderMissing
@@ -33,7 +33,7 @@ func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (
 	}
 	return OrderStatus{OrderNo: row.OrderNo, Status: row.Status}, nil
 }
-// orderStatus GET 订单状态。
+
 func (h handler) orderStatus(c *gin.Context) {
 	actor, ok := h.currentUser(c)
 	if !ok || actor <= 0 {

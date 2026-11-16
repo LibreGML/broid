@@ -9,13 +9,14 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-// 评论不存在/已删除的共享错误。
+
 var errCommentAbsent = &serviceError{status: http.StatusNotFound, errorCode: "COMMENT_NOT_FOUND", message: "评论不存在或已删除"}
-// DeleteComment 删除自己的评论（服务层入口）。
+
 func (s *Service) DeleteComment(ctx context.Context, actor, trendID, commentID int64) error {
 	return s.store.DeleteComment(ctx, actor, trendID, commentID)
 }
-// DeleteComment 删除实现：行锁校验动态与评论归属后软删并递减计数。
+
+// 删评：校验归属后软删，并减少动态评论数
 func (s gormStore) DeleteComment(ctx context.Context, actor, trendID, commentID int64) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var post ugb.Trend

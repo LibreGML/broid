@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// UserPhoto 一条形象照（个人主页相册照片，每用户最多 6 张），sort_order 控制展示顺序。
+// UserPhoto 形象照（最多 6 张，sort_order 排序）。
 type UserPhoto struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	UserID    int64     `gorm:"column:user_id"`

@@ -7,14 +7,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
-// serviceError 用户域业务错误。
+
 type serviceError struct {
 	status                 int
 	errorCode, reason, msg string
 }
-// Error 错误文本。
+
 func (e *serviceError) Error() string { return e.msg }
-// 用户域预置业务错误（资料/头像/照片/背景/拉黑/定位）。
+
 var (
 	errProfileInvalid = &serviceError{400, "BAD_REQUEST", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
 	errProfileSensitive = &serviceError{400, "BAD_REQUEST", "SENSITIVE_WORD", "包含违禁词，请修改后重试"}
@@ -36,11 +36,11 @@ var (
 	errRelationPrivate = &serviceError{403, "RELATION_PRIVATE", "RELATION_PRIVATE", "对方未公开关注与粉丝列表"}
 	errLocationInvalid = &serviceError{400, "VALIDATION_ERROR", "LOCATION_INVALID", "定位坐标不合法"}
 )
-// validationError 通用参数错误构造器。
+
 func validationError() *serviceError {
 	return &serviceError{400, "VALIDATION_ERROR", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
 }
-// writeError 业务错误统一映射 HTTP。
+
 func writeError(c *gin.Context, err error) {
 	var domain *serviceError
 	if !errors.As(err, &domain) {

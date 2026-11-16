@@ -1,8 +1,8 @@
 package cos
 
 import "strings"
+
 // ReasonZH maps Tencent CI labels / suggestion codes to short Chinese reasons.
-// ReasonZH 审核标签 → 中文原因文案。
 func ReasonZH(label string) string {
 	s := strings.TrimSpace(strings.ToLower(label))
 	switch {
@@ -25,8 +25,8 @@ func ReasonZH(label string) string {
 		return "内容"
 	}
 }
+
 // BlockNoticeBody builds inbox copy for a blocked media kind/biz.
-// BlockNoticeBody 审核拦截通知的用户文案。
 func BlockNoticeBody(biz, label string) string {
 	reason := ReasonZH(label)
 	switch strings.TrimSpace(biz) {

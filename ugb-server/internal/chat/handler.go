@@ -1,4 +1,4 @@
-// chat HTTP 层：会话列表、消息历史、文本收发等。
+// 聊天 HTTP：会话、历史、发消息
 package chat
 
 import (
@@ -18,7 +18,7 @@ type handler struct {
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register 挂载 /api/conversations 路由（共享鉴权中间件保护）。
+// Register mounts the /api/conversations routes behind the shared auth middleware.
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/conversations")

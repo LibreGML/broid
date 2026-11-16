@@ -13,7 +13,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-// RoomSeatView 房间座位视图。
+
 type RoomSeatView struct {
 	Seat     int     `json:"seat"`
 	Team     int     `json:"team"`
@@ -23,7 +23,7 @@ type RoomSeatView struct {
 	IsMe     bool    `json:"isMe"`
 	IsHost   bool    `json:"isHost"`
 }
-// RoomView 私房视图。
+
 type RoomView struct {
 	ID         string         `json:"id"`
 	Code       string         `json:"code"`
@@ -34,13 +34,13 @@ type RoomView struct {
 	Seats      []RoomSeatView `json:"seats"`
 	InviteText string         `json:"inviteText"`
 }
+
 // RoomInviteText: IM marker for 私人房分享 (`ugb_guandan:<6位房号>`).
-// RoomInviteText 房间邀请文案（含 6 位房间码）。
 func RoomInviteText(code string) string {
 	n, _ := strconv.ParseInt(code, 10, 64)
 	return minigame.InviteText(minigame.Guandan, n)
 }
-// openRoomOf 查我所在未关闭房间。
+
 func (s *Service) openRoomOf(tx *gorm.DB, me int64) (int64, error) {
 	var id int64
 	err := tx.Table("ugb_match_room_seat AS s").Select("s.room_id").
@@ -49,7 +49,7 @@ func (s *Service) openRoomOf(tx *gorm.DB, me int64) (int64, error) {
 		Order("s.room_id DESC").Limit(1).Scan(&id).Error
 	return id, err
 }
-// lockRoom 行锁读房间与座位。
+
 func (s *Service) lockRoom(tx *gorm.DB, roomID int64) (*ugb.MatchRoom, []ugb.MatchRoomSeat, error) {
 	var room ugb.MatchRoom
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", roomID).Take(&room).Error; err != nil {
@@ -64,7 +64,7 @@ func (s *Service) lockRoom(tx *gorm.DB, roomID int64) (*ugb.MatchRoom, []ugb.Mat
 	}
 	return &room, seats, nil
 }
-// seatOf 查我在房内座位号（-1 不在）。
+
 func seatOf(seats []ugb.MatchRoomSeat, me int64) int {
 	for _, st := range seats {
 		if st.UserID == me {
@@ -73,8 +73,8 @@ func seatOf(seats []ugb.MatchRoomSeat, me int64) int {
 	}
 	return -1
 }
+
 // leaveOpenRooms vacates every OPEN room seat of me (except one room).
-// leaveOpenRooms 退出除指定房间外的所有在房。
 func (s *Service) leaveOpenRooms(tx *gorm.DB, me, except int64) error {
 	var ids []int64
 	if err := tx.Table("ugb_match_room_seat AS s").Select("s.room_id").
@@ -93,8 +93,8 @@ func (s *Service) leaveOpenRooms(tx *gorm.DB, me, except int64) error {
 	}
 	return nil
 }
+
 // vacate: host leaving closes the room; others free their seat.
-// vacate 释放我的座位（房主离开按规则移交/关闭）。
 func (s *Service) vacate(tx *gorm.DB, room *ugb.MatchRoom, me int64) error {
 	if room.Status != RoomOpen {
 		return nil
@@ -108,7 +108,7 @@ func (s *Service) vacate(tx *gorm.DB, room *ugb.MatchRoom, me int64) error {
 	}
 	return tx.Where("room_id = ? AND user_id = ?", room.ID, me).Delete(&ugb.MatchRoomSeat{}).Error
 }
-// prepareSeat 入房前置：退出其它房间并清空队列票。
+
 func (s *Service) prepareSeat(tx *gorm.DB, me int64, exceptRoom int64) error {
 	if err := s.ensureNotInGame(tx, me); err != nil {
 		return err
@@ -122,7 +122,8 @@ func (s *Service) prepareSeat(tx *gorm.DB, me int64, exceptRoom int64) error {
 	}
 	return s.leaveOpenRooms(tx, me, exceptRoom)
 }
-// CreateRoom 创建私房（生成 6 位房间码）。
+
+// CreateRoom 建私房并生成 6 位房间码
 func (s *Service) CreateRoom(ctx context.Context, me int64, gameType string) (*RoomView, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err
@@ -159,7 +160,7 @@ func (s *Service) CreateRoom(ctx context.Context, me int64, gameType string) (*R
 	})
 	return out, err
 }
-// GetRoom 房间详情。
+
 func (s *Service) GetRoom(ctx context.Context, me, roomID int64) (*RoomView, error) {
 	var out *RoomView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -176,8 +177,8 @@ func (s *Service) GetRoom(ctx context.Context, me, roomID int64) (*RoomView, err
 	})
 	return out, err
 }
+
 // playedIn lets seated players of a started room still read it.
-// playedIn 判断我是否已在局中（已开局房间内）。
 func (s *Service) playedIn(tx *gorm.DB, room *ugb.MatchRoom, me int64) bool {
 	if room.GameID == nil {
 		return false
@@ -186,7 +187,7 @@ func (s *Service) playedIn(tx *gorm.DB, room *ugb.MatchRoom, me int64) bool {
 	tx.Model(&ugb.GuandanPlayer{}).Where("game_id = ? AND user_id = ?", *room.GameID, me).Count(&n)
 	return n > 0
 }
-// JoinRoom 房间码加入（校验游戏类型一致/座位空位）。
+
 func (s *Service) JoinRoom(ctx context.Context, me int64, code string) (*RoomView, error) {
 	if len(code) != 6 {
 		return nil, fail(400, "VALIDATION_FAILED", "房号为 6 位数字")
@@ -238,8 +239,8 @@ func (s *Service) JoinRoom(ctx context.Context, me int64, code string) (*RoomVie
 	})
 	return out, err
 }
+
 // ReadyRoom toggles ready; when four seats are ready the game starts.
-// ReadyRoom 房内就绪切换。
 func (s *Service) ReadyRoom(ctx context.Context, me, roomID int64, ready bool) (*RoomView, error) {
 	return s.roomAction(ctx, me, roomID, func(tx *gorm.DB, room *ugb.MatchRoom, seats []ugb.MatchRoomSeat) error {
 		if err := tx.Model(&ugb.MatchRoomSeat{}).Where("room_id = ? AND user_id = ?", room.ID, me).
@@ -255,8 +256,8 @@ func (s *Service) ReadyRoom(ctx context.Context, me, roomID int64, ready bool) (
 		return err
 	})
 }
+
 // StartRoom: host may (re)trigger the start; still requires 4 ready seats.
-// StartRoom 房主开局（全员就绪生效）。
 func (s *Service) StartRoom(ctx context.Context, me, roomID int64) (*RoomView, error) {
 	return s.roomAction(ctx, me, roomID, func(tx *gorm.DB, room *ugb.MatchRoom, seats []ugb.MatchRoomSeat) error {
 		if room.HostID != me {
@@ -272,7 +273,7 @@ func (s *Service) StartRoom(ctx context.Context, me, roomID int64) (*RoomView, e
 		return nil
 	})
 }
-// LeaveRoom 退出私房。
+
 func (s *Service) LeaveRoom(ctx context.Context, me, roomID int64) (*RoomView, error) {
 	var out *RoomView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -292,7 +293,7 @@ func (s *Service) LeaveRoom(ctx context.Context, me, roomID int64) (*RoomView, e
 	})
 	return out, err
 }
-// roomAction 房间操作的统一事务模板（行锁→业务→视图）。
+
 func (s *Service) roomAction(ctx context.Context, me, roomID int64, fn func(*gorm.DB, *ugb.MatchRoom, []ugb.MatchRoomSeat) error) (*RoomView, error) {
 	var out *RoomView
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -314,7 +315,7 @@ func (s *Service) roomAction(ctx context.Context, me, roomID int64, fn func(*gor
 	})
 	return out, err
 }
-// startIfReady 全员就绪时建局落座。
+
 func (s *Service) startIfReady(tx *gorm.DB, room *ugb.MatchRoom, seats []ugb.MatchRoomSeat) (bool, error) {
 	if room.Status != RoomOpen || len(seats) != tableSize {
 		return room.Status == RoomStarted, nil
@@ -340,7 +341,7 @@ func (s *Service) startIfReady(tx *gorm.DB, room *ugb.MatchRoom, seats []ugb.Mat
 	return true, tx.Model(&ugb.MatchRoom{}).Where("id = ?", room.ID).
 		Updates(map[string]any{"status": RoomStarted, "game_id": gameID}).Error
 }
-// roomView 组装房间视图。
+
 func (s *Service) roomView(tx *gorm.DB, roomID, me int64) (*RoomView, error) {
 	var room ugb.MatchRoom
 	if err := tx.Where("id = ?", roomID).Take(&room).Error; err != nil {
@@ -379,9 +380,9 @@ func (s *Service) roomView(tx *gorm.DB, roomID, me int64) (*RoomView, error) {
 	}
 	return v, nil
 }
-// formatID ID 转字符串。
+
 func formatID(id int64) string { return strconv.FormatInt(id, 10) }
-// loadNames 批量查昵称。
+
 func loadNames(tx *gorm.DB, ids []int64) map[int64]string {
 	names := map[int64]string{}
 	if len(ids) == 0 {
