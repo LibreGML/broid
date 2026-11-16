@@ -102,7 +102,7 @@ for attempt in 1 2 3 4 5; do
   if [[ $rc -eq 0 ]]; then
     break
   fi
-  if echo "$out" | grep -qiE 'deploy\.lock|lock.*busy|already running'; then
+  if echo "$out" | grep -qiE 'deploy\.lock|Another UGB deployment is running|lock.*busy|already running'; then
     echo "Remote deploy lock busy (attempt $attempt/5); sleeping..." >&2
     sleep $((attempt * 20))
     continue
