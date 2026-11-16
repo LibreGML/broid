@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// MinesGame 双人扫雷对局。
 type MinesGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

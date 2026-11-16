@@ -40,6 +40,7 @@ type SMSProvider interface {
 	Mode() string
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db     *gorm.DB
 	redis  redis.UniversalClient
@@ -48,6 +49,7 @@ type Service struct {
 	prefix string
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB, client redis.UniversalClient, cfg Config, sms SMSProvider) (*Service, error) {
 	if !regexp.MustCompile(`^[a-z0-9_-]+$`).MatchString(cfg.Environment) {
 		return nil, errors.New("invalid auth environment")
@@ -76,12 +78,14 @@ func New(db *gorm.DB, client redis.UniversalClient, cfg Config, sms SMSProvider)
 	return &Service{db: db, redis: client, cfg: cfg, sms: sms, prefix: "ugb:" + cfg.Environment + ":v1:"}, nil
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status                int
 	Code, Reason, Message string
 	RetryAfterSeconds     int
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Reason + ": " + e.Message }
 func failure(status int, reason, message string) *Error {
 	e := &Error{Status: status, Reason: reason, Message: message}
@@ -138,6 +142,7 @@ func WriteError(c *gin.Context, err error) {
 	c.AbortWithStatusJSON(e.Status, body)
 }
 
+// Identity 当前管理员（JWT 解析后塞进 gin 上下文）。
 type Identity struct {
 	ID        int64  `json:"id,string"`
 	SessionID int64  `json:"-"`

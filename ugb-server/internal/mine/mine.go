@@ -1,7 +1,4 @@
-// Package mine serves the UGB mine-page data endpoints: the personal gift
-// wall (aggregated from Go-owned ugb_gift_record) and the recharge
-// catalog/history (READ-ONLY selects on shared PointPackage / PaymentOrder
-// tables per docs/08 class-B rules).
+// Package mine：我的页聚合。
 package mine
 
 import (
@@ -50,7 +47,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the mine store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
@@ -385,13 +382,13 @@ func derefStr(s *string) string {
 	return *s
 }
 
-// Service carries the mine business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	notices *notice.Publisher
 }
 
-// NewService wires the mine service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 // SetNotices attaches personal inbox fan-out (optional).
@@ -568,6 +565,7 @@ type dressError struct {
 	message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *dressError) Error() string { return e.message }
 
 // BuyDress deducts diamonds and grants the item into the backpack.
@@ -753,12 +751,13 @@ func ledgerItems(rows []DiamondLedgerRow, err error) ([]DiamondLedgerItem, error
 	return out, nil
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb/mine routes behind the shared auth middleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/mine")

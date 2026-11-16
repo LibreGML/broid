@@ -8,6 +8,7 @@ import (
 // AccountValidator validates the entire batch before any vendor-side import.
 type AccountValidator func(context.Context, int64, []int64) (bool, error)
 
+// NewAccountValidator 构造器（类似构造方法 / Bean 工厂）。
 func NewAccountValidator(db *gorm.DB) AccountValidator {
 	return func(ctx context.Context, actor int64, ids []int64) (bool, error) {
 		for _, id := range ids {

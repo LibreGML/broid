@@ -1,3 +1,5 @@
+// Package presence：在线心跳（Redis TTL，DB 兜底）。
+// 对 Java：在线状态缓存服务。
 package presence
 
 import (
@@ -12,12 +14,13 @@ import (
 	"gorm.io/gorm"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	tracker *Tracker
 	db      *gorm.DB
 }
 
-// Register mounts presence heartbeat / leave / batch lookup.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
 	if tracker == nil {
 		return

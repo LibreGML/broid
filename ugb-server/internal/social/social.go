@@ -1,4 +1,4 @@
-// Package social owns user remarks and friend relation helpers.
+// Package social：社交展示、角标、已读等。
 package social
 
 import (
@@ -45,6 +45,7 @@ type friendRow struct {
 
 type gormStore struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) UpsertRemark(ctx context.Context, ownerID, peerID int64, remark string) error {
@@ -146,8 +147,10 @@ func (s gormStore) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	return n > 0, err
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 type RemarkItem struct {
@@ -284,19 +287,23 @@ func resolveSocialAvatar(path string) string {
 	return path
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/social")

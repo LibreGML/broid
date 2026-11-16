@@ -41,7 +41,7 @@ type Config struct {
 	NotifyURL      string
 }
 
-// Service creates recharge/VIP cash orders and talks to WeChat Pay V3 APP.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db      *gorm.DB
 	cfg     Config
@@ -56,6 +56,7 @@ func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 // SetVIP wires membership cash fulfillment (required for VIP WeChat checkout).
 func (s *Service) SetVIP(v *vip.Service) { s.vip = v }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB, cfg Config) (*Service, error) {
 	s := &Service{db: db, cfg: cfg}
 	if !cfg.Enabled {
@@ -139,6 +140,7 @@ func (s *Service) CreateWechatAppOrder(ctx context.Context, userID int64, packag
 	return s.prepayForOrder(ctx, userID, orderNo, "RECHARGE_PARAMS", requestID, parameters, packageID)
 }
 
+// CreateVipWechatAppOrder creates a cash VIP order + WeChat APP prepay (no U币 debit).
 // CreateVipWechatAppOrder VIP 套餐下单并预支付。
 func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, planID, clientIP string, requestIDs ...string) (*AppPayParams, error) {
 	if !s.cfg.Enabled || s.client == nil {
@@ -258,6 +260,7 @@ func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, par
 	return &result, nil
 }
 
+// MarkPaid settles a successful WeChat notification (U币 recharge or VIP cash).
 // MarkPaid 支付回调入账：核金额、幂等、加币、发货。
 func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, amountFen int64) error {
 	if orderNo == "" || len(orderNo) > 32 || transactionID == "" || len(transactionID) > 64 || amountFen <= 0 {

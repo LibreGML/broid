@@ -3,6 +3,7 @@ package ugb
 import "time"
 
 // MallProduct is a physical merch SKU in 周边商家.
+// MallProduct 商城商品。
 type MallProduct struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	ShopID       int64     `gorm:"column:shop_id"`
@@ -23,7 +24,7 @@ type MallProduct struct {
 
 func (MallProduct) TableName() string { return "ugb_mall_product" }
 
-// MallOrder is a paid merch order.
+// MallOrder 商城订单。
 type MallOrder struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	OrderNo        string     `gorm:"column:order_no"`
@@ -56,7 +57,7 @@ type MallOrder struct {
 
 func (MallOrder) TableName() string { return "ugb_mall_order" }
 
-// MallUserAddress is one of a user's shipping addresses (multi-address book).
+// MallUserAddress 表实体（GORM model，类似 JPA Entity）。
 type MallUserAddress struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -74,6 +75,7 @@ func (MallUserAddress) TableName() string { return "ugb_mall_user_address" }
 
 // MallMerchantPayable is the platform's RMB payable to a merchant for one U币 order.
 // kind=ORDER is positive; kind=REVERSAL is a negative 冲正 row for a refund after settlement.
+// MallMerchantPayable 表实体（GORM model，类似 JPA Entity）。
 type MallMerchantPayable struct {
 	ID            int64      `gorm:"column:id;primaryKey"`
 	OrderID       int64      `gorm:"column:order_id"`
@@ -93,7 +95,7 @@ type MallMerchantPayable struct {
 
 func (MallMerchantPayable) TableName() string { return "ugb_mall_merchant_payable" }
 
-// MallAddress is the legacy single default address (kept for rollback; new code uses MallUserAddress).
+// MallAddress 表实体（GORM model，类似 JPA Entity）。
 type MallAddress struct {
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
 	Name      string    `gorm:"column:name"`

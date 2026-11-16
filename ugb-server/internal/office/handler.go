@@ -1,3 +1,4 @@
+// Package office：办公/内部小工具类接口。
 package office
 
 import (
@@ -9,9 +10,10 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts public office site helpers (no auth).
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service) {
 	h := &handler{service: service}
 	group := router.Group("/api/ugb/office")

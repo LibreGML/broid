@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// VipPrivacy stores member-only privacy toggles.
+// VipPrivacy 表实体（GORM model，类似 JPA Entity）。
 type VipPrivacy struct {
 	UserID         int64     `gorm:"column:user_id;primaryKey"`
 	HideOnline     bool      `gorm:"column:hide_online"`
@@ -12,7 +12,7 @@ type VipPrivacy struct {
 	UpdatedAt      time.Time `gorm:"column:updated_at"`
 }
 
-// VipAutoReply is the offline auto-reply setting for members.
+// VipAutoReply 表实体（GORM model，类似 JPA Entity）。
 type VipAutoReply struct {
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
 	Enabled   bool      `gorm:"column:enabled"`

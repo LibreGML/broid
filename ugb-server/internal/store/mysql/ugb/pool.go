@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// PoolGame 台球对局。
 type PoolGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

@@ -64,7 +64,7 @@ func (b *streamProbeOutput) Write(p []byte) (int, error) {
 	return b.buffer.Write(p)
 }
 
-// open 取或生成移动端兼容转码文件
+// open 取或生成移动端兼容转码文件。
 func (s *streamVideoCache) open(ctx context.Context, source *os.File, rel string, info os.FileInfo) (*os.File, error) {
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxTrendVideoBytes {
 		return nil, fmt.Errorf("video size rejected")

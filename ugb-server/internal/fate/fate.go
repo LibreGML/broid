@@ -1,4 +1,4 @@
-// Package fate owns 随缘匹配 daily free-quota and match consumption.
+// Package fate：缘分匹配与每日额度。
 package fate
 
 import (
@@ -80,6 +80,7 @@ type RecordRow struct {
 
 type gormStore struct{ db *gorm.DB }
 
+// NewStore 构造器（类似构造方法 / Bean 工厂）。
 func NewStore(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
@@ -356,6 +357,7 @@ func (s gormStore) ListLogs(ctx context.Context, userID int64, limit int) ([]Rec
 	return out, nil
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	chat    ChatDirect
@@ -365,6 +367,7 @@ type Service struct {
 	notices *notice.Publisher
 }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store, chatDirect ChatDirect, redisClient *redis.Client, keyPrefix string) *Service {
 	return &Service{
 		store:  store,
@@ -427,12 +430,14 @@ type RecordList struct {
 	Items []RecordItem `json:"items"`
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 func shanghaiLoc() *time.Location {
@@ -853,11 +858,13 @@ func (s *Service) redisDelUsed(ctx context.Context, userID int64, dayKey string)
 	_ = s.redis.Del(ctx, s.redisKey(userID, dayKey)).Err()
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/fate")

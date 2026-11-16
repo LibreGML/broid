@@ -1,3 +1,4 @@
+// Package geo：地理距离等。
 package geo
 
 import (

@@ -1,6 +1,4 @@
-// Package home serves the UGB home page operational config (banner slots).
-// Banners are admin-side rows in ugb_home_banner; clients resolve image_key
-// to bundled assets so no external media host is involved.
+// Package home：首页聚合（Banner、最近房间等）。
 package home
 
 import (
@@ -30,7 +28,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the home store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
@@ -117,10 +115,10 @@ type BannerItem struct {
 	ActionValue string `json:"actionValue"`
 }
 
-// Service carries the home business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
-// NewService wires the home service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 // Banners lists enabled banners for one slot. Unknown slots return empty.
@@ -218,12 +216,13 @@ func (s *Service) RecordVisit(ctx context.Context, userID, roomID int64) error {
 	return s.store.RecordVisit(ctx, userID, roomID)
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb/home routes behind the shared auth middleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/home")

@@ -1,3 +1,11 @@
+// Package server：HTTP 引擎组装、中间件、限流、降级、指标。
+// 对 Java：类似 WebMvcConfigurer + Filter 链 + Actuator 的一小撮。
+// Go 对照 Java（读本仓库够用）：
+//   package ≈ Java package；type Foo struct ≈ class Foo（值类型，*Foo 才像对象引用）。
+//   func (s *Service) Bar(...) (T, error) ≈ 实例方法；error!=nil 即失败（不靠抛异常）。
+//   context.Context ≈ 请求上下文（超时/取消），要一路往下传。
+//   *gin.Context ≈ HttpServletRequest + Response；Handler ≈ @RestController。
+//   Service ≈ @Service；结构体标签 json/gorm ≈ Jackson / JPA @Column。
 package server
 
 import (

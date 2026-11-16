@@ -1,5 +1,5 @@
-// Package request provides bounded, unambiguous first-party JSON decoding.
-// Third-party callbacks must retain their own protocol-compatible decoders.
+// Package request：严格 JSON 解码（拒重复键、未知字段）。
+// 对 Java：类似 ObjectMapper + FAIL_ON_UNKNOWN_PROPERTIES。
 package request
 
 import (

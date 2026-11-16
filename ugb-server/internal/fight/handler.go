@@ -1,3 +1,4 @@
+// Package fight：标枪/对战玩法预留。
 package fight
 
 import (
@@ -9,8 +10,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// Register keeps /api/ugb/fight routes as Gone stubs so old clients/deep-links
-// get a stable 410 instead of 404. The gameplay engine was removed.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, authMiddleware gin.HandlerFunc) {
 	group := router.Group("/api/ugb/fight")
 	group.Use(authMiddleware, minigame.RevisionMiddleware())

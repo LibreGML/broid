@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// UserPhoto is one 形象照片 row (profile gallery photo, max 6 per user).
 // UserPhoto 形象照（最多 6 张，sort_order 排序）。
 type UserPhoto struct {
 	ID        int64     `gorm:"column:id;primaryKey"`

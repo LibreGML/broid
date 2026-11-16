@@ -54,13 +54,14 @@ type ChatGiftPersister interface {
 	PersistGiftCard(ctx context.Context, senderID, receiverID int64, payload map[string]any) error
 }
 
-// Error is the gift-domain service error consumed by the shared error envelope.
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 func welfareDailyLimitError(need int64) *Error {
@@ -163,7 +164,7 @@ func sameGiftRequest(row *ugb.GiftRecord, actor int64, request SendRequest) bool
 	return row.SenderUserID == actor && row.RoomID == request.RoomID && row.GiftID == request.GiftID && row.GiftCount == request.Count && memberID == request.ReceiverMemberID && userID == expectedUser
 }
 
-// New builds the gift store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
@@ -300,7 +301,7 @@ func (s gormStore) InsertRecord(ctx context.Context, record *ugb.GiftRecord) err
 	return nil
 }
 
-// Service carries the gift business logic against the store seam.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store      Store
 	membership Membership
@@ -310,7 +311,7 @@ type Service struct {
 	db         *gorm.DB // optional: resolve room member → user for notices
 }
 
-// NewService wires the gift service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store, membership Membership) *Service {
 	return &Service{store: store, membership: membership}
 }
@@ -417,7 +418,7 @@ type WalletBalance struct {
 	TodayWelfareCap    int64  `json:"todayWelfareCap"`
 }
 
-// Wallet returns (and lazily creates) the caller's wallet.
+// Wallet 用户钻石钱包余额行。
 func (s *Service) Wallet(ctx context.Context, userID int64) (WalletBalance, error) {
 	if err := s.store.EnsureWallet(ctx, userID); err != nil {
 		return WalletBalance{}, err

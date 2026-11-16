@@ -1,2 +1,2 @@
-// Package level will own UGB levels, medals, and check-in operations.
+// Package level：用户等级。
 package level

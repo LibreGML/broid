@@ -1,3 +1,4 @@
+// Package abuse：反滥用限额/冷却。
 package abuse
 
 import (

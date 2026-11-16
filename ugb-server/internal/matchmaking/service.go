@@ -1,5 +1,5 @@
-// Package matchmaking 匹配：单人排队、组队入队、六位码私房（ADR 0007）。
-// 掼蛋已接入；标枪匹配暂未开放
+// Package matchmaking is the shared queue / party / private-room skeleton
+// (ADR 0007). Guandan is the first consumer; FIGHT is reserved.
 package matchmaking
 
 import (
@@ -53,11 +53,13 @@ const (
 	tableSize      = 4
 )
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db  *gorm.DB
 	now func() time.Time
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now} }
 
 func fail(status int, code, msg string) error { return minigame.Failure(status, code, msg) }
@@ -214,7 +216,7 @@ func (s *Service) statusOf(tx *gorm.DB, me int64, now time.Time) (*Status, error
 
 // ---- queue -------------------------------------------------------------------
 
-// Enqueue 入队（单人或整队）；会先退出其它队伍
+// Enqueue 入队（单人或整队）；会先退出其它队伍。
 func (s *Service) Enqueue(ctx context.Context, me int64, gameType, mode string, partyID int64) (*Status, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err
@@ -311,7 +313,7 @@ func (s *Service) enqueueParty(tx *gorm.DB, me int64, gameType string, partyID i
 	return tx.Model(&ugb.MatchParty{}).Where("id = ?", party.ID).Update("status", PartyQueued).Error
 }
 
-// Cancel 退队并作废排队票
+// Cancel 退队并作废排队票。
 func (s *Service) Cancel(ctx context.Context, me int64) (*Status, error) {
 	var out *Status
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

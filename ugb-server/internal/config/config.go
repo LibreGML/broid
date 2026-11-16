@@ -1,3 +1,5 @@
+// Package config：环境变量/配置加载。
+// 对 Java：@ConfigurationProperties。
 package config
 
 import (

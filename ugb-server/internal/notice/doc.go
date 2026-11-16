@@ -1,2 +1,2 @@
-// Package notice will own UGB notices and system messages.
+// Package notice：站内通知下发与拉取。
 package notice

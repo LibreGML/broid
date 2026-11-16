@@ -1,3 +1,11 @@
+// UGB App 主进程入口：读配置 → 连 MySQL/Redis → 挂路由 → 优雅退出。
+// 对 Java：相当于 Spring Boot 的 Application.main + 手动组装 Bean（无自动注入容器）。
+// Go 对照 Java（读本仓库够用）：
+//   package ≈ Java package；type Foo struct ≈ class Foo（值类型，*Foo 才像对象引用）。
+//   func (s *Service) Bar(...) (T, error) ≈ 实例方法；error!=nil 即失败（不靠抛异常）。
+//   context.Context ≈ 请求上下文（超时/取消），要一路往下传。
+//   *gin.Context ≈ HttpServletRequest + Response；Handler ≈ @RestController。
+//   Service ≈ @Service；结构体标签 json/gorm ≈ Jackson / JPA @Column。
 package main
 
 import (
@@ -55,6 +63,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
+// main 启动整个后端：配置、DB、Redis、路由、信号优雅退出。
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

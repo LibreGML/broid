@@ -1,3 +1,5 @@
+// Package mysql：GORM 连接池与库入口。
+// 对 Java：类似 DataSource + 基础 Repository 工厂。
 package mysql
 
 import (
@@ -15,12 +17,13 @@ import (
 
 var ErrUnconfigured = errors.New("mysql is not configured")
 
-// Store owns the shared MySQL connection pool. It never calls AutoMigrate.
+// Store 表实体（GORM model，类似 JPA Entity）。
 type Store struct {
 	db  *gorm.DB
 	sql *sql.DB
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg config.Config) (*Store, error) {
 	if cfg.MySQLDSN == "" {
 		return &Store{}, nil

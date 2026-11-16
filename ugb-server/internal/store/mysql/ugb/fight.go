@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// FightGame 标枪对局（预留）。
 type FightGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`

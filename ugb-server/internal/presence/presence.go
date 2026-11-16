@@ -28,6 +28,7 @@ type Tracker struct {
 	db     *gorm.DB
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(rdb redis.UniversalClient, prefix string, db *gorm.DB) *Tracker {
 	return &Tracker{rdb: rdb, prefix: prefix, db: db}
 }

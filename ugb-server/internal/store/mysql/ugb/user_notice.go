@@ -3,6 +3,7 @@ package ugb
 import "time"
 
 // UserNotice is one per-user inbox row (系统通知个人事件).
+// UserNotice 用户收件箱通知。
 type UserNotice struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	UserID      int64      `gorm:"column:user_id"`

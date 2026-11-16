@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// ProfileVisit is one visitor→host pair (upserted on each profile open).
+// ProfileVisit 主页访问记录。
 type ProfileVisit struct {
 	HostID        int64     `gorm:"column:host_id;primaryKey"`
 	VisitorID     int64     `gorm:"column:visitor_id;primaryKey"`
@@ -13,7 +13,7 @@ type ProfileVisit struct {
 
 func (ProfileVisit) TableName() string { return "ugb_profile_visit" }
 
-// SocialReadCursor stores when the user last opened visitors / fans lists.
+// SocialReadCursor 表实体（GORM model，类似 JPA Entity）。
 type SocialReadCursor struct {
 	UserID         int64     `gorm:"column:user_id;primaryKey"`
 	VisitorsReadAt time.Time `gorm:"column:visitors_read_at"`

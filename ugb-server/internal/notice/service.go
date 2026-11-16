@@ -13,13 +13,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Error is the notice-domain service error for the shared error envelope.
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 var errInvalidPage = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "分页参数不合法"}
@@ -38,7 +39,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the notice store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
@@ -63,13 +64,13 @@ func (s gormStore) ListPublished(ctx context.Context, page, limit int, noticeTyp
 	return rows, total, err
 }
 
-// Service carries the notice business logic against the store seam.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store     Store
 	publisher *Publisher
 }
 
-// NewService wires the notice service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 // SetPublisher attaches the personal-inbox writer (optional until wired).

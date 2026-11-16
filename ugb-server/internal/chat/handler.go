@@ -1,4 +1,4 @@
-// 聊天 HTTP：会话、历史、发消息
+// chat HTTP surface: conversation list, message history, text sends.
 package chat
 
 import (
@@ -13,12 +13,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/conversations routes behind the shared auth middleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/conversations")

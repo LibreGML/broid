@@ -28,7 +28,7 @@ type Event struct {
 // Publisher inserts personal notices; failures are logged and never bubble.
 type Publisher struct{ db *gorm.DB }
 
-// NewPublisher wires the fan-out helper.
+// NewPublisher 构造器（类似构造方法 / Bean 工厂）。
 func NewPublisher(db *gorm.DB) *Publisher { return &Publisher{db: db} }
 
 // Notify best-effort inserts one inbox row. No-ops when receiver==actor or invalid.

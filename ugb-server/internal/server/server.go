@@ -35,10 +35,12 @@ type Options struct {
 	Metrics     *Metrics
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(logger *slog.Logger, mysql, redis HealthChecker, register ...func(*gin.Engine)) *Server {
 	return NewWithOptions(logger, mysql, redis, Options{}, register...)
 }
 
+// NewWithOptions 构造器（类似构造方法 / Bean 工厂）。
 func NewWithOptions(logger *slog.Logger, mysql, redisHealth HealthChecker, opts Options, register ...func(*gin.Engine)) *Server {
 	metrics := opts.Metrics
 	if metrics == nil {

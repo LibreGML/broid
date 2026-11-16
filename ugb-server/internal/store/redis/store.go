@@ -1,3 +1,5 @@
+// Package redis：Redis 客户端封装。
+// 对 Java：类似 Lettuce/Jedis 模板。
 package redis
 
 import (
@@ -19,6 +21,7 @@ type Store struct {
 	prefix string
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg config.Config) (*Store, error) {
 	store := &Store{prefix: "ugb:" + normalizedEnv(cfg.Env) + ":v1"}
 	if cfg.RedisAddr == "" {

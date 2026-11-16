@@ -1,3 +1,6 @@
+// Package matchmaking：匹配——单人排队、组队入队、六位码私房（ADR 0007）。
+// 掼蛋已接入；标枪匹配暂未开放。
+// 对 Java：MatchService；状态机在表 ugb_match_*。
 package matchmaking
 
 import (
@@ -11,14 +14,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/matchmaking/* (spec §5.1). All routes RequireAuth.
-// Room routes share one wildcard name (gin): `:ref` is the 6-digit code for
-// join and the numeric room id elsewhere.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	g := router.Group("/api/ugb/matchmaking")

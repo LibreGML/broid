@@ -48,6 +48,7 @@ type serviceError struct {
 	message   string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
 // Store is the persistence seam; Transact hands out the same interface bound
@@ -85,7 +86,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the trend store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
@@ -562,13 +563,13 @@ type LikerItem struct {
 	Bio       string `json:"bio"`
 }
 
-// Service carries the trend business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	notices *notice.Publisher
 }
 
-// NewService wires the trend service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
 // SetNotices attaches personal inbox fan-out (optional).

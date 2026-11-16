@@ -112,7 +112,7 @@ func (s *Service) leavePartyLocked(tx *gorm.DB, partyID, me int64) error {
 	return tx.Model(&ugb.MatchPartyMember{}).Where("party_id = ?", partyID).Update("ready", false).Error
 }
 
-// CreateParty 建队（一人只能在一支队伍里）
+// CreateParty 建队（一人只能在一支队伍里）。
 func (s *Service) CreateParty(ctx context.Context, me int64, gameType string) (*PartyView, error) {
 	if err := validateGameType(gameType); err != nil {
 		return nil, err

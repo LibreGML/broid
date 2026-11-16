@@ -2,6 +2,7 @@ package ugb
 
 import "time"
 
+// MatchTicket 匹配排队票。
 type MatchTicket struct {
 	ID         int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	UserID     int64     `gorm:"column:user_id;not null"`
@@ -17,6 +18,7 @@ type MatchTicket struct {
 
 func (MatchTicket) TableName() string { return "ugb_match_ticket" }
 
+// MatchParty 匹配队伍。
 type MatchParty struct {
 	ID        int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	GameType  string    `gorm:"column:game_type;size:16;not null"`
@@ -29,6 +31,7 @@ type MatchParty struct {
 
 func (MatchParty) TableName() string { return "ugb_match_party" }
 
+// MatchPartyMember 队伍成员。
 type MatchPartyMember struct {
 	PartyID   int64     `gorm:"column:party_id;primaryKey"`
 	UserID    int64     `gorm:"column:user_id;primaryKey"`
@@ -40,6 +43,7 @@ type MatchPartyMember struct {
 
 func (MatchPartyMember) TableName() string { return "ugb_match_party_member" }
 
+// MatchRoom 私房。
 type MatchRoom struct {
 	ID        int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	Code      string    `gorm:"column:code;size:8;not null"`
@@ -53,6 +57,7 @@ type MatchRoom struct {
 
 func (MatchRoom) TableName() string { return "ugb_match_room" }
 
+// MatchRoomSeat 私房座位。
 type MatchRoomSeat struct {
 	RoomID    int64     `gorm:"column:room_id;primaryKey"`
 	Seat      int       `gorm:"column:seat;primaryKey"`

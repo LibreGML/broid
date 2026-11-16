@@ -13,15 +13,17 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Keep the public gomoku error name while sharing permission errors with all games.
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error = minigame.Error
 
 func failure(status int, code, message string) *Error {
 	return &Error{Status: status, Code: code, Message: message}
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db} }
 
 type GameView struct {

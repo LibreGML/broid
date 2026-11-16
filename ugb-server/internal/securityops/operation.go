@@ -53,7 +53,7 @@ func Lookup[T any](tx *gorm.DB, actor int64, operation, requestID string, params
 	return zero, err == nil, err
 }
 
-// Missing keys remain supported for non-money paths only (no cross-retry guarantee).
+// RequestID 从 gin 上下文取请求 ID（中间件写入）。
 func RequestID(id string) (string, error) {
 	if id == "" {
 		var bytes [16]byte

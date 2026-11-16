@@ -2,9 +2,7 @@ package legacy
 
 import "time"
 
-// PlatformAvatar maps the Nest-owned PlatformAvatar table for read-only use.
-// Schema changes remain exclusively owned by Prisma; this type must never be
-// passed to AutoMigrate.
+// PlatformAvatar 表实体（GORM model，类似 JPA Entity）。
 type PlatformAvatar struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	Code      string     `gorm:"column:code"`

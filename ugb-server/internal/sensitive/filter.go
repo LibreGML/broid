@@ -1,4 +1,4 @@
-// Package sensitive provides Aho–Corasick filtering aligned with the Android client.
+// Package sensitive：敏感词过滤。
 package sensitive
 
 import (

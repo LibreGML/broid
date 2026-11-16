@@ -119,6 +119,7 @@ type serviceError struct {
 	message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
 var (
@@ -143,7 +144,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the mall store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
@@ -215,7 +216,7 @@ func (s gormStore) InsertMerchantApply(ctx context.Context, row *ugb.MallMerchan
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
-// Service carries mall business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store      Store
 	db         *gorm.DB
@@ -243,7 +244,7 @@ func (s *Service) SetSettlement(fenPerU int64, defaultBps int) {
 // FenPerU exposes the active rate (admin summary).
 func (s *Service) FenPerU() int64 { return s.fenPerU }
 
-// NewService wires the mall service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service {
 	svc := &Service{store: store, fenPerU: DefaultFenPerU}
 	if gs, ok := store.(gormStore); ok {
@@ -298,12 +299,13 @@ func newOrderNo() string {
 	return fmt.Sprintf("M%s%s", time.Now().UTC().Format("20060102150405"), hex.EncodeToString(b[:]))
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/mall routes.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/mall")

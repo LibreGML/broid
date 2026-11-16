@@ -15,8 +15,10 @@ var phonePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 var codePattern = regexp.MustCompile(`^[0-9]{6}$`)
 var consentPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-(?:draft\.)?\d+$`)
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ s *Service }
 
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, s *Service) {
 	h := handler{s}
 	group := router.Group("/api/auth")

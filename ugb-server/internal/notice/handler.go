@@ -11,9 +11,10 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct{ service *Service }
 
-// Register mounts the /api/ugb notice routes behind the shared auth middleware.
+// Register 把本域路由挂到 Router（类似注册 Controller 映射）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := &handler{service: service}
 	group := router.Group("/api/ugb")

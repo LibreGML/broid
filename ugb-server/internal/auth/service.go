@@ -410,6 +410,7 @@ func (s *Service) invalidateAuthCache(ctx context.Context, userID, sessionID int
 	_ = s.redis.Incr(ctx, s.authUserRevKey(userID)).Err()
 	_ = s.redis.Expire(ctx, s.authUserRevKey(userID), 2*time.Hour).Err()
 }
+// Me 当前用户（手机号、角色、待审字段）。
 func (s *Service) Me(ctx context.Context, id int64) (any, error) {
 	var user legacy.User
 	if err := s.db.WithContext(ctx).Take(&user, id).Error; err != nil {

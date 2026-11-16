@@ -1,2 +1,2 @@
-// Package gift will own UGB gift catalog and delivery operations.
+// Package gift：礼物目录与赠送。
 package gift

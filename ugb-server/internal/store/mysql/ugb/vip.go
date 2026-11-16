@@ -2,7 +2,7 @@ package ugb
 
 import "time"
 
-// VipMembership is the Go-owned membership row (one per user).
+// VipMembership 会员资格。
 type VipMembership struct {
 	UserID    int64      `gorm:"column:user_id;primaryKey"`
 	Tier      string     `gorm:"column:tier"` // NONE|BLUE|RED|GOLD|PURPLE (legacy VIP/SVIP migrated)
@@ -15,6 +15,7 @@ type VipMembership struct {
 func (VipMembership) TableName() string { return "ugb_vip_membership" }
 
 // VipTierGiftClaim records per-tier开通赠币 (一生一次 per tier).
+// VipTierGiftClaim 表实体（GORM model，类似 JPA Entity）。
 type VipTierGiftClaim struct {
 	UserID         int64     `gorm:"column:user_id;primaryKey"`
 	Tier           string    `gorm:"column:tier;primaryKey"`
@@ -25,7 +26,7 @@ type VipTierGiftClaim struct {
 
 func (VipTierGiftClaim) TableName() string { return "ugb_vip_tier_gift_claim" }
 
-// VipOrder is one paid membership purchase (refund support).
+// VipOrder 会员购买订单。
 type VipOrder struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	UserID         int64      `gorm:"column:user_id"`

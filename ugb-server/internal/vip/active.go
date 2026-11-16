@@ -1,3 +1,5 @@
+// Package vip：会员档位、是否在期、权益判断。
+// 对 Java：VipService。
 package vip
 
 import (
@@ -11,13 +13,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// MemberActive 是否在期会员（含永久紫钻）
+// MemberActive 是否在期会员（含永久紫钻）。
 func MemberActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	active, _, err := ActiveTier(ctx, db, userID)
 	return active, err
 }
 
-// ActiveTier 有效会员档位；无效为 NONE
+// ActiveTier 有效会员档位；无效为 NONE。
 func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, error) {
 	if db == nil || userID <= 0 {
 		return false, tierNone, nil

@@ -15,13 +15,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Error is the sticker-domain service error.
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
 // Store persists per-user sticker favorites.
@@ -33,7 +34,7 @@ type Store interface {
 
 type gormStore struct{ db *gorm.DB }
 
-// New builds the sticker store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 func (s gormStore) List(ctx context.Context, userID int64, limit int) ([]ugb.ChatSticker, error) {
@@ -85,13 +86,13 @@ func (s gormStore) Delete(ctx context.Context, userID, stickerID int64) (bool, e
 	return res.RowsAffected > 0, res.Error
 }
 
-// Service owns sticker business rules.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ store Store }
 
-// NewService wires the sticker service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// Item is the client-facing sticker DTO.
+// Item 虚拟道具目录。
 type Item struct {
 	ID        string `json:"id"`
 	URL       string `json:"url"`

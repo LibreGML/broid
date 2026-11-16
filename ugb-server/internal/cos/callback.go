@@ -1,3 +1,5 @@
+// Package cos：腾讯云 COS/CI 回调与工具。
+// 对 Java：COS SDK 封装。
 package cos
 
 import (

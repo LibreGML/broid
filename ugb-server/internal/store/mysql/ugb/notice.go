@@ -4,6 +4,7 @@ package ugb
 import "time"
 
 // Notice is one UGB system notice (官方公告). status: 1=published, 0=hidden.
+// Notice 系统/运营通知。
 type Notice struct {
 	ID         int64      `gorm:"column:id;primaryKey"`
 	Title      string     `gorm:"column:title"`
