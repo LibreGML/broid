@@ -12,7 +12,8 @@
 |:---|:---|
 | **本 README** | 60 秒建立全局图景：是什么、目录、怎么编、怎么部署 |
 | [`AGENTS.md`](AGENTS.md) | AI / 开发铁律 · NEVER · 零干预 · Android 闭环 · 服务端自部署 |
-| [`docs/00-INDEX.md`](docs/00-INDEX.md) | **唯一任务导航**（按意图跳文档，禁止另起第二份导航） |
+| [`docs/00-INDEX.md`](docs/00-INDEX.md) | **唯一任务导航**（§B 意图 · **§B4a Gitea CI/CD** · §F 源码 · §F6 生产机） |
+| [`docs/FILE-LOCATOR.md`](docs/FILE-LOCATOR.md) | **文件精定位**（关键词 / Activity / internal / **§8 workflows**） |
 | [`PROGRESS.md`](PROGRESS.md) | 产品 / 代码完成度与近期 DELTA（禁记纯文档改动） |
 
 </div>
@@ -40,7 +41,7 @@
 > **先读再改。** 接到任务后的强制顺序：
 
 ```text
-docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7.5）
+docs/00-INDEX.md（§B / §B4a）→ FILE-LOCATOR.md → PROGRESS.md 交接区 → AGENTS.md（§6.5 / §7 / §7.5）
       ↓
 按 INDEX §B 打开对应 specs / workflow
       ↓
@@ -114,6 +115,7 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 ├── CLAUDE.md                  ← Claude 加载序（@AGENTS）
 ├── PROGRESS.md                ← 产品/代码进度账本
 ├── README.md                  ← 你正在读的文件
+├── .gitea/workflows/          ← Gitea Actions（security + 四域 pipeline）
 │
 ├── ugb-android/               ← Kotlin · 包名 ge.mo.lin
 │   ├── app/                   ← 主模块（feature/* · common/*）
@@ -122,8 +124,8 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 │
 ├── ugb-server/                ← Go API
 │   ├── cmd/server/            ← 进程入口
-│   ├── internal/              ← 业务域（auth/user/trend/party/wallet/admin…）
-│   ├── migrations/            ← 嵌入式 SQL（LatestVersion ← embed.go，现网 95）
+│   ├── internal/              ← 业务域（auth/user/trend/party/wallet/admin/presence…）
+│   ├── migrations/            ← 嵌入式 SQL（LatestVersion ← embed.go，现网 112）
 │   ├── deploy/                ← Docker / compose / lb.conf / nginx-main.conf
 │   ├── .env                   ← 运行时密钥（灾备跟踪；勿公开散播）
 │   └── README.md
@@ -132,17 +134,21 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 │   ├── src/                   ← 页面与 Resource
 │   └── README.md
 │
+├── ugb-office/                ← 产品官网（域名根 SPA）
+├── ugb-ios/                   ← iOS 复刻（进度隔离）
+│
 ├── docs/                      ← 规格 / 工作流 / 约定 / 运维
-│   ├── 00-INDEX.md            ← ★ 唯一任务导航（§B 意图 · §F 源码速查）
+│   ├── 00-INDEX.md            ← ★ 唯一任务导航（§B · §B4a CI/CD · §F · §F6）
+│   ├── FILE-LOCATOR.md        ← ★ 文件精定位（关键词 · Activity · §8 workflows）
 │   ├── product-overview.md
 │   ├── conventions/           ← 质量杠、目录宪法、进度写法、工程地图
-│   ├── workflow/              ← 零干预、Android 闭环、自部署
-│   ├── specs/                 ← 功能契约（含 high-concurrency）
-│   ├── adr/                   ← 架构决定
-│   └── ops/                   ← 排障 / 容灾 / 凭证 / 并发报告
+│   ├── workflow/              ← 零干预、Android 闭环、自部署、gitea-cicd
+│   ├── specs/                 ← 功能契约（含 high-concurrency · presence）
+│   ├── adr/                   ← 架构决定（至 0009）
+│   └── ops/                   ← 排障 / 容灾 / 凭证 / 并发报告 / gitea-actions
 │
-├── scripts/                   ← PowerShell 5.1 自动化
-│   ├── bootstrap/ · build/ · android/ · deploy/ · diagnose/
+├── scripts/                   ← PowerShell 本机 + bash（Gitea Runner）
+│   ├── bootstrap/ · build/ · ci/ · android/ · deploy/ · diagnose/
 │   ├── stress/                ← vegeta/k6 万级长连接 · 写满载 · restore
 │   ├── ops/ · security/ · device/
 │   └── README.md              ← 脚本台账
@@ -154,7 +160,7 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 └── tools/                     ← 本机压测二进制缓存（gitignore）
 ```
 
-子系统细节：各工程 `README.md`。AI 定位任意文件：先开 `docs/00-INDEX.md` §B / §F。
+子系统细节：各工程 `README.md`。AI 定位任意文件：`docs/00-INDEX.md` §B / §F → `docs/FILE-LOCATOR.md`。
 
 ---
 
@@ -167,7 +173,8 @@ docs/00-INDEX.md  →  PROGRESS.md 交接区  →  AGENTS.md（§6.5 / §7 / §7
 | Admin | React 19 · Vite 8 · TypeScript · Ant Design 5 · TanStack Query · Zustand · ECharts |
 | 边缘 | OpenResty（API 反代 · 管理端静态 SPA） |
 | 主机 | 生产主机与 SSH 密钥路径见 `scripts/deploy/*.ps1` 与 `docs/ops/`（**勿把主机名/密钥写进公开文案**） |
-| 脚本 | **PowerShell 5.1**（Windows 开发机默认） |
+| 脚本 | **PowerShell 5.1**（本机）+ **bash**（Gitea Actions / Linux CD） |
+| CI/CD | 内网 Gitea Actions · `.gitea/workflows/` · main 路径过滤自动部署 |
 
 ---
 
@@ -241,7 +248,11 @@ npm run preview
 
 ## 7. 部署到生产
 
-### 7.1 服务端（行为变更 · 本会话强制）
+> **主路径（全自动）**：合入 `main` 且命中对应 `paths` → Gitea Actions CI 绿后自动 CD。  
+> 详表：[`docs/00-INDEX.md`](docs/00-INDEX.md) **§B4a** · 运维：[`docs/ops/gitea-actions.md`](docs/ops/gitea-actions.md)。  
+> **本机应急**：下列 `.ps1`（Runner 挂了时兜底）。
+
+### 7.1 服务端（行为变更 · 本会话强制 / 或等 Actions）
 
 ```powershell
 powershell -NoProfile -File .\scripts\build\verify-server.ps1
@@ -249,19 +260,22 @@ powershell -NoProfile -File .\scripts\deploy\deploy-server.ps1
 powershell -NoProfile -File .\scripts\diagnose\ready-check.ps1
 ```
 
-- Ready：由 `scripts\diagnose\ready-check.ps1` 探测（地址配置在脚本 / 运维文档，**不在此公开复述**）
+- Ready：由 `scripts\diagnose\ready-check.ps1` 探测（地址配置在脚本 / 运维文档）
 - 规范：[`docs/workflow/server-autodeploy.md`](docs/workflow/server-autodeploy.md)
+- Linux / Actions 权威：`scripts/deploy/deploy-server.sh`（失败可 rollback）
 - 仅打包不算交付：`-PackageOnly`
-- 迁移版本：读服务端 `migrations/embed.go` 的 `LatestVersion`
-- **新业务表仅允许约定业务前缀**；禁止对遗留 Nest / 旧 API 表 `ALTER/DROP/RENAME`（见 `AGENTS.md` / `docs/08`）
+- 迁移版本：读 `migrations/embed.go` 的 `LatestVersion`（现网 **112**）
+- **新业务表仅允许约定业务前缀**；禁止对遗留 Nest / 旧 API 表 `ALTER/DROP/RENAME`
 
-### 7.2 管理端静态
+### 7.2 管理端 / 官网 / APK
 
 ```powershell
 powershell -NoProfile -File .\scripts\deploy\deploy-admin.ps1
+powershell -NoProfile -File .\scripts\deploy\deploy-office.ps1
+# APK 正式包：优先 Actions pipeline-android；本机见 ugb-android SIGNING.md
 ```
 
-- 构建管理端 `dist` → 发布到站点对应静态目录 + 代理 conf（细节见 `docs/ops/` 与部署脚本）
+- bash 权威：`deploy-admin.sh` · `deploy-office.sh` · `deploy-android-apk.sh`
 
 ### 7.3 健康诊断
 
@@ -387,16 +401,19 @@ powershell -NoProfile -File .\scripts\diagnose\ready-check.ps1
 
 | 路径 | 内容 |
 |:---|:---|
-| [`docs/00-INDEX.md`](docs/00-INDEX.md) | 任务导航（最终版） |
+| [`docs/00-INDEX.md`](docs/00-INDEX.md) | 任务导航（最终版 · 含 §B4a CI/CD） |
+| [`docs/FILE-LOCATOR.md`](docs/FILE-LOCATOR.md) | 文件精定位（含 §8 workflows） |
 | [`docs/product-overview.md`](docs/product-overview.md) | 产品形态 |
 | [`docs/conventions/`](docs/conventions/) | 质量杠、目录宪法、进度账本、协作 |
-| [`docs/workflow/`](docs/workflow/) | 零干预、Android 闭环、自部署、真机环境 |
+| [`docs/workflow/`](docs/workflow/) | 零干预、Android 闭环、自部署、真机环境、gitea-cicd |
+| [`docs/ops/gitea-actions.md`](docs/ops/gitea-actions.md) | Runner / Secrets / 自动部署运维 |
 | [`docs/specs/`](docs/specs/) | 登录 / 聊天 / 广场 / 语聊 / 钱包 / 管理端… |
 | [`docs/07-go-backend-design.md`](docs/07-go-backend-design.md) | Go 后端设计 |
 | [`docs/08`](docs/) | 库表解耦 |
 | [`docs/12`](docs/) | 商城权威 |
 | [`docs/13`](docs/) · [`docs/13a`](docs/) | 安全硬化 · 路由鉴权 |
 | [`memory/`](memory/) | 决策 / 坑 / 词表 |
+| [`.gitea/workflows/`](.gitea/workflows/) | Gitea Actions 五条 pipeline |
 
 ---
 

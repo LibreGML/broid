@@ -2,13 +2,14 @@
 
 > **用途**: 全部运维/构建脚本的用途、入参、副作用、幂等与危险级别  
 > **适用对象**: AI 与运维  
-> **最后更新**: 2026-11-15  
+> **最后更新**: 2026-11-16  
 > **状态**: 最新  
 > **可信度**: 高
 
-开篇：按目录调用。导航 `docs/00-INDEX.md` §B4 / §D / §F。目录约定 `docs/conventions/vibe-layout.md` §4。  
+开篇：按目录调用。导航 `docs/00-INDEX.md` §B4 / **§B4a** / §D / §F · 精定位 `docs/FILE-LOCATOR.md` §7.2 / **§8**。目录约定 `docs/conventions/vibe-layout.md` §4。  
 `deploy/` 有回滚；**后端行为变更必须本会话自部署**（`server-autodeploy.md`），禁止把「危险」当跳过。  
-**Gitea Actions**：`docs/ops/gitea-actions.md` — Linux bash 为 Runner 权威路径；`.ps1` 为本机应急。
+**Gitea Actions**：`docs/ops/gitea-actions.md` — Linux bash 为 Runner 权威路径；`.ps1` 为本机应急。  
+**`scripts/ci/_remote_*`**：仅 Gitea 机运维一次性脚本，**不是**日常开发入口。
 
 ## 台账
 
@@ -16,9 +17,15 @@
 |---|---|---|---|---|---|---|
 | `bootstrap/prepare-env.ps1` | 校验 JDK/Go/adb/灾备文件 | clone 后、排障前 | 无 | 无 | 是 | 否 |
 | `build/verify-server.sh` | gofmt/vet/test/build + embed | CI / 改后端 | 无 | 无写生产 | 是 | 否 |
-| `build/verify-admin.sh` / `verify-office.sh` | npm lint+build | CI / 改前端 | 无 | 写 dist | 是 | 否 |
-| `build/verify-android.sh` | assembleDebug + releaseValidation | CI | 需 SDK | 写 build | 是 | 低 |
+| `build/verify-admin.sh` / `verify-office.sh` | npm lint+build（`npm-cn`） | CI / 改前端 | `UGB_NPM_AUDIT_STRICT` | 写 dist | 是 | 否 |
+| `build/verify-android.sh` | debug + 单测 + releaseValidation | CI | 需 SDK | 写 build | 是 | 低 |
 | `ci/secret-scan.sh` | 防密钥进仓 | 每个 PR/push | 无 | 无 | 是 | 否 |
+| `ci/validate-workflows.sh` | workflow 契约静态检查 | ci-security | 无 | 无 | 是 | 否 |
+| `ci/checkout.sh` | Act Runner 轻量 checkout | workflows | `UGB_FETCH_DEPTH` | 写工作区 | 是 | 否 |
+| `ci/install-go.sh` / `install-node22.sh` / `ensure-packages.sh` | CI 工具链 | pipelines | 包名 | 写系统 | 是 | 低 |
+| `ci/npm-cn.sh` | 国内 npm + ci 重试 | admin/office | `NPM_REGISTRY` | npm config | 是 | 否 |
+| `ci/setup-android-sdk.sh` / `setup-gradle-mirrors.sh` | Android CI | android pipeline | 无 | SDK/gradle | 是 | 低 |
+| `deploy/lib/ssh.sh` / `lib/smoke.sh` | CD SSH + 冒烟 | 被 deploy-*.sh source | Secrets | 临时密钥 | 是 | 中 |
 | `deploy/deploy-server.sh` | 生产自部署（Linux/Actions） | main CD | `--package-only` | 远程切镜像 | 否 | 有回滚 |
 | `deploy/deploy-admin.sh` / `deploy-office.sh` / `deploy-android-apk.sh` | 静态 / APK CD | main CD | Secrets | 远程发布 | 否 | 中 |
 | `build/verify-android.ps1` | `:app:assembleDebug`（若存在） | 改客户端后 | `-Install` | 生成 `app/build`；可选 adb 安装 | 是 | 低 |
