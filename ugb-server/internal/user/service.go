@@ -23,7 +23,11 @@ import (
 )
 
 // 文件 ugb-server/internal/user/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/service.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput AvatarPresets Block BlockUser Blocks CityCatalog Follow FollowUser Followers Following ListVisitors MarkFansRead MarkVisitorsRead /api/users/media/platform-avatars/
+// API: /api/users/media/platform-avatars/
+// ERR: （本文件无直接 response.Error/Failure 码）
 const onlineWindow = 45 * time.Second
 
 // maxPhotos caps the 形象照片 gallery per user (reference copy: 最多上传6张).

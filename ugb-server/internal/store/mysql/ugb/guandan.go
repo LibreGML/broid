@@ -2,6 +2,13 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/guandan.go — 本文件职责：guandan（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/guandan.go
+// 搜: 实体 表 ugb_ Entity gorm GuandanGame GuandanPlayer TableName ugb_guandan_game ugb_guandan_player
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_guandan_game ugb_guandan_player
 // GuandanGame is one 2v2 掼蛋 match (multiple hands until a team passes A).
 // GuandanGame 掼蛋对局主表。
 type GuandanGame struct {

@@ -11,7 +11,11 @@ import (
 )
 
 // 文件 ugb-server/internal/admin/handlers_im.go — 管理台 HTTP：im（见实现） 相关接口。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_im.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin INTERNAL_ERROR
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR
 // listIMConversations：列出IMConversations。
 func (h handler) listIMConversations(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)

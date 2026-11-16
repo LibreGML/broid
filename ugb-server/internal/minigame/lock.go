@@ -14,7 +14,11 @@ import (
 )
 
 // 文件 ugb-server/internal/minigame/lock.go — 行锁/分布式锁相关。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/lock.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 NextRevision RevisionFrom RevisionMiddleware GAME_BUSY GAME_NOT_FOUND GAME_VERSION_CONFLICT VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: GAME_BUSY GAME_NOT_FOUND GAME_VERSION_CONFLICT VALIDATION_FAILED
 // versionKey 结构体：versionKey（见实现）。
 type versionKey struct{}
 // roundKey 结构体：回合Key。

@@ -13,6 +13,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/mall/admin.go — 本文件职责：管理员（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/admin.go
+// 搜: 商城 订单 发货 退款 结算 AdminPatchShop AdminShopPatch /api/ugb/media/file/ VALIDATION_FAILED
+// API: /api/ugb/media/file/
+// ERR: VALIDATION_FAILED
 // AdminShopPatch is a partial update for one shop (ops / SQL 替身).
 // 指针字段：nil = 不改；传空串可清空 URL。
 // AdminShopPatch 结构体：管理员店铺部分更新。

@@ -25,7 +25,11 @@ import (
 )
 
 // 文件 ugb-server/internal/cs/ai_stream.go — 本文件职责：ai_stream（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cs/ai_stream.go
+// 搜: 客服 AI 流式 AI_UNAVAILABLE INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: AI_UNAVAILABLE INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 const defaultAIBase = "https://frp-mix.com:64363/p/llamacpp"
 
 // Upstream llama.cpp expects the loaded GGUF path; override with UGB_CS_AI_MODEL in prod.

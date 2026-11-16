@@ -15,7 +15,11 @@ import (
 )
 
 // 文件 ugb-server/internal/matchmaking/room.go — 本文件职责：房间（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/matchmaking/room.go
+// 搜: 匹配 排队 组队 私房 房间码 Enqueue CreateRoom GetRoom JoinRoom LeaveRoom ReadyRoom RoomInviteText RoomSeatView RoomView StartRoom
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // RoomSeatView 结构体：房间座位View。
 type RoomSeatView struct {
 	Seat     int     `json:"seat"`

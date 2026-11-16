@@ -7,7 +7,11 @@ import (
 )
 
 // 文件 ugb-server/internal/minigame/peer.go — 对手校验。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/peer.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 ValidateInviteParticipants ValidatePeer CONVERSATION_NOT_FOUND USER_NOT_FOUND VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: CONVERSATION_NOT_FOUND USER_NOT_FOUND VALIDATION_FAILED
 // ValidatePeer 对手必须存在且账号可用。
 func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	if peer <= 0 {

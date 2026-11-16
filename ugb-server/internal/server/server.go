@@ -16,7 +16,11 @@ import (
 )
 
 // 文件 ugb-server/internal/server/server.go — 本文件职责：server（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/server/server.go
+// 搜: 中间件 限流 降级 指标 HealthChecker Metrics New NewWithOptions Options Router Server /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
+// API: /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click
+// ERR: INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
 // HealthChecker 接口：健康检查Checker（≈ Java interface）。
 type HealthChecker interface {
 	Health(context.Context) error

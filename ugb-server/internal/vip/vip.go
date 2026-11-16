@@ -27,7 +27,11 @@ import (
 )
 
 // 文件 ugb-server/internal/vip/vip.go — 本文件职责：会员（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/vip/vip.go
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 EnsureWallet Error Find FindPlan FulfillCashPaid HasPrivilege IsActive ListVisitors New NewService Plan Plans /api/ugb/vip /api/users/media/platform-avatars/ INTERNAL_ERROR UNAUTHOR...
+// API: /api/ugb/vip /api/users/media/platform-avatars/
+// ERR: INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

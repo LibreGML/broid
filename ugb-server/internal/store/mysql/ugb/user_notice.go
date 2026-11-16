@@ -2,6 +2,13 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/user_notice.go — 本文件职责：用户通知（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/user_notice.go
+// 搜: 实体 表 ugb_ Entity gorm TableName UserNotice ugb_user_notice
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_user_notice
 // UserNotice is one per-user inbox row (系统通知个人事件).
 // UserNotice 用户收件箱通知。
 type UserNotice struct {

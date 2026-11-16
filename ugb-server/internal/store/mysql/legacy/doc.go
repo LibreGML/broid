@@ -6,3 +6,7 @@
 // 【表】Conversation / User 等 Nest 表
 // 【排查】禁止改表结构；写权限见 docs/08。
 package legacy
+// LOC: ugb-server/internal/store/mysql/legacy/doc.go
+// 搜: Nest 旧表 只读 Conversation
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）

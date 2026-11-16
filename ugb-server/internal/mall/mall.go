@@ -23,7 +23,11 @@ import (
 )
 
 // 文件 ugb-server/internal/mall/mall.go — 本文件职责：商城（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/mall.go
+// 搜: 商城 订单 发货 退款 结算 Address BuyRequest BuyResult Catalog Error FenPerU FindShopByCode FindShopByID InsertMerchantApply ListHubShops ListProducts New /api/ugb/mall /api/ugb/mall/admin AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDA...
+// API: /api/ugb/mall /api/ugb/mall/admin
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 const (
 	payDiamond = "DIAMOND" // 库内枚举；对外语义为 U币
 	statusPaid = "PAID"

@@ -6,3 +6,7 @@
 // 【表】ugb_admin_* / ugb_media_audit / ugb_report …
 // 【排查】无权限：CurrentAdmin / HasPerm；写操作查 AppendAudit。
 package admin
+// LOC: ugb-server/internal/admin/doc.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）

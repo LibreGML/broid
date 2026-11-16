@@ -28,6 +28,12 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/pay/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/pay/service.go
+// 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 AppPayParams Config CreateVipWechatAppOrder CreateWechatAppOrder New ParsePackageID Service SetNotices SetVIP
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Config holds WeChat Pay APP credentials (公钥模式).
 // Config 结构体：配置。
 type Config struct {

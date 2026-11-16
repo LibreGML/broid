@@ -13,7 +13,11 @@ import (
 )
 
 // 文件 ugb-server/internal/drawguess/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/drawguess/service.go
+// 搜: 你画我猜 画板 猜词 Accept Clear Confirm GameView Get Guess Invite InviteText Judge Leave New Rematch FORBIDDEN GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_CONFIRM INVALID_GUESS INVALID_JUDGE VALIDATION_FAILED WRONG_PHASE
+// API: （本文件无直接路由字符串）
+// ERR: FORBIDDEN GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_CONFIRM INVALID_GUESS INVALID_JUDGE VALIDATION_FAILED WRONG_PHASE
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 

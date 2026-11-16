@@ -19,7 +19,11 @@ import (
 )
 
 // 文件 ugb-server/internal/vip/active.go — 本文件职责：active（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/vip/active.go
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 EitherMemberActive
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // MemberActive 是否在期会员（含永久紫钻）。
 func MemberActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	active, _, err := ActiveTier(ctx, db, userID)

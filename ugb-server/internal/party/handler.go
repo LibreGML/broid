@@ -25,7 +25,11 @@ import (
 )
 
 // 文件 ugb-server/internal/party/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/handler.go
+// 搜: 语聊房 派对 上麦 座位 seat Error Register /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename
+// API: /api/party /api/party/media/room-cover-catalog /api/party/media/room-covers/:filename
+// ERR: （本文件无直接 response.Error/Failure 码）
 // serviceError 结构体：service错误。
 type serviceError struct {
 	status    int

@@ -6,3 +6,7 @@
 // 【表】legacy Conversation / MessageRecord（只读映射）
 // 【排查】消息丢失先对 conversationId；审核态看 MessageRecord。
 package chat
+// LOC: ugb-server/internal/chat/doc.go
+// 搜: 聊天 会话 消息 conversation 历史 已读
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）

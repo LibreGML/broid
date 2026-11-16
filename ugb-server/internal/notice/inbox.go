@@ -11,6 +11,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
+// 文件 ugb-server/internal/notice/inbox.go — 本文件职责：inbox（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/notice/inbox.go
+// 搜: 通知 站内信 FeedItem FeedList InsertUserNotice ListUserNotices MarkAllUserNoticesRead SystemFeed UnreadCount UnreadUserNoticeCount /api/users/media/platform-avatars/
+// API: /api/users/media/platform-avatars/
+// ERR: （本文件无直接 response.Error/Failure 码）
 // FeedItem is one row in the merged 系统消息 list.
 // FeedItem 结构体：Feed道具。
 type FeedItem struct {

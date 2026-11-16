@@ -11,7 +11,12 @@ import (
 )
 
 // 文件 ugb-server/internal/party/settings.go — 本文件职责：settings（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/settings.go
+// 搜: 语聊房 派对 上麦 座位 seat RoomDetail TableName UpdateSettings UpdateSettingsRequest ugb_party_room_extra
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_party_room_extra
 // previewUserRow 结构体：preview用户Row。
 type previewUserRow struct {
 	UserID           int64   `gorm:"column:userId"`

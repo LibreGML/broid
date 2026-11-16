@@ -16,7 +16,11 @@ import (
 )
 
 // 文件 ugb-server/internal/securityops/gate.go — 本文件职责：gate（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/securityops/gate.go
+// 搜: 资金闸门 审计 Execute AssetsEnabled Prepare
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Prepare：Prepare（见实现）。
 func Prepare(ctx context.Context, db *gorm.DB, activate bool) error {
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

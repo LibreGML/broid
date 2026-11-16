@@ -3,7 +3,11 @@ package minigame
 import "time"
 
 // 文件 ugb-server/internal/minigame/lifecycle_bind.go — 本文件职责：lifecycle_bind（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/lifecycle_bind.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 NewSession WriteBack
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // NewSession 构造器（类似构造方法 / Bean 工厂）。
 func NewSession(
 	id int64,

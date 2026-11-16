@@ -5,6 +5,12 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/guandan/engine/hosting.go — 本文件职责：托管（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/engine/hosting.go
+// 搜: 规则引擎 出牌 合法牌 SetHosted StepHosted
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 托管（auto-play hosting）：玩家一键挂起，或连续 AutoHostAfterTimeouts 次
 // 超时后由服务端机器人代打。状态写在 State 里，四个座位都能在 SeatView
 // 看到谁在托管（头像 bot 角标）。

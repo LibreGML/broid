@@ -22,7 +22,11 @@ import (
 )
 
 // 文件 ugb-server/internal/home/home.go — 本文件职责：home（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/home/home.go
+// 搜: 首页 Banner BannerItem Banners EnabledBanners LastRoom LastVisit New NewService RecentRooms RecentVisits RecordVisit Register RoomByID /api/ugb/home AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/ugb/home
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 // Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	EnabledBanners(ctx context.Context, slot string) ([]ugb.HomeBanner, error)

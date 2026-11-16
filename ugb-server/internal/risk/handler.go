@@ -15,7 +15,11 @@ import (
 )
 
 // 文件 ugb-server/internal/risk/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/risk/handler.go
+// 搜: 风控 上报 Handle Handler Register Report /api/ugb/security/risk RATE_LIMITED RISK_UNAVAILABLE VALIDATION_ERROR
+// API: /api/ugb/security/risk
+// ERR: RATE_LIMITED RISK_UNAVAILABLE VALIDATION_ERROR
 // Report 结构体：举报。
 type Report struct {
 	Version          int  `json:"version"`

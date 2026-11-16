@@ -21,7 +21,11 @@ import (
 )
 
 // 文件 ugb-server/internal/admin/handlers.go — 管理台 HTTP 入口：各业务列表/详情/处置接口。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin ADMIN_DISABLED ADMIN_LOGIN_FAILED CONFLICT IDEMPOTENCY_CONFLICT IDEMPOTENCY_REQUIRED INSUFFICIENT INTERNAL_ERROR INVALID_ID INVALID_IDEMPOTENCY_KEY INVALID_KEY INVALID_POOL ...
+// API: （本文件无直接路由字符串）
+// ERR: ADMIN_DISABLED ADMIN_LOGIN_FAILED CONFLICT IDEMPOTENCY_CONFLICT IDEMPOTENCY_REQUIRED INSUFFICIENT INTERNAL_ERROR INVALID_ID INVALID_IDEMPOTENCY_KEY INVALID_KEY INVALID_POOL INVALID_REQUEST INVALID_STATUS NOT_FOUND UNAUTHORIZED WALLET_INVARIANT WELFARE_POOL_EXHAUSTED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	svc  *Service

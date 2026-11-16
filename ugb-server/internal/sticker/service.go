@@ -16,7 +16,11 @@ import (
 )
 
 // 文件 ugb-server/internal/sticker/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/sticker/service.go
+// 搜: 表情 收藏 Add Delete Error Item List New NewService Service Store
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int

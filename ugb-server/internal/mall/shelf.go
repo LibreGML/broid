@@ -16,6 +16,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/shelf.go — 本文件职责：shelf（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/shelf.go
+// 搜: 商城 订单 发货 退款 结算 MyApplies MyApply Product ProductDetail Shelf ShelfResponse AUTH_UNAUTHORIZED VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: AUTH_UNAUTHORIZED VALIDATION_FAILED
 // ShelfResponse is GET /shops/:id/products — UGB 商城与商家店内货架共用。
 // ShelfResponse 结构体：ShelfResponse（见实现）。
 type ShelfResponse struct {

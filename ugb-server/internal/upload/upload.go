@@ -28,7 +28,11 @@ import (
 )
 
 // 文件 ugb-server/internal/upload/upload.go — 本文件职责：upload（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/upload.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind ImageAuditHook MediaItem Options PublicURL Register /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath AUTH_UNAUTHORIZED INTERNAL_ERROR MEDIA_STREAM_UNAVAILABLE M...
+// API: /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR MEDIA_STREAM_UNAVAILABLE MEDIA_TOO_LARGE MEDIA_TYPE_UNSUPPORTED VALIDATION_FAILED
 const (
 	maxUploadBytes     = 8 << 20  // 8MB
 	maxTrendVideoBytes = 64 << 20 // MP4 videos only; image/audio limits stay unchanged.

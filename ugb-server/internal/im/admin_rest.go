@@ -16,7 +16,11 @@ import (
 )
 
 // 文件 ugb-server/internal/im/admin_rest.go — 本文件职责：管理员rest（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/admin_rest.go
+// 搜: IM 腾讯云 回调 账号导入 AccountExists AddGroupMembers AdminREST CleanupOrphanAccounts DestroyPublicGroup EnsurePublicGroup ImportAccount ModifyGroupBaseInfo RemoveGroupMembers SendC2CTextAdmin SendCustomC2C WithdrawC2C
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // AdminREST：管理员REST。
 func (s *Service) AdminREST(ctxDeadline time.Duration, command string, body any) (map[string]any, error) {
 	if s.cfg.SDKAppID <= 0 || strings.TrimSpace(s.cfg.SecretKey) == "" {

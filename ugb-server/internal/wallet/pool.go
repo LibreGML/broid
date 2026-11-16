@@ -10,7 +10,11 @@ import (
 )
 
 // 文件 ugb-server/internal/wallet/pool.go — 本文件职责：池/台球（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/wallet/pool.go
+// 搜: 钱包 钻石 余额 扣款 入账 ledger Credit Debit ApplySpecialAccountWelfare AvailableByPlan CountOccupiedRegisterSlots EnsureRegisterWelfareBonus GrantSpecialAccountIfNeeded ReserveIssued ReturnIssued SyncRegisterSlotsUsed TryReser...
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	RegisterWelfareGrant  int64 = 1000
 	RegisterSlotCap             = 1000

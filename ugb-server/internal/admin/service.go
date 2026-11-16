@@ -3,7 +3,11 @@ package admin
 import "gorm.io/gorm"
 
 // 文件 ugb-server/internal/admin/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/service.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin DB NewService Service
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 

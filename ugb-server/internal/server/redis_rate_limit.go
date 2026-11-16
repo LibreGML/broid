@@ -14,7 +14,11 @@ import (
 )
 
 // 文件 ugb-server/internal/server/redis_rate_limit.go — 本文件职责：redis_rate_limit（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/server/redis_rate_limit.go
+// 搜: 中间件 限流 降级 指标 Middleware NewRedisIPRateLimit RedisIPRateLimit RATE_LIMITED
+// API: （本文件无直接路由字符串）
+// ERR: RATE_LIMITED
 // RedisIPRateLimit 结构体：RedisIPRateLimit（见实现）。
 type RedisIPRateLimit struct {
 	client  redis.UniversalClient

@@ -19,7 +19,11 @@ import (
 )
 
 // 文件 ugb-server/internal/matchmaking/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/matchmaking/handler.go
+// 搜: 匹配 排队 组队 私房 房间码 Enqueue CreateRoom Register /api/ugb/matchmaking AUTH_UNAUTHORIZED VALIDATION_FAILED
+// API: /api/ugb/matchmaking
+// ERR: AUTH_UNAUTHORIZED VALIDATION_FAILED
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service

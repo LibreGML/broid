@@ -24,7 +24,11 @@ import (
 )
 
 // 文件 ugb-server/internal/geo/geo.go — 本文件职责：geo（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/geo/geo.go
+// 搜: 距离 城市 Cities CityCatalog Config DistanceMeters FeedCityMatch HotCities LocationResult NormalizeCity ProvinceCities Region ReverseGeocode SanitizeTrendCity
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 var citiesJSON []byte
 
 // ProvinceCities 结构体：ProvinceCities（见实现）。

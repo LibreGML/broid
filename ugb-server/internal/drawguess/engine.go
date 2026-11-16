@@ -9,7 +9,11 @@ import (
 )
 
 // 文件 ugb-server/internal/drawguess/engine.go — 规则/状态引擎（尽量纯计算，少 IO）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/drawguess/engine.go
+// 搜: 你画我猜 画板 猜词
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	roundTimeout     = 120 * time.Second
 	totalRounds      = 3

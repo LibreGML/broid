@@ -7,6 +7,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/guandan/view.go — 本文件职责：view（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/view.go
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice SeatView View
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // SeatView is what every player may see about a seat. Hands of others are
 // exposed only as counts (spec §2.1 防篡改 / 手牌私密).
 // SeatView 结构体：座位View。

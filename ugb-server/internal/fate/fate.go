@@ -34,7 +34,11 @@ import (
 )
 
 // 文件 ugb-server/internal/fate/fate.go — 本文件职责：缘分（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/fate/fate.go
+// 搜: 缘分 匹配次数 day_key ChatDirect Consume DeductDiamond EnsureWallet Error GetDaily HasUnlockPayment InsertLog ListLogs MarkUnlimited Match MatchRequest /api/ugb/fate /api/users/media/platform-avatars/ AUTH_UNAUTHORIZED INTE...
+// API: /api/ugb/fate /api/users/media/platform-avatars/
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)

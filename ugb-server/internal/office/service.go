@@ -12,7 +12,12 @@ import (
 )
 
 // 文件 ugb-server/internal/office/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/office/service.go
+// 搜: 办公 内部 Counter DownloadIP New NormalizeClientIP RecordUniqueIPClick Service Stats TableName ugb_office_counter ugb_office_download_ip
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_office_counter ugb_office_download_ip
 const AndroidAPKDownloadKey = "android_apk_download"
 
 // Counter 结构体：Counter（见实现）。

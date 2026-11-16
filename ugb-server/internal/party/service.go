@@ -14,7 +14,11 @@ import (
 )
 
 // 文件 ugb-server/internal/party/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/service.go
+// 搜: 语聊房 派对 上麦 座位 seat AddFavorite Categories IsFavorite New RemoveFavorite Rooms Service /api/users/media/platform-avatars/
+// API: /api/users/media/platform-avatars/
+// ERR: （本文件无直接 response.Error/Failure 码）
 // categoryStat 结构体：categoryStat（见实现）。
 type categoryStat struct {
 	Category          string `gorm:"column:category"`

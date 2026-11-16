@@ -23,7 +23,12 @@ import (
 )
 
 // 文件 ugb-server/internal/auth/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/service.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers Authenticate LoginInput Logout Me PasswordLoginInput RevokeAll RevokeSession Sessions TableName ugb_auth_session ugb_legal_consent
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_auth_session ugb_legal_consent
 const authSessionCacheTTL = 90 * time.Second
 
 // cachedAuthIdentity 结构体：cachedAuthIdentity（见实现）。

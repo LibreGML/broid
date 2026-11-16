@@ -16,6 +16,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/guandan/live.go — 本文件职责：live（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/live.go
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice GetWait Run Tick
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 服务端主动推进 + 长轮询：
 //   - hub.due 记录每局下一次需要推进的时刻（超时 / 托管思考 / 练习机器人），
 //     Run 里的定时器到点就推进，不再依赖有人轮询（四家都离线也能打完）。

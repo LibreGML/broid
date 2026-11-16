@@ -20,7 +20,11 @@ import (
 )
 
 // 文件 ugb-server/internal/im/outbound_http.go — 本文件职责：outbound_http（见实现）（包内拆分实现）。
-// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/outbound_http.go
+// 搜: IM 腾讯云 回调 账号导入 RegisterOutbound /api/conversations AUTH_UNAUTHORIZED IM_ENVELOPE_UNAVAILABLE IM_GROUP_UNAVAILABLE IM_PEER_UNAVAILABLE INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/conversations
+// ERR: AUTH_UNAUTHORIZED IM_ENVELOPE_UNAVAILABLE IM_GROUP_UNAVAILABLE IM_PEER_UNAVAILABLE INTERNAL_ERROR VALIDATION_FAILED
 // outboundHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type outboundHandler struct {
 	im          *Service
