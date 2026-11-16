@@ -29,6 +29,7 @@ import (
 // 搜: 距离 城市 Cities CityCatalog Config DistanceMeters FeedCityMatch HotCities LocationResult NormalizeCity ProvinceCities Region ReverseGeocode SanitizeTrendCity
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
+//go:embed cities.json
 var citiesJSON []byte
 
 // ProvinceCities 结构体：ProvinceCities（见实现）。
