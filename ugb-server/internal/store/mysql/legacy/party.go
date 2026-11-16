@@ -5,7 +5,7 @@ import "time"
 // 文件 ugb-server/internal/store/mysql/legacy/party.go — 本文件职责：派对/语聊房（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/store/mysql/legacy/party.go
-// 搜: Nest 旧表 只读 Conversation PartyAuditEvent PartyCategory PartyMember PartyRoom PartySeat TableName
+// 搜: legacy 历史表 PartyAuditEvent PartyCategory PartyMember PartyRoom PartySeat TableName
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // PartyRoom 表实体（GORM model，类似 JPA Entity）。

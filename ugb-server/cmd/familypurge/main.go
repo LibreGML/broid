@@ -1,5 +1,5 @@
-// Command familypurge removes retired UGB Family (圈子) Nest conversation rows and TIM Public groups.
-// Does NOT ALTER/DROP Nest table schemas. Does NOT touch DIRECT chats or Nest Circle*.
+// Command familypurge removes retired UGB Family (圈子) conversation rows and TIM Public groups.
+// Does NOT ALTER/DROP table schemas. Does NOT touch DIRECT chats or Circle*.
 //
 // Env:
 //

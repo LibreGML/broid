@@ -6,7 +6,7 @@
 > **状态**: 最新 · **强制**  
 > **配对**: `AGENTS.md` §6.5–§7.5 · `ai-full-automation.md` · `gitea-cicd.md` · `scripts/deploy/deploy-server.{ps1,sh}` · `docs/07`
 
-开篇三句：自部署 = 改完就发，**零请示**。有回滚、勿毁 Nest/OpenResty，**不是**「别碰生产」。无部署不得声称后端完成。  
+开篇三句：自部署 = 改完就发，**零请示**。有回滚、勿毁 OpenResty/生产数据，**不是**「别碰生产」。无部署不得声称后端完成。  
 **双通道**：本机会话立刻 `.ps1`/`.sh`；合入 `main` 后 Gitea `pipeline-server` 再跑一遍同构 bash CD。
 
 ## 0. INDEX

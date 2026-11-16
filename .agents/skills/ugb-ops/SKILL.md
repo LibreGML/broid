@@ -6,7 +6,7 @@ description: Gemorin/UGB 生产运维排障入口。线上 ready/5xx/延迟/连�
 # SKILL — ugb-ops（本仓生产运维）
 
 > **产品**: Gemorin IM · `ugb-server`（Go/Gin）+ Nginx LB + MySQL + Redis · 现网 `https://minip.jsxzygb.com/ugb-api`  
-> **原则**: 先仓内剧本与脚本，再通用运维 skill；**禁止**改 Nest/yougeban 表；密钥不写进文档明文。
+> **原则**: 先仓内剧本与脚本，再通用运维 skill；表结构变更走迁移；密钥不写进文档明文。
 
 ## 1. 出事时 60 秒顺序（MUST）
 
@@ -52,7 +52,7 @@ description: Gemorin/UGB 生产运维排障入口。线上 ready/5xx/延迟/连�
 ## 4. 绝对禁区（对齐 AGENTS）
 
 - 不问「要不要部署」代替执行；行为变更走 §7.5 自部署  
-- 不对 Nest 表 `ALTER/DROP/RENAME`  
+- 生产表结构变更必须走迁移（勿手工 ALTER/DROP/RENAME）  
 - 不用旧密钥 / `*.wemogu.net`  
 - 压测写路径必须 backup/restore 闸门（`scripts/stress/`）  
 - 毁机级操作禁止（§5.6）

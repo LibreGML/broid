@@ -3,7 +3,7 @@
 // 【Java对照】RoomService（麦位、进出）。
 // 【路由】/api/party
 // 【入口】handler.go → 同包
-// 【表】Nest/派对相关表 + ugb 扩展
+// 【表】Party* 历史表 + ugb 扩展
 // 【排查】上麦失败：seat / 房间状态；封面媒体路径见 Register。
 package party
 

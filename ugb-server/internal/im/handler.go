@@ -46,8 +46,7 @@ func Register(router *gin.Engine, service *Service, requireAuth gin.HandlerFunc,
 		c.Header("Cache-Control", "no-store")
 		c.JSON(http.StatusOK, credential)
 	}
-	// /usersig is the exact Nest compatibility route. Keep the documented
-	// hyphenated alias so existing UGB clients do not need a flag-day change.
+	// /usersig 为现网稳定路径；保留 hyphenated 别名避免客户端旗日变更。
 	group.GET("/usersig", handle)
 	group.GET("/user-sig", handle)
 	group.POST("/ensure-accounts", func(c *gin.Context) {

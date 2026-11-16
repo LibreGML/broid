@@ -54,7 +54,7 @@
 2. **立刻** `scripts/deploy/deploy-server.ps1`（禁止只 `-PackageOnly` 当完成）  
 3. 失败 rollback；冒烟 `/ready`  
 4. 运行时事实变 → 更新 `PROGRESS`（含 release id）  
-5. 「危险」= 需回滚能力 / 禁毁 Nest，**≠ 可跳过部署**  
+5. 「危险」= 需回滚能力 / 禁毁生产，**≠ 可跳过部署**  
 
 ## 5. 任务矩阵
 

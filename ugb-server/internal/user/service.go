@@ -922,7 +922,7 @@ func (s *Service) Block(ctx context.Context, blockerID, blockedID int64) error {
 		}
 		return err
 	}
-	// Drop mutual follow when blocking (Nest also severs social edges).
+	// Drop mutual follow when blocking.
 	_ = s.store.unfollow(ctx, blockerID, blockedID)
 	_ = s.store.unfollow(ctx, blockedID, blockerID)
 	return s.store.block(ctx, blockerID, blockedID)
@@ -1101,7 +1101,7 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 		if err := s.store.setAvatarMedia(ctx, userID, *input.AvatarMediaID); err != nil {
 			return UpdatedProfile{}, err
 		}
-		// 上传头像生效后清空 Nest 平台预设 avatarId，避免两端回显冲突。
+		// 上传头像生效后清空平台预设 avatarId，避免回显冲突。
 		values["avatarId"] = nil
 		avatarMediaApplied = true
 	}
@@ -1521,7 +1521,7 @@ func resolveAvatarURL(path string) *string {
 
 // parseOrigin：解析Origin。
 func parseOrigin(raw string) (string, error) {
-	// url.Parse accepts many relative forms; Nest's new URL() only accepts an absolute URL.
+	// url.Parse accepts many relative forms; clients expect absolute URLs.
 	if !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
 		return "", fmt.Errorf("not absolute")
 	}

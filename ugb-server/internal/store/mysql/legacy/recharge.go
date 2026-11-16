@@ -1,6 +1,4 @@
-// Package legacy holds read/write mappings of the shared NestJS/Prisma tables.
-// These two models are READ-ONLY (docs/08 class B): Go may SELECT them for the
-// mine page (recharge packages & order history) but never writes or migrates.
+// Package legacy — 历史业务表模型（充值套餐/订单等；现网仅 Go 使用）。
 package legacy
 
 import "time"
@@ -8,7 +6,7 @@ import "time"
 // 文件 ugb-server/internal/store/mysql/legacy/recharge.go — 本文件职责：recharge（见实现）（包内拆分实现）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/store/mysql/legacy/recharge.go
-// 搜: Nest 旧表 只读 Conversation PaymentOrder PointPackage TableName
+// 搜: legacy 历史表 PaymentOrder PointPackage TableName
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // PointPackage is one recharge package (充值套餐) configured admin-side.

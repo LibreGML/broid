@@ -1,5 +1,4 @@
-// Package chat replicates the Nest conversation list, message history and
-// text sends so UGB shares the same conversation data as the miniapp.
+// Package chat — 会话列表、历史与文本发送（Go 全权；历史表名仍用 Conversation*）。
 package chat
 
 import (
@@ -501,7 +500,7 @@ func (s gormStore) SoftDeleteMessages(ctx context.Context, conversationID int64,
 
 // BumpUnread：BumpUnread（见实现）。
 func (s gormStore) BumpUnread(ctx context.Context, conversationID, senderID int64) error {
-	// 对方发来新消息时恢复列表可见（对齐 Nest：hiddenAt 置空）。
+	// 对方发来新消息时恢复列表可见（hiddenAt 置空）。
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE ConversationMember SET unreadCount = unreadCount + 1, hiddenAt = NULL
 		 WHERE conversationId = ? AND userId != ?`,

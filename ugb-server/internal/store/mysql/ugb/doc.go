@@ -3,7 +3,7 @@
 // 【Java对照】JPA @Entity；改字段必须走迁移。
 // 【路由】—
 // 【入口】各 *.go 模型；总览 doc.go
-// 【表】ugb_* （勿与 Nest 表混改）
+// 【表】ugb_* （新能力优先；历史表见 legacy）
 // 【排查】字段对不上：看结构体 gorm 标签 + migrations。
 package ugb
 // LOC: ugb-server/internal/store/mysql/ugb/doc.go
