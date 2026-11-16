@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/fight.go — 本文件职责：fight（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // FightGame 标枪对局（预留）。
 type FightGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
@@ -22,4 +24,5 @@ type FightGame struct {
 	SoftCloseAt     *time.Time `gorm:"column:soft_close_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (FightGame) TableName() string { return "ugb_fight_game" }

@@ -5,7 +5,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// AccountValidator validates the entire batch before any vendor-side import.
+// 文件 ugb-server/internal/im/accounts.go — 本文件职责：accounts（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// AccountValidator：AccountValidator（见实现）。
 type AccountValidator func(context.Context, int64, []int64) (bool, error)
 
 // NewAccountValidator 构造器（类似构造方法 / Bean 工厂）。

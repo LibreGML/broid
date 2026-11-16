@@ -23,6 +23,9 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// 文件 ugb-server/cmd/familypurge/main.go — 进程入口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// familyConv 结构体：familyConv（见实现）。
 type familyConv struct {
 	ID        int64  `gorm:"column:id"`
 	ImGroupID string `gorm:"column:imGroupId"`
@@ -30,6 +33,7 @@ type familyConv struct {
 	Title     string `gorm:"column:title"`
 }
 
+// main：main（见实现）。
 func main() {
 	apply := strings.TrimSpace(os.Getenv("FAMILY_PURGE_APPLY")) == "1"
 	skipTIM := strings.TrimSpace(os.Getenv("FAMILY_PURGE_SKIP_TIM")) == "1"
@@ -151,6 +155,7 @@ ORDER BY id`).Scan(&rows).Error; err != nil {
 	}
 }
 
+// writeConvCSV：写入ConvCSV。
 func writeConvCSV(path string, rows []familyConv) error {
 	f, err := os.Create(path)
 	if err != nil {
@@ -171,6 +176,7 @@ func writeConvCSV(path string, rows []familyConv) error {
 	return w.Error()
 }
 
+// cascadeDelete：cascade删除。
 func cascadeDelete(db *gorm.DB, ids []int64) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		if len(ids) > 0 {
@@ -208,6 +214,7 @@ func cascadeDelete(db *gorm.DB, ids []int64) error {
 	})
 }
 
+// tableExists：表名是否存在。
 func tableExists(db *gorm.DB, name string) bool {
 	var n int64
 	err := db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?`, name).Scan(&n).Error

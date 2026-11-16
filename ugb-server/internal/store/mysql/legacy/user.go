@@ -10,6 +10,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/store/mysql/legacy/user.go — 本文件职责：用户（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // User 表实体（GORM model，类似 JPA Entity）。
 type User struct {
 	ID                      int64      `gorm:"column:id;primaryKey"`
@@ -44,13 +46,16 @@ type User struct {
 	UpdatedAt               time.Time  `gorm:"column:updatedAt;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (User) TableName() string { return "User" }
 
+// UserRepository 表实体（GORM，≈ JPA Entity）。搜 TableName / 字段 gorm 标签。
 type UserRepository struct{ db *gorm.DB }
 
 // NewUserRepository 构造器（类似构造方法 / Bean 工厂）。
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
+// ByPhone：ByPhone（见实现）。
 func (r *UserRepository) ByPhone(ctx context.Context, phone string) (*User, error) {
 	var user User
 	err := r.db.WithContext(ctx).Where("phone = ?", phone).Take(&user).Error
@@ -69,6 +74,7 @@ type CreateUserParams struct {
 	PurposesJSON  string
 }
 
+// Create：创建。
 func (r *UserRepository) Create(ctx context.Context, params CreateUserParams) (*User, error) {
 	if !isJSONArray(params.InterestsJSON) || !isJSONArray(params.PurposesJSON) {
 		return nil, errors.New("interestsJson and purposesJson must be JSON arrays")
@@ -109,6 +115,7 @@ type UserProfileUpdate struct {
 	LastActiveAt            *time.Time
 }
 
+// UpdateProfile：更新Profile。
 func (r *UserRepository) UpdateProfile(ctx context.Context, userID int64, update UserProfileUpdate) error {
 	values, err := profileValues(update, time.Now().UTC())
 	if err != nil {
@@ -127,6 +134,7 @@ func (r *UserRepository) UpdateProfile(ctx context.Context, userID int64, update
 	return nil
 }
 
+// profileValues：profileValues（见实现）。
 func profileValues(update UserProfileUpdate, now time.Time) (map[string]any, error) {
 	values := map[string]any{"updatedAt": now}
 	if update.Nickname != nil {
@@ -192,9 +200,11 @@ func profileValues(update UserProfileUpdate, now time.Time) (map[string]any, err
 	return values, nil
 }
 
+// isJSONArray：isJSONArray（见实现）。
 func isJSONArray(value string) bool {
 	var items []json.RawMessage
 	return json.Unmarshal([]byte(value), &items) == nil && items != nil
 }
 
+// stringPointer：stringPointer（见实现）。
 func stringPointer(value string) *string { return &value }

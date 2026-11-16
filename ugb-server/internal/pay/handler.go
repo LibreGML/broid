@@ -20,6 +20,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/securityops"
 )
 
+// 文件 ugb-server/internal/pay/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -60,16 +62,19 @@ func Register(
 	return nil
 }
 
+// createReq 结构体：创建Req。
 type createReq struct {
 	RequestID string `json:"requestId,omitempty"`
 	PackageID string `json:"packageId"`
 }
 
+// createVipReq 结构体：创建会员Req。
 type createVipReq struct {
 	RequestID string `json:"requestId,omitempty"`
 	PlanID    string `json:"planId"`
 }
 
+// createApp：创建App。
 func (h handler) createApp(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -102,6 +107,7 @@ func (h handler) createApp(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
 }
 
+// createVipApp：创建会员App。
 func (h handler) createVipApp(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -133,6 +139,7 @@ func (h handler) createVipApp(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})
 }
 
+// notify：回调/通知。
 func (h handler) notify(c *gin.Context) {
 	if h.handler == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "FAIL", "message": "disabled"})

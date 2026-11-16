@@ -2,6 +2,9 @@ package admin
 
 import "time"
 
+// 文件 ugb-server/internal/admin/models.go — 本域持久化模型（类似 JPA Entity）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// AdminUser 结构体：管理员用户。
 type AdminUser struct {
 	ID           int64          `gorm:"column:id;primaryKey"`
 	Username     string         `gorm:"column:username"`
@@ -15,8 +18,10 @@ type AdminUser struct {
 	UpdatedAt    time.Time      `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (AdminUser) TableName() string { return "ugb_admin_user" }
 
+// AdminAudit 结构体：管理员审核。
 type AdminAudit struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	ActorID   int64     `gorm:"column:actor_id"`
@@ -28,8 +33,10 @@ type AdminAudit struct {
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (AdminAudit) TableName() string { return "ugb_admin_audit" }
 
+// MediaAudit 结构体：媒体审核。
 type MediaAudit struct {
 	ID          int64      `gorm:"column:id;primaryKey" json:"id"`
 	MediaID     *int64     `gorm:"column:media_id" json:"mediaId"`
@@ -49,8 +56,10 @@ type MediaAudit struct {
 	UpdatedAt   time.Time  `gorm:"column:updated_at" json:"updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MediaAudit) TableName() string { return "ugb_media_audit" }
 
+// Report 结构体：举报。
 type Report struct {
 	ID           int64      `gorm:"column:id;primaryKey"`
 	ReporterID   int64      `gorm:"column:reporter_id"`
@@ -64,6 +73,7 @@ type Report struct {
 	UpdatedAt    time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Report) TableName() string { return "ugb_report" }
 
 // SensitiveWord 敏感词（level 分级，status 启停）。
@@ -75,8 +85,10 @@ type SensitiveWord struct {
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (SensitiveWord) TableName() string { return "ugb_sensitive_word" }
 
+// CSConfig 结构体：客服配置。
 type CSConfig struct {
 	ID        int8           `gorm:"column:id;primaryKey"`
 	HoursJSON []byte `gorm:"column:hours_json"`
@@ -84,8 +96,10 @@ type CSConfig struct {
 	UpdatedAt time.Time      `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (CSConfig) TableName() string { return "ugb_cs_config" }
 
+// PartyRoomBan 结构体：派对/语聊房房间封禁。
 type PartyRoomBan struct {
 	RoomID    int64     `gorm:"column:room_id;primaryKey"`
 	Reason    string    `gorm:"column:reason"`
@@ -93,8 +107,10 @@ type PartyRoomBan struct {
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PartyRoomBan) TableName() string { return "ugb_party_room_ban" }
 
+// WelfarePoolRow 结构体：福利池池/台球Row。
 type WelfarePoolRow struct {
 	ID                int8      `gorm:"column:id;primaryKey" json:"id"`
 	Total             int64     `gorm:"column:total" json:"total"`
@@ -104,8 +120,10 @@ type WelfarePoolRow struct {
 	UpdatedAt         time.Time `gorm:"column:updated_at" json:"updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (WelfarePoolRow) TableName() string { return "ugb_welfare_pool" }
 
+// SysDict 结构体：Sys字典。
 type SysDict struct {
 	DictKey   string    `gorm:"column:dict_key;primaryKey"`
 	DictValue string    `gorm:"column:dict_value"`
@@ -113,8 +131,10 @@ type SysDict struct {
 	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (SysDict) TableName() string { return "ugb_sys_dict" }
 
+// authSession 结构体：auth会话/对局。
 type authSession struct {
 	ID        int64      `gorm:"column:id;primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -124,8 +144,10 @@ type authSession struct {
 	CreatedAt time.Time  `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (authSession) TableName() string { return "ugb_auth_session" }
 
+// welfareDailyRow 结构体：福利池DailyRow。
 type welfareDailyRow struct {
 	UserID    int64     `gorm:"column:user_id"`
 	DayKey    string    `gorm:"column:day_key"`
@@ -133,4 +155,5 @@ type welfareDailyRow struct {
 	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (welfareDailyRow) TableName() string { return "ugb_wallet_welfare_daily" }

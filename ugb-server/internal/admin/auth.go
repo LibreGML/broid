@@ -17,6 +17,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/auth.go — 本文件职责：auth（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	roleSuperAdmin   = "super_admin"
 	roleOpsAdmin     = "ops_admin"
@@ -38,6 +40,7 @@ type Identity struct {
 	Roles       []string
 }
 
+// adminJWTClaims 结构体：管理员JWT领取。
 type adminJWTClaims struct {
 	Username string   `json:"username"`
 	Roles    []string `json:"roles"`
@@ -45,6 +48,7 @@ type adminJWTClaims struct {
 	jwt.RegisteredClaims
 }
 
+// parseRoles：解析角色。
 func parseRoles(raw []byte) []string {
 	if len(raw) == 0 {
 		return nil
@@ -54,6 +58,7 @@ func parseRoles(raw []byte) []string {
 	return roles
 }
 
+// login：登录。
 func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSecret, mfaEncKey string) (token string, displayName string, roles []string, expiresIn int, err error) {
 	var row AdminUser
 	err = s.db.WithContext(ctx).Where("username = ?", username).Take(&row).Error
@@ -96,6 +101,7 @@ var (
 	errForbidden          = errors.New("forbidden")
 )
 
+// signAdminToken：签名管理员令牌。
 func signAdminToken(adminID int64, username string, roles []string, secret string) (string, error) {
 	now := time.Now().UTC()
 	claims := adminJWTClaims{
@@ -111,6 +117,7 @@ func signAdminToken(adminID int64, username string, roles []string, secret strin
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
 
+// parseAdminToken：解析管理员令牌。
 func parseAdminToken(raw, secret string) (Identity, error) {
 	claims := adminJWTClaims{}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (any, error) {
@@ -139,6 +146,7 @@ func CurrentAdmin(c *gin.Context) Identity {
 	return Identity{}
 }
 
+// HasRole：Has角色。
 func HasRole(roles []string, want ...string) bool {
 	for _, r := range roles {
 		if r == roleSuperAdmin {
@@ -153,6 +161,7 @@ func HasRole(roles []string, want ...string) bool {
 	return false
 }
 
+// HasPerm：HasPerm（见实现）。
 func HasPerm(roles []string, perm string) bool {
 	if HasRole(roles, roleSuperAdmin) {
 		return true
@@ -173,12 +182,14 @@ func HasPerm(roles []string, perm string) bool {
 	}
 }
 
+// authGuard 结构体：authGuard（见实现）。
 type authGuard struct {
 	svc     *Service
 	secret  string
 	enabled bool
 }
 
+// middleware：中间件。
 func (g authGuard) middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !g.enabled {
@@ -214,6 +225,7 @@ func (g authGuard) middleware() gin.HandlerFunc {
 	}
 }
 
+// requireSuperAdmin：要求Super管理员。
 func requireSuperAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !HasRole(CurrentAdmin(c).Roles, roleSuperAdmin) {
@@ -225,6 +237,7 @@ func requireSuperAdmin() gin.HandlerFunc {
 	}
 }
 
+// requirePerm：要求Perm。
 func requirePerm(perm string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor := CurrentAdmin(c)
@@ -237,6 +250,7 @@ func requirePerm(perm string) gin.HandlerFunc {
 	}
 }
 
+// clientIP：clientIP（见实现）。
 func clientIP(c *gin.Context) string {
 	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
 		parts := strings.Split(xff, ",")

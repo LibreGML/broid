@@ -31,6 +31,7 @@ var (
 	}
 )
 
+// pickCoverFile：pickCoverFile（见实现）。
 func pickCoverFile(pool []string) string {
 	if len(pool) == 0 {
 		return "room_cover_m01.png"
@@ -56,6 +57,7 @@ func defaultRoomCoverURL(category string) *string {
 }
 
 // CoverCatalog 返回可选封面 URL 列表（建房选图）。
+// CoverCatalog：Cover目录。
 func CoverCatalog() []string {
 	out := make([]string, 0, len(allCoverFiles))
 	for _, file := range allCoverFiles {
@@ -72,10 +74,12 @@ var errRoomAlreadyOpen = &serviceError{
 	message: "你已有一个进行中的语聊房，请先进入或关闭后再创建",
 }
 
+// invalidRoomConfig：invalid房间配置。
 func invalidRoomConfig(message string) *serviceError {
 	return &serviceError{status: 400, errorCode: "VALIDATION_FAILED", message: message}
 }
 
+// randomRoomKey：random房间Key。
 func randomRoomKey() (string, error) {
 	buffer := make([]byte, 16)
 	if _, err := rand.Read(buffer); err != nil {
@@ -222,8 +226,7 @@ func (s *Service) CreateRoom(ctx context.Context, userID int64, request CreateRo
 	return result, nil
 }
 
-// validateCreateRequest enforces the Nest DTO limits (title 1..100, category
-// 1..32, coverUrl ≤500, announcement ≤1000, capacity/seatCount ranges).
+// validateCreateRequest：校验创建Request。
 func validateCreateRequest(request CreateRoomRequest) error {
 	if length := runeLen(request.Title); length < 1 || length > 100 {
 		return invalidRoomConfig("房间标题不合法")
@@ -249,6 +252,7 @@ func validateCreateRequest(request CreateRoomRequest) error {
 	return nil
 }
 
+// runeLen：runeLen（见实现）。
 func runeLen(value string) int {
 	return len([]rune(value))
 }
@@ -284,6 +288,7 @@ func forceCloseOpenRoomTx(ctx context.Context, tx membershipTx, roomID, operator
 }
 
 // MyOpenRoom 返回当前用户最新一间 OPEN 房；没有则 room=nil。供建房入口预检。
+// MyOpenRoom：My打开房间。
 func (s *Service) MyOpenRoom(ctx context.Context, userID int64) (*Room, error) {
 	var out *Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -307,6 +312,7 @@ func (s *Service) MyOpenRoom(ctx context.Context, userID int64) (*Room, error) {
 	return out, nil
 }
 
+// roomViewFromExisting：roomViewFromExisting：房间/View/From/Existing。
 func roomViewFromExisting(ctx context.Context, tx membershipTx, room *legacy.PartyRoom) (Room, error) {
 	profile, err := tx.UserProfile(ctx, room.OwnerUserID)
 	if err != nil {

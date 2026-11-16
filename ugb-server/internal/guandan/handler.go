@@ -19,6 +19,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/guandan/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -42,6 +44,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/hosting", h.hosting)
 }
 
+// practice：练习场。
 func (h handler) practice(c *gin.Context) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -51,6 +54,7 @@ func (h handler) practice(c *gin.Context) {
 	h.write(c)(h.service.Practice(c.Request.Context(), me))
 }
 
+// get：获取。
 func (h handler) get(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -60,6 +64,7 @@ func (h handler) get(c *gin.Context) {
 	h.write(c)(h.service.GetWait(c.Request.Context(), me, id, c.Query("wait")))
 }
 
+// ready：就绪。
 func (h handler) ready(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -68,6 +73,7 @@ func (h handler) ready(c *gin.Context) {
 	h.write(c)(h.service.Ready(c.Request.Context(), me, id))
 }
 
+// play：出牌/行动。
 func (h handler) play(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -83,6 +89,7 @@ func (h handler) play(c *gin.Context) {
 	h.write(c)(h.service.Play(c.Request.Context(), me, id, body.CardIDs))
 }
 
+// pass：过牌。
 func (h handler) pass(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -92,6 +99,7 @@ func (h handler) pass(c *gin.Context) {
 }
 
 // hosting: body {"on": true|false} — 一键托管 / 取消托管。
+// hosting：托管。
 func (h handler) hosting(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -107,6 +115,7 @@ func (h handler) hosting(c *gin.Context) {
 	h.write(c)(h.service.SetHosting(c.Request.Context(), me, id, *body.On))
 }
 
+// resign：认输。
 func (h handler) resign(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -115,6 +124,7 @@ func (h handler) resign(c *gin.Context) {
 	h.write(c)(h.service.Resign(c.Request.Context(), me, id))
 }
 
+// write：写入。
 func (h handler) write(c *gin.Context) func(*View, error) {
 	return func(view *View, err error) {
 		if err != nil {
@@ -125,6 +135,7 @@ func (h handler) write(c *gin.Context) func(*View, error) {
 	}
 }
 
+// meAndID：当前用户AndID。
 func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -139,7 +150,7 @@ func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	return me, id, true
 }
 
-// WriteError maps domain errors to the standard error envelope.
+// WriteError：写入错误。
 func WriteError(c *gin.Context, err error) {
 	var domain *minigame.Error
 	if errors.As(err, &domain) {

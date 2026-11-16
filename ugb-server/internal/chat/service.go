@@ -22,16 +22,20 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
+// 文件 ugb-server/internal/chat/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var (
 	chatPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	chatManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
 )
 
+// formatInt：formatInt（见实现）。
 func formatInt(v int64) string { return strconv.FormatInt(v, 10) }
 
+// quotedJSON：quotedJSON（见实现）。
 func quotedJSON(s string) string { b, _ := json.Marshal(s); return string(b) }
 
-// Store is the chat persistence seam.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Conversations(ctx context.Context, userID int64) ([]ConversationRow, error)
 	Messages(ctx context.Context, conversationID, beforeID int64, limit int, after *time.Time) ([]legacy.MessageRecord, error)
@@ -76,12 +80,13 @@ type Error struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
-// ConversationRow is one conversation with peer summary for the list view.
+// ConversationRow 结构体：ConversationRow（见实现）。
 type ConversationRow struct {
 	ConversationID  int64      `gorm:"column:conversationId"`
 	Type            string     `gorm:"column:type"`
@@ -100,6 +105,7 @@ type ConversationRow struct {
 	DirectKey             *string    `gorm:"column:directKey"`
 }
 
+// Conversations：Conversations（见实现）。
 func (s gormStore) Conversations(ctx context.Context, userID int64) ([]ConversationRow, error) {
 	var rows []ConversationRow
 	err := s.db.WithContext(ctx).
@@ -133,6 +139,7 @@ func (s gormStore) Conversations(ctx context.Context, userID int64) ([]Conversat
 	return rows, err
 }
 
+// Messages：消息。
 func (s gormStore) Messages(ctx context.Context, conversationID, beforeID int64, limit int, after *time.Time) ([]legacy.MessageRecord, error) {
 	var rows []legacy.MessageRecord
 	query := s.db.WithContext(ctx).
@@ -150,6 +157,7 @@ func (s gormStore) Messages(ctx context.Context, conversationID, beforeID int64,
 	return rows, err
 }
 
+// ClearedAt：ClearedAt（见实现）。
 func (s gormStore) ClearedAt(ctx context.Context, userID, conversationID int64) (*time.Time, error) {
 	var at *time.Time
 	err := s.db.WithContext(ctx).Raw(
@@ -162,6 +170,7 @@ func (s gormStore) ClearedAt(ctx context.Context, userID, conversationID int64) 
 	return at, nil
 }
 
+// UpsertClearedAt：UpsertClearedAt（见实现）。
 func (s gormStore) UpsertClearedAt(ctx context.Context, userID, conversationID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(
 		`INSERT INTO ugb_conversation_clear (user_id, conversation_id, cleared_at)
@@ -171,12 +180,14 @@ func (s gormStore) UpsertClearedAt(ctx context.Context, userID, conversationID i
 	).Error
 }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// FindDirect：FindDirect（见实现）。
 func (s gormStore) FindDirect(ctx context.Context, directKey string) (*legacy.Conversation, error) {
 	var conv legacy.Conversation
 	err := s.db.WithContext(ctx).Where("directKey = ?", directKey).Take(&conv).Error
@@ -189,7 +200,7 @@ func (s gormStore) FindDirect(ctx context.Context, directKey string) (*legacy.Co
 	return &conv, nil
 }
 
-// InsertDirect creates the DIRECT conversation plus both members in one call.
+// InsertDirect：InsertDirect（见实现）。
 func (s gormStore) InsertDirect(ctx context.Context, conv *legacy.Conversation, members []legacy.ConversationMember) error {
 	if err := s.db.WithContext(ctx).Create(conv).Error; err != nil {
 		return err
@@ -200,7 +211,7 @@ func (s gormStore) InsertDirect(ctx context.Context, conv *legacy.Conversation, 
 	return s.db.WithContext(ctx).Create(&members).Error
 }
 
-// MarkAllRead zeroes unread counts for every conversation of the caller.
+// MarkAllRead：MarkAll读取。
 func (s gormStore) MarkAllRead(ctx context.Context, userID int64) (int64, error) {
 	res := s.db.WithContext(ctx).Exec(
 		"UPDATE ConversationMember SET unreadCount = 0 WHERE userId = ? AND unreadCount > 0", userID,
@@ -208,10 +219,12 @@ func (s gormStore) MarkAllRead(ctx context.Context, userID int64) (int64, error)
 	return res.RowsAffected, res.Error
 }
 
+// InsertMessage：Insert消息。
 func (s gormStore) InsertMessage(ctx context.Context, msg *legacy.MessageRecord) error {
 	return s.db.WithContext(ctx).Create(msg).Error
 }
 
+// ConversationMembership：ConversationMembership（见实现）。
 func (s gormStore) ConversationMembership(ctx context.Context, conversationID, userID int64) (bool, int64, string, error) {
 	var conv legacy.Conversation
 	if err := s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ? AND status = 'ACTIVE'", conversationID).Take(&conv).Error; err != nil {
@@ -241,6 +254,7 @@ func (s gormStore) ConversationMembership(ctx context.Context, conversationID, u
 	return true, peerID, conv.Type, nil
 }
 
+// ConversationGroupID：ConversationGroupID（见实现）。
 func (s gormStore) ConversationGroupID(ctx context.Context, conversationID int64) (string, error) {
 	var conv legacy.Conversation
 	if err := s.db.WithContext(ctx).Select("imGroupId").Where("id = ?", conversationID).Take(&conv).Error; err != nil {
@@ -252,6 +266,7 @@ func (s gormStore) ConversationGroupID(ctx context.Context, conversationID int64
 	return *conv.ImGroupID, nil
 }
 
+// SetConversationGroupID：SetConversationGroupID：设置/Conversation/Group/ID。
 func (s gormStore) SetConversationGroupID(ctx context.Context, conversationID int64, groupID string) error {
 	now := time.Now().UTC()
 	return s.db.WithContext(ctx).Model(&legacy.Conversation{}).
@@ -264,6 +279,7 @@ func (s gormStore) SetConversationGroupID(ctx context.Context, conversationID in
 		}).Error
 }
 
+// ConversationMemberIDs：ConversationMemberIDs：Conversation/成员/I/Ds。
 func (s gormStore) ConversationMemberIDs(ctx context.Context, conversationID int64) ([]int64, error) {
 	var rows []legacy.ConversationMember
 	if err := s.db.WithContext(ctx).Select("userId").Where("conversationId = ?", conversationID).Find(&rows).Error; err != nil {
@@ -276,6 +292,7 @@ func (s gormStore) ConversationMemberIDs(ctx context.Context, conversationID int
 	return out, nil
 }
 
+// FindMessage：Find消息。
 func (s gormStore) FindMessage(ctx context.Context, messageID int64) (*legacy.MessageRecord, error) {
 	var msg legacy.MessageRecord
 	err := s.db.WithContext(ctx).Where("id = ?", messageID).Take(&msg).Error
@@ -288,6 +305,7 @@ func (s gormStore) FindMessage(ctx context.Context, messageID int64) (*legacy.Me
 	return &msg, nil
 }
 
+// FindMessageByClientID：FindMessageByClientID：Find/消息/By/Client/ID。
 func (s gormStore) FindMessageByClientID(ctx context.Context, conversationID int64, clientMsgID string) (*legacy.MessageRecord, error) {
 	var msg legacy.MessageRecord
 	err := s.db.WithContext(ctx).
@@ -302,8 +320,7 @@ func (s gormStore) FindMessageByClientID(ctx context.Context, conversationID int
 	return &msg, nil
 }
 
-// All UGB outbound intents lock the conversation before membership/message rows.
-// This serializes check-and-insert without changing the shared MessageRecord schema.
+// LockOutboundConversation：锁OutboundConversation。
 func (s gormStore) LockOutboundConversation(ctx context.Context, conversationID int64) error {
 	var conv legacy.Conversation
 	err := s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -314,6 +331,7 @@ func (s gormStore) LockOutboundConversation(ctx context.Context, conversationID 
 	return err
 }
 
+// FindOutboundMessage：FindOutbound消息。
 func (s gormStore) FindOutboundMessage(ctx context.Context, conversationID, actorID int64, clientMsgID string) (*legacy.MessageRecord, error) {
 	var msg legacy.MessageRecord
 	err := s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -328,6 +346,7 @@ func (s gormStore) FindOutboundMessage(ctx context.Context, conversationID, acto
 	return &msg, nil
 }
 
+// MarkMessageDelivered：Mark消息Delivered。
 func (s gormStore) MarkMessageDelivered(ctx context.Context, messageID, conversationID, senderID int64, clientMessageID, externalID string, at time.Time) error {
 	updates := map[string]any{
 		"deliveryStatus": "SENT",
@@ -347,6 +366,7 @@ func (s gormStore) MarkMessageDelivered(ctx context.Context, messageID, conversa
 	return nil
 }
 
+// MarkMessagesRead：Mark消息读取。
 func (s gormStore) MarkMessagesRead(ctx context.Context, conversationID, readerID, peerSenderID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE MessageRecord SET readAt = ? WHERE conversationId = ? AND senderId = ? AND readAt IS NULL AND status != 'DELETED'`,
@@ -354,6 +374,7 @@ func (s gormStore) MarkMessagesRead(ctx context.Context, conversationID, readerI
 	).Error
 }
 
+// ClearUnread：清空Unread。
 func (s gormStore) ClearUnread(ctx context.Context, conversationID, userID int64) (int64, error) {
 	res := s.db.WithContext(ctx).Exec(
 		`UPDATE ConversationMember SET unreadCount = 0, lastReadAt = ? WHERE conversationId = ? AND userId = ?`,
@@ -362,6 +383,7 @@ func (s gormStore) ClearUnread(ctx context.Context, conversationID, userID int64
 	return res.RowsAffected, res.Error
 }
 
+// MarkUnread：MarkUnread（见实现）。
 func (s gormStore) MarkUnread(ctx context.Context, conversationID, userID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE ConversationMember SET unreadCount = CASE WHEN unreadCount < 1 THEN 1 ELSE unreadCount END
@@ -370,6 +392,7 @@ func (s gormStore) MarkUnread(ctx context.Context, conversationID, userID int64)
 	).Error
 }
 
+// UpdateSettings：更新Settings。
 func (s gormStore) UpdateSettings(ctx context.Context, conversationID, userID int64, pinned *bool, muted *bool) error {
 	updates := map[string]any{}
 	if pinned != nil {
@@ -386,6 +409,7 @@ func (s gormStore) UpdateSettings(ctx context.Context, conversationID, userID in
 		Updates(updates).Error
 }
 
+// HideConversation：HideConversation（见实现）。
 func (s gormStore) HideConversation(ctx context.Context, conversationID, userID int64) error {
 	now := time.Now().UTC()
 	return s.db.WithContext(ctx).Model(&legacy.ConversationMember{}).
@@ -396,6 +420,7 @@ func (s gormStore) HideConversation(ctx context.Context, conversationID, userID 
 		}).Error
 }
 
+// UnhideConversation：UnhideConversation（见实现）。
 func (s gormStore) UnhideConversation(ctx context.Context, conversationID, userID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE ConversationMember SET hiddenAt = NULL WHERE conversationId = ? AND userId = ? AND hiddenAt IS NOT NULL`,
@@ -403,18 +428,21 @@ func (s gormStore) UnhideConversation(ctx context.Context, conversationID, userI
 	).Error
 }
 
+// TouchConversation：TouchConversation（见实现）。
 func (s gormStore) TouchConversation(ctx context.Context, conversationID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE Conversation SET lastMessageAt = ?, updatedAt = ? WHERE id = ?`, at, at, conversationID,
 	).Error
 }
 
+// UpdateMessageContentJSON：更新消息内容JSON。
 func (s gormStore) UpdateMessageContentJSON(ctx context.Context, messageID int64, contentJSON string) error {
 	return s.db.WithContext(ctx).Model(&legacy.MessageRecord{}).
 		Where("id = ?", messageID).
 		Update("contentJson", contentJSON).Error
 }
 
+// SoftDeleteMessage：Soft删除消息。
 func (s gormStore) SoftDeleteMessage(ctx context.Context, conversationID, messageID int64) (*legacy.MessageRecord, error) {
 	var msg legacy.MessageRecord
 	err := s.db.WithContext(ctx).
@@ -439,6 +467,7 @@ func (s gormStore) SoftDeleteMessage(ctx context.Context, conversationID, messag
 	return &msg, nil
 }
 
+// SoftDeleteMessages：Soft删除消息。
 func (s gormStore) SoftDeleteMessages(ctx context.Context, conversationID int64, messageIDs []int64) ([]legacy.MessageRecord, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
@@ -466,6 +495,7 @@ func (s gormStore) SoftDeleteMessages(ctx context.Context, conversationID int64,
 	return rows, nil
 }
 
+// BumpUnread：BumpUnread（见实现）。
 func (s gormStore) BumpUnread(ctx context.Context, conversationID, senderID int64) error {
 	// 对方发来新消息时恢复列表可见（对齐 Nest：hiddenAt 置空）。
 	return s.db.WithContext(ctx).Exec(
@@ -481,8 +511,7 @@ type Service struct{ store Store }
 // NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// ConversationItem is one conversation in the client list. All identifiers
-// are decimal strings.
+// ConversationItem 结构体：Conversation道具。
 type ConversationItem struct {
 	ConversationID string     `json:"conversationId"`
 	Type           string     `json:"type"`
@@ -498,13 +527,13 @@ type ConversationItem struct {
 	ImGroupID      string     `json:"imGroupId,omitempty"`
 }
 
-// ConversationList is the client conversation list page.
+// ConversationList 结构体：Conversation列出。
 type ConversationList struct {
 	Items []ConversationItem `json:"items"`
 	Total int64              `json:"total"`
 }
 
-// List returns the caller's visible conversations with peer summaries.
+// List：列出。
 func (s *Service) List(ctx context.Context, userID int64) (ConversationList, error) {
 	rows, err := s.store.Conversations(ctx, userID)
 	if err != nil {
@@ -545,18 +574,18 @@ func (s *Service) List(ctx context.Context, userID int64) (ConversationList, err
 	return ConversationList{Items: items, Total: int64(len(items))}, nil
 }
 
-// MarkAllRead clears unread counters across the caller's conversations.
+// MarkAllRead：MarkAll读取。
 func (s *Service) MarkAllRead(ctx context.Context, userID int64) (int64, error) {
 	return s.store.MarkAllRead(ctx, userID)
 }
 
-// ConversationSettings is the Nest-compatible PATCH body for pin/mute.
+// ConversationSettings 结构体：ConversationSettings（见实现）。
 type ConversationSettings struct {
 	Pinned *bool `json:"pinned"`
 	Muted  *bool `json:"muted"`
 }
 
-// UpdateSettings updates pin/mute for the caller's membership.
+// UpdateSettings：更新Settings。
 func (s *Service) UpdateSettings(ctx context.Context, conversationID, userID int64, data ConversationSettings) error {
 	if data.Pinned == nil && data.Muted == nil {
 		return &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "至少提供一项会话设置"}
@@ -571,7 +600,7 @@ func (s *Service) UpdateSettings(ctx context.Context, conversationID, userID int
 	return s.store.UpdateSettings(ctx, conversationID, userID, data.Pinned, data.Muted)
 }
 
-// Hide soft-removes the conversation from the caller's list (history kept).
+// Hide：Hide（见实现）。
 func (s *Service) Hide(ctx context.Context, conversationID, userID int64) error {
 	ok, _, _, err := s.store.ConversationMembership(ctx, conversationID, userID)
 	if err != nil {
@@ -583,7 +612,7 @@ func (s *Service) Hide(ctx context.Context, conversationID, userID int64) error 
 	return s.store.HideConversation(ctx, conversationID, userID)
 }
 
-// MarkUnread forces a red unread badge until the chat is opened again.
+// MarkUnread：MarkUnread（见实现）。
 func (s *Service) MarkUnread(ctx context.Context, conversationID, userID int64) error {
 	ok, _, _, err := s.store.ConversationMembership(ctx, conversationID, userID)
 	if err != nil {
@@ -595,7 +624,7 @@ func (s *Service) MarkUnread(ctx context.Context, conversationID, userID int64) 
 	return s.store.MarkUnread(ctx, conversationID, userID)
 }
 
-// MessageItem is one chat message for the client history.
+// MessageItem 结构体：消息道具。
 type MessageItem struct {
 	ID             string         `json:"id"`
 	SenderID       string         `json:"senderId"`
@@ -610,13 +639,13 @@ type MessageItem struct {
 	Reactions      []ReactionItem `json:"reactions,omitempty"`
 }
 
-// MessagePage is one page of message history, oldest first.
+// MessagePage 结构体：消息Page。
 type MessagePage struct {
 	Items   []MessageItem `json:"items"`
 	HasMore bool          `json:"hasMore"`
 }
 
-// Messages returns message history for a conversation (respects per-user clear watermark).
+// Messages：消息。
 func (s *Service) Messages(ctx context.Context, conversationID, userID, beforeID, limit int64) (MessagePage, error) {
 	if conversationID <= 0 || userID <= 0 {
 		return MessagePage{}, &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "参数不合法"}
@@ -723,13 +752,13 @@ func (s *Service) Messages(ctx context.Context, conversationID, userID, beforeID
 	return MessagePage{Items: items, HasMore: len(rows) == int(limit)}, nil
 }
 
-// SendTextRequest is the body for sending a text message.
+// SendTextRequest 结构体：发送TextRequest。
 type SendTextRequest struct {
 	Text        string `json:"text"`
 	ClientMsgID string `json:"clientMsgId"`
 }
 
-// SendText inserts a text message into a conversation.
+// SendText：发送Text。
 func (s *Service) SendText(ctx context.Context, conversationID, senderID int64, text, clientMsgID string) (MessageItem, error) {
 	if conversationID <= 0 || senderID <= 0 || strings.TrimSpace(text) == "" {
 		return MessageItem{}, chatInvalid()
@@ -771,8 +800,7 @@ func (s *Service) SendText(ctx context.Context, conversationID, senderID int64, 
 	}, nil
 }
 
-// formatConversationPreview turns the latest MessageRecord into a short list preview.
-// IMAGE/AUDIO must never leak URLs or binary JSON into the conversation list.
+// formatConversationPreview：formatConversationPreview（见实现）。
 func formatConversationPreview(msgType *string, contentJSON *string) string {
 	kind := ""
 	if msgType != nil {
@@ -861,7 +889,7 @@ func formatConversationPreview(msgType *string, contentJSON *string) string {
 	return ""
 }
 
-// looksLikeMojibake detects classic UTF-8-as-Latin1 corruption (e.g. æ / å sequences).
+// looksLikeMojibake：looks点赞Mojibake。
 func looksLikeMojibake(s string) bool {
 	bad := 0
 	for _, r := range s {
@@ -872,7 +900,7 @@ func looksLikeMojibake(s string) bool {
 	return bad >= 2
 }
 
-// ClearHistory sets a per-user watermark so previous messages never return for that user.
+// ClearHistory：清空History。
 func (s *Service) ClearHistory(ctx context.Context, conversationID, userID int64) (int64, error) {
 	if conversationID <= 0 || userID <= 0 {
 		return 0, &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "参数不合法"}
@@ -892,7 +920,7 @@ func (s *Service) ClearHistory(ctx context.Context, conversationID, userID int64
 	return 1, nil
 }
 
-// SoftDeleteMessage uses the same atomic authorization as batch deletion.
+// SoftDeleteMessage：Soft删除消息。
 func (s *Service) SoftDeleteMessage(ctx context.Context, conversationID, userID, messageID int64) (*legacy.MessageRecord, string, int64, string, error) {
 	rows, typ, peer, group, err := s.SoftDeleteMessages(ctx, conversationID, userID, []int64{messageID})
 	if err != nil {
@@ -904,7 +932,7 @@ func (s *Service) SoftDeleteMessage(ctx context.Context, conversationID, userID,
 	return &rows[0], typ, peer, group, nil
 }
 
-// SoftDeleteMessages validates the whole batch before changing any row.
+// SoftDeleteMessages：Soft删除消息。
 func (s *Service) SoftDeleteMessages(ctx context.Context, conversationID, userID int64, messageIDs []int64) (rows []legacy.MessageRecord, typ string, peer int64, group string, err error) {
 	if conversationID <= 0 || userID <= 0 || len(messageIDs) == 0 || len(messageIDs) > 200 {
 		return nil, "", 0, "", chatInvalid()
@@ -967,6 +995,7 @@ func (s *Service) SoftDeleteMessages(ctx context.Context, conversationID, userID
 	return
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(p *string) string {
 	if p == nil {
 		return ""
@@ -974,7 +1003,7 @@ func derefStr(p *string) string {
 	return *p
 }
 
-// resolveChatAvatarURL mirrors user-domain avatar URL resolution for peer avatars.
+// resolveChatAvatarURL：resolveChatAvatarURL：resolve/Chat/头像/URL。
 func resolveChatAvatarURL(path string) string {
 	if path == "" {
 		return ""

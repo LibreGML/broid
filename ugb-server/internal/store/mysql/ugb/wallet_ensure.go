@@ -9,7 +9,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// StarterUCoinBalance is the register welfare grant when a pool slot is available.
+// 文件 ugb-server/internal/store/mysql/ugb/wallet_ensure.go — 本文件职责：钱包确保（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const StarterUCoinBalance int64 = 1000
 
 var (
@@ -17,6 +18,7 @@ var (
 	dualColOn   bool
 )
 
+// walletDualColumns：钱包DualColumns。
 func walletDualColumns(ctx context.Context, db *gorm.DB) bool {
 	dualColOnce.Do(func() {
 		var n int
@@ -29,6 +31,7 @@ func walletDualColumns(ctx context.Context, db *gorm.DB) bool {
 }
 
 // EnsureWallet inserts an empty wallet if missing (no free U币 on lazy touch).
+// EnsureWallet：确保钱包。
 func EnsureWallet(ctx context.Context, db *gorm.DB, userID int64) error {
 	if userID <= 0 {
 		return fmt.Errorf("ugb: invalid wallet user id")
@@ -49,8 +52,7 @@ func EnsureWallet(ctx context.Context, db *gorm.DB, userID int64) error {
 	).Error
 }
 
-// EnsureWalletWithLedger creates the wallet on first registration and grants
-// welfare from ugb_welfare_pool when a first-1000 slot remains (schema 85+).
+// EnsureWalletWithLedger：确保钱包With流水。
 func EnsureWalletWithLedger(ctx context.Context, db *gorm.DB, userID int64) error {
 	if userID <= 0 {
 		return fmt.Errorf("ugb: invalid wallet user id")

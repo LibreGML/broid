@@ -15,9 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// Prepare publishes a durable, one-way asset-protocol marker. A rollback to a
-// compatible baseline sees the marker even if its old environment flag is off.
-// The barrier waits for baseline transactions using the old ratio to finish.
+// 文件 ugb-server/internal/securityops/gate.go — 本文件职责：gate（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Prepare：Prepare（见实现）。
 func Prepare(ctx context.Context, db *gorm.DB, activate bool) error {
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(`INSERT INTO ugb_user_domain_lock (user_id,domain,created_at) VALUES (0,'ASSET_PROTOCOL_BARRIER',?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)`, time.Now().UTC()).Error; err != nil {
@@ -30,8 +30,7 @@ func Prepare(ctx context.Context, db *gorm.DB, activate bool) error {
 	})
 }
 
-// Call inside the mutation transaction. Shared barrier locks allow parallel
-// wallets, while activation takes the exclusive barrier once, at startup.
+// AssetsEnabled：AssetsEnabled（见实现）。
 func AssetsEnabled(tx *gorm.DB) (bool, error) {
 	var barrier int64
 	if err := tx.Raw(`SELECT user_id FROM ugb_user_domain_lock WHERE user_id=0 AND domain='ASSET_PROTOCOL_BARRIER' FOR SHARE`).Scan(&barrier).Error; err != nil {

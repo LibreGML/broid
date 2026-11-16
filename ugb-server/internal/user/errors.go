@@ -8,6 +8,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/user/errors.go — 本域错误类型/哨兵错误。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// serviceError 结构体：service错误。
 type serviceError struct {
 	status                 int
 	errorCode, reason, msg string
@@ -38,10 +41,12 @@ var (
 	errLocationInvalid = &serviceError{400, "VALIDATION_ERROR", "LOCATION_INVALID", "定位坐标不合法"}
 )
 
+// validationError：validation错误。
 func validationError() *serviceError {
 	return &serviceError{400, "VALIDATION_ERROR", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
 }
 
+// writeError：写入错误。
 func writeError(c *gin.Context, err error) {
 	var domain *serviceError
 	if !errors.As(err, &domain) {

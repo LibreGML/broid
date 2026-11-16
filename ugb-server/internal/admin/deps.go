@@ -8,7 +8,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/notice"
 )
 
-// RegisterOptions carries admin-console runtime configuration.
+// 文件 ugb-server/internal/admin/deps.go — 本文件职责：deps（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// RegisterOptions 结构体：注册Options。
 type RegisterOptions struct {
 	JWTSecret                string
 	Enabled                  bool

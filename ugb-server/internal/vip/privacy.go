@@ -12,7 +12,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// PrivacyPrefs is the wire shape for member privacy toggles.
+// 文件 ugb-server/internal/vip/privacy.go — 本文件职责：隐私（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// PrivacyPrefs 结构体：隐私Prefs。
 type PrivacyPrefs struct {
 	HideOnline     bool `json:"hideOnline"`
 	HidePopularity bool `json:"hidePopularity"`
@@ -23,8 +25,7 @@ type PrivacyPrefs struct {
 	Active    bool `json:"active"`
 }
 
-// LoadPrivacy returns prefs. Non-members always see toggles off / quietRead=false.
-// Stored flags remain in DB after expiry but are not exposed or enforced until renew.
+// LoadPrivacy：加载隐私。
 func LoadPrivacy(ctx context.Context, db *gorm.DB, userID int64) (PrivacyPrefs, error) {
 	active, err := MemberActive(ctx, db, userID)
 	if err != nil {
@@ -49,9 +50,7 @@ func LoadPrivacy(ctx context.Context, db *gorm.DB, userID int64) (PrivacyPrefs, 
 	return out, nil
 }
 
-// SetPrivacy persists member privacy toggles. Enabling any flag requires active membership.
-// Turning flags off is allowed even when expired (cleanup before/after expiry).
-// Only provided fields are written (partial upsert) to avoid concurrent toggles wiping siblings.
+// SetPrivacy：设置隐私。
 func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hidePopularity, allowViewFans, blockShare *bool) (PrivacyPrefs, error) {
 	if db == nil || userID <= 0 {
 		return PrivacyPrefs{}, &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "参数不正确"}
@@ -101,12 +100,12 @@ func SetPrivacy(ctx context.Context, db *gorm.DB, userID int64, hideOnline, hide
 }
 
 // SetHideOnline persists 在线隐身. Non-members are rejected when enabling.
+// SetHideOnline：设置Hide在线。
 func SetHideOnline(ctx context.Context, db *gorm.DB, userID int64, hide bool) (PrivacyPrefs, error) {
 	return SetPrivacy(ctx, db, userID, &hide, nil, nil, nil)
 }
 
-// AppearsOnline is false when the user is an active member with hide_online on.
-// Privacy lookup failure ⇒ appear offline (do not leak online while stealth state unknown).
+// AppearsOnline：Appears在线。
 func AppearsOnline(ctx context.Context, db *gorm.DB, userID int64, rawOnline bool) bool {
 	if !rawOnline {
 		return false
@@ -127,12 +126,12 @@ func AppearsOnline(ctx context.Context, db *gorm.DB, userID int64, rawOnline boo
 
 // QuietReadActive is true when membership is active (不触发已读).
 // On lookup error returns (false, err) — callers must fail-closed (treat as not quiet).
+// QuietReadActive：Quiet读取Active。
 func QuietReadActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	return MemberActive(ctx, db, userID)
 }
 
-// HidePopularityActive is true when an active member hid their popularity level.
-// Lookup errors → false (do not grant hide).
+// HidePopularityActive：HidePopularityActive（见实现）。
 func HidePopularityActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 	prefs, err := LoadPrivacy(ctx, db, userID)
 	if err != nil {
@@ -142,8 +141,7 @@ func HidePopularityActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 	return prefs.Active && prefs.HidePopularity
 }
 
-// AllowViewFansActive is true when an active member allows others to view following/fans.
-// Lookup errors → false (do not grant visibility).
+// AllowViewFansActive：AllowViewFansActive：允许/View/Fans/Active。
 func AllowViewFansActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 	prefs, err := LoadPrivacy(ctx, db, userID)
 	if err != nil {
@@ -153,8 +151,7 @@ func AllowViewFansActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 	return prefs.Active && prefs.AllowViewFans
 }
 
-// BlockShareActive is true when an active member enabled content protection.
-// Lookup errors fail closed (true) so peers cannot share while status is unknown.
+// BlockShareActive：拉黑ShareActive。
 func BlockShareActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 	prefs, err := LoadPrivacy(ctx, db, userID)
 	if err != nil {
@@ -165,6 +162,7 @@ func BlockShareActive(ctx context.Context, db *gorm.DB, userID int64) bool {
 }
 
 // PopularityLevel maps follower count to a display tier (人气 Lv.N).
+// PopularityLevel：PopularityLevel（见实现）。
 func PopularityLevel(followers int64) int {
 	switch {
 	case followers >= 10000:

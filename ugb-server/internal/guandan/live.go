@@ -32,16 +32,19 @@ const (
 	botPaintDelay = 1600 * time.Millisecond
 )
 
+// hub 结构体：hub（见实现）。
 type hub struct {
 	mu      sync.Mutex
 	due     map[int64]int64 // game id → unix ms
 	waiters map[int64]chan struct{}
 }
 
+// newHub：构造Hub。
 func newHub() *hub {
 	return &hub{due: map[int64]int64{}, waiters: map[int64]chan struct{}{}}
 }
 
+// schedule：schedule（见实现）。
 func (h *hub) schedule(id, atMs int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -52,7 +55,7 @@ func (h *hub) schedule(id, atMs int64) {
 	h.due[id] = atMs
 }
 
-// takeDue removes and returns every game due at or before nowMs.
+// takeDue：takeDue（见实现）。
 func (h *hub) takeDue(nowMs int64) []int64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -66,6 +69,7 @@ func (h *hub) takeDue(nowMs int64) []int64 {
 	return out
 }
 
+// waitCh：waitCh（见实现）。
 func (h *hub) waitCh(id int64) <-chan struct{} {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -77,6 +81,7 @@ func (h *hub) waitCh(id int64) <-chan struct{} {
 	return ch
 }
 
+// notify：回调/通知。
 func (h *hub) notify(id int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -90,6 +95,7 @@ func (h *hub) notify(id int64) {
 // Practice tables: bots (seats 1–3) are always driven so long-polling clients
 // see them play; the human's own timeout is only driven while 托管, so an
 // abandoned practice game parks on the human's turn instead of playing out.
+// nextDue：nextDue（见实现）。
 func nextDue(st *engine.State, matchRef string) int64 {
 	if st.Phase == engine.PhaseFinished || st.DeadlineMs <= 0 {
 		return 0
@@ -138,8 +144,7 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// sweep (re)loads due times for every active game, e.g. after a restart or
-// for games last written by another instance.
+// sweep：sweep（见实现）。
 func (s *Service) sweep(ctx context.Context) {
 	var rows []struct {
 		ID        int64  `gorm:"column:id"`
@@ -164,6 +169,7 @@ func (s *Service) sweep(ctx context.Context) {
 }
 
 // Tick advances one game server-side (timeouts, 托管, next hand).
+// Tick：Tick（见实现）。
 func (s *Service) Tick(ctx context.Context, id int64) error {
 	var changed bool
 	var due int64
@@ -213,8 +219,7 @@ func (s *Service) Tick(ctx context.Context, id int64) error {
 	return nil
 }
 
-// GetWait is GET with long polling: when wait equals the current revision it
-// blocks until the game changes (or MaxLongPoll), then returns a fresh view.
+// GetWait：获取Wait。
 func (s *Service) GetWait(ctx context.Context, me, id int64, wait string) (*View, error) {
 	view, err := s.Get(ctx, me, id)
 	if err != nil || wait == "" || view.UpdatedAt != wait {

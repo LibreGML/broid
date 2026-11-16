@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Phases of one game row (spec §4.1). Matching / seating live in the
-// matchmaking package; once a game row exists it starts at PhaseReady.
+// 文件 ugb-server/internal/guandan/engine/game.go — 本文件职责：游戏（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	PhaseReady    = "READY"    // waiting for all four seats to confirm (≤ ReadyTimeout, then forced)
 	PhasePlaying  = "PLAYING"  // a hand is in progress
@@ -21,13 +21,16 @@ const (
 	SettleDelay  = 6 * time.Second
 )
 
-// Seats: 0=A1 1=B1 2=A2 3=B2 in play order; partners sit opposite (0↔2, 1↔3).
+// TeamOf：TeamOf（见实现）。
 func TeamOf(seat int) int      { return seat % 2 }
+// PartnerOf：PartnerOf（见实现）。
 func PartnerOf(seat int) int   { return (seat + 2) % 4 }
+// SeatName：座位名称。
 func SeatName(seat int) string { return [...]string{"A1", "B1", "A2", "B2"}[seat%4] }
+// TeamName：Team名称。
 func TeamName(team int) string { return [...]string{"A", "B"}[team%2] }
 
-// Play is one accepted action on the table.
+// Play 结构体：出牌/行动。
 type Play struct {
 	Seat  int    `json:"seat"`
 	Pass  bool   `json:"pass"`
@@ -37,6 +40,7 @@ type Play struct {
 }
 
 // Tribute records 进贡 / 还贡 for the current hand (auto-resolved by server).
+// Tribute 结构体：Tribute（见实现）。
 type Tribute struct {
 	From   int  `json:"from"`
 	To     int  `json:"to"`
@@ -44,7 +48,7 @@ type Tribute struct {
 	Return bool `json:"return"`
 }
 
-// HandResult summarises a settled hand.
+// HandResult 结构体：HandResult（见实现）。
 type HandResult struct {
 	Round       int    `json:"round"`
 	Level       int    `json:"level"`
@@ -55,7 +59,7 @@ type HandResult struct {
 	Resisted    bool   `json:"resisted,omitempty"` // 抗贡 applied to the next hand
 }
 
-// State is the full authoritative game state (stored as JSON).
+// State 结构体：State（见实现）。
 type State struct {
 	Phase       string       `json:"phase"`
 	Round       int          `json:"round"`
@@ -78,7 +82,7 @@ type State struct {
 	Timeouts    [4]int       `json:"timeouts"` // 连续超时次数，手动出牌/不出清零
 }
 
-// RuleError is a rejected intent; Code is the API error code.
+// RuleError 结构体：Rule错误。
 type RuleError struct {
 	Code    string
 	Message string
@@ -87,6 +91,7 @@ type RuleError struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *RuleError) Error() string { return e.Message }
 
+// ruleErr：ruleErr（见实现）。
 func ruleErr(code, msg string) error { return &RuleError{Code: code, Message: msg} }
 
 // NewGame 构造器（类似构造方法 / Bean 工厂）。
@@ -106,7 +111,7 @@ func NewGame(rng *rand.Rand, now time.Time, allReady bool) State {
 	return st
 }
 
-// SetReady confirms a seat; the last confirmation deals the first hand.
+// SetReady：设置就绪。
 func (st *State) SetReady(rng *rand.Rand, seat int, now time.Time) error {
 	if st.Phase != PhaseReady {
 		return nil // idempotent once started
@@ -121,6 +126,7 @@ func (st *State) SetReady(rng *rand.Rand, seat int, now time.Time) error {
 	return nil
 }
 
+// startHand：启动Hand。
 func (st *State) startHand(rng *rand.Rand, now time.Time) {
 	st.Round++
 	st.Phase = PhasePlaying
@@ -139,6 +145,7 @@ func (st *State) startHand(rng *rand.Rand, now time.Time) {
 }
 
 // applyTribute resolves 进贡/还贡/抗贡 for the new hand and returns the leader.
+// applyTribute：应用Tribute。
 func (st *State) applyTribute() int {
 	order := st.LastHand.FinishOrder
 	if len(order) != 4 {
@@ -163,6 +170,7 @@ func (st *State) applyTribute() int {
 		st.LastHand.Resisted = true
 		return order[0] // 抗贡: head leads
 	}
+	// gift 结构体：礼物。
 	type gift struct {
 		from int
 		card Card
@@ -200,7 +208,7 @@ func (st *State) applyTribute() int {
 	return gifts[0].from // the larger tribute's giver leads
 }
 
-// highestTribute: the strongest card that is not the heart level card.
+// highestTribute：highestTribute（见实现）。
 func highestTribute(hand []Card, level int) Card {
 	best := -1
 	for i, c := range hand {
@@ -219,6 +227,7 @@ func highestTribute(hand []Card, level int) Card {
 
 // lowestReturn: 还贡 must be a natural rank ≤ 10; the server returns the
 // lowest such card (fallback: lowest non-wild card).
+// lowestReturn：lowestReturn（见实现）。
 func lowestReturn(hand []Card, level int) Card {
 	pick := -1
 	for i, c := range hand {
@@ -246,7 +255,7 @@ func lowestReturn(hand []Card, level int) Card {
 	return hand[pick]
 }
 
-// PlayCards validates and applies a play intent from seat.
+// PlayCards：出牌/行动Cards。
 func (st *State) PlayCards(seat int, ids []string, now time.Time) error {
 	if st.Phase != PhasePlaying {
 		return ruleErr("GAME_NOT_PLAYING", "当前不在出牌阶段")
@@ -277,6 +286,7 @@ func (st *State) PlayCards(seat int, ids []string, now time.Time) error {
 	return nil
 }
 
+// apply：应用。
 func (st *State) apply(seat int, cards []Card, combo *Combo, auto bool, now time.Time) {
 	st.Hands[seat] = removeCards(st.Hands[seat], cards)
 	play := &Play{Seat: seat, Cards: cards, Combo: combo, Auto: auto}
@@ -296,7 +306,7 @@ func (st *State) apply(seat int, cards []Card, combo *Combo, auto bool, now time
 	st.DeadlineMs = now.Add(TurnTimeout).UnixMilli()
 }
 
-// Pass skips the current trick. The leader of a fresh trick may not pass.
+// Pass：过牌。
 func (st *State) Pass(seat int, now time.Time) error {
 	if st.Phase != PhasePlaying {
 		return ruleErr("GAME_NOT_PLAYING", "当前不在出牌阶段")
@@ -312,6 +322,7 @@ func (st *State) Pass(seat int, now time.Time) error {
 	return nil
 }
 
+// pass：过牌。
 func (st *State) pass(seat int, auto bool, now time.Time) {
 	st.Trick[seat] = &Play{Seat: seat, Pass: true, Cards: []Card{}, Auto: auto}
 	st.Passes++
@@ -340,8 +351,10 @@ func (st *State) pass(seat int, auto bool, now time.Time) {
 	st.DeadlineMs = now.Add(TurnTimeout).UnixMilli()
 }
 
+// active：active（见实现）。
 func (st *State) active(seat int) bool { return len(st.Hands[seat]) > 0 }
 
+// nextActive：nextActive（见实现）。
 func (st *State) nextActive(seat int) int {
 	for i := 1; i <= PlayersPerGame; i++ {
 		s := (seat + i) % PlayersPerGame
@@ -352,6 +365,7 @@ func (st *State) nextActive(seat int) int {
 	return seat
 }
 
+// handOver：handOver（见实现）。
 func (st *State) handOver() bool {
 	f := st.FinishOrder
 	if len(f) >= 2 && TeamOf(f[0]) == TeamOf(f[1]) {
@@ -362,6 +376,7 @@ func (st *State) handOver() bool {
 
 // settle ranks the remaining players, upgrades the winning team and either
 // ends the match (过 A) or schedules the next hand.
+// settle：结算。
 func (st *State) settle(now time.Time) {
 	for s := 0; s < PlayersPerGame; s++ {
 		if !contains(st.FinishOrder, s) {
@@ -396,6 +411,7 @@ func (st *State) settle(now time.Time) {
 	st.DeadlineMs = now.Add(SettleDelay).UnixMilli()
 }
 
+// finish：finish（见实现）。
 func (st *State) finish(team int, now time.Time) {
 	st.Phase = PhaseFinished
 	st.WinnerTeam = team
@@ -403,7 +419,7 @@ func (st *State) finish(team int, now time.Time) {
 	_ = now
 }
 
-// Resign: the whole team of seat loses the match (spec §5.2 default).
+// Resign：认输。
 func (st *State) Resign(seat int, now time.Time) error {
 	if st.Phase == PhaseFinished {
 		return nil
@@ -413,8 +429,7 @@ func (st *State) Resign(seat int, now time.Time) error {
 	return nil
 }
 
-// Advance applies every deadline that has passed: forced start, auto-play on
-// turn timeout and dealing the next hand. Returns true when state changed.
+// Advance：Advance（见实现）。
 func (st *State) Advance(rng *rand.Rand, now time.Time) bool {
 	changed := false
 	for i := 0; i < 64 && st.DeadlineMs > 0 && now.UnixMilli() >= st.DeadlineMs; i++ {
@@ -437,6 +452,7 @@ func (st *State) Advance(rng *rand.Rand, now time.Time) bool {
 
 // autoAct: on timeout a follower passes; a leader plays its lowest single.
 // The second consecutive timeout switches the seat to 托管 and the bot plays.
+// autoAct：autoAct（见实现）。
 func (st *State) autoAct(rng *rand.Rand, now time.Time) {
 	seat := st.Turn
 	if st.noteTimeout(seat) {
@@ -453,6 +469,7 @@ func (st *State) autoAct(rng *rand.Rand, now time.Time) {
 	st.apply(seat, []Card{pick}, &combo, true, now)
 }
 
+// pickCards：pickCards（见实现）。
 func pickCards(hand []Card, ids []string) ([]Card, bool) {
 	seen := map[string]bool{}
 	out := make([]Card, 0, len(ids))
@@ -476,6 +493,7 @@ func pickCards(hand []Card, ids []string) ([]Card, bool) {
 	return out, true
 }
 
+// removeCards：移除Cards。
 func removeCards(hand []Card, cards []Card) []Card {
 	drop := map[string]bool{}
 	for _, c := range cards {
@@ -490,8 +508,10 @@ func removeCards(hand []Card, cards []Card) []Card {
 	return out
 }
 
+// contains：contains（见实现）。
 func contains(xs []int, v int) bool { return indexOf(xs, v) >= 0 }
 
+// indexOf：indexOf（见实现）。
 func indexOf(xs []int, v int) int {
 	for i, x := range xs {
 		if x == v {
@@ -501,6 +521,7 @@ func indexOf(xs []int, v int) int {
 	return -1
 }
 
+// intN：intN（见实现）。
 func intN(rng *rand.Rand, n int) int {
 	if rng == nil {
 		return rand.IntN(n)

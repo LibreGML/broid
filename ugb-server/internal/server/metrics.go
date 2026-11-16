@@ -11,8 +11,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Metrics is a process-local HTTP observability surface for concurrency SLOs.
-// It does not change business API semantics.
+// 文件 ugb-server/internal/server/metrics.go — 本文件职责：metrics（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Metrics 结构体：Metrics（见实现）。
 type Metrics struct {
 	startedUnix int64
 
@@ -38,6 +39,7 @@ func NewMetrics() *Metrics {
 	}
 }
 
+// ObserveRequest：ObserveRequest（见实现）。
 func (m *Metrics) ObserveRequest(status int, latencyMs int64) {
 	if m == nil {
 		return
@@ -52,18 +54,21 @@ func (m *Metrics) ObserveRequest(status int, latencyMs int64) {
 	m.recordLatency(latencyMs)
 }
 
+// IncRedisError：IncRedis错误。
 func (m *Metrics) IncRedisError() {
 	if m != nil {
 		m.redisErr.Add(1)
 	}
 }
 
+// IncMySQLWait：IncMySQLWait（见实现）。
 func (m *Metrics) IncMySQLWait() {
 	if m != nil {
 		m.mysqlWait.Add(1)
 	}
 }
 
+// recordLatency：recordLatency（见实现）。
 func (m *Metrics) recordLatency(ms int64) {
 	if ms < 0 {
 		ms = 0
@@ -77,6 +82,7 @@ func (m *Metrics) recordLatency(ms int64) {
 	}
 }
 
+// latencySnapshot 结构体：latencySnapshot（见实现）。
 type latencySnapshot struct {
 	Samples int   `json:"samples"`
 	P50     int64 `json:"p50"`
@@ -84,6 +90,7 @@ type latencySnapshot struct {
 	P99     int64 `json:"p99"`
 }
 
+// sloHints 结构体：sloHints（见实现）。
 type sloHints struct {
 	L1ReadP95Ms  int64   `json:"l1ReadP95Ms"`
 	L1WriteP95Ms int64   `json:"l1WriteP95Ms"`
@@ -91,6 +98,7 @@ type sloHints struct {
 	L2Max5xxRate float64 `json:"l2Max5xxRate"`
 }
 
+// metricsSnapshot 结构体：metricsSnapshot（见实现）。
 type metricsSnapshot struct {
 	Status      string          `json:"status"`
 	UptimeSec   int64           `json:"uptimeSec"`
@@ -104,6 +112,7 @@ type metricsSnapshot struct {
 	SLO         sloHints        `json:"slo"`
 }
 
+// snapshot：snapshot（见实现）。
 func (m *Metrics) snapshot() metricsSnapshot {
 	now := time.Now().Unix()
 	uptime := now - m.startedUnix
@@ -136,6 +145,7 @@ func (m *Metrics) snapshot() metricsSnapshot {
 	}
 }
 
+// copyLatencies：copyLatencies（见实现）。
 func (m *Metrics) copyLatencies() []int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -148,6 +158,7 @@ func (m *Metrics) copyLatencies() []int64 {
 	return out
 }
 
+// percentile：percentile（见实现）。
 func percentile(samples []int64, p int) int64 {
 	if len(samples) == 0 {
 		return 0
@@ -164,6 +175,7 @@ func percentile(samples []int64, p int) int64 {
 	return sorted[idx]
 }
 
+// metricsHandler：metricsHandler（见实现）。
 func (s *Server) metricsHandler(c *gin.Context) {
 	format := c.Query("format")
 	snap := s.metrics.snapshot()

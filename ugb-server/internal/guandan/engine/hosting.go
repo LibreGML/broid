@@ -16,8 +16,7 @@ const (
 	HostedThinkDelay = 1200 * time.Millisecond
 )
 
-// SetHosted turns hosting on or off for seat. Turning it off also clears the
-// consecutive-timeout counter so the player gets two fresh chances.
+// SetHosted：设置Hosted。
 func (st *State) SetHosted(seat int, on bool) error {
 	if seat < 0 || seat >= PlayersPerGame {
 		return ruleErr("INVALID_MOVE", "座位不合法")
@@ -32,8 +31,7 @@ func (st *State) SetHosted(seat int, on bool) error {
 	return nil
 }
 
-// StepHosted lets the bot act for the current seat when it is hosted and the
-// short think delay has elapsed. Returns true when the bot acted.
+// StepHosted：StepHosted（见实现）。
 func (st *State) StepHosted(rng *rand.Rand, now time.Time) bool {
 	if st.Phase != PhasePlaying || !st.Hosted[st.Turn] {
 		return false
@@ -47,8 +45,7 @@ func (st *State) StepHosted(rng *rand.Rand, now time.Time) bool {
 	return st.Turn != before || st.Phase != phase
 }
 
-// noteTimeout counts a turn timeout for seat and reports whether the seat is
-// (now) hosted.
+// noteTimeout：note超时。
 func (st *State) noteTimeout(seat int) bool {
 	st.Timeouts[seat]++
 	if st.Timeouts[seat] >= AutoHostAfterTimeouts {

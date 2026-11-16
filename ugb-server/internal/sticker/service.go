@@ -15,6 +15,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/sticker/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
@@ -25,18 +27,20 @@ type Error struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
-// Store persists per-user sticker favorites.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	List(ctx context.Context, userID int64, limit int) ([]ugb.ChatSticker, error)
 	Add(ctx context.Context, userID int64, mediaURL, urlHash string) (ugb.ChatSticker, error)
 	Delete(ctx context.Context, userID, stickerID int64) (bool, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// List：列出。
 func (s gormStore) List(ctx context.Context, userID int64, limit int) ([]ugb.ChatSticker, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
@@ -50,6 +54,7 @@ func (s gormStore) List(ctx context.Context, userID int64, limit int) ([]ugb.Cha
 	return rows, err
 }
 
+// Add：添加。
 func (s gormStore) Add(ctx context.Context, userID int64, mediaURL, urlHash string) (ugb.ChatSticker, error) {
 	var existing ugb.ChatSticker
 	err := s.db.WithContext(ctx).
@@ -79,6 +84,7 @@ func (s gormStore) Add(ctx context.Context, userID int64, mediaURL, urlHash stri
 	return row, nil
 }
 
+// Delete：删除。
 func (s gormStore) Delete(ctx context.Context, userID, stickerID int64) (bool, error) {
 	res := s.db.WithContext(ctx).
 		Where("id = ? AND user_id = ?", stickerID, userID).
@@ -99,7 +105,7 @@ type Item struct {
 	CreatedAt string `json:"createdAt,omitempty"`
 }
 
-// List returns the caller's collected stickers, newest first.
+// List：列出。
 func (s *Service) List(ctx context.Context, userID int64) ([]Item, error) {
 	rows, err := s.store.List(ctx, userID, 100)
 	if err != nil {
@@ -116,7 +122,7 @@ func (s *Service) List(ctx context.Context, userID int64) ([]Item, error) {
 	return out, nil
 }
 
-// Add collects a chat image URL into the caller's sticker pack.
+// Add：添加。
 func (s *Service) Add(ctx context.Context, userID int64, rawURL string) (Item, error) {
 	mediaURL, err := normalizeStickerURL(rawURL)
 	if err != nil {
@@ -134,7 +140,7 @@ func (s *Service) Add(ctx context.Context, userID int64, rawURL string) (Item, e
 	}, nil
 }
 
-// Delete removes one sticker from the caller's pack.
+// Delete：删除。
 func (s *Service) Delete(ctx context.Context, userID, stickerID int64) error {
 	ok, err := s.store.Delete(ctx, userID, stickerID)
 	if err != nil {
@@ -146,6 +152,7 @@ func (s *Service) Delete(ctx context.Context, userID, stickerID int64) error {
 	return nil
 }
 
+// normalizeStickerURL：normalize表情URL。
 func normalizeStickerURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -164,6 +171,7 @@ func normalizeStickerURL(raw string) (string, error) {
 	return raw, nil
 }
 
+// sha256Hex：sha256Hex（见实现）。
 func sha256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])

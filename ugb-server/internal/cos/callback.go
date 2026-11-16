@@ -14,7 +14,9 @@ import (
 	"strings"
 )
 
-// AuditNotice is the normalized ReviewImage callback payload (Java CosImageAuditNotice).
+// 文件 ugb-server/internal/cos/callback.go — 第三方回调处理。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// AuditNotice 结构体：审核通知。
 type AuditNotice struct {
 	ObjectKey string
 	State     string
@@ -26,7 +28,7 @@ type AuditNotice struct {
 	Raw       string
 }
 
-// ParseResult classifies acceptance of a Tencent CI callback body.
+// ParseResult 结构体：解析Result。
 type ParseResult struct {
 	Accepted bool
 	Ignored  bool // probe / unmanaged / empty
@@ -156,7 +158,7 @@ func ParseReviewImageCallback(contentVersion string, body []byte, bucket, region
 	return ParseResult{Accepted: true, Notice: notice}, nil
 }
 
-// StatusFromResult maps Tencent result to ugb_media_audit.status.
+// StatusFromResult：状态FromResult。
 func StatusFromResult(result int, state string) string {
 	if !strings.EqualFold(state, "Success") && state != "" && result < 0 {
 		return "REVIEW"
@@ -173,6 +175,7 @@ func StatusFromResult(result int, state string) string {
 	}
 }
 
+// normalizeObjectKey：normalizeObjectKey（见实现）。
 func normalizeObjectKey(objectKey string) string {
 	objectKey = strings.TrimSpace(objectKey)
 	objectKey = strings.TrimPrefix(objectKey, "/")
@@ -183,6 +186,7 @@ func normalizeObjectKey(objectKey string) string {
 	return strings.TrimPrefix(objectKey, "/")
 }
 
+// asMap：asMap（见实现）。
 func asMap(v any) map[string]any {
 	switch t := v.(type) {
 	case map[string]any:
@@ -192,6 +196,7 @@ func asMap(v any) map[string]any {
 	}
 }
 
+// stringField：stringField（见实现）。
 func stringField(m map[string]any, key string) string {
 	if m == nil || key == "" {
 		return ""
@@ -212,6 +217,7 @@ func stringField(m map[string]any, key string) string {
 	}
 }
 
+// intField：intField（见实现）。
 func intField(m map[string]any, key string, fallback int) int {
 	if m == nil {
 		return fallback
@@ -240,6 +246,7 @@ func intField(m map[string]any, key string, fallback int) int {
 	}
 }
 
+// intPtrField：intPtrField（见实现）。
 func intPtrField(m map[string]any, key string) (*int, bool) {
 	if m == nil {
 		return nil, false
@@ -251,6 +258,7 @@ func intPtrField(m map[string]any, key string) (*int, bool) {
 	return &n, true
 }
 
+// pick：pick（见实现）。
 func pick(cond bool, a, b string) string {
 	if cond {
 		return a
@@ -258,6 +266,7 @@ func pick(cond bool, a, b string) string {
 	return b
 }
 
+// simpleLabel：simpleLabel（见实现）。
 func simpleLabel(data map[string]any) string {
 	for _, name := range []string{"porn_info", "ads_info", "terrorism_info", "politics_info"} {
 		info := asMap(data[name])
@@ -271,6 +280,7 @@ func simpleLabel(data map[string]any) string {
 	return ""
 }
 
+// simpleScore：simple分数。
 func simpleScore(data map[string]any) *int {
 	max := -1
 	for _, name := range []string{"porn_info", "ads_info", "terrorism_info", "politics_info"} {

@@ -19,6 +19,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// 文件 ugb-server/internal/server/request/json.go — 本文件职责：json（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// ReadBody：读取Body。
 func ReadBody(c *gin.Context, limit int64) ([]byte, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	return io.ReadAll(c.Request.Body)
@@ -33,6 +36,7 @@ func DecodeJSON(c *gin.Context, dst any, limit int64) error {
 	return DecodeBytes(data, dst)
 }
 
+// DecodeReader：解码Reader。
 func DecodeReader(body io.Reader, dst any, limit int64) error {
 	data, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if err != nil {
@@ -44,6 +48,7 @@ func DecodeReader(body io.Reader, dst any, limit int64) error {
 	return DecodeBytes(data, dst)
 }
 
+// DecodeBytes：解码Bytes。
 func DecodeBytes(data []byte, dst any) error {
 	var err error
 
@@ -60,6 +65,7 @@ func DecodeBytes(data []byte, dst any) error {
 	return decoder.Decode(dst)
 }
 
+// uniqueValue：uniqueValue（见实现）。
 func uniqueValue(d *json.Decoder, depth int) error {
 	if depth > 64 {
 		return errors.New("JSON nesting exceeds limit")
@@ -108,6 +114,7 @@ func uniqueValue(d *json.Decoder, depth int) error {
 	return err
 }
 
+// foldedKey：foldedKey（见实现）。
 func foldedKey(name string) string {
 	var folded strings.Builder
 	for _, r := range name {

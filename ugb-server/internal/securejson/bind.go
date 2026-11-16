@@ -13,8 +13,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/request"
 )
 
-// DecodeJSON already handles Unicode field aliases, duplicate/unknown keys,
-// nesting, size and trailing data. Old callers may omit Content-Type.
+// 文件 ugb-server/internal/securejson/bind.go — 本文件职责：bind（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Bind：Bind（见实现）。
 func Bind(c *gin.Context, out any) error {
 	if err := request.DecodeJSON(c, out, 64<<10); err != nil {
 		return err

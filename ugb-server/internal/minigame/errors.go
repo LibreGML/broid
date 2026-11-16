@@ -7,6 +7,8 @@
 // 【排查】并发冲突：WithGameLock + revision；错误类型 minigame.Error。
 package minigame
 
+// 文件 ugb-server/internal/minigame/errors.go — 本域错误类型/哨兵错误。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Error 小游戏域错误：自带 HTTP 状态、业务 code、文案。
 // 对 Java：像自定义 BusinessException，但用返回值而不是 throw。
 type Error struct {

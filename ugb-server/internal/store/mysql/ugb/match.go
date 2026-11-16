@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/match.go — 本文件职责：匹配（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // MatchTicket 匹配排队票。
 type MatchTicket struct {
 	ID         int64     `gorm:"column:id;primaryKey;autoIncrement"`
@@ -16,6 +18,7 @@ type MatchTicket struct {
 	UpdatedAt  time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MatchTicket) TableName() string { return "ugb_match_ticket" }
 
 // MatchParty 匹配队伍。
@@ -29,6 +32,7 @@ type MatchParty struct {
 	UpdatedAt time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MatchParty) TableName() string { return "ugb_match_party" }
 
 // MatchPartyMember 队伍成员。
@@ -41,6 +45,7 @@ type MatchPartyMember struct {
 	UpdatedAt time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MatchPartyMember) TableName() string { return "ugb_match_party_member" }
 
 // MatchRoom 私房。
@@ -55,6 +60,7 @@ type MatchRoom struct {
 	UpdatedAt time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MatchRoom) TableName() string { return "ugb_match_room" }
 
 // MatchRoomSeat 私房座位。
@@ -66,4 +72,5 @@ type MatchRoomSeat struct {
 	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MatchRoomSeat) TableName() string { return "ugb_match_room_seat" }

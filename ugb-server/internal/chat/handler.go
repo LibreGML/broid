@@ -13,6 +13,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/chat/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -38,6 +40,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/messages/:messageId/reactions", h.toggleReaction)
 }
 
+// toggleReaction：toggle表情回应。
 func (h handler) toggleReaction(c *gin.Context) {
 	actor, ok := h.userID(c)
 	if !ok || actor <= 0 {
@@ -64,6 +67,7 @@ func (h handler) toggleReaction(c *gin.Context) {
 	response.Data(c, 200, map[string]any{"reactions": result})
 }
 
+// editText：editText（见实现）。
 func (h handler) editText(c *gin.Context) {
 	actor, ok := h.userID(c)
 	if !ok || actor <= 0 {
@@ -90,10 +94,12 @@ func (h handler) editText(c *gin.Context) {
 	response.Data(c, 200, result)
 }
 
+// userID：用户ID。
 func (h handler) userID(c *gin.Context) (int64, bool) {
 	return h.currentUser(c)
 }
 
+// readAll：读取All。
 func (h handler) readAll(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok || userID <= 0 {
@@ -108,6 +114,7 @@ func (h handler) readAll(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"cleared": affected})
 }
 
+// direct：direct（见实现）。
 func (h handler) direct(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -140,6 +147,7 @@ func (h handler) direct(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// list：列出。
 func (h handler) list(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -154,6 +162,7 @@ func (h handler) list(c *gin.Context) {
 	response.Data(c, http.StatusOK, list)
 }
 
+// settings：settings（见实现）。
 func (h handler) settings(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -182,6 +191,7 @@ func (h handler) settings(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"ok": true})
 }
 
+// unread：unread（见实现）。
 func (h handler) unread(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -205,6 +215,7 @@ func (h handler) unread(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"ok": true})
 }
 
+// hide：hide（见实现）。
 func (h handler) hide(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -228,6 +239,7 @@ func (h handler) hide(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"success": true})
 }
 
+// messages：消息。
 func (h handler) messages(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {
@@ -270,6 +282,7 @@ func (h handler) messages(c *gin.Context) {
 	response.Data(c, http.StatusOK, page)
 }
 
+// sendText：发送Text。
 func (h handler) sendText(c *gin.Context) {
 	userID, ok := h.userID(c)
 	if !ok || userID <= 0 {

@@ -18,6 +18,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/guandan/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	db  *gorm.DB
@@ -31,8 +33,7 @@ func New(db *gorm.DB) *Service { return &Service{db: db, now: time.Now, hub: new
 // ActiveStatuses are the game statuses that still hold the players.
 var ActiveStatuses = []string{engine.PhaseReady, engine.PhasePlaying, engine.PhaseSettling}
 
-// CreateGame seats four users (index = seat; 0/2 team A, 1/3 team B) inside
-// the caller's transaction. allReady skips the ready phase (private rooms).
+// CreateGame：创建游戏。
 func CreateGame(tx *gorm.DB, seats [4]int64, matchRef string, allReady bool, now time.Time) (int64, error) {
 	seen := map[int64]bool{}
 	for _, uid := range seats {
@@ -64,6 +65,7 @@ func CreateGame(tx *gorm.DB, seats [4]int64, matchRef string, allReady bool, now
 }
 
 // ActiveGameID returns the user's unfinished game (断线重连 entry), or 0.
+// ActiveGameID：Active游戏ID。
 func ActiveGameID(ctx context.Context, db *gorm.DB, userID int64) (int64, error) {
 	var id int64
 	err := db.WithContext(ctx).Table("ugb_guandan_player AS p").
@@ -74,18 +76,21 @@ func ActiveGameID(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
 	return id, err
 }
 
-// ---- public operations -------------------------------------------------------
 
+// ---- public operations -------------------------------------------------------
+// Get：获取。
 func (s *Service) Get(ctx context.Context, me, id int64) (*View, error) {
 	return s.withGame(ctx, me, id, false, true, func(*engine.State, int) error { return nil })
 }
 
+// Ready：就绪。
 func (s *Service) Ready(ctx context.Context, me, id int64) (*View, error) {
 	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.SetReady(nil, seat, s.now())
 	})
 }
 
+// Play：出牌/行动。
 func (s *Service) Play(ctx context.Context, me, id int64, cardIDs []string) (*View, error) {
 	// advanceBots=false: keep turn on the next seat so the client can paint it
 	// (下家 B1 etc.) before the following Get steps the bot.
@@ -94,6 +99,7 @@ func (s *Service) Play(ctx context.Context, me, id int64, cardIDs []string) (*Vi
 	})
 }
 
+// Pass：过牌。
 func (s *Service) Pass(ctx context.Context, me, id int64) (*View, error) {
 	return s.withGame(ctx, me, id, true, false, func(st *engine.State, seat int) error {
 		return st.Pass(seat, s.now())
@@ -102,12 +108,14 @@ func (s *Service) Pass(ctx context.Context, me, id int64) (*View, error) {
 
 // SetHosting toggles 托管 for the caller. Turning it on during the caller's
 // turn lets the bot act right away (advanceBots=true).
+// SetHosting：设置托管。
 func (s *Service) SetHosting(ctx context.Context, me, id int64, on bool) (*View, error) {
 	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.SetHosted(seat, on)
 	})
 }
 
+// Resign：认输。
 func (s *Service) Resign(ctx context.Context, me, id int64) (*View, error) {
 	return s.withGame(ctx, me, id, false, true, func(st *engine.State, seat int) error {
 		return st.Resign(seat, s.now())
@@ -118,6 +126,7 @@ func (s *Service) Resign(ctx context.Context, me, id int64) (*View, error) {
 // Deadlines (ready / turn / settle) advance lazily here, driven by polling.
 // advanceBots runs one practice-bot / 托管 step per call; false on Play/Pass
 // and the initial Practice snapshot so each seat's turn is visible on the table.
+// withGame：with游戏。
 func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, advanceBots bool, fn func(*engine.State, int) error) (*View, error) {
 	var out *View
 	var due int64
@@ -193,6 +202,7 @@ func (s *Service) withGame(ctx context.Context, me, id int64, checkRevision, adv
 	return out, err
 }
 
+// persist：persist（见实现）。
 func (s *Service) persist(tx *gorm.DB, game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, raw string) error {
 	updates := map[string]any{
 		"state_json": raw,
@@ -227,11 +237,13 @@ func (s *Service) persist(tx *gorm.DB, game *ugb.GuandanGame, players []ugb.Guan
 	return nil
 }
 
+// seatProfile 结构体：座位Profile。
 type seatProfile struct {
 	Nickname  string
 	AvatarURL string
 }
 
+// loadProfiles：加载Profiles。
 func (s *Service) loadProfiles(tx *gorm.DB, players []ugb.GuandanPlayer) map[int64]seatProfile {
 	ids := make([]int64, 0, len(players))
 	for _, p := range players {
@@ -270,4 +282,5 @@ func (s *Service) loadProfiles(tx *gorm.DB, players []ugb.GuandanPlayer) map[int
 	return out
 }
 
+// formatID：formatID（见实现）。
 func formatID(id int64) string { return strconv.FormatInt(id, 10) }

@@ -12,15 +12,20 @@ import (
 	redisstore "github.com/yougeban/ugb-server/internal/store/redis"
 )
 
+// 文件 ugb-server/internal/server/ready.go — 本文件职责：就绪（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// dependencyStatus 结构体：dependency状态。
 type dependencyStatus struct {
 	Status string `json:"status"`
 }
 
+// readyData 结构体：就绪Data。
 type readyData struct {
 	Status       string                      `json:"status"`
 	Dependencies map[string]dependencyStatus `json:"dependencies"`
 }
 
+// ready：就绪。
 func (s *Server) ready(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
 	defer cancel()
@@ -44,6 +49,7 @@ func (s *Server) ready(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// checkDependency：检查Dependency。
 func checkDependency(ctx context.Context, dependency HealthChecker, unconfigured error) (string, bool) {
 	if dependency == nil {
 		return "unconfigured", false

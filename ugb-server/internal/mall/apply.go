@@ -16,9 +16,11 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/apply.go — 本文件职责：应用（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var phoneRE = regexp.MustCompile(`^1\d{10}$`)
 
-// ApplyRequest is the merchant onboarding form from App.
+// ApplyRequest 结构体：应用Request。
 type ApplyRequest struct {
 	BrandName    string `json:"brandName"`
 	ContactName  string `json:"contactName"`
@@ -29,12 +31,13 @@ type ApplyRequest struct {
 	Remark       string `json:"remark"`
 }
 
-// ApplyResult acknowledges submission.
+// ApplyResult 结构体：应用Result。
 type ApplyResult struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
 }
 
+// SubmitApply：Submit应用。
 func (s *Service) SubmitApply(ctx context.Context, userID int64, req ApplyRequest) (ApplyResult, error) {
 	brand := strings.TrimSpace(req.BrandName)
 	contact := strings.TrimSpace(req.ContactName)
@@ -100,6 +103,7 @@ func (s *Service) SubmitApply(ctx context.Context, userID int64, req ApplyReques
 	return ApplyResult{ID: strconv.FormatInt(row.ID, 10), Status: row.Status}, nil
 }
 
+// apply：应用。
 func (h handler) apply(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {

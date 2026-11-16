@@ -3,6 +3,8 @@ package migrations
 
 import "embed"
 
+// 文件 ugb-server/migrations/embed.go — 本文件职责：embed（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	TableName          = "ugb_schema_migrations"
 	LatestVersion uint = 112

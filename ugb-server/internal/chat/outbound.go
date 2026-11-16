@@ -20,7 +20,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
-// OutboundRequest prepares a MessageRecord before TIM delivery.
+// 文件 ugb-server/internal/chat/outbound.go — 本文件职责：outbound（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// OutboundRequest 结构体：OutboundRequest（见实现）。
 type OutboundRequest struct {
 	Type         string `json:"type"`
 	Text         string `json:"text"`
@@ -35,7 +37,7 @@ type OutboundRequest struct {
 	Flash        bool   `json:"flash"`
 }
 
-// OutboundPrepared is the persisted message plus signing inputs for IM.
+// OutboundPrepared 结构体：OutboundPrepared（见实现）。
 type OutboundPrepared struct {
 	Message     MessageItem
 	ContentJSON string
@@ -45,12 +47,13 @@ type OutboundPrepared struct {
 	GroupID     string
 }
 
+// hashContentJSON：哈希内容JSON。
 func hashContentJSON(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
 
-// PrepareOutbound inserts PENDING MessageRecord.
+// PrepareOutbound：PrepareOutbound（见实现）。
 func (s *Service) PrepareOutbound(ctx context.Context, conversationID, senderID int64, req OutboundRequest) (OutboundPrepared, error) {
 	var result OutboundPrepared
 	err := s.store.Transact(ctx, func(tx Store) error {
@@ -64,6 +67,7 @@ func (s *Service) PrepareOutbound(ctx context.Context, conversationID, senderID 
 	return result, err
 }
 
+// prepareOutboundLocked：prepareOutboundLocked（见实现）。
 func (s *Service) prepareOutboundLocked(ctx context.Context, conversationID, senderID int64, req OutboundRequest) (OutboundPrepared, error) {
 	msgType := strings.ToUpper(strings.TrimSpace(req.Type))
 	if msgType == "" {
@@ -300,7 +304,7 @@ func (s *Service) prepareOutboundLocked(ctx context.Context, conversationID, sen
 	}, nil
 }
 
-// ValidateOutboundEnvelope is used by TIM BeforeSend callback.
+// ValidateOutboundEnvelope：校验OutboundEnvelope。
 func (s *Service) ValidateOutboundEnvelope(
 	ctx context.Context,
 	messageID, conversationID, senderID int64,
@@ -353,6 +357,7 @@ func (s *Service) ValidateOutboundEnvelope(
 
 // MarkPeerMessagesRead marks messages from peer as read by reader in their DIRECT chat.
 // Active members get「悄悄看消息」：clear own unread but do not write peer read receipts.
+// MarkPeerMessagesRead：Mark对手消息读取。
 func (s *Service) MarkPeerMessagesRead(ctx context.Context, readerID, peerID int64, at time.Time) error {
 	directKey := fmt.Sprintf("%d:%d", min64(readerID, peerID), max64(readerID, peerID))
 	conv, err := s.store.FindDirect(ctx, directKey)
@@ -382,6 +387,7 @@ func (s *Service) MarkPeerMessagesRead(ctx context.Context, readerID, peerID int
 // MarkConversationRead marks peer-authored messages read in a conversation.
 // Active members get「悄悄看消息」：clear own unread but do not write peer read receipts.
 // Returns quietReadApplied so clients can skip TIM markC2CRead.
+// MarkConversationRead：MarkConversation读取。
 func (s *Service) MarkConversationRead(ctx context.Context, conversationID, readerID int64) (quietReadApplied bool, err error) {
 	ok, peerID, _, err := s.store.ConversationMembership(ctx, conversationID, readerID)
 	if err != nil {
@@ -399,8 +405,7 @@ func (s *Service) MarkConversationRead(ctx context.Context, conversationID, read
 	return quiet, nil
 }
 
-// quietReadFailClosed protects peer-visible receipts for paying members.
-// Lookup failure ⇒ treat as quiet (skip MarkMessagesRead); still ClearUnread at callers.
+// quietReadFailClosed：quiet读取失败构造Closed。
 func (s *Service) quietReadFailClosed(ctx context.Context, readerID int64) bool {
 	gs, ok := s.store.(gormStore)
 	if !ok || gs.db == nil || readerID <= 0 {
@@ -414,16 +419,17 @@ func (s *Service) quietReadFailClosed(ctx context.Context, readerID int64) bool 
 	return quiet
 }
 
-// MemberWireCandidates lists business user ids in a conversation.
+// MemberWireCandidates：成员WireCandidates。
 func (s *Service) MemberWireCandidates(ctx context.Context, conversationID int64) ([]int64, error) {
 	return s.store.ConversationMemberIDs(ctx, conversationID)
 }
 
-// BindConversationGroup persists TIM group id on the Conversation row.
+// BindConversationGroup：BindConversationGroup（见实现）。
 func (s *Service) BindConversationGroup(ctx context.Context, conversationID int64, groupID string) error {
 	return s.store.SetConversationGroupID(ctx, conversationID, groupID)
 }
 
+// outboundExternalID：outboundExternalID（见实现）。
 func outboundExternalID(msg *legacy.MessageRecord) string {
 	if msg.ExternalMessageID == nil {
 		return ""

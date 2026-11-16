@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/gomoku.go — 本文件职责：gomoku（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // GomokuGame 五子棋对局（15×15，聊天邀请开局）。
 // board 棋盘串；last_row/last_col 最近落子。
 type GomokuGame struct {
@@ -25,4 +27,5 @@ type GomokuGame struct {
 	SoftCloseAt       *time.Time `gorm:"column:soft_close_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (GomokuGame) TableName() string { return "ugb_gomoku_game" }

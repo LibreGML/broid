@@ -15,6 +15,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/hub.go — 本文件职责：hub（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	kindOfficial   = "OFFICIAL"
 	kindDemo       = "DEMO"
@@ -55,6 +57,7 @@ const (
 
 // ConnectorParams is the JSON blob inside Shop.connector.params.
 // 客户端打开店时只读本结构；禁止按 shop_code 分支。
+// ConnectorParams 结构体：ConnectorParams（见实现）。
 type ConnectorParams struct {
 	EntryURL    string `json:"entryUrl,omitempty"`
 	ShelfShopID string `json:"shelfShopId,omitempty"`
@@ -64,13 +67,13 @@ type ConnectorParams struct {
 	AccentColor string `json:"accentColor,omitempty"` // 封面渐变辅色；空则客户端由 themeColor 推算
 }
 
-// ConnectorDesc is the open strategy for a shop.
+// ConnectorDesc 结构体：ConnectorDesc（见实现）。
 type ConnectorDesc struct {
 	Type   string          `json:"type"`
 	Params ConnectorParams `json:"params"`
 }
 
-// ShopDescriptor is the C-end shop card model (docs/12 §3.5).
+// ShopDescriptor 结构体：店铺Descriptor。
 type ShopDescriptor struct {
 	SchemaVersion int           `json:"schemaVersion"`
 	ID            string        `json:"id"`
@@ -90,22 +93,20 @@ type ShopDescriptor struct {
 	Connector     ConnectorDesc `json:"connector"`
 }
 
-// HubTab is one filter chip on the mall hub (derived from shop category_tags).
+// HubTab 结构体：HubTab（见实现）。
 type HubTab struct {
 	Key   string `json:"key"`   // "__all__" or tag text
 	Title string `json:"title"` // display label
 }
 
-// HubSection is a legacy partition; kept for one-release client compat.
-// New clients use Tabs + Shops; do not add logic that depends on section keys.
+// HubSection 结构体：HubSection（见实现）。
 type HubSection struct {
 	Key   string           `json:"key"`
 	Title string           `json:"title"`
 	Shops []ShopDescriptor `json:"shops"`
 }
 
-// HubResponse is GET /api/ugb/mall/hub.
-// schemaVersion=3: tabs from category_tags union + flat shops; sections is transitional.
+// HubResponse 结构体：HubResponse（见实现）。
 type HubResponse struct {
 	SchemaVersion int              `json:"schemaVersion"`
 	Tabs          []HubTab         `json:"tabs"`
@@ -113,6 +114,7 @@ type HubResponse struct {
 	Sections      []HubSection     `json:"sections,omitempty"`
 }
 
+// OfficialShopID：Official店铺ID。
 func (s *Service) OfficialShopID(ctx context.Context) (int64, error) {
 	shop, err := s.store.FindShopByCode(ctx, officialCode)
 	if err != nil {
@@ -124,6 +126,7 @@ func (s *Service) OfficialShopID(ctx context.Context) (int64, error) {
 	return shop.ID, nil
 }
 
+// Hub：Hub（见实现）。
 func (s *Service) Hub(ctx context.Context) (HubResponse, error) {
 	rows, err := s.store.ListHubShops(ctx)
 	if err != nil {
@@ -149,11 +152,13 @@ func (s *Service) Hub(ctx context.Context) (HubResponse, error) {
 	}, nil
 }
 
+// tagStat 结构体：tagStat（见实现）。
 type tagStat struct {
 	count     int
 	firstRank int // lower = earlier in hub order (sort_order then id)
 }
 
+// buildHubTabs：组装HubTabs。
 func buildHubTabs(shops []ShopDescriptor) []HubTab {
 	stats := make(map[string]*tagStat)
 	order := make([]string, 0)
@@ -189,6 +194,7 @@ func buildHubTabs(shops []ShopDescriptor) []HubTab {
 	return tabs
 }
 
+// ShopDetail：店铺Detail。
 func (s *Service) ShopDetail(ctx context.Context, idOrCode string) (*ShopDescriptor, error) {
 	var shop *ugb.MallShop
 	var err error
@@ -207,10 +213,12 @@ func (s *Service) ShopDetail(ctx context.Context, idOrCode string) (*ShopDescrip
 	return &d, nil
 }
 
+// ClearDemoShops：清空Demo店铺。
 func (s *Service) ClearDemoShops(ctx context.Context) (int64, error) {
 	return s.store.SoftDeleteDemoShops(ctx)
 }
 
+// toDescriptor：toDescriptor（见实现）。
 func toDescriptor(shop *ugb.MallShop) ShopDescriptor {
 	params := ConnectorParams{}
 	if len(shop.ConnectorParams) > 0 {
@@ -283,6 +291,7 @@ func normalizeConnectorParams(shop *ugb.MallShop, params ConnectorParams) Connec
 	return params
 }
 
+// defaultOpenIn：default打开In。
 func defaultOpenIn(connectorType, entryURL string) string {
 	switch strings.ToUpper(strings.TrimSpace(connectorType)) {
 	case connNativeShelf:
@@ -305,6 +314,7 @@ func defaultOpenIn(connectorType, entryURL string) string {
 	}
 }
 
+// deriveAccentColor：deriveAccent颜色。
 func deriveAccentColor(theme string) string {
 	theme = strings.TrimSpace(theme)
 	if theme == "" {
@@ -324,6 +334,7 @@ func deriveAccentColor(theme string) string {
 	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
 }
 
+// badgesFor：badgesFor（见实现）。
 func badgesFor(shop *ugb.MallShop) (badge, collectLabel string) {
 	switch shop.Kind {
 	case kindDemo:
@@ -363,6 +374,7 @@ func normalizeShopMediaURL(raw string) string {
 	return u
 }
 
+// parseTags：解析Tags。
 func parseTags(raw string) []string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -376,7 +388,7 @@ func parseTags(raw string) []string {
 	return normalizeTags(parts)
 }
 
-// normalizeTags trims, drops empties, dedupes, caps length/count for Hub tabs.
+// normalizeTags：normalizeTags（见实现）。
 func normalizeTags(in []string) []string {
 	seen := make(map[string]struct{}, len(in))
 	out := make([]string, 0, len(in))
@@ -401,6 +413,7 @@ func normalizeTags(in []string) []string {
 	return out
 }
 
+// hub：hub（见实现）。
 func (h handler) hub(c *gin.Context) {
 	if _, ok := h.currentUser(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -414,6 +427,7 @@ func (h handler) hub(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// shopDetail：店铺Detail。
 func (h handler) shopDetail(c *gin.Context) {
 	if _, ok := h.currentUser(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -428,6 +442,7 @@ func (h handler) shopDetail(c *gin.Context) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// clearDemos：清空Demos。
 func (h handler) clearDemos(c *gin.Context) {
 	token := strings.TrimSpace(c.GetHeader("X-Ugb-Mall-Admin"))
 	if err := h.service.requireAdmin(token); err != nil {
@@ -442,6 +457,7 @@ func (h handler) clearDemos(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"cleared": n})
 }
 
+// platformPayCreate：平台Pay创建。
 func (h handler) platformPayCreate(c *gin.Context) {
 	if _, ok := h.currentUser(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")

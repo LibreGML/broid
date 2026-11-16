@@ -18,15 +18,15 @@ import (
 	"unicode/utf8"
 )
 
-// Obfuscated gzip(words.txt): XOR key below. Keeps the binary off AV plaintext heuristics.
-//
-//go:embed words.bin
+// 文件 ugb-server/internal/sensitive/filter.go — 本文件职责：filter（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var wordsBlob []byte
 
 var wordsKey = []byte("ugb-sw-2026")
 
 const TipBlocked = "含有敏感词"
 
+// node 结构体：node（见实现）。
 type node struct {
 	next      map[rune]*node
 	fail      *node
@@ -35,7 +35,7 @@ type node struct {
 	asciiShort bool
 }
 
-// Engine is a compiled dictionary matcher.
+// Engine 结构体：Engine（见实现）。
 type Engine struct {
 	root *node
 }
@@ -45,7 +45,7 @@ var (
 	defaultEng  *Engine
 )
 
-// Default returns the process-wide engine built from the embedded dictionary.
+// Default：Default（见实现）。
 func Default() *Engine {
 	defaultOnce.Do(func() {
 		defaultEng = Build(strings.Split(decodeWords(), "\n"))
@@ -53,6 +53,7 @@ func Default() *Engine {
 	return defaultEng
 }
 
+// decodeWords：解码Words。
 func decodeWords() string {
 	if len(wordsBlob) == 0 {
 		return ""
@@ -73,7 +74,7 @@ func decodeWords() string {
 	return string(plain)
 }
 
-// Build compiles a word list (entries with <2 significant runes are skipped).
+// Build：组装。
 func Build(words []string) *Engine {
 	root := &node{next: map[rune]*node{}}
 	for _, raw := range words {
@@ -101,12 +102,12 @@ func Build(words []string) *Engine {
 	return &Engine{root: root}
 }
 
-// Contains reports whether text hits any dictionary word.
+// Contains：Contains（见实现）。
 func (e *Engine) Contains(text string) bool {
 	return len(e.Find(text)) > 0
 }
 
-// Mask replaces every hit span (including noise between significant chars) with '*'.
+// Mask：Mask（见实现）。
 func (e *Engine) Mask(text string) string {
 	hits := e.Find(text)
 	if len(hits) == 0 {
@@ -121,7 +122,7 @@ func (e *Engine) Mask(text string) string {
 	return string(runes)
 }
 
-// Find returns merged [start,end] inclusive rune index ranges.
+// Find：Find（见实现）。
 func (e *Engine) Find(text string) [][2]int {
 	if e == nil || e.root == nil || text == "" {
 		return nil
@@ -163,6 +164,7 @@ func (e *Engine) Find(text string) [][2]int {
 	return mergeRanges(raw)
 }
 
+// buildFail：组装失败构造。
 func buildFail(root *node) {
 	q := make([]*node, 0, 64)
 	for _, child := range root.next {
@@ -198,6 +200,7 @@ func buildFail(root *node) {
 	}
 }
 
+// normalizeWord：normalizeWord（见实现）。
 func normalizeWord(raw string) ([]rune, bool, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -225,6 +228,7 @@ func normalizeWord(raw string) ([]rune, bool, bool) {
 	return out, asciiShort, true
 }
 
+// compress：compress（见实现）。
 func compress(text string) (chars []rune, origin []int) {
 	runes := []rune(text)
 	for i, r := range runes {
@@ -238,6 +242,7 @@ func compress(text string) (chars []rune, origin []int) {
 	return chars, origin
 }
 
+// foldRunes：foldRunes（见实现）。
 func foldRunes(s string) []rune {
 	out := make([]rune, 0, utf8.RuneCountInString(s))
 	for _, r := range s {
@@ -246,6 +251,7 @@ func foldRunes(s string) []rune {
 	return out
 }
 
+// foldRune：foldRune（见实现）。
 func foldRune(r rune) rune {
 	if r >= 0xFF01 && r <= 0xFF5E {
 		r = r - 0xFEE0
@@ -256,6 +262,7 @@ func foldRune(r rune) rune {
 	return r
 }
 
+// isNoise：isNoise（见实现）。
 func isNoise(r rune) bool {
 	switch r {
 	case 0, '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD':
@@ -270,10 +277,12 @@ func isNoise(r rune) bool {
 	return false
 }
 
+// isASCIIAlnum：isASCIIAlnum（见实现）。
 func isASCIIAlnum(r rune) bool {
 	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
 }
 
+// asciiBoundaryOK：asciiBoundaryOK（见实现）。
 func asciiBoundaryOK(runes []rune, origin []int, startSig, endSig int) bool {
 	leftOK := origin[startSig] == 0 || !isASCIIAlnum(runes[origin[startSig]-1])
 	rightIdx := origin[endSig] + 1
@@ -281,6 +290,7 @@ func asciiBoundaryOK(runes []rune, origin []int, startSig, endSig int) bool {
 	return leftOK && rightOK
 }
 
+// mergeRanges：mergeRanges（见实现）。
 func mergeRanges(in [][2]int) [][2]int {
 	if len(in) == 0 {
 		return nil
@@ -310,6 +320,7 @@ func mergeRanges(in [][2]int) [][2]int {
 	return out
 }
 
-// ContainsDefault / MaskDefault are convenience wrappers.
+// ContainsDefault：ContainsDefault（见实现）。
 func ContainsDefault(text string) bool { return Default().Contains(text) }
+// MaskDefault：MaskDefault（见实现）。
 func MaskDefault(text string) string   { return Default().Mask(text) }

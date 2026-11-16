@@ -20,6 +20,8 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// 文件 ugb-server/internal/store/mysql/store.go — 存储连接封装。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var ErrUnconfigured = errors.New("mysql is not configured")
 
 // Store 表实体（GORM model，类似 JPA Entity）。
@@ -58,6 +60,7 @@ func New(cfg config.Config) (*Store, error) {
 	return &Store{db: db, sql: sqlDB}, nil
 }
 
+// Health：健康检查。
 func (s *Store) Health(ctx context.Context) error {
 	if s.sql == nil {
 		return ErrUnconfigured
@@ -65,12 +68,13 @@ func (s *Store) Health(ctx context.Context) error {
 	return s.sql.PingContext(ctx)
 }
 
-// SQLDB exposes read-only inspection for schema_guard; domain code must use repositories instead.
+// SQLDB：SQLDB（见实现）。
 func (s *Store) SQLDB() *sql.DB { return s.sql }
 
-// GORM is supplied to domain repositories by the composition root only.
+// GORM：GORM（见实现）。
 func (s *Store) GORM() *gorm.DB { return s.db }
 
+// Close：关闭。
 func (s *Store) Close() error {
 	if s.sql == nil {
 		return nil

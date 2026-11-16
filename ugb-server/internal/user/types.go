@@ -2,6 +2,8 @@ package user
 
 import "time"
 
+// 文件 ugb-server/internal/user/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Profile 对外资料（含萌新/会员标记）。
 type Profile struct {
 	ID                      string   `json:"id"`
@@ -42,27 +44,32 @@ type Me struct {
 	PendingProfile any    `json:"pendingProfile"`
 }
 
+// UpdatedProfile 结构体：UpdatedProfile（见实现）。
 type UpdatedProfile struct {
 	Profile
 	ProfileModeration any `json:"profileModeration"`
 }
 
+// AvatarPreset 结构体：头像Preset。
 type AvatarPreset struct {
 	ID        string  `json:"id"`
 	URL       *string `json:"url"`
 	SortOrder int     `json:"sortOrder"`
 }
 
+// AvatarPresets 结构体：头像Presets。
 type AvatarPresets struct {
 	Items []AvatarPreset `json:"items"`
 }
 
 // PhotoItem is one 形象照片 in wire form; IDs stay decimal strings.
+// PhotoItem 结构体：照片道具。
 type PhotoItem struct {
 	ID  string  `json:"id"`
 	URL *string `json:"url"`
 }
 
+// PhotoList 结构体：照片列出。
 type PhotoList struct {
 	Items    []PhotoItem `json:"items"`
 	MaxCount int         `json:"maxCount"`
@@ -85,6 +92,7 @@ type PublicProfile struct {
 	FansListVisible bool `json:"fansListVisible"`
 }
 
+// PostWire 结构体：提交Wire。
 type PostWire struct {
 	ID             string    `json:"id"`
 	UserID         string    `json:"userId"`

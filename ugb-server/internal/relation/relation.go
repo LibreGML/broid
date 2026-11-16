@@ -31,6 +31,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/upload"
 )
 
+// 文件 ugb-server/internal/relation/relation.go — 本文件职责：relation（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -44,6 +46,7 @@ var relationLabels = map[string]string{
 	"buddy":  "死党",
 }
 
+// normalizeType：normalizeType（见实现）。
 func normalizeType(raw string) (string, string, bool) {
 	key := strings.ToLower(strings.TrimSpace(raw))
 	switch key {
@@ -75,16 +78,19 @@ type Item struct {
 	AcceptedAt     *string `json:"acceptedAt,omitempty"`
 }
 
+// ListResult 结构体：列出Result。
 type ListResult struct {
 	Items []Item `json:"items"`
 }
 
+// ApplyRequest 结构体：应用Request。
 type ApplyRequest struct {
 	PeerUserID     string `json:"peerUserId"`
 	RelationType   string `json:"relationType"`
 	ConversationID string `json:"conversationId"`
 }
 
+// ApplyResult 结构体：应用Result。
 type ApplyResult struct {
 	Item Item `json:"item"`
 }
@@ -99,6 +105,7 @@ type Error struct {
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	FindActiveOrPending(ctx context.Context, low, high int64, typ string) (*ugb.IntimateRelation, error)
 	CountActiveCouple(ctx context.Context, userID int64) (int64, error)
@@ -114,11 +121,13 @@ type Store interface {
 	IsConversationMember(ctx context.Context, conversationID, userID int64) (bool, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// FindActiveOrPending：FindActiveOrPending（见实现）。
 func (s gormStore) FindActiveOrPending(ctx context.Context, low, high int64, typ string) (*ugb.IntimateRelation, error) {
 	var row ugb.IntimateRelation
 	err := s.db.WithContext(ctx).
@@ -134,6 +143,7 @@ func (s gormStore) FindActiveOrPending(ctx context.Context, low, high int64, typ
 	return &row, nil
 }
 
+// CountActiveCouple：计数ActiveCouple。
 func (s gormStore) CountActiveCouple(ctx context.Context, userID int64) (int64, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Model(&ugb.IntimateRelation{}).
@@ -142,14 +152,17 @@ func (s gormStore) CountActiveCouple(ctx context.Context, userID int64) (int64, 
 	return n, err
 }
 
+// Insert：Insert（见实现）。
 func (s gormStore) Insert(ctx context.Context, row *ugb.IntimateRelation) error {
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
+// Update：更新。
 func (s gormStore) Update(ctx context.Context, row *ugb.IntimateRelation) error {
 	return s.db.WithContext(ctx).Save(row).Error
 }
 
+// FindByID：FindByID（见实现）。
 func (s gormStore) FindByID(ctx context.Context, id int64) (*ugb.IntimateRelation, error) {
 	var row ugb.IntimateRelation
 	err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error
@@ -162,6 +175,7 @@ func (s gormStore) FindByID(ctx context.Context, id int64) (*ugb.IntimateRelatio
 	return &row, nil
 }
 
+// ListByUser：列出By用户。
 func (s gormStore) ListByUser(ctx context.Context, userID int64, statuses []string) ([]ugb.IntimateRelation, error) {
 	var rows []ugb.IntimateRelation
 	q := s.db.WithContext(ctx).Where("(user_low_id = ? OR user_high_id = ?)", userID, userID)
@@ -172,7 +186,9 @@ func (s gormStore) ListByUser(ctx context.Context, userID int64, statuses []stri
 	return rows, err
 }
 
+// UserBrief：用户Brief。
 func (s gormStore) UserBrief(ctx context.Context, userID int64) (string, *string, error) {
+	// brief 结构体：brief（见实现）。
 	type brief struct {
 		Nickname  string  `gorm:"column:nickname"`
 		AvatarURL *string `gorm:"column:avatarUrl"`
@@ -199,22 +215,26 @@ func (s gormStore) UserBrief(ctx context.Context, userID int64) (string, *string
 	return row.Nickname, row.AvatarURL, nil
 }
 
+// InsertInviteMessage：Insert邀请消息。
 func (s gormStore) InsertInviteMessage(ctx context.Context, msg *legacy.MessageRecord) error {
 	return s.db.WithContext(ctx).Create(msg).Error
 }
 
+// UpdateMessageContent：更新消息内容。
 func (s gormStore) UpdateMessageContent(ctx context.Context, messageID int64, contentJSON string) error {
 	return s.db.WithContext(ctx).Model(&legacy.MessageRecord{}).
 		Where("id = ?", messageID).
 		Update("contentJson", contentJSON).Error
 }
 
+// TouchConversation：TouchConversation（见实现）。
 func (s gormStore) TouchConversation(ctx context.Context, conversationID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Model(&legacy.Conversation{}).
 		Where("id = ?", conversationID).
 		Updates(map[string]any{"lastMessageAt": at, "updatedAt": at}).Error
 }
 
+// BumpUnread：BumpUnread（见实现）。
 func (s gormStore) BumpUnread(ctx context.Context, conversationID, senderID int64) error {
 	return s.db.WithContext(ctx).Exec(`
 		UPDATE ConversationMember
@@ -222,6 +242,7 @@ func (s gormStore) BumpUnread(ctx context.Context, conversationID, senderID int6
 		WHERE conversationId = ? AND userId <> ?`, conversationID, senderID).Error
 }
 
+// IsConversationMember：IsConversation成员。
 func (s gormStore) IsConversationMember(ctx context.Context, conversationID, userID int64) (bool, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Table("ConversationMember AS member").
@@ -243,7 +264,7 @@ func NewService(store Store, imService *im.Service) *Service {
 	return &Service{store: store, im: imService}
 }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
 // Apply 认证后限额：超限拒绝；Redis 故障时对该接口失败放行。
@@ -365,8 +386,7 @@ func (s *Service) Apply(ctx context.Context, me int64, req ApplyRequest) (ApplyR
 	return ApplyResult{Item: item}, nil
 }
 
-// deliverRelationTIM pushes the invite through Tencent IM so the peer's
-// ChatActivity listener refreshes and loads the RELATION card from MySQL.
+// deliverRelationTIM：deliverRelationTIM（见实现）。
 func (s *Service) deliverRelationTIM(from, to int64, preview string, convID int64, msg *legacy.MessageRecord) {
 	if s.im == nil || msg == nil || msg.ID <= 0 {
 		return
@@ -394,6 +414,7 @@ func (s *Service) deliverRelationTIM(from, to int64, preview string, convID int6
 	}
 }
 
+// notifyPeerTIM：回调/通知对手TIM。
 func (s *Service) notifyPeerTIM(from, to int64, text string) {
 	if s.im == nil || from <= 0 || to <= 0 {
 		return
@@ -403,6 +424,7 @@ func (s *Service) notifyPeerTIM(from, to int64, text string) {
 	}
 }
 
+// Accept：接受。
 func (s *Service) Accept(ctx context.Context, me, relationID int64) (Item, error) {
 	row, err := s.store.FindByID(ctx, relationID)
 	if err != nil {
@@ -457,6 +479,7 @@ func (s *Service) Accept(ctx context.Context, me, relationID int64) (Item, error
 	return s.toItem(ctx, me, row)
 }
 
+// Reject：驳回。
 func (s *Service) Reject(ctx context.Context, me, relationID int64) (Item, error) {
 	row, err := s.store.FindByID(ctx, relationID)
 	if err != nil {
@@ -494,6 +517,7 @@ func (s *Service) Reject(ctx context.Context, me, relationID int64) (Item, error
 	return s.toItem(ctx, me, row)
 }
 
+// Dissolve：Dissolve（见实现）。
 func (s *Service) Dissolve(ctx context.Context, me, relationID int64) (Item, error) {
 	row, err := s.store.FindByID(ctx, relationID)
 	if err != nil {
@@ -514,10 +538,12 @@ func (s *Service) Dissolve(ctx context.Context, me, relationID int64) (Item, err
 	return s.toItem(ctx, me, row)
 }
 
+// ListActive：列出Active。
 func (s *Service) ListActive(ctx context.Context, me int64) (ListResult, error) {
 	return s.list(ctx, me, []string{"ACTIVE"})
 }
 
+// ListPending：列出Pending。
 func (s *Service) ListPending(ctx context.Context, me int64) (ListResult, error) {
 	rows, err := s.store.ListByUser(ctx, me, []string{"PENDING"})
 	if err != nil {
@@ -536,6 +562,7 @@ func (s *Service) ListPending(ctx context.Context, me int64) (ListResult, error)
 	return ListResult{Items: items}, nil
 }
 
+// list：列出。
 func (s *Service) list(ctx context.Context, me int64, statuses []string) (ListResult, error) {
 	rows, err := s.store.ListByUser(ctx, me, statuses)
 	if err != nil {
@@ -552,6 +579,7 @@ func (s *Service) list(ctx context.Context, me int64, statuses []string) (ListRe
 	return ListResult{Items: items}, nil
 }
 
+// patchInviteMessage：部分更新邀请消息。
 func (s *Service) patchInviteMessage(ctx context.Context, row *ugb.IntimateRelation, status string) error {
 	if row.InviteMessageID == nil || *row.InviteMessageID <= 0 {
 		return nil
@@ -572,6 +600,7 @@ func (s *Service) patchInviteMessage(ctx context.Context, row *ugb.IntimateRelat
 	return s.store.UpdateMessageContent(ctx, *row.InviteMessageID, string(payload))
 }
 
+// toItem：to道具。
 func (s *Service) toItem(ctx context.Context, me int64, row *ugb.IntimateRelation) (Item, error) {
 	peerID := row.UserHighID
 	if row.UserLowID != me {
@@ -606,6 +635,7 @@ func (s *Service) toItem(ctx context.Context, me int64, row *ugb.IntimateRelatio
 	return item, nil
 }
 
+// orderPair：订单Pair。
 func orderPair(a, b int64) (int64, int64) {
 	if a < b {
 		return a, b
@@ -613,8 +643,10 @@ func orderPair(a, b int64) (int64, int64) {
 	return b, a
 }
 
+// formatInt：formatInt（见实现）。
 func formatInt(v int64) string { return strconv.FormatInt(v, 10) }
 
+// resolveAvatarURL：resolve头像URL。
 func resolveAvatarURL(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -658,6 +690,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/dissolve", h.dissolve)
 }
 
+// uid：uid（见实现）。
 func (h handler) uid(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	if !ok || id <= 0 {
@@ -667,6 +700,7 @@ func (h handler) uid(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// write：写入。
 func (h handler) write(c *gin.Context, data any, err error) {
 	if err != nil {
 		if e, ok := err.(*Error); ok {
@@ -679,6 +713,7 @@ func (h handler) write(c *gin.Context, data any, err error) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// listActive：列出Active。
 func (h handler) listActive(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -688,6 +723,7 @@ func (h handler) listActive(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// listPending：列出Pending。
 func (h handler) listPending(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -697,6 +733,7 @@ func (h handler) listPending(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// apply：应用。
 func (h handler) apply(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -711,6 +748,7 @@ func (h handler) apply(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// accept：接受。
 func (h handler) accept(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -721,6 +759,7 @@ func (h handler) accept(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// reject：驳回。
 func (h handler) reject(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -731,6 +770,7 @@ func (h handler) reject(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// dissolve：dissolve（见实现）。
 func (h handler) dissolve(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {

@@ -19,6 +19,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/cards/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
@@ -42,12 +44,12 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/rematch", migrated)
 }
 
-// migrated answers the frozen entry points with GAME_MIGRATED so old clients
-// show a clear upgrade hint instead of starting a 1v1 pseudo-guandan.
+// migrated：migrated（见实现）。
 func migrated(c *gin.Context) {
 	response.Error(c, http.StatusGone, "GAME_MIGRATED", "掼蛋已升级为四人 2v2 对局，请更新到最新版本后从匹配大厅进入")
 }
 
+// get：获取。
 func (h handler) get(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -61,6 +63,7 @@ func (h handler) get(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// play：出牌/行动。
 func (h handler) play(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -81,6 +84,7 @@ func (h handler) play(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// pass：过牌。
 func (h handler) pass(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -94,6 +98,7 @@ func (h handler) pass(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// resign：认输。
 func (h handler) resign(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -107,6 +112,7 @@ func (h handler) resign(c *gin.Context) {
 	response.Data(c, http.StatusOK, game)
 }
 
+// meAndID：当前用户AndID。
 func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -121,6 +127,7 @@ func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	return me, id, true
 }
 
+// writeErr：写入Err。
 func (h handler) writeErr(c *gin.Context, err error) {
 	var domain *minigame.Error
 	if errors.As(err, &domain) {

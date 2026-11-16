@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/securityops/operation.go — 本文件职责：operation（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var ErrConflict = errors.New("idempotency key has different parameters")
 var ErrInvalidID = errors.New("invalid idempotency key")
 var ErrMissingID = errors.New("missing idempotency key")
@@ -68,7 +70,7 @@ func RequestID(id string) (string, error) {
 	return id, nil
 }
 
-// RequireRequestID rejects empty ids — mandatory for all money mutations.
+// RequireRequestID：要求RequestID。
 func RequireRequestID(id string) (string, error) {
 	if id == "" {
 		return "", ErrMissingID
@@ -131,6 +133,7 @@ func Execute[T any](tx *gorm.DB, actor int64, operation, requestID string, param
 	return result, nil
 }
 
+// Ledger：流水。
 func Ledger(tx *gorm.DB, userID int64, currency string, delta, balance int64, kind, bizID string, operationID *int64) error {
 	if enabled, err := AssetsEnabled(tx); err != nil {
 		return err

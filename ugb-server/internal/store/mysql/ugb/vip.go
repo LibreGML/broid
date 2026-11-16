@@ -2,6 +2,8 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/vip.go — 本文件职责：会员（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // VipMembership 会员资格。
 type VipMembership struct {
 	UserID    int64      `gorm:"column:user_id;primaryKey"`
@@ -12,10 +14,10 @@ type VipMembership struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipMembership) TableName() string { return "ugb_vip_membership" }
 
 // VipTierGiftClaim records per-tier开通赠币 (一生一次 per tier).
-// VipTierGiftClaim 表实体（GORM model，类似 JPA Entity）。
 type VipTierGiftClaim struct {
 	UserID         int64     `gorm:"column:user_id;primaryKey"`
 	Tier           string    `gorm:"column:tier;primaryKey"`
@@ -24,6 +26,7 @@ type VipTierGiftClaim struct {
 	ClaimedAt      time.Time `gorm:"column:claimed_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipTierGiftClaim) TableName() string { return "ugb_vip_tier_gift_claim" }
 
 // VipOrder 会员购买订单。
@@ -48,4 +51,5 @@ type VipOrder struct {
 	UpdatedAt      time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipOrder) TableName() string { return "ugb_vip_order" }

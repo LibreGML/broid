@@ -2,6 +2,8 @@ package legacy
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/legacy/conversation.go — 本文件职责：conversation（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // Conversation Nest 会话表（只读，别改表结构）。
 type Conversation struct {
 	ID            int64      `gorm:"column:id;primaryKey"`
@@ -18,6 +20,7 @@ type Conversation struct {
 	UpdatedAt     time.Time  `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Conversation) TableName() string { return "Conversation" }
 
 // ConversationMember Nest 会话成员（置顶/免打扰/未读）。
@@ -34,6 +37,7 @@ type ConversationMember struct {
 	JoinedAt       time.Time  `gorm:"column:joinedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (ConversationMember) TableName() string { return "ConversationMember" }
 
 // MessageRecord Nest 消息台账（审核 + 外发状态）。
@@ -54,4 +58,5 @@ type MessageRecord struct {
 	CreatedAt         time.Time  `gorm:"column:createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MessageRecord) TableName() string { return "MessageRecord" }

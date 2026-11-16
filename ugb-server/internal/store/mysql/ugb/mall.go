@@ -22,6 +22,7 @@ type MallProduct struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallProduct) TableName() string { return "ugb_mall_product" }
 
 // MallOrder 商城订单。
@@ -55,6 +56,7 @@ type MallOrder struct {
 	UpdatedAt      time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallOrder) TableName() string { return "ugb_mall_order" }
 
 // MallUserAddress 表实体（GORM model，类似 JPA Entity）。
@@ -71,11 +73,11 @@ type MallUserAddress struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallUserAddress) TableName() string { return "ugb_mall_user_address" }
 
 // MallMerchantPayable is the platform's RMB payable to a merchant for one U币 order.
 // kind=ORDER is positive; kind=REVERSAL is a negative 冲正 row for a refund after settlement.
-// MallMerchantPayable 表实体（GORM model，类似 JPA Entity）。
 type MallMerchantPayable struct {
 	ID            int64      `gorm:"column:id;primaryKey"`
 	OrderID       int64      `gorm:"column:order_id"`
@@ -93,6 +95,7 @@ type MallMerchantPayable struct {
 	UpdatedAt     time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallMerchantPayable) TableName() string { return "ugb_mall_merchant_payable" }
 
 // MallAddress 表实体（GORM model，类似 JPA Entity）。
@@ -105,4 +108,5 @@ type MallAddress struct {
 	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (MallAddress) TableName() string { return "ugb_mall_address" }

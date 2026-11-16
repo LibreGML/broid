@@ -18,10 +18,14 @@ import (
 	"github.com/yougeban/ugb-server/migrations"
 )
 
+// 文件 ugb-server/internal/schema_guard/guard.go — 本文件职责：guard（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// healthChecker 接口：健康检查Checker（≈ Java interface）。
 type healthChecker interface {
 	Health(context.Context) error
 }
 
+// Options 结构体：Options（见实现）。
 type Options struct {
 	CheckIndexes bool
 }
@@ -75,6 +79,7 @@ func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) 
 	return nil
 }
 
+// requireTables：要求Tables。
 func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -105,6 +110,7 @@ func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}
 	return nil
 }
 
+// requireColumns：要求Columns。
 func requireColumns(ctx context.Context, db *sql.DB, table string, required map[string]string) error {
 	rows, err := db.QueryContext(ctx, "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", table)
 	if err != nil {
@@ -130,6 +136,7 @@ func requireColumns(ctx context.Context, db *sql.DB, table string, required map[
 	return nil
 }
 
+// assertOwnership：assertOwnership（见实现）。
 func assertOwnership(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -155,6 +162,7 @@ func assertOwnership(ctx context.Context, db *sql.DB) error {
 	return rows.Err()
 }
 
+// assertMigrationState：assertMigrationState（见实现）。
 func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	var count int
 	err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", migrations.TableName).Scan(&count)
@@ -190,6 +198,7 @@ func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// assertUserIndexBaseline：assertUserIndexBaseline：assert/用户/Index/Baseline。
 func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'User'")
 	if err != nil {
@@ -212,6 +221,7 @@ func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	return rows.Err()
 }
 
+// lowerStringSet：lowerString设置。
 func lowerStringSet(values ...string) map[string]struct{} {
 	result := make(map[string]struct{}, len(values))
 	for _, value := range values {

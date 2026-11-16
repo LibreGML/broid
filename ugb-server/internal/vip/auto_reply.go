@@ -14,6 +14,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/vip/auto_reply.go — 本文件职责：auto_reply（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	AutoReplyScopeStrangers = "STRANGERS"
 	AutoReplyScopeAll       = "ALL"
@@ -21,6 +23,7 @@ const (
 	AutoReplyPrefix         = "［自动回复］"
 )
 
+// AutoReplyConfig 结构体：AutoReply配置。
 type AutoReplyConfig struct {
 	Enabled bool   `json:"enabled"`
 	Text    string `json:"text"`
@@ -28,12 +31,14 @@ type AutoReplyConfig struct {
 	Active  bool   `json:"active"`
 }
 
+// AutoReplyUpdate 结构体：AutoReply更新。
 type AutoReplyUpdate struct {
 	Enabled *bool   `json:"enabled"`
 	Text    *string `json:"text"`
 	Scope   *string `json:"scope"`
 }
 
+// normalizeAutoReplyScope：normalizeAutoReplyScope（见实现）。
 func normalizeAutoReplyScope(raw string) string {
 	switch strings.ToUpper(strings.TrimSpace(raw)) {
 	case AutoReplyScopeAll:
@@ -43,6 +48,7 @@ func normalizeAutoReplyScope(raw string) string {
 	}
 }
 
+// LoadAutoReply：加载AutoReply。
 func LoadAutoReply(ctx context.Context, db *gorm.DB, userID int64) (AutoReplyConfig, error) {
 	active, err := MemberActive(ctx, db, userID)
 	if err != nil {
@@ -66,6 +72,7 @@ func LoadAutoReply(ctx context.Context, db *gorm.DB, userID int64) (AutoReplyCon
 	return out, nil
 }
 
+// SaveAutoReply：保存AutoReply。
 func SaveAutoReply(ctx context.Context, db *gorm.DB, userID int64, body AutoReplyUpdate) (AutoReplyConfig, error) {
 	if db == nil || userID <= 0 {
 		return AutoReplyConfig{}, &Error{Status: 400, Code: "VALIDATION_FAILED", Message: "参数不正确"}
@@ -132,7 +139,7 @@ func SaveAutoReply(ctx context.Context, db *gorm.DB, userID int64, body AutoRepl
 	return LoadAutoReply(ctx, db, userID)
 }
 
-// EffectiveAutoReplyText returns the outbound text when auto-reply should fire.
+// EffectiveAutoReplyText：EffectiveAutoReplyText（见实现）。
 func EffectiveAutoReplyText(cfg AutoReplyConfig) string {
 	if !cfg.Active || !cfg.Enabled {
 		return ""

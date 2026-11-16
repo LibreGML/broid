@@ -12,6 +12,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_virtual.go — 管理台 HTTP：virtual（见实现） 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// patchGiftCatalog：部分更新礼物目录。
 func (h handler) patchGiftCatalog(c *gin.Context) {
 	gid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -45,6 +48,7 @@ func (h handler) patchGiftCatalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// createGiftCatalog：创建礼物目录。
 func (h handler) createGiftCatalog(c *gin.Context) {
 	var body ugb.Gift
 	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Name) == "" {
@@ -64,6 +68,7 @@ func (h handler) createGiftCatalog(c *gin.Context) {
 	response.Data(c, http.StatusCreated, body)
 }
 
+// listUserItems：列出用户道具。
 func (h handler) listUserItems(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Query("userId"), 10, 64)
 	if uid <= 0 {
@@ -75,6 +80,7 @@ func (h handler) listUserItems(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// grantUserItem：发放用户道具。
 func (h handler) grantUserItem(c *gin.Context) {
 	var body struct {
 		UserID int64 `json:"userId"`

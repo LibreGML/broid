@@ -18,6 +18,8 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/im/callback.go — 第三方回调处理。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // callbackHandler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type callbackHandler struct {
 	im        *Service
@@ -25,7 +27,7 @@ type callbackHandler struct {
 	autoReply AutoReplyDeps
 }
 
-// RegisterCallback mounts the unauthenticated Tencent IM console webhook.
+// RegisterCallback：注册回调。
 func RegisterCallback(router *gin.Engine, imService *Service, chatService *chat.Service, autoReply ...AutoReplyDeps) {
 	h := &callbackHandler{im: imService, chat: chatService}
 	if len(autoReply) > 0 {
@@ -37,6 +39,7 @@ func RegisterCallback(router *gin.Engine, imService *Service, chatService *chat.
 	})
 }
 
+// receive：接收。
 func (h callbackHandler) receive(c *gin.Context) {
 	if h.im == nil || len(strings.TrimSpace(h.im.cfg.CallbackToken)) < 16 {
 		slog.Warn("im callback rejected", "reason", "callback_not_configured", "requestId", response.RequestID(c))
@@ -110,6 +113,7 @@ func (h callbackHandler) receive(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ActionStatus": "OK", "ErrorCode": 0, "ErrorInfo": ""})
 }
 
+// allowBeforeSend：允许Before发送。
 func (h callbackHandler) allowBeforeSend(ctx context.Context, command string, body map[string]any) (bool, int, string) {
 	env, err := h.im.ParseAndVerifyEnvelope(body["CloudCustomData"])
 	if err != nil {
@@ -148,6 +152,7 @@ func (h callbackHandler) allowBeforeSend(ctx context.Context, command string, bo
 	return true, 0, ""
 }
 
+// afterSend：after发送。
 func (h callbackHandler) afterSend(ctx context.Context, command string, body map[string]any) error {
 	if ok, _, _ := h.allowBeforeSend(ctx, command, body); !ok {
 		return errors.New("invalid delivery binding")
@@ -183,6 +188,7 @@ func (h callbackHandler) afterSend(ctx context.Context, command string, body map
 	return nil
 }
 
+// extractTIMText：extractTIMText（见实现）。
 func extractTIMText(body map[string]any) string {
 	raw, ok := body["MsgBody"]
 	if !ok {
@@ -210,6 +216,7 @@ func extractTIMText(body map[string]any) string {
 	return b.String()
 }
 
+// afterReadReport：after读取举报。
 func (h callbackHandler) afterReadReport(ctx context.Context, body map[string]any) error {
 	readerWire := asString(body["Report_Account"])
 	peerWire := asString(body["Peer_Account"])
@@ -221,6 +228,7 @@ func (h callbackHandler) afterReadReport(ctx context.Context, body map[string]an
 	return h.chat.MarkPeerMessagesRead(ctx, readerID, peerID, time.Now().UTC())
 }
 
+// asString：asString（见实现）。
 func asString(v any) string {
 	switch t := v.(type) {
 	case string:
@@ -234,6 +242,7 @@ func asString(v any) string {
 	}
 }
 
+// firstString：firstString（见实现）。
 func firstString(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {

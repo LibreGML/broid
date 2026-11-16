@@ -17,12 +17,16 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/abuse/limits.go — 本文件职责：limits（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// budget 结构体：budget（见实现）。
 type budget struct {
 	name    string
 	maximum int
 	seconds int
 }
 
+// budgets：budgets（见实现）。
 func budgets(method, path, resource string) []budget {
 	if method == http.MethodPost && path == "/api/ugb/media" {
 		return []budget{{"upload", 30, 600}}
@@ -134,6 +138,7 @@ func Apply(c *gin.Context, client redis.UniversalClient, prefix string, userID i
 	}, true
 }
 
+// reject：驳回。
 func reject(c *gin.Context, seconds int) {
 	c.Header("Retry-After", strconv.Itoa(seconds))
 	response.Error(c, 429, "RATE_LIMITED", "请求较频繁，请稍后重试")

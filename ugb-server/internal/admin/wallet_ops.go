@@ -9,6 +9,8 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/admin/wallet_ops.go — 本文件职责：钱包运营（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // DebitWelfareOnly 只扣福利池（运营调账）。
 func DebitWelfareOnly(ctx context.Context, db *gorm.DB, userID, amount int64, bizType, bizID string, operationID *int64) (walletpkg.SpendResult, error) {
 	var zero walletpkg.SpendResult
@@ -48,6 +50,7 @@ func DebitWelfareOnly(ctx context.Context, db *gorm.DB, userID, amount int64, bi
 	return walletpkg.SpendResult{WelfareDebit: amount, WelfareAfter: wAfter, PaidAfter: pAfter, TodayWelfareLeft: walletpkg.WelfareDailyCap}, nil
 }
 
+// writeOpsLedger：写入运营流水。
 func writeOpsLedger(ctx context.Context, db *gorm.DB, userID, delta, dW, dP, balAfter, wAfter, pAfter int64, bizType, bizID string, operationID *int64) error {
 	return db.WithContext(ctx).Exec(
 		`INSERT INTO ugb_asset_ledger

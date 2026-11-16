@@ -19,6 +19,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/presence/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	tracker *Tracker
@@ -40,6 +42,7 @@ func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware 
 	g.GET("", h.batch)
 }
 
+// heartbeat：心跳。
 func (h handler) heartbeat(c *gin.Context) {
 	me := auth.CurrentUser(c).ID
 	if err := h.tracker.Heartbeat(c.Request.Context(), me); err != nil {
@@ -49,12 +52,14 @@ func (h handler) heartbeat(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "ttlSec": int(TTL.Seconds())})
 }
 
+// leave：离开。
 func (h handler) leave(c *gin.Context) {
 	me := auth.CurrentUser(c).ID
 	_ = h.tracker.Leave(c.Request.Context(), me)
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// batch：批量。
 func (h handler) batch(c *gin.Context) {
 	raw := strings.TrimSpace(c.Query("ids"))
 	if raw == "" {

@@ -9,6 +9,7 @@ import (
 
 // SeatView is what every player may see about a seat. Hands of others are
 // exposed only as counts (spec §2.1 防篡改 / 手牌私密).
+// SeatView 结构体：座位View。
 type SeatView struct {
 	Seat       int    `json:"seat"`
 	SeatName   string `json:"seatName"`
@@ -24,7 +25,7 @@ type SeatView struct {
 	Bot        bool   `json:"bot"`    // 练习机器人席位
 }
 
-// View is the per-seat snapshot returned by every guandan endpoint.
+// View 结构体：View（见实现）。
 type View struct {
 	ID           string             `json:"id"`
 	Status       string             `json:"status"`
@@ -51,6 +52,7 @@ type View struct {
 	UpdatedAt    string             `json:"updatedAt"`
 }
 
+// buildView：组装View。
 func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, profiles map[int64]seatProfile) *View {
 	v := &View{
 		ID:         formatID(game.ID),

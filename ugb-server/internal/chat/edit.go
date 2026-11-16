@@ -12,12 +12,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/sensitive"
 )
 
-// EditTextRequest edits the persisted message, never creates another delivery.
+// 文件 ugb-server/internal/chat/edit.go — 本文件职责：edit（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// EditTextRequest 结构体：EditTextRequest（见实现）。
 type EditTextRequest struct {
 	Text     string `json:"text"`
 	Revision *int64 `json:"revision"`
 }
 
+// EditText：EditText（见实现）。
 func (s *Service) EditText(ctx context.Context, conv, actor, id int64, req EditTextRequest) (result MessageItem, err error) {
 	text := sensitive.MaskDefault(strings.TrimSpace(req.Text))
 	if conv <= 0 || actor <= 0 || id <= 0 || req.Revision == nil || *req.Revision < 0 || *req.Revision > 1000000000 || text == "" || !utf8.ValidString(text) || len(text) > 12000 || utf8.RuneCountInString(text) > 4000 {

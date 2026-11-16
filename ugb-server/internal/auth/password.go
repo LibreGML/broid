@@ -16,14 +16,18 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/auth/password.go — 本文件职责：密码（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// validPassword：valid密码。
 func validPassword(value string) bool {
 	return utf8.ValidString(value) && utf8.RuneCountInString(value) >= 6 && utf8.RuneCountInString(value) <= 64 && len(value) <= 72
 }
+// allowBootstrapPassword：允许Bootstrap密码。
 func allowBootstrapPassword(env, phone string) bool {
 	return (env == "local" || env == "test") && phone == "18952131770"
 }
 
-// Registration and first password assignment both require possession of the phone.
+// PasswordRegister：密码注册。
 func (s *Service) PasswordRegister(ctx context.Context, in PasswordLoginInput) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable
@@ -93,12 +97,14 @@ func (s *Service) PasswordRegister(ctx context.Context, in PasswordLoginInput) (
 	return result, err
 }
 
+// ChangePasswordInput 结构体：Change密码Input。
 type ChangePasswordInput struct {
 	OldPassword string `json:"oldPassword"`
 	Code        string `json:"code"`
 	NewPassword string `json:"newPassword"`
 }
 
+// ChangePassword：Change密码。
 func (s *Service) ChangePassword(ctx context.Context, actor Identity, in ChangePasswordInput) error {
 	if !s.ready() {
 		return errUnavailable
@@ -161,7 +167,7 @@ func (s *Service) ChangePassword(ctx context.Context, actor Identity, in ChangeP
 	})
 }
 
-// Validate raw characters without normalizing or trimming legitimate passwords.
+// validChangePassword：validChange密码。
 func validChangePassword(value string) bool {
 	return validPassword(value) && utf8.RuneCountInString(value) >= 8 && strings.TrimSpace(value) != ""
 }

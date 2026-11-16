@@ -7,7 +7,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
-// SeatRow carries a PartySeat row joined with its occupant's public summary.
+// 文件 ugb-server/internal/party/seats.go — 本文件职责：seats（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// SeatRow 结构体：座位Row。
 type SeatRow struct {
 	legacy.PartySeat
 	OccupantUserID           int64   `gorm:"column:occupantUserId"`
@@ -17,7 +19,7 @@ type SeatRow struct {
 	OccupantAvatarUploadPath *string `gorm:"column:occupantAvatarUploadPath"`
 }
 
-// HandRow is one raised hand: the member plus its public user summary.
+// HandRow 结构体：HandRow（见实现）。
 type HandRow struct {
 	MemberID         int64   `gorm:"column:memberId"`
 	UserID           int64   `gorm:"column:userId"`
@@ -41,6 +43,7 @@ var (
 	errSeatFlagInvalid   = &serviceError{status: 400, errorCode: "VALIDATION_FAILED", message: "请求参数不合法"}
 )
 
+// requireSeatNo：要求座位No。
 func requireSeatNo(seatNo int) error {
 	if seatNo < 1 || seatNo > 8 {
 		return errSeatInvalid
@@ -48,8 +51,7 @@ func requireSeatNo(seatNo int) error {
 	return nil
 }
 
-// lockOpenRoomAndActiveMember is the shared preflight of every seat action:
-// lock the room row, require an OPEN room and an ACTIVE membership.
+// lockOpenRoomAndActiveMember：锁打开房间AndActive成员。
 func lockOpenRoomAndActiveMember(ctx context.Context, tx membershipTx, roomID, userID int64) (*legacy.PartyRoom, *legacy.PartyMember, error) {
 	room, err := tx.LockRoom(ctx, roomID)
 	if err != nil {
@@ -68,6 +70,7 @@ func lockOpenRoomAndActiveMember(ctx context.Context, tx membershipTx, roomID, u
 	return room, member, nil
 }
 
+// seatSnapshot：座位Snapshot。
 func seatSnapshot(seat *legacy.PartySeat, revision int) SeatSnapshot {
 	occupiedAt := seat.OccupiedAt
 	return SeatSnapshot{
@@ -77,6 +80,7 @@ func seatSnapshot(seat *legacy.PartySeat, revision int) SeatSnapshot {
 	}
 }
 
+// memberFlagsSnapshot：成员FlagsSnapshot。
 func memberFlagsSnapshot(room *legacy.PartyRoom, member *legacy.PartyMember, revision int) MemberFlagsSnapshot {
 	return MemberFlagsSnapshot{
 		RoomID: idString(room.ID), RoomStatus: room.Status, MemberID: idString(member.ID),
@@ -85,8 +89,7 @@ func memberFlagsSnapshot(room *legacy.PartyRoom, member *legacy.PartyMember, rev
 	}
 }
 
-// SeatList returns every seat of the room (any status) with occupant
-// summaries. Read-only: the room must exist but may be closed.
+// SeatList：座位列出。
 func (s *Service) SeatList(ctx context.Context, roomID int64, viewers ...int64) (SeatList, error) {
 	var list SeatList
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -126,7 +129,7 @@ func (s *Service) SeatList(ctx context.Context, roomID int64, viewers ...int64) 
 	return list, err
 }
 
-// HandList returns the room's ACTIVE members with a raised hand, oldest first.
+// HandList：Hand列出。
 func (s *Service) HandList(ctx context.Context, roomID int64, viewers ...int64) (HandList, error) {
 	var list HandList
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -157,8 +160,7 @@ func (s *Service) HandList(ctx context.Context, roomID int64, viewers ...int64) 
 	return list, err
 }
 
-// ApplyForSeat mirrors the Nest contract: claim an OPEN, unoccupied seat and
-// clear the caller's hand flag in the same locked transaction.
+// ApplyForSeat：应用For座位。
 func (s *Service) ApplyForSeat(ctx context.Context, roomID, userID int64, seatNo int) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -220,7 +222,7 @@ func (s *Service) ApplyForSeat(ctx context.Context, roomID, userID int64, seatNo
 	return snapshot, err
 }
 
-// LeaveSeat mirrors the Nest contract: the occupant releases the exact seat.
+// LeaveSeat：离开座位。
 func (s *Service) LeaveSeat(ctx context.Context, roomID, userID int64, seatNo int) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -271,8 +273,7 @@ func (s *Service) LeaveSeat(ctx context.Context, roomID, userID int64, seatNo in
 	return snapshot, err
 }
 
-// SetMySeatMuted mirrors the Nest contract: the occupant toggles local mute
-// on the seat they occupy.
+// SetMySeatMuted：设置My座位Muted。
 func (s *Service) SetMySeatMuted(ctx context.Context, roomID, userID int64, seatNo int, muted bool) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -308,8 +309,7 @@ func (s *Service) SetMySeatMuted(ctx context.Context, roomID, userID int64, seat
 	return snapshot, err
 }
 
-// RaiseHand queues the caller for a seat (UGB extension; Nest has no queue).
-// Idempotent: raising while already raised returns the current flags.
+// RaiseHand：RaiseHand（见实现）。
 func (s *Service) RaiseHand(ctx context.Context, roomID, userID int64) (MemberFlagsSnapshot, error) {
 	var snapshot MemberFlagsSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -350,7 +350,7 @@ func (s *Service) RaiseHand(ctx context.Context, roomID, userID int64) (MemberFl
 	return snapshot, err
 }
 
-// CancelHand withdraws a pending hand raise. Idempotent when not raised.
+// CancelHand：取消Hand。
 func (s *Service) CancelHand(ctx context.Context, roomID, userID int64) (MemberFlagsSnapshot, error) {
 	var snapshot MemberFlagsSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -384,7 +384,7 @@ func (s *Service) CancelHand(ctx context.Context, roomID, userID int64) (MemberF
 	return snapshot, err
 }
 
-// ApproveHand lets the owner seat a member with a raised hand.
+// ApproveHand：通过Hand。
 func (s *Service) ApproveHand(ctx context.Context, roomID, operatorUserID, memberID int64, seatNo int) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -448,7 +448,7 @@ func (s *Service) ApproveHand(ctx context.Context, roomID, operatorUserID, membe
 	return snapshot, err
 }
 
-// DenyHand lets the owner reject a pending hand raise.
+// DenyHand：拒绝Hand。
 func (s *Service) DenyHand(ctx context.Context, roomID, operatorUserID, memberID int64) (MemberFlagsSnapshot, error) {
 	var snapshot MemberFlagsSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -491,7 +491,7 @@ func (s *Service) DenyHand(ctx context.Context, roomID, operatorUserID, memberID
 	return snapshot, err
 }
 
-// SetSeatLocked toggles the owner's seat lock; a locked seat rejects applies.
+// SetSeatLocked：设置座位Locked。
 func (s *Service) SetSeatLocked(ctx context.Context, roomID, userID int64, seatNo int, locked bool) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -540,8 +540,7 @@ func (s *Service) SetSeatLocked(ctx context.Context, roomID, userID int64, seatN
 	return snapshot, err
 }
 
-// HostMuteSeat toggles the owner's room-level mute over a seat's occupant;
-// the shared table expresses it as PartyMember.roomMuted.
+// HostMuteSeat：Host禁言座位。
 func (s *Service) HostMuteSeat(ctx context.Context, roomID, userID int64, seatNo int, muted bool) (MemberFlagsSnapshot, error) {
 	var snapshot MemberFlagsSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -602,6 +601,7 @@ func (s *Service) HostMuteSeat(ctx context.Context, roomID, userID int64, seatNo
 }
 
 // KickFromSeat lets the owner pull a member off a seat (抱下麦).
+// KickFromSeat：踢出From座位。
 func (s *Service) KickFromSeat(ctx context.Context, roomID, userID int64, seatNo int) (SeatSnapshot, error) {
 	var snapshot SeatSnapshot
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {

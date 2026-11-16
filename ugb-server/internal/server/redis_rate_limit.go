@@ -13,8 +13,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// RedisIPRateLimit is a multi-instance-safe fixed-window counter.
-// Falls back is not handled here — callers keep process-local limiter when Redis is nil.
+// 文件 ugb-server/internal/server/redis_rate_limit.go — 本文件职责：redis_rate_limit（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// RedisIPRateLimit 结构体：RedisIPRateLimit（见实现）。
 type RedisIPRateLimit struct {
 	client  redis.UniversalClient
 	prefix  string
@@ -43,6 +44,7 @@ func NewRedisIPRateLimit(client redis.UniversalClient, prefix string, maximum in
 	}
 }
 
+// Middleware：中间件。
 func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -73,6 +75,7 @@ func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	}
 }
 
+// allow：允许。
 func (l *RedisIPRateLimit) allow(ctx context.Context, key string) (bool, int, error) {
 	full := l.prefix + key
 	pipe := l.client.TxPipeline()

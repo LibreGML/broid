@@ -12,4 +12,5 @@ type UserPhoto struct {
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (UserPhoto) TableName() string { return "ugb_user_photo" }

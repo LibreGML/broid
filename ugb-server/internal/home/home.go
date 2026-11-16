@@ -21,8 +21,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// Store is the persistence seam; Transact hands out the same interface bound
-// to a transaction.
+// 文件 ugb-server/internal/home/home.go — 本文件职责：home（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	EnabledBanners(ctx context.Context, slot string) ([]ugb.HomeBanner, error)
 	RecordVisit(ctx context.Context, userID, roomID int64) error
@@ -32,17 +33,20 @@ type Store interface {
 	Transact(ctx context.Context, fn func(store Store) error) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
 // New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// RecordVisit：Record访问。
 func (s gormStore) RecordVisit(ctx context.Context, userID, roomID int64) error {
 	if err := s.db.WithContext(ctx).Exec(
 		"INSERT INTO ugb_room_visit (user_id, room_id, visited_at) VALUES (?, ?, NOW(3)) ON DUPLICATE KEY UPDATE visited_at = NOW(3)",
@@ -64,6 +68,7 @@ func (s gormStore) RecordVisit(ctx context.Context, userID, roomID int64) error 
 		Delete(&ugb.RoomVisit{}).Error
 }
 
+// LastVisit：Last访问。
 func (s gormStore) LastVisit(ctx context.Context, userID int64) (*ugb.RoomVisit, error) {
 	var row ugb.RoomVisit
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Order("visited_at DESC").Take(&row).Error
@@ -76,6 +81,7 @@ func (s gormStore) LastVisit(ctx context.Context, userID int64) (*ugb.RoomVisit,
 	return &row, nil
 }
 
+// RecentVisits：Recent访问。
 func (s gormStore) RecentVisits(ctx context.Context, userID int64, limit int) ([]ugb.RoomVisit, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 50
@@ -89,6 +95,7 @@ func (s gormStore) RecentVisits(ctx context.Context, userID int64, limit int) ([
 	return rows, err
 }
 
+// RoomByID：房间ByID。
 func (s gormStore) RoomByID(ctx context.Context, roomID int64) (*legacy.PartyRoom, error) {
 	var row legacy.PartyRoom
 	err := s.db.WithContext(ctx).Where("id = ?", roomID).Take(&row).Error
@@ -101,6 +108,7 @@ func (s gormStore) RoomByID(ctx context.Context, roomID int64) (*legacy.PartyRoo
 	return &row, nil
 }
 
+// EnabledBanners：EnabledBanners（见实现）。
 func (s gormStore) EnabledBanners(ctx context.Context, slot string) ([]ugb.HomeBanner, error) {
 	var rows []ugb.HomeBanner
 	err := s.db.WithContext(ctx).
@@ -110,7 +118,7 @@ func (s gormStore) EnabledBanners(ctx context.Context, slot string) ([]ugb.HomeB
 	return rows, err
 }
 
-// BannerItem is the wire form of one banner. IDs stay decimal strings.
+// BannerItem 结构体：Banner道具。
 type BannerItem struct {
 	ID          string `json:"id"`
 	Slot        string `json:"slot"`
@@ -127,7 +135,7 @@ type Service struct{ store Store }
 // NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }
 
-// Banners lists enabled banners for one slot. Unknown slots return empty.
+// Banners：Banners（见实现）。
 func (s *Service) Banners(ctx context.Context, slot string) ([]BannerItem, error) {
 	rows, err := s.store.EnabledBanners(ctx, slot)
 	if err != nil {
@@ -148,7 +156,7 @@ func (s *Service) Banners(ctx context.Context, slot string) ([]BannerItem, error
 	return items, nil
 }
 
-// RoomVisitItem is a visited-room summary for home shortcuts.
+// RoomVisitItem 结构体：房间访问道具。
 type RoomVisitItem struct {
 	RoomID   string `json:"roomId"`
 	Title    string `json:"title"`
@@ -157,7 +165,7 @@ type RoomVisitItem struct {
 	Open     bool   `json:"open"`
 }
 
-// LastRoom returns the caller's most recent room visit if it is still open.
+// LastRoom：Last房间。
 func (s *Service) LastRoom(ctx context.Context, userID int64) (*RoomVisitItem, error) {
 	visit, err := s.store.LastVisit(ctx, userID)
 	if err != nil {
@@ -173,7 +181,7 @@ func (s *Service) LastRoom(ctx context.Context, userID int64) (*RoomVisitItem, e
 	return item, nil
 }
 
-// RecentRooms returns the caller's recent rooms (open or closed), newest first.
+// RecentRooms：RecentRooms（见实现）。
 func (s *Service) RecentRooms(ctx context.Context, userID int64, limit int) ([]RoomVisitItem, error) {
 	visits, err := s.store.RecentVisits(ctx, userID, limit)
 	if err != nil {
@@ -193,6 +201,7 @@ func (s *Service) RecentRooms(ctx context.Context, userID int64, limit int) ([]R
 	return items, nil
 }
 
+// toVisitItem：to访问道具。
 func (s *Service) toVisitItem(ctx context.Context, roomID int64) (*RoomVisitItem, error) {
 	room, err := s.store.RoomByID(ctx, roomID)
 	if err != nil {
@@ -210,6 +219,7 @@ func (s *Service) toVisitItem(ctx context.Context, roomID int64) (*RoomVisitItem
 	}, nil
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(s *string) string {
 	if s == nil {
 		return ""
@@ -217,7 +227,7 @@ func derefStr(s *string) string {
 	return *s
 }
 
-// RecordVisit upserts the caller's last-entered room.
+// RecordVisit：Record访问。
 func (s *Service) RecordVisit(ctx context.Context, userID, roomID int64) error {
 	return s.store.RecordVisit(ctx, userID, roomID)
 }
@@ -241,6 +251,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/room-visit", h.recordVisit)
 }
 
+// banners：banners（见实现）。
 func (h handler) banners(c *gin.Context) {
 	if _, ok := h.currentUser(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -258,6 +269,7 @@ func (h handler) banners(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// recordVisit：record访问。
 func (h handler) recordVisit(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -283,6 +295,7 @@ func (h handler) recordVisit(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"recorded": true})
 }
 
+// lastRoom：last房间。
 func (h handler) lastRoom(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -297,6 +310,7 @@ func (h handler) lastRoom(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"room": item})
 }
 
+// recentRooms：recentRooms（见实现）。
 func (h handler) recentRooms(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -312,6 +326,7 @@ func (h handler) recentRooms(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// formatID：formatID（见实现）。
 func formatID(value int64) string {
 	return strconv.FormatInt(value, 10)
 }

@@ -12,6 +12,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/presence/presence.go — 本文件职责：presence（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	// Online = client currently in foreground (RESUMED) and heartbeating.
 	// Client heartbeat ≈20s, server TTL ≈45s (≈2× beat). Leave must clear Redis immediately;
@@ -21,7 +23,7 @@ const (
 	dbBumpMin = 60 * time.Second
 )
 
-// Tracker stores per-user presence keys under the shared ugb Redis prefix.
+// Tracker 结构体：Tracker（见实现）。
 type Tracker struct {
 	rdb    redis.UniversalClient
 	prefix string
@@ -33,15 +35,17 @@ func New(rdb redis.UniversalClient, prefix string, db *gorm.DB) *Tracker {
 	return &Tracker{rdb: rdb, prefix: prefix, db: db}
 }
 
+// key：key（见实现）。
 func (t *Tracker) key(userID int64) string {
 	return t.prefix + "presence:user:" + strconv.FormatInt(userID, 10)
 }
 
+// bumpKey：bumpKey（见实现）。
 func (t *Tracker) bumpKey(userID int64) string {
 	return t.prefix + "presence:bump:" + strconv.FormatInt(userID, 10)
 }
 
-// Heartbeat marks the user online for TTL and optionally bumps User.lastActiveAt.
+// Heartbeat：心跳。
 func (t *Tracker) Heartbeat(ctx context.Context, userID int64) error {
 	if userID <= 0 {
 		return nil
@@ -60,7 +64,7 @@ func (t *Tracker) Heartbeat(ctx context.Context, userID int64) error {
 	return t.bumpLastActive(ctx, userID)
 }
 
-// Leave clears presence immediately (app background / logout).
+// Leave：离开。
 func (t *Tracker) Leave(ctx context.Context, userID int64) error {
 	if t == nil || t.rdb == nil || userID <= 0 {
 		return nil
@@ -68,7 +72,7 @@ func (t *Tracker) Leave(ctx context.Context, userID int64) error {
 	return t.rdb.Del(ctx, t.key(userID)).Err()
 }
 
-// Online reports whether the user currently has a live presence key.
+// Online：在线。
 func (t *Tracker) Online(ctx context.Context, userID int64) bool {
 	if t == nil || t.rdb == nil || userID <= 0 {
 		return false
@@ -77,7 +81,7 @@ func (t *Tracker) Online(ctx context.Context, userID int64) bool {
 	return err == nil && n > 0
 }
 
-// OnlineMany batch-checks presence for discover/chat lists.
+// OnlineMany：在线Many。
 func (t *Tracker) OnlineMany(ctx context.Context, ids []int64) map[int64]bool {
 	out := make(map[int64]bool, len(ids))
 	if t == nil || t.rdb == nil || len(ids) == 0 {
@@ -102,6 +106,7 @@ func (t *Tracker) OnlineMany(ctx context.Context, ids []int64) map[int64]bool {
 	return out
 }
 
+// bumpLastActive：bumpLastActive（见实现）。
 func (t *Tracker) bumpLastActive(ctx context.Context, userID int64) error {
 	if t == nil || t.db == nil || userID <= 0 {
 		return nil

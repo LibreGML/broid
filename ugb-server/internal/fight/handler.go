@@ -32,6 +32,7 @@ func Register(router *gin.Engine, authMiddleware gin.HandlerFunc) {
 	group.POST("/:id/leave", removed)
 }
 
+// removed：removed（见实现）。
 func removed(c *gin.Context) {
 	response.Error(c, http.StatusGone, "GAME_REMOVED", "标枪对决已下线，请改用台球或其他玩法")
 }

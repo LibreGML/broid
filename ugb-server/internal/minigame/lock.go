@@ -13,7 +13,11 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/minigame/lock.go — 行锁/分布式锁相关。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// versionKey 结构体：versionKey（见实现）。
 type versionKey struct{}
+// roundKey 结构体：回合Key。
 type roundKey struct{}
 
 // RevisionMiddleware 把请求头里的 revision 放进上下文（乐观锁）。
@@ -140,8 +144,7 @@ func WithPairLock[T any](ctx context.Context, db *gorm.DB, table string, layout 
 	return out, err
 }
 
-// DATETIME(3) is the existing board-game revision column. Ensure strict
-// monotonicity even when two commits occur within the same millisecond.
+// NextRevision：Next乐观锁版本。
 func NextRevision(previous time.Time) time.Time {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	if !now.After(previous) {
@@ -150,9 +153,7 @@ func NextRevision(previous time.Time) time.Time {
 	return now
 }
 
-// RevisionFrom exposes the If-Match / X-Game-Revision value captured by
-// RevisionMiddleware so newer game packages (guandan) can enforce it with
-// their own row locks.
+// RevisionFrom：乐观锁版本From。
 func RevisionFrom(ctx context.Context) (string, bool) {
 	value, ok := ctx.Value(versionKey{}).(string)
 	return value, ok && value != ""

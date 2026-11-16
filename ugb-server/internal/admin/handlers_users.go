@@ -16,6 +16,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_users.go — 管理台 HTTP：用户 相关接口。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// listUserSessions：列出用户会话。
 func (h handler) listUserSessions(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -48,6 +51,7 @@ func (h handler) listUserSessions(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
+// revokeAllUserSessions：吊销All用户会话。
 func (h handler) revokeAllUserSessions(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	now := time.Now().UTC()
@@ -63,6 +67,7 @@ func (h handler) revokeAllUserSessions(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "revokedCount": res.RowsAffected})
 }
 
+// revokeUserSession：吊销用户会话/对局。
 func (h handler) revokeUserSession(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	sid, _ := strconv.ParseInt(c.Param("sid"), 10, 64)
@@ -79,6 +84,7 @@ func (h handler) revokeUserSession(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// getUserPassword：获取用户密码。
 func (h handler) getUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var row ugb.UserPassword
@@ -91,6 +97,7 @@ func (h handler) getUserPassword(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"hasPassword": has})
 }
 
+// resetUserPassword：重置用户密码。
 func (h handler) resetUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	var body struct {
@@ -117,6 +124,7 @@ func (h handler) resetUserPassword(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// clearUserPassword：清空用户密码。
 func (h handler) clearUserPassword(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	res := h.svc.db.WithContext(c.Request.Context()).Delete(&ugb.UserPassword{}, id)

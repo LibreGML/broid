@@ -18,9 +18,11 @@ import (
 	"github.com/yougeban/ugb-server/internal/config"
 )
 
+// 文件 ugb-server/internal/store/redis/store.go — 存储连接封装。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var ErrUnconfigured = errors.New("redis is not configured")
 
-// Store isolates the Go service from every non-ugb Redis keyspace.
+// Store 结构体：Store（见实现）。
 type Store struct {
 	client *redis.Client
 	prefix string
@@ -55,6 +57,7 @@ func New(cfg config.Config) (*Store, error) {
 	return store, nil
 }
 
+// Health：健康检查。
 func (s *Store) Health(ctx context.Context) error {
 	if s.client == nil {
 		return ErrUnconfigured
@@ -65,11 +68,13 @@ func (s *Store) Health(ctx context.Context) error {
 	return nil
 }
 
+// KeyPrefix：KeyPrefix（见实现）。
 func (s *Store) KeyPrefix() string { return s.prefix }
 
-// Client is supplied to namespaced domain stores by the composition root only.
+// Client：Client（见实现）。
 func (s *Store) Client() *redis.Client { return s.client }
 
+// Close：关闭。
 func (s *Store) Close() error {
 	if s.client == nil {
 		return nil
@@ -77,6 +82,7 @@ func (s *Store) Close() error {
 	return s.client.Close()
 }
 
+// normalizedEnv：normalizedEnv（见实现）。
 func normalizedEnv(env string) string {
 	env = strings.ToLower(strings.TrimSpace(env))
 	if env == "" {

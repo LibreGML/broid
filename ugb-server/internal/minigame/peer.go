@@ -6,6 +6,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/minigame/peer.go — 对手校验。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // ValidatePeer 对手必须存在且账号可用。
 func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	if peer <= 0 {

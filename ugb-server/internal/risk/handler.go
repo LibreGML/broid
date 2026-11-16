@@ -14,8 +14,9 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// Report deliberately has no free-form device identifiers, paths or logs.
-// Client observations are advisory and never authorize an account or asset action.
+// 文件 ugb-server/internal/risk/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
+// Report 结构体：举报。
 type Report struct {
 	Version          int  `json:"version"`
 	Debuggable       bool `json:"debuggable"`

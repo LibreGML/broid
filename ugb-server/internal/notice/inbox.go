@@ -12,6 +12,7 @@ import (
 )
 
 // FeedItem is one row in the merged 系统消息 list.
+// FeedItem 结构体：Feed道具。
 type FeedItem struct {
 	ID             string     `json:"id"`
 	Source         string     `json:"source"` // broadcast | user
@@ -29,7 +30,7 @@ type FeedItem struct {
 	Read           bool       `json:"read"`
 }
 
-// FeedList is one page of system-feed.
+// FeedList 结构体：Feed列出。
 type FeedList struct {
 	Items []FeedItem `json:"items"`
 	Total int64      `json:"total"`
@@ -37,11 +38,12 @@ type FeedList struct {
 	Limit int        `json:"limit"`
 }
 
-// UnreadCount is the personal inbox badge payload.
+// UnreadCount 结构体：Unread计数。
 type UnreadCount struct {
 	Count int64 `json:"count"`
 }
 
+// feedRow 结构体：feedRow（见实现）。
 type feedRow struct {
 	ID                  int64      `gorm:"column:sid"`
 	Source              string     `gorm:"column:source"`
@@ -60,6 +62,7 @@ type feedRow struct {
 	ReadAt              *time.Time `gorm:"column:read_at"`
 }
 
+// ListUserNotices：列出用户Notices。
 func (s gormStore) ListUserNotices(ctx context.Context, userID int64, page, limit int) ([]ugb.UserNotice, int64, error) {
 	var rows []ugb.UserNotice
 	var total int64
@@ -71,6 +74,7 @@ func (s gormStore) ListUserNotices(ctx context.Context, userID int64, page, limi
 	return rows, total, err
 }
 
+// UnreadUserNoticeCount：Unread用户通知计数。
 func (s gormStore) UnreadUserNoticeCount(ctx context.Context, userID int64) (int64, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Model(&ugb.UserNotice{}).
@@ -78,6 +82,7 @@ func (s gormStore) UnreadUserNoticeCount(ctx context.Context, userID int64) (int
 	return n, err
 }
 
+// MarkAllUserNoticesRead：MarkAll用户Notices读取。
 func (s gormStore) MarkAllUserNoticesRead(ctx context.Context, userID int64) error {
 	now := time.Now()
 	return s.db.WithContext(ctx).Model(&ugb.UserNotice{}).
@@ -85,10 +90,12 @@ func (s gormStore) MarkAllUserNoticesRead(ctx context.Context, userID int64) err
 		Update("read_at", now).Error
 }
 
+// InsertUserNotice：Insert用户通知。
 func (s gormStore) InsertUserNotice(ctx context.Context, row *ugb.UserNotice) error {
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
+// SystemFeed：系统Feed。
 func (s gormStore) SystemFeed(ctx context.Context, userID int64, page, limit int) ([]feedRow, int64, error) {
 	var totalBroadcast, totalUser int64
 	if err := s.db.WithContext(ctx).Model(&ugb.Notice{}).
@@ -154,6 +161,7 @@ LIMIT ? OFFSET ?`
 	return rows, total, err
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(p *string) string {
 	if p == nil {
 		return ""
@@ -161,6 +169,7 @@ func derefStr(p *string) string {
 	return *p
 }
 
+// avatarPublic：头像Public。
 func avatarPublic(path *string) string {
 	if path == nil {
 		return ""
@@ -186,6 +195,7 @@ func avatarPublic(path *string) string {
 	return p
 }
 
+// toFeedItems：toFeed道具。
 func toFeedItems(rows []feedRow) []FeedItem {
 	items := make([]FeedItem, 0, len(rows))
 	for _, row := range rows {

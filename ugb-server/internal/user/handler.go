@@ -78,11 +78,13 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	blocks.DELETE("/:id", h.unblockNest)
 }
 
+// me：当前用户。
 func (h handler) me(c *gin.Context) {
 	result, err := h.service.Me(c.Request.Context(), auth.CurrentUser(c).ID)
 	h.write(c, result, err)
 }
 
+// updateLocation：更新Location。
 func (h handler) updateLocation(c *gin.Context) {
 	var body struct {
 		Latitude  *float64 `json:"latitude"`
@@ -107,6 +109,7 @@ func (h handler) updateLocation(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// cityCatalog：city目录。
 func (h handler) cityCatalog(c *gin.Context) {
 	result, err := h.service.CityCatalog()
 	if err != nil {
@@ -116,6 +119,7 @@ func (h handler) cityCatalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// socialSummary：社交汇总。
 func (h handler) socialSummary(c *gin.Context) {
 	result, err := h.service.SocialSummary(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -125,6 +129,7 @@ func (h handler) socialSummary(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// listVisitors：列出Visitors。
 func (h handler) listVisitors(c *gin.Context) {
 	direction := c.DefaultQuery("direction", "inbound")
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
@@ -136,6 +141,7 @@ func (h handler) listVisitors(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// markVisitorsRead：markVisitors读取。
 func (h handler) markVisitorsRead(c *gin.Context) {
 	if err := h.service.MarkVisitorsRead(c.Request.Context(), auth.CurrentUser(c).ID); err != nil {
 		writeError(c, err)
@@ -144,6 +150,7 @@ func (h handler) markVisitorsRead(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// markFansRead：markFans读取。
 func (h handler) markFansRead(c *gin.Context) {
 	if err := h.service.MarkFansRead(c.Request.Context(), auth.CurrentUser(c).ID); err != nil {
 		writeError(c, err)
@@ -152,6 +159,7 @@ func (h handler) markFansRead(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listUsers：列出用户。
 func (h handler) listUsers(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
@@ -197,7 +205,7 @@ func (h handler) listUsers(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
-// platformAvatar serves bundled preset avatars without auth.
+// platformAvatar：平台头像。
 func (h handler) platformAvatar(c *gin.Context) {
 	name := filepath.Base(c.Param("filename"))
 	if !strings.HasPrefix(name, "avatar-") || !strings.HasSuffix(name, ".png") {
@@ -225,16 +233,19 @@ func (h handler) platformAvatar(c *gin.Context) {
 	c.Status(404)
 }
 
+// avatarPresets：头像Presets。
 func (h handler) avatarPresets(c *gin.Context) {
 	result, err := h.service.AvatarPresets(c.Request.Context())
 	h.write(c, result, err)
 }
 
+// photoList：照片列出。
 func (h handler) photoList(c *gin.Context) {
 	result, err := h.service.Photos(c.Request.Context(), auth.CurrentUser(c).ID)
 	h.write(c, result, err)
 }
 
+// photoAdd：照片添加。
 func (h handler) photoAdd(c *gin.Context) {
 	var body struct {
 		MediaID string `json:"mediaId"`
@@ -252,6 +263,7 @@ func (h handler) photoAdd(c *gin.Context) {
 	h.write(c, result, serviceErr)
 }
 
+// photoDelete：照片删除。
 func (h handler) photoDelete(c *gin.Context) {
 	photoID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -265,6 +277,7 @@ func (h handler) photoDelete(c *gin.Context) {
 	c.JSON(200, gin.H{"deleted": true})
 }
 
+// update：更新。
 func (h handler) update(c *gin.Context) {
 	input, err := decodeUpdate(c.Request.Body)
 	if err != nil {
@@ -275,6 +288,7 @@ func (h handler) update(c *gin.Context) {
 	h.write(c, result, serviceErr)
 }
 
+// following：following（见实现）。
 func (h handler) following(c *gin.Context) {
 	items, err := h.service.Following(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -287,6 +301,7 @@ func (h handler) following(c *gin.Context) {
 	c.JSON(200, items)
 }
 
+// followers：followers（见实现）。
 func (h handler) followers(c *gin.Context) {
 	items, err := h.service.Followers(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -299,6 +314,7 @@ func (h handler) followers(c *gin.Context) {
 	c.JSON(200, items)
 }
 
+// follow：关注。
 func (h handler) follow(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -312,6 +328,7 @@ func (h handler) follow(c *gin.Context) {
 	c.JSON(200, gin.H{"following": true})
 }
 
+// unfollow：unfollow（见实现）。
 func (h handler) unfollow(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -325,6 +342,7 @@ func (h handler) unfollow(c *gin.Context) {
 	c.JSON(200, gin.H{"following": false})
 }
 
+// blocks：blocks（见实现）。
 func (h handler) blocks(c *gin.Context) {
 	items, err := h.service.Blocks(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -334,6 +352,7 @@ func (h handler) blocks(c *gin.Context) {
 	c.JSON(200, items)
 }
 
+// blockUser：拉黑用户。
 func (h handler) blockUser(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -347,6 +366,7 @@ func (h handler) blockUser(c *gin.Context) {
 	c.JSON(200, gin.H{"blocked": true})
 }
 
+// unblockUser：unblock用户。
 func (h handler) unblockUser(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -360,6 +380,7 @@ func (h handler) unblockUser(c *gin.Context) {
 	c.JSON(200, gin.H{"blocked": false})
 }
 
+// blocksNest：blocksNest（见实现）。
 func (h handler) blocksNest(c *gin.Context) {
 	items, err := h.service.Blocks(c.Request.Context(), auth.CurrentUser(c).ID)
 	if err != nil {
@@ -380,6 +401,7 @@ func (h handler) blocksNest(c *gin.Context) {
 	c.JSON(200, gin.H{"items": out, "total": len(out), "page": 1, "pageSize": len(out)})
 }
 
+// blockNest：拉黑Nest。
 func (h handler) blockNest(c *gin.Context) {
 	var body struct {
 		BlockedUserID string `json:"blockedUserId"`
@@ -400,6 +422,7 @@ func (h handler) blockNest(c *gin.Context) {
 	c.JSON(200, gin.H{"success": true, "blockedUserId": body.BlockedUserID})
 }
 
+// unblockNest：unblockNest（见实现）。
 func (h handler) unblockNest(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -413,6 +436,7 @@ func (h handler) unblockNest(c *gin.Context) {
 	c.JSON(200, gin.H{"success": true})
 }
 
+// profile：profile（见实现）。
 func (h handler) profile(c *gin.Context) {
 	raw := c.Param("id")
 	id, err := parseID(raw)
@@ -430,6 +454,7 @@ func (h handler) profile(c *gin.Context) {
 	h.write(c, result, serviceErr)
 }
 
+// peerFollowing：对手Following。
 func (h handler) peerFollowing(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -447,6 +472,7 @@ func (h handler) peerFollowing(c *gin.Context) {
 	c.JSON(200, items)
 }
 
+// peerFollowers：对手Followers。
 func (h handler) peerFollowers(c *gin.Context) {
 	targetID, err := parseID(c.Param("id"))
 	if err != nil {
@@ -464,6 +490,7 @@ func (h handler) peerFollowers(c *gin.Context) {
 	c.JSON(200, items)
 }
 
+// write：写入。
 func (h handler) write(c *gin.Context, result any, err error) {
 	if err != nil {
 		writeError(c, err)
@@ -472,6 +499,7 @@ func (h handler) write(c *gin.Context, result any, err error) {
 	c.JSON(200, result)
 }
 
+// parseID：解析ID。
 func parseID(raw string) (int64, error) {
 	if raw == "" || raw[0] == '0' || len(raw) > 19 {
 		return 0, errInvalidID
@@ -483,6 +511,7 @@ func parseID(raw string) (int64, error) {
 	return id, nil
 }
 
+// decodeUpdate：解码更新。
 func decodeUpdate(body io.Reader) (updateInput, error) {
 	var fields map[string]json.RawMessage
 	if err := request.DecodeReader(body, &fields, 1<<20); err != nil || fields == nil {
@@ -692,6 +721,7 @@ func decodeUpdate(body io.Reader) (updateInput, error) {
 	return out, nil
 }
 
+// ensureEOF：确保EOF。
 func ensureEOF(decoder *json.Decoder) error {
 	var extra any
 	err := decoder.Decode(&extra)
@@ -704,9 +734,11 @@ func ensureEOF(decoder *json.Decoder) error {
 	return err
 }
 
+// isNull：isNull（见实现）。
 func isNull(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("null")) }
 
 // ageYears 按本地日切计算周岁（闭区间校验用）。
+// ageYears：ageYears（见实现）。
 func ageYears(birth, now time.Time) int {
 	age := now.Year() - birth.Year()
 	if now.Month() < birth.Month() || (now.Month() == birth.Month() && now.Day() < birth.Day()) {
@@ -715,6 +747,7 @@ func ageYears(birth, now time.Time) int {
 	return age
 }
 
+// requiredString：requiredString（见实现）。
 func requiredString(raw json.RawMessage, max, min int) (string, bool) {
 	var value string
 	if json.Unmarshal(raw, &value) != nil {
@@ -725,6 +758,7 @@ func requiredString(raw json.RawMessage, max, min int) (string, bool) {
 	return value, length >= min && length <= max
 }
 
+// optionalNullableString：optionalNullableString（见实现）。
 func optionalNullableString(raw json.RawMessage, max, min int) (*string, bool) {
 	if isNull(raw) {
 		return nil, true
@@ -741,6 +775,7 @@ func optionalNullableString(raw json.RawMessage, max, min int) (*string, bool) {
 	return &value, true
 }
 
+// stringList：string列出。
 func stringList(raw json.RawMessage, maxItems, maxLength int) ([]string, bool) {
 	var values []string
 	if json.Unmarshal(raw, &values) != nil || values == nil || len(values) > maxItems {

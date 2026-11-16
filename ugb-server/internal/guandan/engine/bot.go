@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+// 文件 ugb-server/internal/guandan/engine/bot.go — 本文件职责：bot（见实现）（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 // BotAct 机器人出牌：随机选一手合法牌。
 // 跟牌约 30% 直接过牌；领出方从不过牌。
 func (st *State) BotAct(rng *rand.Rand, now time.Time) {
@@ -20,10 +22,12 @@ func (st *State) BotAct(rng *rand.Rand, now time.Time) {
 
 // BotActForced is for practice bots: play whenever legal, pass only if stuck.
 // Lead / bomb choices follow the common 八大口诀 residual heuristics.
+// BotActForced：BotActForced（见实现）。
 func (st *State) BotActForced(rng *rand.Rand, now time.Time) {
 	st.botAct(rng, now, true)
 }
 
+// botAct：botAct（见实现）。
 func (st *State) botAct(rng *rand.Rand, now time.Time, forcePlay bool) {
 	if rng == nil {
 		rng = rand.New(rand.NewPCG(uint64(now.UnixNano()), 1))
@@ -90,6 +94,7 @@ func (st *State) botAct(rng *rand.Rand, now time.Time, forcePlay bool) {
 }
 
 // shouldBombNow encodes 枪打头一顺 / 炸五不炸四 / 打七不打八.
+// shouldBombNow：shouldBombNow（见实现）。
 func shouldBombNow(prev *Combo, hands [4][]Card, lastSeat int) bool {
 	if prev == nil || lastSeat < 0 {
 		return false
@@ -113,6 +118,7 @@ func shouldBombNow(prev *Combo, hands [4][]Card, lastSeat int) bool {
 	}
 }
 
+// pickBotMove：pickBot落子/移动。
 func pickBotMove(moves [][]Card, level int, prev *Combo, hands [4][]Card, seat int, hand []Card, wantBomb bool, rng *rand.Rand, forcePlay bool) []Card {
 	if len(moves) == 0 {
 		return nil
@@ -145,6 +151,7 @@ func pickBotMove(moves [][]Card, level int, prev *Combo, hands [4][]Card, seat i
 	return best
 }
 
+// weakestBombMove：weakestBomb落子/移动。
 func weakestBombMove(moves [][]Card, level int, prev *Combo) []Card {
 	var best []Card
 	bestStr := 1 << 30
@@ -160,6 +167,7 @@ func weakestBombMove(moves [][]Card, level int, prev *Combo) []Card {
 	return best
 }
 
+// handHasJoker：handHasJoker（见实现）。
 func handHasJoker(hand []Card) bool {
 	for _, c := range hand {
 		if c.IsJoker() {
@@ -169,6 +177,7 @@ func handHasJoker(hand []Card) bool {
 	return false
 }
 
+// oppCardCounts：oppCardCounts（见实现）。
 func oppCardCounts(hands [4][]Card, seat int) (minN, maxN int) {
 	left, right := (seat+1)%4, (seat+3)%4
 	a, b := len(hands[left]), len(hands[right])
@@ -186,6 +195,7 @@ func oppCardCounts(hands [4][]Card, seat int) (minN, maxN int) {
 }
 
 // botLeadScore applies 八大口诀 lead heuristics. Higher is better.
+// botLeadScore：botLead分数。
 func botLeadScore(cards []Card, level int, hands [4][]Card, seat int, hand []Card) int {
 	combo, ok := Best(cards, level, nil)
 	if !ok {
@@ -294,6 +304,7 @@ func botLeadScore(cards []Card, level int, hands [4][]Card, seat int, hand []Car
 	return score
 }
 
+// dumpsSmallSingles：dumpsSmallSingles（见实现）。
 func dumpsSmallSingles(cards []Card, level int) bool {
 	small := 0
 	for _, c := range cards {
@@ -307,6 +318,7 @@ func dumpsSmallSingles(cards []Card, level int) bool {
 	return small >= 2
 }
 
+// botMoveScore：bot落子/移动分数。
 func botMoveScore(cards []Card, level int, prev *Combo) int {
 	combo, ok := Best(cards, level, prev)
 	if !ok {
@@ -319,6 +331,7 @@ func botMoveScore(cards []Card, level int, prev *Combo) int {
 	return score
 }
 
+// nonBombMoves：nonBombMoves（见实现）。
 func nonBombMoves(moves [][]Card, level int, prev *Combo) [][]Card {
 	var out [][]Card
 	for _, m := range moves {
@@ -434,6 +447,7 @@ func EnumeratePlays(hand []Card, level int, prev *Combo) [][]Card {
 	return out
 }
 
+// comboKey：comboKey（见实现）。
 func comboKey(cards []Card) string {
 	ids := make([]string, len(cards))
 	for i, c := range cards {

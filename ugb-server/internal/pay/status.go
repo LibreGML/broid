@@ -11,14 +11,18 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/pay/status.go — 本文件职责：状态（包内拆分实现）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 var errOrderMissing = errors.New("order not found")
 var orderNumber = regexp.MustCompile(`^[A-Za-z0-9_-]{1,96}$`)
 
+// OrderStatus 结构体：订单状态。
 type OrderStatus struct {
 	OrderNo string `json:"orderNo"`
 	Status  string `json:"status"`
 }
 
+// OrderStatus：订单状态。
 func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (OrderStatus, error) {
 	if actor <= 0 || !orderNumber.MatchString(number) {
 		return OrderStatus{}, errOrderMissing
@@ -34,6 +38,7 @@ func (s *Service) OrderStatus(ctx context.Context, actor int64, number string) (
 	return OrderStatus{OrderNo: row.OrderNo, Status: row.Status}, nil
 }
 
+// orderStatus：订单状态。
 func (h handler) orderStatus(c *gin.Context) {
 	actor, ok := h.currentUser(c)
 	if !ok || actor <= 0 {

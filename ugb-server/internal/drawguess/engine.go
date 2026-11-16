@@ -8,6 +8,8 @@ import (
 	"unicode"
 )
 
+// 文件 ugb-server/internal/drawguess/engine.go — 规则/状态引擎（尽量纯计算，少 IO）。
+// 定位：出问题先看本文件导出函数/类型；包级说明见 package 注释或 doc.go。
 const (
 	roundTimeout     = 120 * time.Second
 	totalRounds      = 3
@@ -22,11 +24,13 @@ const (
 	phaseJudging  = "JUDGING"
 )
 
+// strokePoint 结构体：笔划点。
 type strokePoint struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
 }
 
+// stroke 结构体：笔划。
 type stroke struct {
 	Seq    int           `json:"seq"`
 	Color  int64         `json:"color"` // stored as signed 32-bit ARGB in int64
@@ -34,6 +38,7 @@ type stroke struct {
 	Points []strokePoint `json:"points"`
 }
 
+// gameState 结构体：游戏State。
 type gameState struct {
 	Round         int       `json:"round"`
 	DrawerUserID  int64     `json:"drawerUserId"`
@@ -51,10 +56,12 @@ type gameState struct {
 	Guessed bool   `json:"guessed"`
 }
 
+// emptyState：emptyState（见实现）。
 func emptyState(hostUserID int64) gameState {
 	return gameState{Round: 1, DrawerUserID: hostUserID}
 }
 
+// parseState：解析State。
 func parseState(raw string) gameState {
 	if raw == "" {
 		return gameState{}
@@ -76,11 +83,13 @@ func parseState(raw string) gameState {
 	return st
 }
 
+// marshalState：marshalState（见实现）。
 func marshalState(st gameState) string {
 	b, _ := json.Marshal(st)
 	return string(b)
 }
 
+// beginRound：begin回合。
 func beginRound(st gameState, drawer int64) gameState {
 	st.RoundStart = time.Now().UTC()
 	st.DrawerUserID = drawer
@@ -94,6 +103,7 @@ func beginRound(st gameState, drawer int64) gameState {
 	return st
 }
 
+// sanitizeGuess：sanitize猜。
 func sanitizeGuess(text string) string {
 	text = strings.TrimSpace(text)
 	var b strings.Builder
@@ -107,6 +117,7 @@ func sanitizeGuess(text string) string {
 	return strings.TrimSpace(b.String())
 }
 
+// normalizeColor：normalize颜色。
 func normalizeColor(c int64) int64 {
 	// Truncate to 32-bit ARGB then re-sign so JSON stays in Kotlin Int range.
 	u := uint32(c)
@@ -119,6 +130,7 @@ func normalizeColor(c int64) int64 {
 	return int64(int32(u))
 }
 
+// normalizeStroke：normalize笔划。
 func normalizeStroke(s stroke) (stroke, bool) {
 	if s.Seq <= 0 || len(s.Points) < 2 || len(s.Points) > maxPointsStroke {
 		return stroke{}, false
@@ -154,8 +166,7 @@ func normalizeStroke(s stroke) (stroke, bool) {
 	return s, true
 }
 
-// appendStrokes validates the whole batch first. ok=false is a hard validation
-// failure; ok=true includes idempotent duplicate-only batches.
+// appendStrokes：append笔划。
 func appendStrokes(st gameState, batch []stroke) (gameState, bool) {
 	if st.Phase != phaseDrawing {
 		return st, false
@@ -200,6 +211,7 @@ func appendStrokes(st gameState, batch []stroke) (gameState, bool) {
 	return st, true
 }
 
+// strokesAfter：笔划After。
 func strokesAfter(st gameState, afterSeq int) []stroke {
 	out := make([]stroke, 0)
 	for _, s := range st.Strokes {
@@ -210,6 +222,7 @@ func strokesAfter(st gameState, afterSeq int) []stroke {
 	return out
 }
 
+// confirmDrawing：confirmDrawing（见实现）。
 func confirmDrawing(st gameState, drawer int64) (gameState, bool) {
 	if st.Phase != phaseDrawing || drawer != st.DrawerUserID {
 		return st, false
@@ -222,6 +235,7 @@ func confirmDrawing(st gameState, drawer int64) (gameState, bool) {
 	return st, true
 }
 
+// clearCanvas：清空Canvas。
 func clearCanvas(st gameState) (gameState, bool) {
 	if st.Phase != phaseDrawing {
 		return st, false
@@ -231,6 +245,7 @@ func clearCanvas(st gameState) (gameState, bool) {
 	return st, true
 }
 
+// submitGuess：submit猜。
 func submitGuess(st gameState, guesser int64, text string) (gameState, bool) {
 	if st.Phase != phaseGuessing || guesser == st.DrawerUserID {
 		return st, false
@@ -248,6 +263,7 @@ func submitGuess(st gameState, guesser int64, text string) (gameState, bool) {
 	return st, true
 }
 
+// judgeGuess：judge猜。
 func judgeGuess(st gameState, drawer int64, correct bool) (gameState, bool, bool) {
 	if st.Phase != phaseJudging || drawer != st.DrawerUserID || st.PendingGuess == "" {
 		return st, false, false
@@ -267,6 +283,7 @@ func judgeGuess(st gameState, drawer int64, correct bool) (gameState, bool, bool
 	return st, true, false
 }
 
+// roundTimedOut：回合TimedOut。
 func roundTimedOut(st gameState, now time.Time) bool {
 	if st.RoundStart.IsZero() || st.Phase == "" {
 		return false
@@ -274,6 +291,7 @@ func roundTimedOut(st gameState, now time.Time) bool {
 	return now.Sub(st.RoundStart) >= roundTimeout
 }
 
+// secondsLeft：secondsLeft（见实现）。
 func secondsLeft(st gameState, now time.Time) int {
 	if st.RoundStart.IsZero() || st.Phase == "" {
 		return 0
@@ -285,6 +303,7 @@ func secondsLeft(st gameState, now time.Time) int {
 	return left
 }
 
+// nextDrawer：nextDrawer（见实现）。
 func nextDrawer(st gameState, host, guest int64) int64 {
 	if st.DrawerUserID == host {
 		return guest
@@ -292,6 +311,7 @@ func nextDrawer(st gameState, host, guest int64) int64 {
 	return host
 }
 
+// advanceResult 结构体：advanceResult（见实现）。
 type advanceResult struct {
 	State       gameState
 	GameOver    bool
@@ -300,6 +320,7 @@ type advanceResult struct {
 	Draw        bool
 }
 
+// advanceAfterRound：advanceAfter回合。
 func advanceAfterRound(st gameState, host, guest int64, roundWonByGuesser bool, guesser int64) advanceResult {
 	if roundWonByGuesser {
 		if guesser == host {
