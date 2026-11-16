@@ -18,19 +18,25 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+
+// 文件 ugb-server/internal/mall/merchant_admin.go — 本文件职责：商户管理员（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/merchant_admin.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable ApproveApply ApproveInput ApproveResult CreateProduct PatchProduct PatchShop PayableSummaries PayableSummary ProductInput RejectApply SettlePayables SettleResult
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // 运营后台（/api/ugb/admin/mall/*，走管理端 JWT + RBAC）调用的业务方法。
 // 只做业务校验与事务；鉴权、审计在 admin 包。
-
 var errApplyNotFound = &serviceError{http.StatusNotFound, "MALL_APPLY_NOT_FOUND", "申请不存在"}
 
-// ApproveInput lets the reviewer override shop basics at approval time.
+// ApproveInput 结构体：通过Input。
 type ApproveInput struct {
 	ShopName      string   `json:"shopName"`
 	CategoryTags  []string `json:"categoryTags"`
 	CommissionBps *int     `json:"commissionBps"`
 }
 
-// ApproveResult carries the created merchant + shop.
+// ApproveResult 结构体：通过Result。
 type ApproveResult struct {
 	ApplyID    int64 `json:"applyId"`
 	MerchantID int64 `json:"merchantId"`
@@ -39,6 +45,7 @@ type ApproveResult struct {
 }
 
 // ApproveApply: PENDING/CONTACTED → APPROVED；创建 ugb_mall_merchant + ON 的 MERCHANT 店（原生货架）。重复审批返回原结果。
+// ApproveApply：通过应用。
 func (s *Service) ApproveApply(ctx context.Context, applyID int64, reviewer string, in ApproveInput) (ApproveResult, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -150,7 +157,7 @@ func (s *Service) ApproveApply(ctx context.Context, applyID int64, reviewer stri
 	return out, nil
 }
 
-// RejectApply: PENDING/CONTACTED → REJECTED with reason (shown to the applicant).
+// RejectApply：驳回应用。
 func (s *Service) RejectApply(ctx context.Context, applyID int64, reviewer, reason string) error {
 	db, err := s.requireDB()
 	if err != nil {
@@ -186,7 +193,7 @@ func (s *Service) RejectApply(ctx context.Context, applyID int64, reviewer, reas
 	return nil
 }
 
-// PatchShop applies a validated partial update (admin console).
+// PatchShop：部分更新店铺。
 func (s *Service) PatchShop(ctx context.Context, idOrCode string, patch AdminShopPatch) (*ShopDescriptor, error) {
 	shop, err := s.findShop(ctx, idOrCode)
 	if err != nil {
@@ -213,7 +220,7 @@ func (s *Service) PatchShop(ctx context.Context, idOrCode string, patch AdminSho
 	return &d, nil
 }
 
-// ProductInput is the admin create / patch payload (pointers = optional on patch).
+// ProductInput 结构体：商品Input。
 type ProductInput struct {
 	ShopID      *int64  `json:"shopId"`
 	SKU         *string `json:"sku"`
@@ -227,6 +234,7 @@ type ProductInput struct {
 	SortOrder   *int    `json:"sortOrder"`
 }
 
+// productFields：商品Fields。
 func productFields(in ProductInput) (map[string]any, error) {
 	bad := func(msg string) error { return &serviceError{http.StatusBadRequest, "VALIDATION_FAILED", msg} }
 	f := map[string]any{}
@@ -290,6 +298,7 @@ func productFields(in ProductInput) (map[string]any, error) {
 	return f, nil
 }
 
+// requireProductShop：要求商品店铺。
 func (s *Service) requireProductShop(ctx context.Context, shopID int64) error {
 	shop, err := s.store.FindShopByID(ctx, shopID)
 	if err != nil {
@@ -301,7 +310,7 @@ func (s *Service) requireProductShop(ctx context.Context, shopID int64) error {
 	return nil
 }
 
-// CreateProduct adds a product to an OFFICIAL / MERCHANT shop.
+// CreateProduct：创建商品。
 func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (int64, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -348,7 +357,7 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (int64, er
 	return row.ID, nil
 }
 
-// PatchProduct edits price / stock / status / owning shop etc.
+// PatchProduct：部分更新商品。
 func (s *Service) PatchProduct(ctx context.Context, id int64, in ProductInput) error {
 	db, err := s.requireDB()
 	if err != nil {
@@ -381,7 +390,7 @@ func (s *Service) PatchProduct(ctx context.Context, id int64, in ProductInput) e
 	return nil
 }
 
-// PayableSummary is one shop's settlement position.
+// PayableSummary 结构体：应付汇总。
 type PayableSummary struct {
 	ShopID        int64  `json:"shopId" gorm:"column:shop_id"`
 	ShopName      string `json:"shopName" gorm:"column:shop_name"`
@@ -394,7 +403,7 @@ type PayableSummary struct {
 	CommissionFen int64  `json:"commissionFen" gorm:"column:commission_fen"`
 }
 
-// PayableSummaries aggregates payables per merchant shop.
+// PayableSummaries：应付Summaries。
 func (s *Service) PayableSummaries(ctx context.Context) ([]PayableSummary, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -416,7 +425,7 @@ func (s *Service) PayableSummaries(ctx context.Context) ([]PayableSummary, error
 	return rows, err
 }
 
-// SettleResult reports a payout confirmation.
+// SettleResult 结构体：结算Result。
 type SettleResult struct {
 	ShopID   int64 `json:"shopId"`
 	Count    int64 `json:"count"`
@@ -425,6 +434,7 @@ type SettleResult struct {
 
 // SettlePayables marks PENDING rows of one shop SETTLED with a payout reference.
 // ids 为空 = 该店全部待结算（含负数冲正行，自然抵扣）；净额 < 0 拒绝（待后续订单抵扣）。
+// SettlePayables：结算应付。
 func (s *Service) SettlePayables(ctx context.Context, shopID int64, ids []int64, ref string) (SettleResult, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -471,7 +481,7 @@ func (s *Service) SettlePayables(ctx context.Context, shopID int64, ids []int64,
 	return out, err
 }
 
-// shopPatchFields validates an admin shop patch into DB columns.
+// shopPatchFields：店铺部分更新Fields。
 func shopPatchFields(patch AdminShopPatch) (map[string]any, error) {
 	bad := func(msg string) error { return &serviceError{http.StatusBadRequest, "VALIDATION_FAILED", msg} }
 	fields := map[string]any{}

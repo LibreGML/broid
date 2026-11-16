@@ -10,7 +10,14 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 )
 
-// previewUserRow is one ACTIVE member summary for room presentation.
+// 文件 ugb-server/internal/party/settings.go — 本文件职责：settings（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/settings.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 RoomDetail TableName UpdateSettings UpdateSettingsRequest PARTY_ROOM_OWNER_REQUIRED VALIDATION_FAILED ugb_party_room_extra
+// API: （本文件无直接路由字符串）
+// ERR: PARTY_ROOM_OWNER_REQUIRED PARTY_ROOM_REVISION_CONFLICT VALIDATION_FAILED
+// 表: ugb_party_room_extra
+// previewUserRow 结构体：preview用户Row。
 type previewUserRow struct {
 	UserID           int64   `gorm:"column:userId"`
 	Nickname         string  `gorm:"column:nickname"`
@@ -25,9 +32,7 @@ var (
 	errEditOwnerRequired = &serviceError{status: 403, errorCode: "PARTY_ROOM_OWNER_REQUIRED", message: "只有房主可以修改房间设置"}
 )
 
-// RoomDetail mirrors the Nest room-detail contract (UGB subset): room fields
-// with owner, listener count and up-to-5 preview members. Closed rooms read
-// as 409 like Nest.
+// RoomDetail：房间Detail。
 func (s *Service) RoomDetail(ctx context.Context, roomID int64, viewers ...int64) (Room, error) {
 	var result Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {
@@ -47,6 +52,7 @@ func (s *Service) RoomDetail(ctx context.Context, roomID int64, viewers ...int64
 	return result, err
 }
 
+// presentRoomDetail：present房间Detail。
 func presentRoomDetail(ctx context.Context, tx membershipTx, room *legacy.PartyRoom) (Room, error) {
 	profile, err := tx.UserProfile(ctx, room.OwnerUserID)
 	if err != nil {
@@ -92,9 +98,7 @@ func presentRoomDetail(ctx context.Context, tx membershipTx, room *legacy.PartyR
 	}, nil
 }
 
-// UpdateSettingsRequest is the owner-scoped settings patch. Nil pointer =
-// unchanged; BaseRevision is the optimistic-lock guard against the room's
-// current revision.
+// UpdateSettingsRequest 结构体：更新SettingsRequest。
 type UpdateSettingsRequest struct {
 	BaseRevision int
 	Title        *string
@@ -106,18 +110,17 @@ type UpdateSettingsRequest struct {
 	WallpaperURL *string
 }
 
-// roomExtraRow maps ugb_party_room_extra (wallpaper separate from Nest coverUrl).
+// roomExtraRow 结构体：房间ExtraRow。
 type roomExtraRow struct {
 	RoomID       int64     `gorm:"column:room_id;primaryKey"`
 	WallpaperURL *string   `gorm:"column:wallpaper_url"`
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (roomExtraRow) TableName() string { return "ugb_party_room_extra" }
 
-// UpdateSettings applies the owner's room settings patch inside one locked
-// transaction: revision guard, field validation, bcrypt for password, audit
-// with the changed-field list, revision bump.
+// UpdateSettings：更新Settings。
 func (s *Service) UpdateSettings(ctx context.Context, roomID, userID int64, request UpdateSettingsRequest) (Room, error) {
 	var result Room
 	err := s.membership.Transact(ctx, func(tx membershipTx) error {

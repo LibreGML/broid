@@ -1,3 +1,10 @@
+// Package im — 腾讯云 IM 账号与回调。
+//
+// 【Java对照】IM 开放平台适配层。
+// 【路由】/api/integrations/im ；callback /api/integrations/im/callback
+// 【入口】handler.go / callback.go
+// 【表】IM 侧账号映射
+// 【排查】收不到 IM：回调 URL/签名；账号导入 accounts。
 package im
 
 import (
@@ -10,11 +17,18 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// CurrentUserID decouples IM routing from the concrete auth identity type.
+// 文件 ugb-server/internal/im/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/handler.go
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope CurrentUserID Register /api/integrations/im AUTH_SESSION_INVALID IM_ACCOUNTS_UNAVAILABLE IM...
+// API: /api/integrations/im
+// ERR: AUTH_SESSION_INVALID IM_ACCOUNTS_UNAVAILABLE IM_IMPORT_FAILED IM_VENDOR_CONFIG_MISSING NOT_FOUND VALIDATION_FAILED
+// CurrentUserID：Current用户ID。
 type CurrentUserID func(*gin.Context) (int64, bool)
 
-// Register exposes the authenticated UserSig endpoint. The caller supplies the
-// auth middleware and identity lookup, avoiding an im -> auth import cycle.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/integrations/im。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, requireAuth gin.HandlerFunc, currentUserID CurrentUserID, validators ...AccountValidator) {
 	group := router.Group("/api/integrations/im")
 	group.Use(requireAuth)

@@ -22,12 +22,18 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/mall/mall.go — 本文件职责：商城（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/mall.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable Address BuyRequest BuyResult Catalog Error FenPerU FindShopByCode FindShopByID InsertMerchantApply ListHubShops ListProducts New /api/ugb/mall /api/ugb/mall/admin...
+// API: /api/ugb/mall /api/ugb/mall/admin
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
 const (
 	payDiamond = "DIAMOND" // 库内枚举；对外语义为 U币
 	statusPaid = "PAID"
 )
 
-// ProductItem is one catalog card for the client.
+// ProductItem 结构体：商品道具。
 type ProductItem struct {
 	ID           string `json:"id"`
 	SKU          string `json:"sku"`
@@ -44,6 +50,7 @@ type ProductItem struct {
 }
 
 // BuyRequest purchases a product with U币. 金额由服务端按 productId × qty 计价，客户端不传金额。
+// BuyRequest 结构体：BuyRequest（见实现）。
 type BuyRequest struct {
 	RequestID string `json:"requestId,omitempty"`
 	ProductID string `json:"productId"`
@@ -52,7 +59,7 @@ type BuyRequest struct {
 	AddressID string `json:"addressId,omitempty"`
 }
 
-// BuyResult is the post-purchase snapshot.
+// BuyResult 结构体：BuyResult（见实现）。
 type BuyResult struct {
 	OrderID        string `json:"orderId"`
 	OrderNo        string `json:"orderNo"`
@@ -76,6 +83,7 @@ type BuyResult struct {
 }
 
 // OrderItem is one row in「我的订单」.
+// OrderItem 结构体：订单道具。
 type OrderItem struct {
 	ID             string `json:"id"`
 	OrderNo        string `json:"orderNo"`
@@ -103,7 +111,7 @@ type OrderItem struct {
 	CreatedAt      string `json:"createdAt"`
 }
 
-// Address is a shipping address (legacy single-address API ignores ID/IsDefault).
+// Address 结构体：地址。
 type Address struct {
 	ID        string `json:"id,omitempty"`
 	Name      string `json:"name"`
@@ -113,12 +121,14 @@ type Address struct {
 	IsDefault bool   `json:"isDefault"`
 }
 
+// serviceError 结构体：service错误。
 type serviceError struct {
 	status  int
 	code    string
 	message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.message }
 
 var (
@@ -129,7 +139,7 @@ var (
 	errAddressInvalid  = &serviceError{http.StatusBadRequest, "VALIDATION_FAILED", "请完善收货地址"}
 )
 
-// Store is the mall persistence seam.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Transact(ctx context.Context, fn func(Store) error) error
 	ListProducts(ctx context.Context, shopID int64) ([]ugb.MallProduct, error)
@@ -141,17 +151,20 @@ type Store interface {
 	InsertMerchantApply(ctx context.Context, row *ugb.MallMerchantApply) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
-// New builds the mall store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// ListProducts：列出商品。
 func (s gormStore) ListProducts(ctx context.Context, shopID int64) ([]ugb.MallProduct, error) {
 	var rows []ugb.MallProduct
 	q := s.db.WithContext(ctx).Where("status = ?", "ACTIVE")
@@ -162,6 +175,7 @@ func (s gormStore) ListProducts(ctx context.Context, shopID int64) ([]ugb.MallPr
 	return rows, err
 }
 
+// ListHubShops：列出Hub店铺。
 func (s gormStore) ListHubShops(ctx context.Context) ([]ugb.MallShop, error) {
 	var rows []ugb.MallShop
 	err := s.db.WithContext(ctx).
@@ -171,6 +185,7 @@ func (s gormStore) ListHubShops(ctx context.Context) ([]ugb.MallShop, error) {
 	return rows, err
 }
 
+// FindShopByID：FindShopByID：Find/店铺/By/ID。
 func (s gormStore) FindShopByID(ctx context.Context, id int64) (*ugb.MallShop, error) {
 	var row ugb.MallShop
 	err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error
@@ -183,6 +198,7 @@ func (s gormStore) FindShopByID(ctx context.Context, id int64) (*ugb.MallShop, e
 	return &row, nil
 }
 
+// FindShopByCode：FindShopByCode：Find/店铺/By/Code。
 func (s gormStore) FindShopByCode(ctx context.Context, code string) (*ugb.MallShop, error) {
 	var row ugb.MallShop
 	err := s.db.WithContext(ctx).Where("shop_code = ?", code).Take(&row).Error
@@ -195,6 +211,7 @@ func (s gormStore) FindShopByCode(ctx context.Context, code string) (*ugb.MallSh
 	return &row, nil
 }
 
+// UpdateShopFields：更新店铺Fields。
 func (s gormStore) UpdateShopFields(ctx context.Context, id int64, fields map[string]any) error {
 	if len(fields) == 0 {
 		return nil
@@ -203,6 +220,7 @@ func (s gormStore) UpdateShopFields(ctx context.Context, id int64, fields map[st
 	return s.db.WithContext(ctx).Model(&ugb.MallShop{}).Where("id = ?", id).Updates(fields).Error
 }
 
+// SoftDeleteDemoShops：Soft删除Demo店铺。
 func (s gormStore) SoftDeleteDemoShops(ctx context.Context) (int64, error) {
 	res := s.db.WithContext(ctx).Exec(
 		`UPDATE ugb_mall_shop SET deleted_at = NOW(3), status = 'OFF', updated_at = NOW(3)
@@ -211,11 +229,12 @@ func (s gormStore) SoftDeleteDemoShops(ctx context.Context) (int64, error) {
 	return res.RowsAffected, res.Error
 }
 
+// InsertMerchantApply：Insert商户应用。
 func (s gormStore) InsertMerchantApply(ctx context.Context, row *ugb.MallMerchantApply) error {
 	return s.db.WithContext(ctx).Create(row).Error
 }
 
-// Service carries mall business logic.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store      Store
 	db         *gorm.DB
@@ -225,14 +244,15 @@ type Service struct {
 	defaultBps int
 }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
-// SetAdminToken gates POST /admin/demos/clear via X-Ugb-Mall-Admin.
+// SetAdminToken：设置管理员令牌。
 func (s *Service) SetAdminToken(token string) { s.adminToken = strings.TrimSpace(token) }
 
 // SetSettlement configures U币→分 rate (UGB_MALL_FEN_PER_U) and default commission for new merchant shops
 // (UGB_MALL_DEFAULT_COMMISSION_BPS). Non-positive fenPerU keeps the default.
+// SetSettlement：设置Settlement。
 func (s *Service) SetSettlement(fenPerU int64, defaultBps int) {
 	if fenPerU > 0 {
 		s.fenPerU = fenPerU
@@ -240,10 +260,10 @@ func (s *Service) SetSettlement(fenPerU int64, defaultBps int) {
 	s.defaultBps = clampBps(defaultBps)
 }
 
-// FenPerU exposes the active rate (admin summary).
+// FenPerU：FenPerU（见实现）。
 func (s *Service) FenPerU() int64 { return s.fenPerU }
 
-// NewService wires the mall service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service {
 	svc := &Service{store: store, fenPerU: DefaultFenPerU}
 	if gs, ok := store.(gormStore); ok {
@@ -253,6 +273,7 @@ func NewService(store Store) *Service {
 }
 
 // Catalog returns active products for the official UGB 商城 (legacy H5 / old clients).
+// Catalog：目录。
 func (s *Service) Catalog(ctx context.Context) ([]ProductItem, error) {
 	officialID, err := s.OfficialShopID(ctx)
 	if err != nil {
@@ -272,6 +293,7 @@ func (s *Service) Catalog(ctx context.Context) ([]ProductItem, error) {
 	return out, nil
 }
 
+// toProductItem：to商品道具。
 func toProductItem(r *ugb.MallProduct, withDesc bool) ProductItem {
 	item := ProductItem{
 		ID:           strconv.FormatInt(r.ID, 10),
@@ -292,18 +314,22 @@ func toProductItem(r *ugb.MallProduct, withDesc bool) ProductItem {
 	return item
 }
 
+// newOrderNo：构造订单No。
 func newOrderNo() string {
 	var b [6]byte
 	_, _ = rand.Read(b[:])
 	return fmt.Sprintf("M%s%s", time.Now().UTC().Format("20060102150405"), hex.EncodeToString(b[:]))
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/mall routes.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/mall、/api/ugb/mall/admin。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/mall")
@@ -334,6 +360,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	admin.PATCH("/shops/:id", h.adminPatchShop)
 }
 
+// catalog：目录。
 func (h handler) catalog(c *gin.Context) {
 	if _, ok := h.currentUser(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -347,6 +374,7 @@ func (h handler) catalog(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// buy：buy（见实现）。
 func (h handler) buy(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -366,6 +394,7 @@ func (h handler) buy(c *gin.Context) {
 	response.Data(c, http.StatusOK, result)
 }
 
+// orders：订单。
 func (h handler) orders(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -380,6 +409,7 @@ func (h handler) orders(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// getAddress：获取地址。
 func (h handler) getAddress(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -394,6 +424,7 @@ func (h handler) getAddress(c *gin.Context) {
 	response.Data(c, http.StatusOK, addr)
 }
 
+// saveAddress：保存地址。
 func (h handler) saveAddress(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -413,6 +444,7 @@ func (h handler) saveAddress(c *gin.Context) {
 	response.Data(c, http.StatusOK, addr)
 }
 
+// writeServiceError：写入Service错误。
 func writeServiceError(c *gin.Context, err error) {
 	var se *serviceError
 	if errors.As(err, &se) {
@@ -422,5 +454,5 @@ func writeServiceError(c *gin.Context, err error) {
 	response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 }
 
-// WriteError maps mall business errors to the standard envelope (used by the admin console handlers).
+// WriteError：写入错误。
 func WriteError(c *gin.Context, err error) { writeServiceError(c, err) }

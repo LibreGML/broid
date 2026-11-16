@@ -1,3 +1,10 @@
+// Package cos — 腾讯云 COS/CI 回调与工具。
+//
+// 【Java对照】COS SDK 适配。
+// 【路由】管理台/集成回调（见 admin register）
+// 【入口】callback.go
+// 【表】对象键与审核回调字段
+// 【排查】回调失败：ParseReviewImageCallback 桶/地域校验。
 package cos
 
 import (
@@ -7,7 +14,13 @@ import (
 	"strings"
 )
 
-// AuditNotice is the normalized ReviewImage callback payload (Java CosImageAuditNotice).
+// 文件 ugb-server/internal/cos/callback.go — 第三方回调处理。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cos/callback.go
+// 搜: COS CI 图片审核 回调 ParseReviewImageCallback 桶 地域 不一致 IMAGE_AUDIT_CALLBACK_SECRET COS_IMAGE_AUDIT_CALLBACK_URL AuditNotice ParseResult StatusFromResult
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// AuditNotice 结构体：审核通知。
 type AuditNotice struct {
 	ObjectKey string
 	State     string
@@ -19,7 +32,7 @@ type AuditNotice struct {
 	Raw       string
 }
 
-// ParseResult classifies acceptance of a Tencent CI callback body.
+// ParseResult 结构体：解析Result。
 type ParseResult struct {
 	Accepted bool
 	Ignored  bool // probe / unmanaged / empty
@@ -27,7 +40,7 @@ type ParseResult struct {
 	Reason   string
 }
 
-// ParseReviewImageCallback mirrors Java CosImageAuditCallbackService parsing.
+// ParseReviewImageCallback 解析腾讯云图片审核回调，并校验桶/地域。
 func ParseReviewImageCallback(contentVersion string, body []byte, bucket, region, cdnBase string) (ParseResult, error) {
 	trimmed := strings.TrimSpace(string(body))
 	if trimmed == "" || trimmed == "{}" || trimmed == "null" {
@@ -149,7 +162,7 @@ func ParseReviewImageCallback(contentVersion string, body []byte, bucket, region
 	return ParseResult{Accepted: true, Notice: notice}, nil
 }
 
-// StatusFromResult maps Tencent result to ugb_media_audit.status.
+// StatusFromResult：状态FromResult。
 func StatusFromResult(result int, state string) string {
 	if !strings.EqualFold(state, "Success") && state != "" && result < 0 {
 		return "REVIEW"
@@ -166,6 +179,7 @@ func StatusFromResult(result int, state string) string {
 	}
 }
 
+// normalizeObjectKey：normalizeObjectKey（见实现）。
 func normalizeObjectKey(objectKey string) string {
 	objectKey = strings.TrimSpace(objectKey)
 	objectKey = strings.TrimPrefix(objectKey, "/")
@@ -176,6 +190,7 @@ func normalizeObjectKey(objectKey string) string {
 	return strings.TrimPrefix(objectKey, "/")
 }
 
+// asMap：asMap（见实现）。
 func asMap(v any) map[string]any {
 	switch t := v.(type) {
 	case map[string]any:
@@ -185,6 +200,7 @@ func asMap(v any) map[string]any {
 	}
 }
 
+// stringField：stringField（见实现）。
 func stringField(m map[string]any, key string) string {
 	if m == nil || key == "" {
 		return ""
@@ -205,6 +221,7 @@ func stringField(m map[string]any, key string) string {
 	}
 }
 
+// intField：intField（见实现）。
 func intField(m map[string]any, key string, fallback int) int {
 	if m == nil {
 		return fallback
@@ -233,6 +250,7 @@ func intField(m map[string]any, key string, fallback int) int {
 	}
 }
 
+// intPtrField：intPtrField（见实现）。
 func intPtrField(m map[string]any, key string) (*int, bool) {
 	if m == nil {
 		return nil, false
@@ -244,6 +262,7 @@ func intPtrField(m map[string]any, key string) (*int, bool) {
 	return &n, true
 }
 
+// pick：pick（见实现）。
 func pick(cond bool, a, b string) string {
 	if cond {
 		return a
@@ -251,6 +270,7 @@ func pick(cond bool, a, b string) string {
 	return b
 }
 
+// simpleLabel：simpleLabel（见实现）。
 func simpleLabel(data map[string]any) string {
 	for _, name := range []string{"porn_info", "ads_info", "terrorism_info", "politics_info"} {
 		info := asMap(data[name])
@@ -264,6 +284,7 @@ func simpleLabel(data map[string]any) string {
 	return ""
 }
 
+// simpleScore：simple分数。
 func simpleScore(data map[string]any) *int {
 	max := -1
 	for _, name := range []string{"porn_info", "ads_info", "terrorism_info", "politics_info"} {

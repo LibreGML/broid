@@ -12,6 +12,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/admin/handlers_social.go — 管理台 HTTP：社交 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_social.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// API: （本文件无直接路由字符串）
+// ERR: INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// deleteSocialFollow：删除社交关注。
 func (h handler) deleteSocialFollow(c *gin.Context) {
 	var body struct {
 		FollowerID int64 `json:"followerId"`
@@ -36,6 +43,7 @@ func (h handler) deleteSocialFollow(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "deleted": res.RowsAffected})
 }
 
+// deleteSocialBlock：删除社交拉黑。
 func (h handler) deleteSocialBlock(c *gin.Context) {
 	var body struct {
 		UserID        int64 `json:"userId"`
@@ -54,6 +62,7 @@ func (h handler) deleteSocialBlock(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "deleted": res.RowsAffected})
 }
 
+// listSocialIntimates：列出社交Intimates。
 func (h handler) listSocialIntimates(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.IntimateRelation
@@ -61,6 +70,7 @@ func (h handler) listSocialIntimates(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
+// breakSocialIntimate：break社交亲密。
 func (h handler) breakSocialIntimate(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	now := time.Now().UTC()
@@ -75,6 +85,7 @@ func (h handler) breakSocialIntimate(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// listSocialFate：列出社交缘分。
 func (h handler) listSocialFate(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.FateMatchLog

@@ -1,3 +1,10 @@
+// Package mysql — GORM 连接入口。
+//
+// 【Java对照】DataSource 工厂。
+// 【路由】—
+// 【入口】store.go
+// 【表】全部业务表
+// 【排查】连不上：DSN/连接池；关闭看 Close。
 package mysql
 
 import (
@@ -13,14 +20,21 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// 文件 ugb-server/internal/store/mysql/store.go — 存储连接封装。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/store.go
+// 搜: store.go Close GORM Health New SQLDB Store
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 var ErrUnconfigured = errors.New("mysql is not configured")
 
-// Store owns the shared MySQL connection pool. It never calls AutoMigrate.
+// Store 表实体（GORM model，类似 JPA Entity）。
 type Store struct {
 	db  *gorm.DB
 	sql *sql.DB
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(cfg config.Config) (*Store, error) {
 	if cfg.MySQLDSN == "" {
 		return &Store{}, nil
@@ -50,6 +64,7 @@ func New(cfg config.Config) (*Store, error) {
 	return &Store{db: db, sql: sqlDB}, nil
 }
 
+// Health：健康检查。
 func (s *Store) Health(ctx context.Context) error {
 	if s.sql == nil {
 		return ErrUnconfigured
@@ -57,12 +72,13 @@ func (s *Store) Health(ctx context.Context) error {
 	return s.sql.PingContext(ctx)
 }
 
-// SQLDB exposes read-only inspection for schema_guard; domain code must use repositories instead.
+// SQLDB：SQLDB（见实现）。
 func (s *Store) SQLDB() *sql.DB { return s.sql }
 
-// GORM is supplied to domain repositories by the composition root only.
+// GORM：GORM（见实现）。
 func (s *Store) GORM() *gorm.DB { return s.db }
 
+// Close：关闭。
 func (s *Store) Close() error {
 	if s.sql == nil {
 		return nil

@@ -15,15 +15,23 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// Every key comes through this builder; sensitive inputs are HMAC digests.
+// 文件 ugb-server/internal/auth/sms.go — 本文件职责：短信（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/sms.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt SendCode SMS_PROVIDER_DISABLED SMS_PROVIDER_UNAVAILABLE
+// API: （本文件无直接路由字符串）
+// ERR: SMS_PROVIDER_DISABLED SMS_PROVIDER_UNAVAILABLE
+// key：key（见实现）。
 func (s *Service) key(domain, sensitive string) string {
 	return s.prefix + "auth:" + domain + ":" + s.digest(domain+":"+sensitive)
 }
+// digest：digest（见实现）。
 func (s *Service) digest(value string) string {
 	mac := hmac.New(sha256.New, []byte(s.cfg.HMACSecret))
 	mac.Write([]byte(value))
 	return hex.EncodeToString(mac.Sum(nil))
 }
+// randomString：randomString（见实现）。
 func randomString() (string, error) {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
@@ -31,6 +39,7 @@ func randomString() (string, error) {
 	}
 	return hex.EncodeToString(b), nil
 }
+// randomNumber：randomNumber（见实现）。
 func randomNumber(min, max int64) (int64, error) {
 	n, e := rand.Int(rand.Reader, big.NewInt(max-min))
 	if e != nil {
@@ -65,6 +74,7 @@ var rateLimit = redis.NewScript(`
 local count=redis.call('INCR',KEYS[1]);if count==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end
 return count`)
 
+// limit：limit（见实现）。
 func (s *Service) limit(ctx context.Context, domain, key string, maximum int64, window time.Duration) error {
 	if s.redis == nil || len(s.cfg.HMACSecret) < 32 {
 		return errUnavailable
@@ -83,6 +93,7 @@ func (s *Service) limit(ctx context.Context, domain, key string, maximum int64, 
 	return nil
 }
 
+// SendCode：发送Code。
 func (s *Service) SendCode(ctx context.Context, phone string) (any, error) {
 	// Pre-vendor dev mode: pretend the send succeeded; login then accepts the
 	// fixed code (see consumeCode).
@@ -129,6 +140,7 @@ func (s *Service) SendCode(ctx context.Context, phone string) (any, error) {
 	return map[string]any{"expiresIn": 300, "retryAfter": cooldown, "requestId": requestID, "provider": s.sms.Mode(), "accepted": true}, nil
 }
 
+// consumeCode：consumeCode（见实现）。
 func (s *Service) consumeCode(ctx context.Context, phone, code string) error {
 	// Pre-vendor dev mode: the owner-approved fixed code always passes, so the
 	// app flow works before Tencent SMS is wired. Never applies to other codes.
@@ -152,6 +164,7 @@ func (s *Service) consumeCode(ctx context.Context, phone, code string) error {
 	return nil
 }
 
+// publicID：publicID（见实现）。
 func publicID() (string, error) {
 	n, err := randomNumber(10000000, 99999999)
 	return fmt.Sprintf("YG%d", n), err

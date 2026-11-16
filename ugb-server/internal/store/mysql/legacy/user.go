@@ -10,8 +10,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// User is an exact field mapping for the Nest-owned `User` table.
-// It is a mapping only: no migration method may be added to this package.
+// 文件 ugb-server/internal/store/mysql/legacy/user.go — 本文件职责：用户（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/legacy/user.go
+// 搜: Nest 旧表 只读 Conversation ByPhone Create CreateUserParams NewUserRepository TableName UpdateProfile User UserProfileUpdate UserRepository
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// User 表实体（GORM model，类似 JPA Entity）。
 type User struct {
 	ID                      int64      `gorm:"column:id;primaryKey"`
 	PublicID                *string    `gorm:"column:publicId"`
@@ -45,12 +50,16 @@ type User struct {
 	UpdatedAt               time.Time  `gorm:"column:updatedAt;autoUpdateTime"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (User) TableName() string { return "User" }
 
+// UserRepository 表实体（GORM，≈ JPA Entity）。搜 TableName / 字段 gorm 标签。
 type UserRepository struct{ db *gorm.DB }
 
+// NewUserRepository 构造器（类似构造方法 / Bean 工厂）。
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
+// ByPhone：ByPhone（见实现）。
 func (r *UserRepository) ByPhone(ctx context.Context, phone string) (*User, error) {
 	var user User
 	err := r.db.WithContext(ctx).Where("phone = ?", phone).Take(&user).Error
@@ -60,7 +69,7 @@ func (r *UserRepository) ByPhone(ctx context.Context, phone string) (*User, erro
 	return &user, nil
 }
 
-// CreateUserParams deliberately omits Nest-admin, risk, identity, and audit fields.
+// CreateUserParams 表实体（GORM model，类似 JPA Entity）。
 type CreateUserParams struct {
 	Phone         string
 	PublicID      string
@@ -69,6 +78,7 @@ type CreateUserParams struct {
 	PurposesJSON  string
 }
 
+// Create：创建。
 func (r *UserRepository) Create(ctx context.Context, params CreateUserParams) (*User, error) {
 	if !isJSONArray(params.InterestsJSON) || !isJSONArray(params.PurposesJSON) {
 		return nil, errors.New("interestsJson and purposesJson must be JSON arrays")
@@ -87,7 +97,7 @@ func (r *UserRepository) Create(ctx context.Context, params CreateUserParams) (*
 	return user, nil
 }
 
-// UserProfileUpdate contains exactly the Go-approved writable columns from docs/07 §3.2.2.
+// UserProfileUpdate 表实体（GORM model，类似 JPA Entity）。
 type UserProfileUpdate struct {
 	Nickname                *string
 	Bio                     *string
@@ -109,6 +119,7 @@ type UserProfileUpdate struct {
 	LastActiveAt            *time.Time
 }
 
+// UpdateProfile：更新Profile。
 func (r *UserRepository) UpdateProfile(ctx context.Context, userID int64, update UserProfileUpdate) error {
 	values, err := profileValues(update, time.Now().UTC())
 	if err != nil {
@@ -127,6 +138,7 @@ func (r *UserRepository) UpdateProfile(ctx context.Context, userID int64, update
 	return nil
 }
 
+// profileValues：profileValues（见实现）。
 func profileValues(update UserProfileUpdate, now time.Time) (map[string]any, error) {
 	values := map[string]any{"updatedAt": now}
 	if update.Nickname != nil {
@@ -192,9 +204,11 @@ func profileValues(update UserProfileUpdate, now time.Time) (map[string]any, err
 	return values, nil
 }
 
+// isJSONArray：isJSONArray（见实现）。
 func isJSONArray(value string) bool {
 	var items []json.RawMessage
 	return json.Unmarshal([]byte(value), &items) == nil && items != nil
 }
 
+// stringPointer：stringPointer（见实现）。
 func stringPointer(value string) *string { return &value }

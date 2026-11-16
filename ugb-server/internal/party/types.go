@@ -3,6 +3,13 @@ package party
 
 import "time"
 
+// 文件 ugb-server/internal/party/types.go — 本域 DTO/视图结构（类似 Java VO/DTO）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/party/types.go
+// 搜: 语聊房 派对 上麦 座位 seat PARTY_ROOM_REVISION_CONFLICT BaseRevision BumpRevision 房间状态已更新 ApproveHandRequest Category CategoryList CategoryTotals CreateRoomRequest HandItem HandList JoinRequest ListQuery MemberFlagsSnapshot Pr...
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// ListQuery 结构体：列出Query。
 type ListQuery struct {
 	ViewerUser   int64
 	Keyword      string
@@ -12,6 +19,7 @@ type ListQuery struct {
 	FavoriteUser int64
 }
 
+// Category 结构体：Category（见实现）。
 type Category struct {
 	ID                string    `json:"id"`
 	Label             string    `json:"label"`
@@ -25,17 +33,20 @@ type Category struct {
 	ActiveMemberCount int       `json:"activeMemberCount"`
 }
 
+// CategoryTotals 结构体：CategoryTotals（见实现）。
 type CategoryTotals struct {
 	OpenRoomCount     int `json:"openRoomCount"`
 	ActiveMemberCount int `json:"activeMemberCount"`
 }
 
+// CategoryList 结构体：Category列出。
 type CategoryList struct {
 	Items   []Category     `json:"items"`
 	Totals  CategoryTotals `json:"totals"`
 	Version *string        `json:"version"`
 }
 
+// PreviewUser 结构体：Preview用户。
 type PreviewUser struct {
 	ID        string  `json:"id"`
 	Nickname  string  `json:"nickname"`
@@ -43,6 +54,7 @@ type PreviewUser struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
+// Room 结构体：房间。
 type Room struct {
 	ID             string        `json:"id"`
 	OwnerUserID    string        `json:"ownerUserId"`
@@ -66,6 +78,7 @@ type Room struct {
 	PreviewMembers []PreviewUser `json:"previewMembers"`
 }
 
+// RoomList 结构体：房间列出。
 type RoomList struct {
 	Items      []Room  `json:"items"`
 	Total      int64   `json:"total"`
@@ -75,14 +88,12 @@ type RoomList struct {
 	HasMore    bool    `json:"hasMore"`
 }
 
-// JoinRequest carries the optional PRIVATE-room password; every other field
-// (userId, role, ownerUserId) is derived from the authenticated caller.
+// JoinRequest 结构体：加入Request。
 type JoinRequest struct {
 	Password string `json:"password"`
 }
 
-// CreateRoomRequest mirrors the Nest CreatePartyDto field names exactly.
-// Absent optional fields fall back to the Nest defaults before validation.
+// CreateRoomRequest 结构体：创建房间Request。
 type CreateRoomRequest struct {
 	Title        string
 	Category     string
@@ -94,8 +105,7 @@ type CreateRoomRequest struct {
 	SeatCount    int
 }
 
-// RoomSessionSnapshot is the post-transaction room state for join/leave/close.
-// Every identifier is a decimal string; passwordHash never appears here.
+// RoomSessionSnapshot 结构体：房间会话/对局Snapshot。
 type RoomSessionSnapshot struct {
 	RoomID       string     `json:"roomId"`
 	RTCRoomKey   string     `json:"rtcRoomKey"`
@@ -107,7 +117,7 @@ type RoomSessionSnapshot struct {
 	JoinedAt     *time.Time `json:"joinedAt,omitempty"`
 }
 
-// SeatSnapshot mirrors a PartySeat row after a seat transaction.
+// SeatSnapshot 结构体：座位Snapshot。
 type SeatSnapshot struct {
 	ID               string     `json:"id"`
 	RoomID           string     `json:"roomId"`
@@ -120,7 +130,7 @@ type SeatSnapshot struct {
 	Revision         int        `json:"revision"`
 }
 
-// MemberFlagsSnapshot carries member-level voice flags after hand/mute flows.
+// MemberFlagsSnapshot 结构体：成员FlagsSnapshot。
 type MemberFlagsSnapshot struct {
 	RoomID       string `json:"roomId"`
 	RoomStatus   string `json:"roomStatus"`
@@ -131,19 +141,18 @@ type MemberFlagsSnapshot struct {
 	Revision     int    `json:"revision"`
 }
 
-// SeatFlagRequest bodies: mute toggles seat.muted, lock toggles seat.status.
+// SeatFlagRequest 结构体：座位插旗Request。
 type SeatFlagRequest struct {
 	Muted  *bool `json:"muted"`
 	Locked *bool `json:"locked"`
 }
 
-// ApproveHandRequest names the seat the approved member should occupy.
+// ApproveHandRequest 结构体：通过HandRequest。
 type ApproveHandRequest struct {
 	SeatNo int `json:"seatNo"`
 }
 
-// SeatListItem is one seat in the read model, with the occupant's public
-// summary for direct rendering.
+// SeatListItem 结构体：座位列出道具。
 type SeatListItem struct {
 	ID               string       `json:"id"`
 	RoomID           string       `json:"roomId"`
@@ -156,12 +165,13 @@ type SeatListItem struct {
 	UpdatedAt        time.Time    `json:"updatedAt"`
 }
 
+// SeatList 结构体：座位列出。
 type SeatList struct {
 	Items    []SeatListItem `json:"items"`
 	Revision int            `json:"revision"`
 }
 
-// HandItem is one raised hand in the read model.
+// HandItem 结构体：Hand道具。
 type HandItem struct {
 	MemberID  string  `json:"memberId"`
 	UserID    string  `json:"userId"`
@@ -169,6 +179,7 @@ type HandItem struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
+// HandList 结构体：Hand列出。
 type HandList struct {
 	Items    []HandItem `json:"items"`
 	Revision int        `json:"revision"`

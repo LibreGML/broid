@@ -13,6 +13,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/admin/handlers_ims.go — 管理台 HTTP：ims（见实现） 相关接口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/admin/handlers_ims.go
+// 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 FORBIDDEN INTERNAL_ERROR INVALID_REQUEST NOT_CONFIGURED NOT_FOUND UNAUTHORIZED
+// API: （本文件无直接路由字符串）
+// ERR: FORBIDDEN INTERNAL_ERROR INVALID_REQUEST NOT_CONFIGURED NOT_FOUND UNAUTHORIZED
+// enqueueContentAudit：入队内容审核。
 func (h handler) enqueueContentAudit(c *gin.Context) {
 	var body struct {
 		UserID    int64  `json:"userId"`
@@ -54,7 +61,7 @@ func (h handler) enqueueContentAudit(c *gin.Context) {
 	response.Data(c, http.StatusCreated, row)
 }
 
-// contentAuditCallback keeps the legacy custom JSON callback (auditId/status).
+// contentAuditCallback：内容审核回调。
 func (h handler) contentAuditCallback(c *gin.Context) {
 	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
 	if secret == "" {
@@ -92,7 +99,7 @@ func (h handler) contentAuditCallback(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
-// cosImageAuditCallback accepts Tencent CI ReviewImage webhooks (path secret).
+// cosImageAuditCallback：COSImage审核回调。
 func (h handler) cosImageAuditCallback(c *gin.Context) {
 	secret := strings.TrimSpace(h.opts.ImageAuditCallbackSecret)
 	if secret == "" {

@@ -13,7 +13,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/user/list.go — 本文件职责：列出（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/list.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput DiscoverUser ListUsers ListUsersQuery UserList
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // ListUsersQuery filters the交友页全量用户列表。
+// ListUsersQuery 结构体：列出用户Query。
 type ListUsersQuery struct {
 	Keyword   string
 	Gender    string
@@ -29,6 +36,7 @@ type ListUsersQuery struct {
 }
 
 // DiscoverUser is one card on the交友用户列表。
+// DiscoverUser 结构体：Discover用户。
 type DiscoverUser struct {
 	ID        string   `json:"id"`
 	PublicID  *string  `json:"publicId"`
@@ -44,7 +52,7 @@ type DiscoverUser struct {
 	Following bool     `json:"isFollowing"`
 }
 
-// UserList is the wire page for GET /api/ugb/users.
+// UserList 结构体：用户列出。
 type UserList struct {
 	Items    []DiscoverUser `json:"items"`
 	Page     int            `json:"page"`
@@ -53,6 +61,7 @@ type UserList struct {
 	HasMore  bool           `json:"hasMore"`
 }
 
+// discoverRow 结构体：discoverRow（见实现）。
 type discoverRow struct {
 	ID                 int64      `gorm:"column:id"`
 	PublicID           *string    `gorm:"column:publicId"`
@@ -68,6 +77,7 @@ type discoverRow struct {
 	UploadAvatarPath   *string    `gorm:"column:uploadAvatarPath"`
 }
 
+// ListUsers：列出用户。
 func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsersQuery) (UserList, error) {
 	if query.Page < 1 {
 		query.Page = 1
@@ -215,6 +225,7 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 	}, nil
 }
 
+// blockedPeerIDs：blockedPeerIDs：blocked/对手/I/Ds。
 func (s gormStore) blockedPeerIDs(ctx context.Context, userID int64) ([]int64, error) {
 	var ids []int64
 	err := s.db.WithContext(ctx).Raw(
@@ -225,6 +236,7 @@ func (s gormStore) blockedPeerIDs(ctx context.Context, userID int64) ([]int64, e
 	return ids, err
 }
 
+// escapeLike：escape点赞。
 func escapeLike(value string) string {
 	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return replacer.Replace(value)

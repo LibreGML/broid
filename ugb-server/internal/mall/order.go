@@ -18,8 +18,15 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/mall/order.go — 本文件职责：订单（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/mall/order.go
+// 搜: 商城 订单 发货 退款 结算 UGB_MALL_ADMIN_TOKEN commission payable AdminRefundOrder AdminShipOrder Buy OrderDetail Orders RefundResult
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 var errNoDB = errors.New("mall: database not configured")
 
+// requireDB：要求DB。
 func (s *Service) requireDB() (*gorm.DB, error) {
 	if s.db == nil {
 		return nil, errNoDB
@@ -32,6 +39,7 @@ func (s *Service) requireDB() (*gorm.DB, error) {
 //   - MERCHANT（周边商家）：仅充值池 DebitPaidOnly；同事务写 ugb_mall_merchant_payable。
 //
 // 幂等：requestId 落 (user_id, request_id) 唯一键；重放返回原单。防超卖：stock >= qty 条件更新。
+// Buy：Buy（见实现）。
 func (s *Service) Buy(ctx context.Context, userID int64, req BuyRequest) (BuyResult, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -112,6 +120,7 @@ func (s *Service) Buy(ctx context.Context, userID int64, req BuyRequest) (BuyRes
 	return result, nil
 }
 
+// settleBuy：结算Buy。
 func (s *Service) settleBuy(ctx context.Context, tx *gorm.DB, userID int64, requestID string, productID int64, qty int, addressID int64, payWith string, opID *int64) (BuyResult, error) {
 	if err := ugb.EnsureWallet(ctx, tx, userID); err != nil {
 		return BuyResult{}, err
@@ -257,6 +266,7 @@ func (s *Service) settleBuy(ctx context.Context, tx *gorm.DB, userID int64, requ
 	return result, nil
 }
 
+// findOrderByRequest：findOrderByRequest：find/订单/By/Request。
 func findOrderByRequest(ctx context.Context, tx *gorm.DB, userID int64, requestID string) (*ugb.MallOrder, bool, error) {
 	var row ugb.MallOrder
 	err := tx.WithContext(ctx).Where("user_id = ? AND request_id = ?", userID, requestID).Take(&row).Error
@@ -269,6 +279,7 @@ func findOrderByRequest(ctx context.Context, tx *gorm.DB, userID int64, requestI
 	return &row, true, nil
 }
 
+// fillBalances：fillBalances（见实现）。
 func fillBalances(ctx context.Context, tx *gorm.DB, userID int64, r *BuyResult) error {
 	var w ugb.Wallet
 	if err := tx.WithContext(ctx).Where("user_id = ?", userID).Take(&w).Error; err != nil {
@@ -284,6 +295,7 @@ func fillBalances(ctx context.Context, tx *gorm.DB, userID int64, r *BuyResult) 
 	return nil
 }
 
+// buyResultFromOrder：buyResultFromOrder：buy/Result/From/订单。
 func buyResultFromOrder(o *ugb.MallOrder) BuyResult {
 	amt := o.AmountU
 	if amt <= 0 {
@@ -327,7 +339,7 @@ func resolveOrderAddress(ctx context.Context, tx *gorm.DB, userID, addressID int
 	return &row, nil
 }
 
-// Orders lists the caller's recent mall orders.
+// Orders：订单。
 func (s *Service) Orders(ctx context.Context, userID int64) ([]OrderItem, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -340,7 +352,7 @@ func (s *Service) Orders(ctx context.Context, userID int64) ([]OrderItem, error)
 	return s.decorateOrders(ctx, db, rows)
 }
 
-// OrderDetail returns one of the caller's orders.
+// OrderDetail：订单Detail。
 func (s *Service) OrderDetail(ctx context.Context, userID, orderID int64) (OrderItem, error) {
 	db, err := s.requireDB()
 	if err != nil {
@@ -361,6 +373,7 @@ func (s *Service) OrderDetail(ctx context.Context, userID, orderID int64) (Order
 	return items[0], nil
 }
 
+// decorateOrders：decorate订单。
 func (s *Service) decorateOrders(ctx context.Context, db *gorm.DB, rows []ugb.MallOrder) ([]OrderItem, error) {
 	shopIDs := make([]int64, 0, len(rows))
 	productIDs := make([]int64, 0, len(rows))
@@ -429,7 +442,7 @@ func (s *Service) decorateOrders(ctx context.Context, db *gorm.DB, rows []ugb.Ma
 	return out, nil
 }
 
-// RefundResult is returned by AdminRefundOrder.
+// RefundResult 结构体：退款Result。
 type RefundResult struct {
 	OrderID       string `json:"orderId"`
 	Status        string `json:"status"`
@@ -551,7 +564,7 @@ func (s *Service) AdminRefundOrder(ctx context.Context, orderID int64, reason st
 	return out, nil
 }
 
-// AdminShipOrder marks PAID → SHIPPED.
+// AdminShipOrder：管理员发货订单。
 func (s *Service) AdminShipOrder(ctx context.Context, orderID int64) error {
 	db, err := s.requireDB()
 	if err != nil {

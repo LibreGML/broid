@@ -16,8 +16,13 @@ import (
 	"time"
 )
 
-// Originals are immutable. Only explicitly requested public trend MP4s get a
-// bounded, disposable mobile playback copy. Originals remain available.
+// 文件 ugb-server/internal/upload/stream_video.go — 本文件职责：stream_video（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/stream_video.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 Write
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// streamVideoCache 结构体：streamVideoCache（见实现）。
 type streamVideoCache struct {
 	mu         sync.Mutex
 	dir        string
@@ -29,6 +34,7 @@ type streamVideoCache struct {
 
 var publicVideoStreams = &streamVideoCache{busy: make(chan struct{}, 1)}
 
+// videoStreamMetadata 结构体：videoStreamMetadata（见实现）。
 type videoStreamMetadata struct {
 	Streams []struct {
 		Codec    string `json:"codec_name"`
@@ -40,6 +46,7 @@ type videoStreamMetadata struct {
 	} `json:"format"`
 }
 
+// needsMobileEncode 只转短小非 HDR 视频；长视频/HDR 保持原片。
 func needsMobileEncode(meta videoStreamMetadata, size int64) bool {
 	if len(meta.Streams) != 1 {
 		return false
@@ -54,8 +61,10 @@ func needsMobileEncode(meta videoStreamMetadata, size int64) bool {
 		(v.Codec != "h264" || float64(size)*8/seconds > 2_500_000)
 }
 
+// streamProbeOutput 结构体：streamProbeOutput（见实现）。
 type streamProbeOutput struct{ buffer bytes.Buffer }
 
+// Write：写入。
 func (b *streamProbeOutput) Write(p []byte) (int, error) {
 	if b.buffer.Len()+len(p) > 4096 {
 		return 0, fmt.Errorf("video metadata too large")
@@ -63,6 +72,7 @@ func (b *streamProbeOutput) Write(p []byte) (int, error) {
 	return b.buffer.Write(p)
 }
 
+// open 取或生成移动端兼容转码文件。
 func (s *streamVideoCache) open(ctx context.Context, source *os.File, rel string, info os.FileInfo) (*os.File, error) {
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxTrendVideoBytes {
 		return nil, fmt.Errorf("video size rejected")

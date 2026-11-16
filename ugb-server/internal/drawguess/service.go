@@ -12,10 +12,19 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/drawguess/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/drawguess/service.go
+// 搜: 你画我猜 画板 猜词 Accept Clear Confirm GameView Get Guess Invite InviteText Judge Leave New Rematch FORBIDDEN GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_CONFIRM INVALID_GUESS INVALID_JUDGE VALIDATION_FAILED WRONG_PHASE
+// API: （本文件无直接路由字符串）
+// ERR: FORBIDDEN GAME_ACTIVE GAME_NOT_FOUND GAME_NOT_READY INVALID_CONFIRM INVALID_GUESS INVALID_JUDGE VALIDATION_FAILED WRONG_PHASE
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) *Service { return &Service{db: db} }
 
+// GameView 结构体：游戏View。
 type GameView struct {
 	ID               string   `json:"id"`
 	ConversationID   string   `json:"conversationId"`
@@ -39,6 +48,7 @@ type GameView struct {
 	UpdatedAt        string   `json:"updatedAt"`
 }
 
+// viewOf：viewOf（见实现）。
 func viewOf(g *ugb.DrawGuessGame, me int64, st gameState, strokes []stroke) GameView {
 	var winner *string
 	if g.WinnerUserID != nil {
@@ -80,15 +90,18 @@ func viewOf(g *ugb.DrawGuessGame, me int64, st gameState, strokes []stroke) Game
 	}
 }
 
+// drawGuessSession：draw猜会话/对局。
 func drawGuessSession(g *ugb.DrawGuessGame) *minigame.Session {
 	return minigame.NewSession(g.ID, g.Status, g.CreatedAt, g.UpdatedAt, g.HostUserID, g.GuestUserID,
 		g.HostLastSeenAt, g.GuestLastSeenAt, g.HostAbsent, g.GuestAbsent, g.SoftCloseAt)
 }
 
+// writeDrawGuessSession：写入Draw猜会话/对局。
 func writeDrawGuessSession(g *ugb.DrawGuessGame, sess *minigame.Session) {
 	sess.WriteBack(&g.Status, &g.HostLastSeenAt, &g.GuestLastSeenAt, &g.HostAbsent, &g.GuestAbsent, &g.SoftCloseAt)
 }
 
+// findHotPlaying：findHotPlaying（见实现）。
 func (s *Service) findHotPlaying(ctx context.Context, me, peer, conversationID int64, now time.Time) (*ugb.DrawGuessGame, error) {
 	q := s.db.WithContext(ctx).
 		Where("status = ?", minigame.StatusPlaying).
@@ -115,6 +128,7 @@ func (s *Service) findHotPlaying(ctx context.Context, me, peer, conversationID i
 	return nil, nil
 }
 
+// refreshLifecycle：刷新令牌Lifecycle。
 func (s *Service) refreshLifecycle(ctx context.Context, game *ugb.DrawGuessGame, me int64, touch bool) error {
 	now := time.Now().UTC()
 	sess := drawGuessSession(game)
@@ -131,6 +145,7 @@ func (s *Service) refreshLifecycle(ctx context.Context, game *ugb.DrawGuessGame,
 	return nil
 }
 
+// ensurePlaying：确保Playing。
 func (s *Service) ensurePlaying(ctx context.Context, game *ugb.DrawGuessGame, me int64) error {
 	if err := s.refreshLifecycle(ctx, game, me, true); err != nil {
 		return err
@@ -144,6 +159,7 @@ func (s *Service) ensurePlaying(ctx context.Context, game *ugb.DrawGuessGame, me
 	return nil
 }
 
+// Invite：邀请。
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
 	if me <= 0 || peer <= 0 || me == peer {
 		return nil, minigame.Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -180,6 +196,7 @@ func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*
 	})
 }
 
+// processTimeout：process超时。
 func (s *Service) processTimeout(game *ugb.DrawGuessGame, st gameState) (gameState, *int64, string) {
 	if game.Status != "PLAYING" || st.Phase == "" {
 		return st, nil, game.Status
@@ -190,6 +207,7 @@ func (s *Service) processTimeout(game *ugb.DrawGuessGame, st gameState) (gameSta
 	return s.applyAdvance(game, st, false, 0)
 }
 
+// applyAdvance：应用Advance。
 func (s *Service) applyAdvance(game *ugb.DrawGuessGame, st gameState, won bool, guesser int64) (gameState, *int64, string) {
 	adv := advanceAfterRound(st, game.HostUserID, game.GuestUserID, won, guesser)
 	st = adv.State
@@ -210,6 +228,7 @@ func (s *Service) applyAdvance(game *ugb.DrawGuessGame, st gameState, won bool, 
 	return st, nil, "DRAW"
 }
 
+// save：保存。
 func (s *Service) save(ctx context.Context, game *ugb.DrawGuessGame, st gameState, winner *int64, status string) error {
 	updates := map[string]any{
 		"state_json": marshalState(st),
@@ -231,6 +250,7 @@ func (s *Service) save(ctx context.Context, game *ugb.DrawGuessGame, st gameStat
 	return s.db.WithContext(ctx).Model(game).Updates(updates).Error
 }
 
+// getLocked：获取Locked。
 func (s *Service) getLocked(ctx context.Context, me, gameID int64, afterSeq int) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -255,6 +275,7 @@ func (s *Service) getLocked(ctx context.Context, me, gameID int64, afterSeq int)
 	return &v, nil
 }
 
+// acceptLocked：接受Locked。
 func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -286,6 +307,7 @@ func (s *Service) acceptLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// strokesLocked：笔划Locked。
 func (s *Service) strokesLocked(ctx context.Context, me, gameID int64, batch []stroke) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -322,6 +344,7 @@ func (s *Service) strokesLocked(ctx context.Context, me, gameID int64, batch []s
 	return &v, nil
 }
 
+// confirmLocked：confirmLocked（见实现）。
 func (s *Service) confirmLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -343,6 +366,7 @@ func (s *Service) confirmLocked(ctx context.Context, me, gameID int64) (*GameVie
 	return &v, nil
 }
 
+// guessLocked：猜Locked。
 func (s *Service) guessLocked(ctx context.Context, me, gameID int64, text string) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -364,6 +388,7 @@ func (s *Service) guessLocked(ctx context.Context, me, gameID int64, text string
 	return &v, nil
 }
 
+// judgeLocked：judgeLocked（见实现）。
 func (s *Service) judgeLocked(ctx context.Context, me, gameID int64, correct bool) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -395,6 +420,7 @@ func (s *Service) judgeLocked(ctx context.Context, me, gameID int64, correct boo
 	return &v, nil
 }
 
+// clearLocked：清空Locked。
 func (s *Service) clearLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -419,6 +445,7 @@ func (s *Service) clearLocked(ctx context.Context, me, gameID int64) (*GameView,
 	return &v, nil
 }
 
+// resignLocked：认输Locked。
 func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -451,6 +478,7 @@ func (s *Service) resignLocked(ctx context.Context, me, gameID int64) (*GameView
 	return &v, nil
 }
 
+// rematchLocked：再来一局Locked。
 func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -480,6 +508,7 @@ func (s *Service) rematchLocked(ctx context.Context, me, gameID int64) (*GameVie
 	return &v, nil
 }
 
+// leaveLocked：离开Locked。
 func (s *Service) leaveLocked(ctx context.Context, me, gameID int64) (*GameView, error) {
 	game, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -496,6 +525,7 @@ func (s *Service) leaveLocked(ctx context.Context, me, gameID int64) (*GameView,
 	return &v, nil
 }
 
+// loadParticipant：加载Participant。
 func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.DrawGuessGame, error) {
 	var game ugb.DrawGuessGame
 	if err := s.db.WithContext(ctx).Where("id = ?", gameID).Take(&game).Error; err != nil {
@@ -510,8 +540,10 @@ func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.D
 	return &game, nil
 }
 
+// InviteText：邀请Text。
 func InviteText(gameID int64) string { return minigame.InviteText(minigame.DrawGuess, gameID) }
 
+// withLockedView：withLockedView（见实现）。
 func withLockedView(s *Service, ctx context.Context, gameID int64, me int64, checkRev bool, fn func(*Service) (*GameView, error)) (*GameView, error) {
 	return minigame.WithGameLock(ctx, s.db, "ugb_drawguess_game", gameID, me, checkRev, func(tx *gorm.DB) (*GameView, error) {
 		scoped := &Service{db: tx}
@@ -528,54 +560,63 @@ func withLockedView(s *Service, ctx context.Context, gameID int64, me int64, che
 	})
 }
 
+// Get：获取。
 func (s *Service) Get(ctx context.Context, me, gameID int64, afterSeq int) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, false, func(scoped *Service) (*GameView, error) {
 		return scoped.getLocked(ctx, me, gameID, afterSeq)
 	})
 }
 
+// Accept：接受。
 func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.acceptLocked(ctx, me, gameID)
 	})
 }
 
+// Strokes：笔划。
 func (s *Service) Strokes(ctx context.Context, me, gameID int64, batch []stroke) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.strokesLocked(ctx, me, gameID, batch)
 	})
 }
 
+// Confirm：Confirm（见实现）。
 func (s *Service) Confirm(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.confirmLocked(ctx, me, gameID)
 	})
 }
 
+// Guess：猜。
 func (s *Service) Guess(ctx context.Context, me, gameID int64, text string) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.guessLocked(ctx, me, gameID, text)
 	})
 }
 
+// Judge：Judge（见实现）。
 func (s *Service) Judge(ctx context.Context, me, gameID int64, correct bool) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.judgeLocked(ctx, me, gameID, correct)
 	})
 }
 
+// Clear：清空。
 func (s *Service) Clear(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.clearLocked(ctx, me, gameID)
 	})
 }
 
+// Resign：认输。
 func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.resignLocked(ctx, me, gameID)
 	})
 }
 
+// Rematch：再来一局。
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -597,6 +638,7 @@ func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, err
 	})
 }
 
+// Leave：离开。
 func (s *Service) Leave(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.leaveLocked(ctx, me, gameID)

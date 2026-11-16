@@ -27,6 +27,12 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/upload/upload.go — 本文件职责：upload（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/upload/upload.go
+// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁 ImageAuditHook MediaItem Options PublicURL Register /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath AUTH_UNAUTHORIZ...
+// API: /api/ugb/media /api/ugb/media/file/ /api/ugb/media/file/*filepath
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR MEDIA_STREAM_UNAVAILABLE MEDIA_TOO_LARGE MEDIA_TYPE_UNSUPPORTED VALIDATION_FAILED
 const (
 	maxUploadBytes     = 8 << 20  // 8MB
 	maxTrendVideoBytes = 64 << 20 // MP4 videos only; image/audio limits stay unchanged.
@@ -65,7 +71,7 @@ var (
 	}
 )
 
-// MediaItem is the wire form of one upload.
+// MediaItem 结构体：媒体道具。
 type MediaItem struct {
 	ID          string `json:"id"`
 	URL         string `json:"url"`
@@ -74,15 +80,16 @@ type MediaItem struct {
 	AuditReason string `json:"auditReason,omitempty"`
 }
 
-// ImageAuditHook is invoked after a public image is stored (local and/or COS).
+// ImageAuditHook：Image审核Hook。
 type ImageAuditHook func(ctx context.Context, mediaID, userID int64, biz, publicURL, objectKey, jobID, suggestion string)
 
-// Options configures COS-backed public image upload + audit enqueue.
+// Options 结构体：Options（见实现）。
 type Options struct {
 	Cos        *ugbcos.Client
 	AfterImage ImageAuditHook
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	db          *gorm.DB
 	currentUser func(*gin.Context) (int64, bool)
@@ -92,7 +99,9 @@ type handler struct {
 	afterImage  ImageAuditHook
 }
 
-// Register mounts POST /api/ugb/media and the public GET file route.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/media、/api/ugb/media/file/、/api/ugb/media/file/*filepath。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool), opts ...Options) {
 	h := &handler{
 		db:          db,
@@ -120,6 +129,7 @@ func Register(router *gin.Engine, db *gorm.DB, authMiddleware gin.HandlerFunc, c
 	router.HEAD("/api/ugb/media/file/*filepath", h.serveHead)
 }
 
+// upload：upload（见实现）。
 func (h *handler) upload(c *gin.Context) {
 	userID, ok := h.currentUser(c)
 	if !ok {
@@ -308,6 +318,7 @@ func (h *handler) upload(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// auditableImageKind：auditableImageKind（见实现）。
 func auditableImageKind(kind string) bool {
 	switch kind {
 	case KindTrend, KindAvatar, KindPhoto, KindBackground, KindRoomCover, KindChatImage, KindMallCover, KindMallLogo:
@@ -317,6 +328,7 @@ func auditableImageKind(kind string) bool {
 	}
 }
 
+// serve：serve（见实现）。
 func (h *handler) serve(c *gin.Context) {
 	rel, abs, mimeType, ok := h.resolveFile(c)
 	if !ok {
@@ -377,6 +389,7 @@ func (h *handler) serve(c *gin.Context) {
 	http.ServeContent(c.Writer, c.Request, filepath.Base(abs), info.ModTime(), file)
 }
 
+// serveHead：serveHead（见实现）。
 func (h *handler) serveHead(c *gin.Context) {
 	if c.Query("ugb_preview") == "48" || c.Query("ugb_stream") == "1" {
 		h.serve(c)
@@ -411,6 +424,7 @@ func (h *handler) serveHead(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+// resolveFile：resolveFile（见实现）。
 func (h *handler) resolveFile(c *gin.Context) (rel, abs, mimeType string, ok bool) {
 	rel = c.Param("filepath")
 	rel = strings.TrimPrefix(rel, "/")
@@ -451,6 +465,7 @@ func (h *handler) resolveFile(c *gin.Context) (rel, abs, mimeType string, ok boo
 	return rel, abs, mimeType, true
 }
 
+// requiresMediaRow：requires媒体Row。
 func requiresMediaRow(rel string) bool {
 	rel = filepath.ToSlash(rel)
 	for _, p := range []string{
@@ -464,7 +479,7 @@ func requiresMediaRow(rel string) bool {
 	return false
 }
 
-// sniffMedia returns a canonical MIME for known image/audio magic, or "".
+// sniffMedia：sniff媒体。
 func sniffMedia(data []byte) string {
 	if len(data) < 12 {
 		return ""
@@ -499,16 +514,17 @@ func sniffMedia(data []byte) string {
 	}
 }
 
+// looksLikeAudio：looks点赞Audio。
 func looksLikeAudio(ext string, data []byte) bool {
 	return strings.HasPrefix(sniffMedia(data), "audio/")
 }
 
+// publicURL：publicURL（见实现）。
 func (h *handler) publicURL(rel string) string {
 	return PublicURL(rel)
 }
 
-// PublicURL builds the absolute public URL for one stored media path. It is
-// exported so other domains (user avatars) resolve uploaded media the same way.
+// PublicURL：PublicURL（见实现）。
 func PublicURL(rel string) string {
 	base := strings.TrimRight(strings.TrimSpace(os.Getenv("UGB_MEDIA_PUBLIC_BASE_URL")), "/")
 	if base != "" {
@@ -517,18 +533,21 @@ func PublicURL(rel string) string {
 	return "/api/ugb/media/file/" + rel
 }
 
+// randHex：randHex（见实现）。
 func randHex(n int) string {
 	buf := make([]byte, n)
 	_, _ = rand.Read(buf)
 	return hex.EncodeToString(buf)
 }
 
+// extByFilename：扩展ByFilename。
 func extByFilename(name string) (string, bool) {
 	ext := strings.ToLower(path.Ext(name))
 	_, ok := mimeByExtMap[ext]
 	return ext, ok
 }
 
+// mimeByExt：mimeBy扩展。
 func mimeByExt(ext string) string { return mimeByExtMap[ext] }
 
 var mimeByExtMap = map[string]string{
@@ -545,6 +564,7 @@ var mimeByExtMap = map[string]string{
 	".mp4":  "video/mp4",
 }
 
+// uploadLimit：uploadLimit（见实现）。
 func uploadLimit(kind, mime, filename string) int64 {
 	if (kind == KindTrend || kind == KindChatVideo) &&
 		(mime == "video/mp4" || strings.EqualFold(path.Ext(filename), ".mp4")) {
@@ -553,6 +573,7 @@ func uploadLimit(kind, mime, filename string) int64 {
 	return maxUploadBytes
 }
 
+// uploadLimitMessage：uploadLimit消息。
 func uploadLimitMessage(limit int64) string {
 	if limit == maxTrendVideoBytes {
 		return "视频不能超过 64MB"
@@ -560,8 +581,7 @@ func uploadLimitMessage(limit int64) string {
 	return "图片或语音不能超过 8MB"
 }
 
-// Walk actual ISO BMFF boxes, never search compressed payload bytes for "vide".
-// A video must have an ftyp and a moov/trak/mdia/hdlr video handler.
+// hasMP4VideoTrack：hasMP4VideoTrack（见实现）。
 func hasMP4VideoTrack(data []byte) bool {
 	if len(data) < 16 || string(data[4:8]) != "ftyp" {
 		return false

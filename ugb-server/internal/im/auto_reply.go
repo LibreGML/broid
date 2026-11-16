@@ -17,7 +17,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
-// AutoReplyDeps wires offline auto-reply for C2C after-send / outbound prepare.
+// 文件 ugb-server/internal/im/auto_reply.go — 本文件职责：auto_reply（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/auto_reply.go
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope AutoReplyDeps MaybeAutoReply
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// AutoReplyDeps 结构体：AutoReplyDeps（见实现）。
 type AutoReplyDeps struct {
 	DB       *gorm.DB
 	Redis    redis.UniversalClient
@@ -28,10 +34,12 @@ type AutoReplyDeps struct {
 	IM       *Service
 }
 
+// ready：就绪。
 func (d AutoReplyDeps) ready() bool {
 	return d.DB != nil && d.IM != nil && d.Presence != nil && d.Social != nil && d.Chat != nil
 }
 
+// cooldownKey：cooldownKey（见实现）。
 func (d AutoReplyDeps) cooldownKey(owner, peer int64) string {
 	prefix := strings.TrimSpace(d.Prefix)
 	if prefix == "" {
@@ -40,9 +48,7 @@ func (d AutoReplyDeps) cooldownKey(owner, peer int64) string {
 	return fmt.Sprintf("%s:vip:autoreply:%d:%d", prefix, owner, peer)
 }
 
-// MaybeAutoReply sends at most one offline reply from receiver → sender.
-// Persists a MessageRecord then pushes TIM with a signed envelope so the peer
-// ChatActivity refresh shows the bubble (TIM-only ping is invisible in history).
+// MaybeAutoReply：MaybeAutoReply（见实现）。
 func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID int64) {
 	if !d.ready() || senderID <= 0 || receiverID <= 0 || senderID == receiverID {
 		return

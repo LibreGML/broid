@@ -22,14 +22,18 @@ import (
 	"gorm.io/gorm"
 )
 
-// onlineWindow is fallback-only when Redis presence is unavailable.
-// Keep aligned with presence.TTL so lastActiveAt cannot inflate "online".
+// 文件 ugb-server/internal/user/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/service.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput AvatarPresets Block BlockUser Blocks CityCatalog Follow FollowUser Followers Following ListVisitors MarkFansRead MarkVisitorsRead /api/users/media/platform-avatars/
+// API: /api/users/media/platform-avatars/
+// ERR: （本文件无直接 response.Error/Failure 码）
 const onlineWindow = 45 * time.Second
 
 // maxPhotos caps the 形象照片 gallery per user (reference copy: 最多上传6张).
 const maxPhotos = 6
 
-// livePresence is Redis foreground presence (optional; tests leave it nil).
+// livePresence 接口：livePresence（见实现）（≈ Java interface）。
 type livePresence interface {
 	Online(ctx context.Context, userID int64) bool
 	OnlineMany(ctx context.Context, ids []int64) map[int64]bool
@@ -41,11 +45,13 @@ var (
 )
 
 // photoRow is one joined 形象照片 (photo id + its media path).
+// photoRow 结构体：照片Row。
 type photoRow struct {
 	ID   int64  `gorm:"column:id"`
 	Path string `gorm:"column:path"`
 }
 
+// profilePost 结构体：profile提交。
 type profilePost struct {
 	ID             int64     `gorm:"column:id"`
 	UserID         int64     `gorm:"column:userId"`
@@ -62,6 +68,7 @@ type profilePost struct {
 	UpdatedAt      time.Time `gorm:"column:updatedAt"`
 }
 
+// store 接口：store（见实现）（≈ Java interface）。
 type store interface {
 	user(context.Context, int64) (*legacy.User, error)
 	userByPublicID(context.Context, string) (*legacy.User, error)
@@ -104,8 +111,10 @@ type store interface {
 	listOutboundVisits(ctx context.Context, visitorID int64, limit int) ([]ProfileVisitorItem, error)
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
+// user：用户。
 func (s gormStore) user(ctx context.Context, id int64) (*legacy.User, error) {
 	var row legacy.User
 	if err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error; err != nil {
@@ -114,6 +123,7 @@ func (s gormStore) user(ctx context.Context, id int64) (*legacy.User, error) {
 	return &row, nil
 }
 
+// userByPublicID：userByPublicID：用户/By/Public/ID。
 func (s gormStore) userByPublicID(ctx context.Context, publicID string) (*legacy.User, error) {
 	var row legacy.User
 	if err := s.db.WithContext(ctx).Where("publicId = ?", publicID).Take(&row).Error; err != nil {
@@ -122,6 +132,7 @@ func (s gormStore) userByPublicID(ctx context.Context, publicID string) (*legacy
 	return &row, nil
 }
 
+// activeAvatar：active头像。
 func (s gormStore) activeAvatar(ctx context.Context, id int64) (*legacy.PlatformAvatar, error) {
 	var row legacy.PlatformAvatar
 	if err := s.db.WithContext(ctx).Where("id = ? AND enabled = ? AND deletedAt IS NULL", id, true).Take(&row).Error; err != nil {
@@ -130,6 +141,7 @@ func (s gormStore) activeAvatar(ctx context.Context, id int64) (*legacy.Platform
 	return &row, nil
 }
 
+// avatarMedia：头像媒体。
 func (s gormStore) avatarMedia(ctx context.Context, userID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
@@ -147,6 +159,7 @@ func (s gormStore) avatarMedia(ctx context.Context, userID int64) (*ugb.Media, e
 	return &media, nil
 }
 
+// ownedAvatarMedia：owned头像媒体。
 func (s gormStore) ownedAvatarMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
@@ -168,6 +181,7 @@ func (s gormStore) ownedAvatarMedia(ctx context.Context, userID, mediaID int64) 
 	}
 }
 
+// setAvatarMedia：设置头像媒体。
 func (s gormStore) setAvatarMedia(ctx context.Context, userID, mediaID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		"INSERT INTO ugb_user_avatar (user_id, media_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE media_id = VALUES(media_id)",
@@ -175,11 +189,13 @@ func (s gormStore) setAvatarMedia(ctx context.Context, userID, mediaID int64) er
 	).Error
 }
 
+// clearAvatarMedia：清空头像媒体。
 func (s gormStore) clearAvatarMedia(ctx context.Context, userID int64) error {
 	return s.db.WithContext(ctx).
 		Exec("DELETE FROM ugb_user_avatar WHERE user_id = ?", userID).Error
 }
 
+// backgroundMedia：背景媒体。
 func (s gormStore) backgroundMedia(ctx context.Context, userID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
@@ -197,6 +213,7 @@ func (s gormStore) backgroundMedia(ctx context.Context, userID int64) (*ugb.Medi
 	return &media, nil
 }
 
+// ownedBackgroundMedia：owned背景媒体。
 func (s gormStore) ownedBackgroundMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
@@ -217,6 +234,7 @@ func (s gormStore) ownedBackgroundMedia(ctx context.Context, userID, mediaID int
 	}
 }
 
+// setBackgroundMedia：设置背景媒体。
 func (s gormStore) setBackgroundMedia(ctx context.Context, userID, mediaID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		"INSERT INTO ugb_user_background (user_id, media_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE media_id = VALUES(media_id)",
@@ -224,11 +242,13 @@ func (s gormStore) setBackgroundMedia(ctx context.Context, userID, mediaID int64
 	).Error
 }
 
+// clearBackgroundMedia：清空背景媒体。
 func (s gormStore) clearBackgroundMedia(ctx context.Context, userID int64) error {
 	return s.db.WithContext(ctx).
 		Exec("DELETE FROM ugb_user_background WHERE user_id = ?", userID).Error
 }
 
+// avatars：头像。
 func (s gormStore) avatars(ctx context.Context) ([]legacy.PlatformAvatar, error) {
 	var rows []legacy.PlatformAvatar
 	err := s.db.WithContext(ctx).Where("enabled = ? AND deletedAt IS NULL", true).
@@ -236,8 +256,7 @@ func (s gormStore) avatars(ctx context.Context) ([]legacy.PlatformAvatar, error)
 	return rows, err
 }
 
-// profileExt returns the Go-owned extension row, or nil when the user has no
-// ext row yet (levels/upserts create it lazily).
+// profileExt：profile扩展。
 func (s gormStore) profileExt(ctx context.Context, userID int64) (*ugb.UserExt, error) {
 	var row ugb.UserExt
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
@@ -250,8 +269,7 @@ func (s gormStore) profileExt(ctx context.Context, userID int64) (*ugb.UserExt, 
 	return &row, nil
 }
 
-// upsertExtProfile merges the given ext columns (birthday/voice_type/
-// persona_tags) into the user's lazy-created ext row.
+// upsertExtProfile：upsert扩展Profile。
 func (s gormStore) upsertExtProfile(ctx context.Context, userID int64, values map[string]any) error {
 	now := time.Now().UTC()
 	cols := []string{"user_id", "created_at", "updated_at"}
@@ -270,6 +288,7 @@ func (s gormStore) upsertExtProfile(ctx context.Context, userID int64, values ma
 	return s.db.WithContext(ctx).Exec(sql, args...).Error
 }
 
+// photos：照片。
 func (s gormStore) photos(ctx context.Context, userID int64) ([]photoRow, error) {
 	var rows []photoRow
 	err := s.db.WithContext(ctx).
@@ -282,6 +301,7 @@ func (s gormStore) photos(ctx context.Context, userID int64) ([]photoRow, error)
 	return rows, err
 }
 
+// ownedPhotoMedia：owned照片媒体。
 func (s gormStore) ownedPhotoMedia(ctx context.Context, userID, mediaID int64) (*ugb.Media, error) {
 	var media ugb.Media
 	err := s.db.WithContext(ctx).
@@ -302,6 +322,7 @@ func (s gormStore) ownedPhotoMedia(ctx context.Context, userID, mediaID int64) (
 	}
 }
 
+// addPhoto：添加照片。
 func (s gormStore) addPhoto(ctx context.Context, userID, mediaID int64) (int64, error) {
 	var photoID int64
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -322,6 +343,7 @@ func (s gormStore) addPhoto(ctx context.Context, userID, mediaID int64) (int64, 
 	return photoID, err
 }
 
+// deletePhoto：删除照片。
 func (s gormStore) deletePhoto(ctx context.Context, userID, photoID int64) error {
 	result := s.db.WithContext(ctx).
 		Where("id = ? AND user_id = ?", photoID, userID).
@@ -335,6 +357,7 @@ func (s gormStore) deletePhoto(ctx context.Context, userID, photoID int64) error
 	return nil
 }
 
+// update：更新。
 func (s gormStore) update(ctx context.Context, id int64, values map[string]any) error {
 	result := s.db.WithContext(ctx).Model(&legacy.User{}).Where("id = ?", id).Updates(values)
 	if result.Error != nil {
@@ -346,6 +369,7 @@ func (s gormStore) update(ctx context.Context, id int64, values map[string]any) 
 	return nil
 }
 
+// blocked：blocked（见实现）。
 func (s gormStore) blocked(ctx context.Context, viewer, target int64) (bool, error) {
 	var count int64
 	err := s.db.WithContext(ctx).Table("BlockRelation").Where(
@@ -355,6 +379,7 @@ func (s gormStore) blocked(ctx context.Context, viewer, target int64) (bool, err
 	return count != 0, err
 }
 
+// blockedOneWay：blockedOneWay（见实现）。
 func (s gormStore) blockedOneWay(ctx context.Context, blockerID, blockedID int64) (bool, error) {
 	var count int64
 	err := s.db.WithContext(ctx).Table("BlockRelation").
@@ -363,6 +388,7 @@ func (s gormStore) blockedOneWay(ctx context.Context, blockerID, blockedID int64
 	return count != 0, err
 }
 
+// posts：posts（见实现）。
 func (s gormStore) posts(ctx context.Context, userID int64) ([]profilePost, error) {
 	var rows []profilePost
 	err := s.db.WithContext(ctx).Table("Post").Where(
@@ -371,6 +397,7 @@ func (s gormStore) posts(ctx context.Context, userID int64) ([]profilePost, erro
 	return rows, err
 }
 
+// followCounts：关注Counts。
 func (s gormStore) followCounts(ctx context.Context, userID int64) (int64, int64, error) {
 	var followers, following int64
 	if err := s.db.WithContext(ctx).Table("Follow").Where("followingId = ?", userID).Count(&followers).Error; err != nil {
@@ -382,6 +409,7 @@ func (s gormStore) followCounts(ctx context.Context, userID int64) (int64, int64
 	return followers, following, nil
 }
 
+// isFollowing：isFollowing（见实现）。
 func (s gormStore) isFollowing(ctx context.Context, followerID, targetID int64) (bool, error) {
 	var count int64
 	err := s.db.WithContext(ctx).Table("Follow").
@@ -389,7 +417,7 @@ func (s gormStore) isFollowing(ctx context.Context, followerID, targetID int64) 
 	return count > 0, err
 }
 
-// FollowUser is one entry of the following/followers list.
+// FollowUser 结构体：关注用户。
 type FollowUser struct {
 	ID        int64   `json:"id" gorm:"column:id"`
 	Nickname  string  `json:"nickname" gorm:"column:nickname"`
@@ -397,7 +425,7 @@ type FollowUser struct {
 	Bio       *string `json:"bio" gorm:"column:bio"`
 }
 
-// BlockUser is one entry of the caller's blacklist (Nest GET /api/blocks items.blocked).
+// BlockUser 结构体：拉黑用户。
 type BlockUser struct {
 	ID        int64   `json:"id" gorm:"column:id"`
 	Nickname  string  `json:"nickname" gorm:"column:nickname"`
@@ -405,6 +433,7 @@ type BlockUser struct {
 	CreatedAt string  `json:"createdAt" gorm:"column:createdAt"`
 }
 
+// followList：关注列出。
 func (s gormStore) followList(ctx context.Context, userID int64, mode string) ([]FollowUser, error) {
 	// mode: "following" = 我关注的人; "followers" = 关注我的人
 	var joinCol string
@@ -432,6 +461,7 @@ func (s gormStore) followList(ctx context.Context, userID int64, mode string) ([
 	return rows, nil
 }
 
+// deref：deref（见实现）。
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -439,6 +469,7 @@ func deref(s *string) string {
 	return *s
 }
 
+// otherCol：otherCol（见实现）。
 func otherCol(mode string) string {
 	if mode == "followers" {
 		return "followingId"
@@ -446,17 +477,20 @@ func otherCol(mode string) string {
 	return "followerId"
 }
 
+// follow：关注。
 func (s gormStore) follow(ctx context.Context, followerID, targetID int64) (bool, error) {
 	result := s.db.WithContext(ctx).
 		Exec("INSERT IGNORE INTO `Follow` (followerId, followingId, createdAt) VALUES (?, ?, NOW(3))", followerID, targetID)
 	return result.RowsAffected == 1, result.Error
 }
 
+// unfollow：unfollow（见实现）。
 func (s gormStore) unfollow(ctx context.Context, followerID, targetID int64) error {
 	return s.db.WithContext(ctx).
 		Exec("DELETE FROM `Follow` WHERE followerId = ? AND followingId = ?", followerID, targetID).Error
 }
 
+// recordProfileVisit：recordProfile访问。
 func (s gormStore) recordProfileVisit(ctx context.Context, hostID, visitorID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(`
 		INSERT INTO ugb_profile_visit (host_id, visitor_id, visit_count, last_visited_at, created_at)
@@ -466,6 +500,7 @@ func (s gormStore) recordProfileVisit(ctx context.Context, hostID, visitorID int
 	).Error
 }
 
+// socialReadCursor：社交读取Cursor。
 func (s gormStore) socialReadCursor(ctx context.Context, userID int64) (time.Time, time.Time, error) {
 	var row ugb.SocialReadCursor
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
@@ -479,6 +514,7 @@ func (s gormStore) socialReadCursor(ctx context.Context, userID int64) (time.Tim
 	return row.VisitorsReadAt.UTC(), row.FansReadAt.UTC(), nil
 }
 
+// markVisitorsRead：markVisitors读取。
 func (s gormStore) markVisitorsRead(ctx context.Context, userID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(`
 		INSERT INTO ugb_social_read_cursor (user_id, visitors_read_at, fans_read_at, updated_at)
@@ -488,6 +524,7 @@ func (s gormStore) markVisitorsRead(ctx context.Context, userID int64, at time.T
 	).Error
 }
 
+// markFansRead：markFans读取。
 func (s gormStore) markFansRead(ctx context.Context, userID int64, at time.Time) error {
 	return s.db.WithContext(ctx).Exec(`
 		INSERT INTO ugb_social_read_cursor (user_id, visitors_read_at, fans_read_at, updated_at)
@@ -497,12 +534,14 @@ func (s gormStore) markFansRead(ctx context.Context, userID int64, at time.Time)
 	).Error
 }
 
+// visitorCount：visitor计数。
 func (s gormStore) visitorCount(ctx context.Context, hostID int64) (int64, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Model(&ugb.ProfileVisit{}).Where("host_id = ?", hostID).Count(&n).Error
 	return n, err
 }
 
+// newVisitorCount：构造Visitor计数。
 func (s gormStore) newVisitorCount(ctx context.Context, hostID int64, since time.Time) (int64, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Model(&ugb.ProfileVisit{}).
@@ -511,6 +550,7 @@ func (s gormStore) newVisitorCount(ctx context.Context, hostID int64, since time
 	return n, err
 }
 
+// newFanCount：构造Fan计数。
 func (s gormStore) newFanCount(ctx context.Context, userID int64, since time.Time) (int64, error) {
 	var n int64
 	err := s.db.WithContext(ctx).Table("Follow").
@@ -519,6 +559,7 @@ func (s gormStore) newFanCount(ctx context.Context, userID int64, since time.Tim
 	return n, err
 }
 
+// profileVisitScanRow 结构体：profileVisitScanRow：profile/访问/Scan/Row。
 type profileVisitScanRow struct {
 	UserID        int64     `gorm:"column:peer_id"`
 	Nickname      string    `gorm:"column:nickname"`
@@ -527,6 +568,7 @@ type profileVisitScanRow struct {
 	LastVisitedAt time.Time `gorm:"column:last_visited_at"`
 }
 
+// listInboundVisitors：列出InboundVisitors。
 func (s gormStore) listInboundVisitors(ctx context.Context, hostID int64, limit int) ([]ProfileVisitorItem, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -550,6 +592,7 @@ func (s gormStore) listInboundVisitors(ctx context.Context, hostID int64, limit 
 	return mapProfileVisitRows(rows), nil
 }
 
+// listOutboundVisits：列出Outbound访问。
 func (s gormStore) listOutboundVisits(ctx context.Context, visitorID int64, limit int) ([]ProfileVisitorItem, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -573,6 +616,7 @@ func (s gormStore) listOutboundVisits(ctx context.Context, visitorID int64, limi
 	return mapProfileVisitRows(rows), nil
 }
 
+// mapProfileVisitRows：mapProfileVisitRows：map/Profile/访问/Rows。
 func mapProfileVisitRows(rows []profileVisitScanRow) []ProfileVisitorItem {
 	out := make([]ProfileVisitorItem, 0, len(rows))
 	for _, r := range rows {
@@ -587,6 +631,7 @@ func mapProfileVisitRows(rows []profileVisitScanRow) []ProfileVisitorItem {
 	return out
 }
 
+// blockList：拉黑列出。
 func (s gormStore) blockList(ctx context.Context, blockerID int64) ([]BlockUser, error) {
 	sql := "SELECT u.id, u.nickname, " +
 		"COALESCE(NULLIF(TRIM(media.path), ''), avatar.path) AS avatarUrl, " +
@@ -606,6 +651,7 @@ func (s gormStore) blockList(ctx context.Context, blockerID int64) ([]BlockUser,
 	return rows, nil
 }
 
+// block：拉黑。
 func (s gormStore) block(ctx context.Context, blockerID, blockedID int64) error {
 	return s.db.WithContext(ctx).Exec(
 		"INSERT IGNORE INTO `BlockRelation` (blockerId, blockedId, createdAt) VALUES (?, ?, NOW(3))",
@@ -613,6 +659,7 @@ func (s gormStore) block(ctx context.Context, blockerID, blockedID int64) error 
 	).Error
 }
 
+// unblock：unblock（见实现）。
 func (s gormStore) unblock(ctx context.Context, blockerID, blockedID int64) error {
 	result := s.db.WithContext(ctx).Exec(
 		"DELETE FROM `BlockRelation` WHERE blockerId = ? AND blockedId = ?",
@@ -627,6 +674,7 @@ func (s gormStore) unblock(ctx context.Context, blockerID, blockedID int64) erro
 	return nil
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store    store
 	db       *gorm.DB
@@ -636,6 +684,7 @@ type Service struct {
 	presence livePresence
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB, geoCfg geo.Config) *Service {
 	return &Service{
 		store: gormStore{db: db},
@@ -645,13 +694,13 @@ func New(db *gorm.DB, geoCfg geo.Config) *Service {
 	}
 }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
-// SetPresence wires real-time Redis presence for Profile.Online / discover dots.
+// SetPresence：设置Presence。
 func (s *Service) SetPresence(p livePresence) { s.presence = p }
 
-// rawOnline prefers live Redis presence; falls back to recent lastActiveAt only if presence is unset.
+// rawOnline：raw在线。
 func (s *Service) rawOnline(ctx context.Context, userID int64, lastActiveAt *time.Time) bool {
 	if s.presence != nil {
 		return s.presence.Online(ctx, userID)
@@ -659,6 +708,7 @@ func (s *Service) rawOnline(ctx context.Context, userID int64, lastActiveAt *tim
 	return lastActiveAt != nil && s.now().Sub(*lastActiveAt) < onlineWindow
 }
 
+// Me 当前用户（手机号、角色、待审字段）。
 func (s *Service) Me(ctx context.Context, userID int64) (Me, error) {
 	row, err := s.currentUser(ctx, userID)
 	if err != nil {
@@ -681,8 +731,7 @@ const (
 	locationReuseMeters  = 5000.0
 )
 
-// UpdateLocation mirrors Nest POST /api/users/me/location: reverse-geocode and persist region.
-// When the user is still near a recent resolved fix, skip Tencent to save map quota.
+// UpdateLocation：更新Location。
 func (s *Service) UpdateLocation(ctx context.Context, userID int64, latitude, longitude float64, cityHint string) (geo.LocationResult, error) {
 	if latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 {
 		return geo.LocationResult{}, errLocationInvalid
@@ -734,8 +783,7 @@ func (s *Service) UpdateLocation(ctx context.Context, userID int64, latitude, lo
 	return result, nil
 }
 
-// reuseRecentLocation returns a cached LocationResult when the new fix is still
-// near the last resolved position within TTL — avoids burning map quota.
+// reuseRecentLocation：reuseRecentLocation（见实现）。
 func reuseRecentLocation(row *legacy.User, latitude, longitude float64) *geo.LocationResult {
 	if row == nil || row.City == nil || strings.TrimSpace(*row.City) == "" {
 		return nil
@@ -772,7 +820,7 @@ func reuseRecentLocation(row *legacy.User, latitude, longitude float64) *geo.Loc
 	return &out
 }
 
-// CityCatalog returns provinces/cities for the picker UI.
+// CityCatalog：City目录。
 func (s *Service) CityCatalog() (geo.CityCatalog, error) {
 	items, err := geo.Cities()
 	if err != nil {
@@ -781,17 +829,17 @@ func (s *Service) CityCatalog() (geo.CityCatalog, error) {
 	return geo.CityCatalog{Hot: geo.HotCities(), Provinces: items}, nil
 }
 
-// Following lists the users the caller follows.
+// Following：Following（见实现）。
 func (s *Service) Following(ctx context.Context, userID int64) ([]FollowUser, error) {
 	return s.store.followList(ctx, userID, "following")
 }
 
-// Followers lists the callers' followers.
+// Followers：Followers（见实现）。
 func (s *Service) Followers(ctx context.Context, userID int64) ([]FollowUser, error) {
 	return s.store.followList(ctx, userID, "followers")
 }
 
-// PeerFollowing lists target's following for viewer when allowed.
+// PeerFollowing：对手Following。
 func (s *Service) PeerFollowing(ctx context.Context, viewerID, targetID int64) ([]FollowUser, error) {
 	if err := s.ensureFansListVisible(ctx, viewerID, targetID); err != nil {
 		return nil, err
@@ -799,7 +847,7 @@ func (s *Service) PeerFollowing(ctx context.Context, viewerID, targetID int64) (
 	return s.store.followList(ctx, targetID, "following")
 }
 
-// PeerFollowers lists target's followers for viewer when allowed.
+// PeerFollowers：对手Followers。
 func (s *Service) PeerFollowers(ctx context.Context, viewerID, targetID int64) ([]FollowUser, error) {
 	if err := s.ensureFansListVisible(ctx, viewerID, targetID); err != nil {
 		return nil, err
@@ -807,6 +855,7 @@ func (s *Service) PeerFollowers(ctx context.Context, viewerID, targetID int64) (
 	return s.store.followList(ctx, targetID, "followers")
 }
 
+// ensureFansListVisible：确保Fans列出Visible。
 func (s *Service) ensureFansListVisible(ctx context.Context, viewerID, targetID int64) error {
 	if targetID <= 0 {
 		return errNotFound
@@ -828,7 +877,7 @@ func (s *Service) ensureFansListVisible(ctx context.Context, viewerID, targetID 
 	return nil
 }
 
-// Follow follows one target user (idempotent). Self-follow is rejected.
+// Follow 关注关系（docs/08 A 类，Go 可写）。
 func (s *Service) Follow(ctx context.Context, followerID, targetID int64) error {
 	if followerID == targetID || targetID <= 0 {
 		return errNotFound
@@ -849,7 +898,7 @@ func (s *Service) Follow(ctx context.Context, followerID, targetID int64) error 
 	return nil
 }
 
-// Unfollow removes the relation (idempotent).
+// Unfollow：Unfollow（见实现）。
 func (s *Service) Unfollow(ctx context.Context, followerID, targetID int64) error {
 	if targetID <= 0 {
 		return errNotFound
@@ -857,12 +906,12 @@ func (s *Service) Unfollow(ctx context.Context, followerID, targetID int64) erro
 	return s.store.unfollow(ctx, followerID, targetID)
 }
 
-// Blocks lists users the caller has blocked.
+// Blocks：Blocks（见实现）。
 func (s *Service) Blocks(ctx context.Context, userID int64) ([]BlockUser, error) {
 	return s.store.blockList(ctx, userID)
 }
 
-// Block adds target to the caller's blacklist (idempotent). Self-block rejected.
+// Block：拉黑。
 func (s *Service) Block(ctx context.Context, blockerID, blockedID int64) error {
 	if blockerID == blockedID || blockedID <= 0 {
 		return errInvalidID
@@ -879,7 +928,7 @@ func (s *Service) Block(ctx context.Context, blockerID, blockedID int64) error {
 	return s.store.block(ctx, blockerID, blockedID)
 }
 
-// Unblock removes the blacklist entry.
+// Unblock：Unblock（见实现）。
 func (s *Service) Unblock(ctx context.Context, blockerID, blockedID int64) error {
 	if blockedID <= 0 {
 		return errInvalidID
@@ -887,6 +936,7 @@ func (s *Service) Unblock(ctx context.Context, blockerID, blockedID int64) error
 	return s.store.unblock(ctx, blockerID, blockedID)
 }
 
+// AvatarPresets：头像Presets。
 func (s *Service) AvatarPresets(ctx context.Context) (AvatarPresets, error) {
 	rows, err := s.store.avatars(ctx)
 	if err != nil {
@@ -900,6 +950,7 @@ func (s *Service) AvatarPresets(ctx context.Context) (AvatarPresets, error) {
 }
 
 // Photos lists the caller's 形象照片 gallery.
+// Photos：照片。
 func (s *Service) Photos(ctx context.Context, userID int64) (PhotoList, error) {
 	rows, err := s.store.photos(ctx, userID)
 	if err != nil {
@@ -912,7 +963,7 @@ func (s *Service) Photos(ctx context.Context, userID int64) (PhotoList, error) {
 	return PhotoList{Items: items, MaxCount: maxPhotos}, nil
 }
 
-// PhotoAdd attaches one caller-owned uploaded photo (kind=photo) to the gallery.
+// PhotoAdd：照片添加。
 func (s *Service) PhotoAdd(ctx context.Context, userID, mediaID int64) (PhotoList, error) {
 	if _, err := s.store.ownedPhotoMedia(ctx, userID, mediaID); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -926,11 +977,12 @@ func (s *Service) PhotoAdd(ctx context.Context, userID, mediaID int64) (PhotoLis
 	return s.Photos(ctx, userID)
 }
 
-// PhotoDelete removes one gallery photo (idempotent per row).
+// PhotoDelete：照片删除。
 func (s *Service) PhotoDelete(ctx context.Context, userID, photoID int64) error {
 	return s.store.deletePhoto(ctx, userID, photoID)
 }
 
+// Update：更新。
 func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (UpdatedProfile, error) {
 	current, err := s.currentUser(ctx, userID)
 	if err != nil {
@@ -1118,6 +1170,7 @@ func (s *Service) Update(ctx context.Context, userID int64, input updateInput) (
 	return UpdatedProfile{Profile: profile, ProfileModeration: nil}, nil
 }
 
+// Profile 对外资料（含萌新/会员标记）。
 func (s *Service) Profile(ctx context.Context, viewerID, targetID int64, recordVisit bool) (PublicProfile, error) {
 	// 仅「对方拉黑我」时隐藏主页；我拉黑对方仍可打开以便移除黑名单。
 	theyBlockedMe, err := s.store.blockedOneWay(ctx, targetID, viewerID)
@@ -1210,13 +1263,14 @@ func (s *Service) Profile(ctx context.Context, viewerID, targetID int64, recordV
 	}, nil
 }
 
-// SocialSummary is mine-page visitor/fans badge counters.
+// SocialSummary 结构体：社交汇总。
 type SocialSummary struct {
 	VisitorCount int64 `json:"visitorCount"`
 	NewVisitors  int64 `json:"newVisitors"`
 	NewFans      int64 `json:"newFans"`
 }
 
+// SocialSummary：社交汇总。
 func (s *Service) SocialSummary(ctx context.Context, userID int64) (SocialSummary, error) {
 	visitorsReadAt, fansReadAt, err := s.store.socialReadCursor(ctx, userID)
 	if err != nil {
@@ -1241,10 +1295,12 @@ func (s *Service) SocialSummary(ctx context.Context, userID int64) (SocialSummar
 	}, nil
 }
 
+// MarkVisitorsRead：MarkVisitors读取。
 func (s *Service) MarkVisitorsRead(ctx context.Context, userID int64) error {
 	return s.store.markVisitorsRead(ctx, userID, s.now())
 }
 
+// MarkFansRead：MarkFans读取。
 func (s *Service) MarkFansRead(ctx context.Context, userID int64) error {
 	return s.store.markFansRead(ctx, userID, s.now())
 }
@@ -1260,14 +1316,14 @@ type ProfileVisitorItem struct {
 
 // ProfileVisitorList wraps visitor rows for social API.
 // Inbound「谁看过我」：非会员仅前 3 条，其余计入 hiddenMore（与 /vip/visitors 同口径）.
+// ProfileVisitorList 结构体：ProfileVisitor列出。
 type ProfileVisitorList struct {
 	Items      []ProfileVisitorItem `json:"items"`
 	HiddenMore int                  `json:"hiddenMore"`
 	FullAccess bool                 `json:"fullAccess"`
 }
 
-// ListVisitors returns inbound (seen_me) or outbound (i_saw) profile visits.
-// Inbound list is VIP-gated: free users see at most 3 rows.
+// ListVisitors：列出Visitors。
 func (s *Service) ListVisitors(ctx context.Context, userID int64, direction string, limit int) (ProfileVisitorList, error) {
 	dir := strings.ToLower(strings.TrimSpace(direction))
 	var items []ProfileVisitorItem
@@ -1307,7 +1363,7 @@ func (s *Service) ListVisitors(ctx context.Context, userID int64, direction stri
 	return ProfileVisitorList{Items: items, HiddenMore: hidden, FullAccess: false}, nil
 }
 
-// ResolvePublicID maps a publicId string to the internal User.id.
+// ResolvePublicID：ResolvePublicID（见实现）。
 func (s *Service) ResolvePublicID(ctx context.Context, publicID string) (int64, error) {
 	if publicID == "" {
 		return 0, errInvalidID
@@ -1322,6 +1378,7 @@ func (s *Service) ResolvePublicID(ctx context.Context, publicID string) (int64, 
 	return row.ID, nil
 }
 
+// currentUser：current用户。
 func (s *Service) currentUser(ctx context.Context, id int64) (*legacy.User, error) {
 	row, err := s.store.user(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1336,6 +1393,7 @@ func (s *Service) currentUser(ctx context.Context, id int64) (*legacy.User, erro
 	return row, nil
 }
 
+// view：view（见实现）。
 func (s *Service) view(ctx context.Context, row *legacy.User) (Profile, error) {
 	var avatarID, avatarURL *string
 	if row.AvatarID != nil {
@@ -1405,6 +1463,7 @@ func (s *Service) view(ctx context.Context, row *legacy.User) (Profile, error) {
 }
 
 // isNewbieSince：注册未满三个月视为萌新。
+// isNewbieSince：isNewbieSince（见实现）。
 func isNewbieSince(createdAt, now time.Time) bool {
 	if createdAt.IsZero() {
 		return false
@@ -1412,8 +1471,10 @@ func isNewbieSince(createdAt, now time.Time) bool {
 	return createdAt.After(now.AddDate(0, -3, 0))
 }
 
+// strPtr：strPtr（见实现）。
 func strPtr(s string) *string { return &s }
 
+// parseList：解析列出。
 func parseList(raw string) []string {
 	var values []string
 	if json.Unmarshal([]byte(raw), &values) != nil || values == nil {
@@ -1422,8 +1483,7 @@ func parseList(raw string) []string {
 	return values
 }
 
-// resolveProfileAvatarURL maps either a platform preset filename or an uploaded
-// media relative path (e.g. avatar/2026/10/xx.jpg) to the same public URL as /me.
+// resolveProfileAvatarURL：resolveProfileAvatarURL：resolve/Profile/头像/URL。
 func resolveProfileAvatarURL(path string) *string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -1437,6 +1497,7 @@ func resolveProfileAvatarURL(path string) *string {
 	return &u
 }
 
+// resolveAvatarURL：resolve头像URL。
 func resolveAvatarURL(path string) *string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -1458,6 +1519,7 @@ func resolveAvatarURL(path string) *string {
 	return nil
 }
 
+// parseOrigin：解析Origin。
 func parseOrigin(raw string) (string, error) {
 	// url.Parse accepts many relative forms; Nest's new URL() only accepts an absolute URL.
 	if !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
@@ -1470,19 +1532,23 @@ func parseOrigin(raw string) (string, error) {
 	return parts[0] + "//" + parts[2], nil
 }
 
+// idString：idString（见实现）。
 func idString(id int64) string { return strconv.FormatInt(id, 10) }
+// maskPhone：maskPhone（见实现）。
 func maskPhone(phone string) string {
 	if len(phone) == 11 {
 		return phone[:3] + "****" + phone[7:]
 	}
 	return phone
 }
+// nullableString：nullableString（见实现）。
 func nullableString(value *string) any {
 	if value == nil {
 		return nil
 	}
 	return *value
 }
+// nullableInt：nullableInt（见实现）。
 func nullableInt(value *int) any {
 	if value == nil {
 		return nil
@@ -1490,8 +1556,7 @@ func nullableInt(value *int) any {
 	return *value
 }
 
-// ensureOnboardingCompletable merges request + current row and rejects incomplete
-// required fields. Bio / voiceType / personaTags may be absent.
+// ensureOnboardingCompletable：确保OnboardingCompletable。
 func (s *Service) ensureOnboardingCompletable(ctx context.Context, current *legacy.User, input updateInput) error {
 	nick := strings.TrimSpace(current.Nickname)
 	if input.Nickname != nil {

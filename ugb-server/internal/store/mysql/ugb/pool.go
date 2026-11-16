@@ -2,6 +2,14 @@ package ugb
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/ugb/pool.go — 本文件职责：池/台球（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/pool.go
+// 搜: 实体 表 ugb_ Entity gorm PoolGame TableName ugb_pool_game
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_pool_game
+// PoolGame 台球对局。
 type PoolGame struct {
 	ID             int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID int64     `gorm:"column:conversation_id;not null;default:0"`
@@ -21,4 +29,5 @@ type PoolGame struct {
 	SoftCloseAt     *time.Time `gorm:"column:soft_close_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PoolGame) TableName() string { return "ugb_pool_game" }

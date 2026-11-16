@@ -5,7 +5,14 @@ package legacy
 
 import "time"
 
+// 文件 ugb-server/internal/store/mysql/legacy/recharge.go — 本文件职责：recharge（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/legacy/recharge.go
+// 搜: Nest 旧表 只读 Conversation PaymentOrder PointPackage TableName
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // PointPackage is one recharge package (充值套餐) configured admin-side.
+// PointPackage 表实体（GORM model，类似 JPA Entity）。
 type PointPackage struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	Code        string    `gorm:"column:code"`
@@ -19,9 +26,10 @@ type PointPackage struct {
 	UpdatedAt   time.Time `gorm:"column:updatedAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PointPackage) TableName() string { return "PointPackage" }
 
-// PaymentOrder is one user recharge order.
+// PaymentOrder 表实体（GORM model，类似 JPA Entity）。
 type PaymentOrder struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	OrderNo     string     `gorm:"column:orderNo"`
@@ -35,4 +43,5 @@ type PaymentOrder struct {
 	CreatedAt   time.Time  `gorm:"column:createdAt"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (PaymentOrder) TableName() string { return "PaymentOrder" }

@@ -26,6 +26,12 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
+// 文件 ugb-server/internal/vip/vip.go — 本文件职责：会员（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/vip/vip.go
+// 搜: 会员 紫钻 到期 MemberActive ActiveTier 权益 IDEMPOTENCY_CONFLICT 会员购买 重复开通 grantVip EnsureWallet Error Find FindPlan FulfillCashPaid HasPrivilege IsActive ListVisitors New NewService Plan Plans /api/ugb/vip /api/users/media/p...
+// API: /api/ugb/vip /api/users/media/platform-avatars/
+// ERR: ALREADY_PURPLE DOWNGRADE_FORBIDDEN GIFT_SPENT IDEMPOTENCY_CONFLICT INTERNAL_ERROR ORDER_NOT_FOUND ORDER_NOT_PAID PLAN_NOT_FOUND REFUND_NOT_LATEST REFUND_WINDOW UNAUTHORIZED VALIDATION_FAILED VIP_CASH_ONLY
 var (
 	presetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	managedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -45,7 +51,7 @@ const (
 	refundWindow = 7 * 24 * time.Hour
 )
 
-// Plan is one shelf SKU (prices fixed per product spec). Cash checkout uses PriceFen.
+// Plan 结构体：Plan（见实现）。
 type Plan struct {
 	ID           string `json:"id"`
 	Tier         string `json:"tier"`
@@ -63,6 +69,7 @@ type Plan struct {
 	GiftHint     string `json:"giftHint,omitempty"`
 }
 
+// Privilege 结构体：Privilege（见实现）。
 type Privilege struct {
 	Code     string `json:"code"`
 	Label    string `json:"label"`
@@ -73,6 +80,7 @@ type Privilege struct {
 	Unlocked bool   `json:"unlocked"`
 }
 
+// Status 结构体：状态。
 type Status struct {
 	Active           bool        `json:"active"`
 	Tier             string      `json:"tier"`
@@ -85,6 +93,7 @@ type Status struct {
 	Privileges       []Privilege `json:"privileges"`
 }
 
+// PlansResult 结构体：PlansResult（见实现）。
 type PlansResult struct {
 	Plans []Plan `json:"plans"`
 	// Legacy fields kept so old H5 does not NPE before update.
@@ -92,11 +101,13 @@ type PlansResult struct {
 	Svip []Plan `json:"svip"`
 }
 
+// PurchaseRequest 结构体：PurchaseRequest（见实现）。
 type PurchaseRequest struct {
 	RequestID string `json:"requestId,omitempty"`
 	PlanID    string `json:"planId"`
 }
 
+// PurchaseResult 结构体：PurchaseResult（见实现）。
 type PurchaseResult struct {
 	Status           Status `json:"status"`
 	BalanceDiamond   int64  `json:"balanceDiamond"`
@@ -112,11 +123,13 @@ type PurchaseResult struct {
 	Action           string `json:"action"` // open|renew|upgrade|switch
 }
 
+// RefundRequest 结构体：退款Request。
 type RefundRequest struct {
 	RequestID string `json:"requestId"`
 	OrderRequestID string `json:"orderRequestId"`
 }
 
+// VisitorItem 结构体：Visitor道具。
 type VisitorItem struct {
 	UserID        string  `json:"userId"`
 	Nickname      string  `json:"nickname"`
@@ -125,20 +138,24 @@ type VisitorItem struct {
 	LastVisitedAt string  `json:"lastVisitedAt"`
 }
 
+// VisitorList 结构体：Visitor列出。
 type VisitorList struct {
 	Items      []VisitorItem `json:"items"`
 	HiddenMore int           `json:"hiddenMore"`
 	FullAccess bool          `json:"fullAccess"`
 }
 
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// isDupKey：isDupKey（见实现）。
 func isDupKey(err error) bool {
 	if err == nil {
 		return false
@@ -147,6 +164,7 @@ func isDupKey(err error) bool {
 	return strings.Contains(msg, "Duplicate") || strings.Contains(msg, "1062")
 }
 
+// allPlans：allPlans（见实现）。
 func allPlans() []Plan {
 	return []Plan{
 		{ID: "blue_7", Tier: tierBlue, Name: "蓝钻", Subtitle: "7天会员", Days: 7, PriceFen: 5800, PriceYuan: 58, PriceDiamond: 580, PriceU: 580, GiftU: 580, Tag: "尝鲜", Recommend: true},
@@ -156,9 +174,10 @@ func allPlans() []Plan {
 	}
 }
 
-// FindPlan returns a shelf SKU by id (used by cash checkout).
+// FindPlan：FindPlan（见实现）。
 func FindPlan(id string) (Plan, bool) { return findPlan(id) }
 
+// findPlan：findPlan（见实现）。
 func findPlan(id string) (Plan, bool) {
 	for _, p := range allPlans() {
 		if p.ID == id {
@@ -168,6 +187,7 @@ func findPlan(id string) (Plan, bool) {
 	return Plan{}, false
 }
 
+// tierRank：tierRank（见实现）。
 func tierRank(t string) int {
 	switch strings.ToUpper(t) {
 	case tierPurple, "SVIP":
@@ -183,6 +203,7 @@ func tierRank(t string) int {
 	}
 }
 
+// tierLabel：tierLabel（见实现）。
 func tierLabel(t string) string {
 	switch strings.ToUpper(t) {
 	case tierBlue:
@@ -198,6 +219,7 @@ func tierLabel(t string) string {
 	}
 }
 
+// normalizeTier：normalizeTier（见实现）。
 func normalizeTier(t string) string {
 	switch strings.ToUpper(strings.TrimSpace(t)) {
 	case "VIP":
@@ -211,6 +233,7 @@ func normalizeTier(t string) string {
 	}
 }
 
+// privilegeCatalog：privilege目录。
 func privilegeCatalog(active bool, tier string) []Privilege {
 	// Keep in sync with real product gates (privacy / chat / trend / profile).
 	all := []Privilege{
@@ -240,6 +263,7 @@ func privilegeCatalog(active bool, tier string) []Privilege {
 	return all
 }
 
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Find(ctx context.Context, userID int64) (*ugb.VipMembership, error)
 	Upsert(ctx context.Context, row *ugb.VipMembership) error
@@ -248,16 +272,20 @@ type Store interface {
 	Transact(ctx context.Context, fn func(Store) error) error
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// Find：Find（见实现）。
 func (s gormStore) Find(ctx context.Context, userID int64) (*ugb.VipMembership, error) {
 	var row ugb.VipMembership
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Take(&row).Error
@@ -270,6 +298,7 @@ func (s gormStore) Find(ctx context.Context, userID int64) (*ugb.VipMembership, 
 	return &row, nil
 }
 
+// Upsert：Upsert（见实现）。
 func (s gormStore) Upsert(ctx context.Context, row *ugb.VipMembership) error {
 	now := time.Now().UTC()
 	row.UpdatedAt = now
@@ -282,14 +311,17 @@ func (s gormStore) Upsert(ctx context.Context, row *ugb.VipMembership) error {
 	return s.db.WithContext(ctx).Save(row).Error
 }
 
+// EnsureWallet：确保钱包。
 func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
 	return ugb.EnsureWallet(ctx, s.db, userID)
 }
 
+// ListVisitors：列出Visitors。
 func (s gormStore) ListVisitors(ctx context.Context, hostID int64, limit int) ([]VisitorItem, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
+	// row 结构体：row（见实现）。
 	type row struct {
 		UserID        int64     `gorm:"column:visitor_id"`
 		Nickname      string    `gorm:"column:nickname"`
@@ -337,6 +369,7 @@ func (s gormStore) ListVisitors(ctx context.Context, hostID int64, limit int) ([
 	return out, nil
 }
 
+// derefStr：derefStr（见实现）。
 func derefStr(p *string) string {
 	if p == nil {
 		return ""
@@ -344,6 +377,7 @@ func derefStr(p *string) string {
 	return *p
 }
 
+// resolveAvatarURL：resolve头像URL。
 func resolveAvatarURL(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -366,6 +400,7 @@ func resolveAvatarURL(path string) string {
 	return path
 }
 
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store   Store
 	db      *gorm.DB
@@ -373,6 +408,7 @@ type Service struct {
 	notices *notice.Publisher
 }
 
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service {
 	s := &Service{store: store, now: func() time.Time { return time.Now().UTC() }}
 	if gs, ok := store.(gormStore); ok {
@@ -381,8 +417,10 @@ func NewService(store Store) *Service {
 	return s
 }
 
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
+// claimedTiers：claimedTiers（见实现）。
 func (s *Service) claimedTiers(ctx context.Context, userID int64) ([]string, map[string]bool, error) {
 	out := []string{}
 	set := map[string]bool{}
@@ -401,6 +439,7 @@ func (s *Service) claimedTiers(ctx context.Context, userID int64) ([]string, map
 	return out, set, nil
 }
 
+// Plans：Plans（见实现）。
 func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) {
 	_, claimed, err := s.claimedTiers(ctx, userID)
 	if err != nil {
@@ -438,6 +477,7 @@ func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) 
 	return PlansResult{Plans: plans, Vip: plans, Svip: []Plan{}}, nil
 }
 
+// Status：状态。
 func (s *Service) Status(ctx context.Context, userID int64) (Status, error) {
 	row, err := s.store.Find(ctx, userID)
 	if err != nil {
@@ -452,6 +492,7 @@ func (s *Service) Status(ctx context.Context, userID int64) (Status, error) {
 	return st, nil
 }
 
+// toStatus：to状态。
 func (s *Service) toStatus(row *ugb.VipMembership, claimed []string) Status {
 	now := s.now().UTC()
 	st := Status{
@@ -499,7 +540,7 @@ func (s *Service) toStatus(row *ugb.VipMembership, claimed []string) Status {
 	return st
 }
 
-// IsActive reports whether the user currently holds any paid/trial drill.
+// IsActive：IsActive（见实现）。
 func (s *Service) IsActive(ctx context.Context, userID int64) (bool, string, error) {
 	st, err := s.Status(ctx, userID)
 	if err != nil {
@@ -508,12 +549,13 @@ func (s *Service) IsActive(ctx context.Context, userID int64) (bool, string, err
 	return st.Active, st.Tier, nil
 }
 
-// HasPrivilege is true when the user is an active member (catalog privileges unlock together).
+// HasPrivilege：HasPrivilege（见实现）。
 func (s *Service) HasPrivilege(ctx context.Context, userID int64, _ string) (bool, error) {
 	active, _, err := s.IsActive(ctx, userID)
 	return active, err
 }
 
+// Purchase：Purchase（见实现）。
 func (s *Service) Purchase(ctx context.Context, userID int64, planID string, requestIDs ...string) (PurchaseResult, error) {
 	return PurchaseResult{}, &Error{
 		Status:  http.StatusGone,
@@ -522,7 +564,7 @@ func (s *Service) Purchase(ctx context.Context, userID int64, planID string, req
 	}
 }
 
-// ValidateCashCheckout checks plan eligibility before creating a WeChat prepay.
+// ValidateCashCheckout：校验CashCheckout。
 func (s *Service) ValidateCashCheckout(ctx context.Context, tx *gorm.DB, userID int64, plan Plan) error {
 	if tx == nil {
 		return &Error{Status: 500, Code: "INTERNAL_ERROR", Message: "服务暂时不可用"}
@@ -554,6 +596,7 @@ func (s *Service) ValidateCashCheckout(ctx context.Context, tx *gorm.DB, userID 
 }
 
 // FulfillCashPaid activates membership after successful cash payment (no U币 debit).
+// FulfillCashPaid：FulfillCashPaid（见实现）。
 func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64, planID, orderNo string) error {
 	plan, ok := findPlan(strings.TrimSpace(planID))
 	if !ok {
@@ -646,6 +689,7 @@ func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64
 	return tx.Create(&order).Error
 }
 
+// claimedTiersTx：claimedTiersTx（见实现）。
 func (s *Service) claimedTiersTx(ctx context.Context, tx *gorm.DB, userID int64) ([]string, map[string]bool, error) {
 	var rows []ugb.VipTierGiftClaim
 	if err := tx.WithContext(ctx).Where("user_id = ?", userID).Find(&rows).Error; err != nil {
@@ -661,7 +705,7 @@ func (s *Service) claimedTiersTx(ctx context.Context, tx *gorm.DB, userID int64)
 	return out, set, nil
 }
 
-// RefundOrder refunds a VIP purchase within 7 days when gifted coins are unspent.
+// RefundOrder：退款订单。
 func (s *Service) RefundOrder(ctx context.Context, userID int64, orderRequestID, requestID string) error {
 	rid, err := securityops.RequireRequestID(requestID)
 	if err != nil {
@@ -747,6 +791,7 @@ func (s *Service) RefundOrder(ctx context.Context, userID int64, orderRequestID,
 	})
 }
 
+// Visitors：Visitors（见实现）。
 func (s *Service) Visitors(ctx context.Context, userID int64) (VisitorList, error) {
 	active, _, err := s.IsActive(ctx, userID)
 	if err != nil {
@@ -768,11 +813,15 @@ func (s *Service) Visitors(ctx context.Context, userID int64) (VisitorList, erro
 	return VisitorList{Items: items, HiddenMore: hidden, FullAccess: false}, nil
 }
 
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/vip、/api/users/media/platform-avatars/。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/vip")
@@ -790,6 +839,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.PUT("/auto-reply", h.autoReplyPut)
 }
 
+// uid：uid（见实现）。
 func (h handler) uid(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	if !ok || id <= 0 {
@@ -799,6 +849,7 @@ func (h handler) uid(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// write：写入。
 func (h handler) write(c *gin.Context, data any, err error) {
 	if err != nil {
 		var e *Error
@@ -812,6 +863,7 @@ func (h handler) write(c *gin.Context, data any, err error) {
 	response.Data(c, http.StatusOK, data)
 }
 
+// status：状态。
 func (h handler) status(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -821,6 +873,7 @@ func (h handler) status(c *gin.Context) {
 	h.write(c, st, err)
 }
 
+// plans：plans（见实现）。
 func (h handler) plans(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -830,6 +883,7 @@ func (h handler) plans(c *gin.Context) {
 	h.write(c, res, err)
 }
 
+// purchase：purchase（见实现）。
 func (h handler) purchase(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -844,6 +898,7 @@ func (h handler) purchase(c *gin.Context) {
 	h.write(c, result, err)
 }
 
+// refund：退款。
 func (h handler) refund(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -858,6 +913,7 @@ func (h handler) refund(c *gin.Context) {
 	h.write(c, map[string]any{"ok": err == nil}, err)
 }
 
+// visitors：visitors（见实现）。
 func (h handler) visitors(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -867,6 +923,7 @@ func (h handler) visitors(c *gin.Context) {
 	h.write(c, list, err)
 }
 
+// videoAllowed：videoAllowed（见实现）。
 func (h handler) videoAllowed(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -889,6 +946,7 @@ func (h handler) videoAllowed(c *gin.Context) {
 	}, nil)
 }
 
+// privacyGet：隐私获取。
 func (h handler) privacyGet(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -902,6 +960,7 @@ func (h handler) privacyGet(c *gin.Context) {
 	h.write(c, prefs, err)
 }
 
+// privacyPutBody 结构体：隐私写入Body。
 type privacyPutBody struct {
 	HideOnline     *bool `json:"hideOnline"`
 	HidePopularity *bool `json:"hidePopularity"`
@@ -909,6 +968,7 @@ type privacyPutBody struct {
 	BlockShare     *bool `json:"blockShare"`
 }
 
+// privacyPut：隐私写入。
 func (h handler) privacyPut(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -928,6 +988,7 @@ func (h handler) privacyPut(c *gin.Context) {
 	h.write(c, prefs, err)
 }
 
+// peerPrivacy：对手隐私。
 func (h handler) peerPrivacy(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -947,6 +1008,7 @@ func (h handler) peerPrivacy(c *gin.Context) {
 	h.write(c, map[string]any{"blockShare": block}, nil)
 }
 
+// autoReplyGet：autoReply获取。
 func (h handler) autoReplyGet(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
@@ -960,6 +1022,7 @@ func (h handler) autoReplyGet(c *gin.Context) {
 	h.write(c, cfg, err)
 }
 
+// autoReplyPut：autoReply写入。
 func (h handler) autoReplyPut(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {

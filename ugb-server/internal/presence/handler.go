@@ -1,3 +1,10 @@
+// Package presence — 在线心跳。
+//
+// 【Java对照】在线状态缓存（Redis TTL，DB 兜底）。
+// 【路由】/api/ugb/presence
+// 【入口】handler.go → presence.go
+// 【表】Redis key + DB 兜底
+// 【排查】显示离线：心跳 TTL；Redis 故障降级路径。
 package presence
 
 import (
@@ -12,12 +19,21 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/presence/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/presence/handler.go
+// 搜: 在线 心跳 离线 TTL Redis 降级 DB Register /api/ugb/presence PRESENCE_UNAVAILABLE
+// API: /api/ugb/presence
+// ERR: PRESENCE_UNAVAILABLE
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	tracker *Tracker
 	db      *gorm.DB
 }
 
-// Register mounts presence heartbeat / leave / batch lookup.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/presence。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
 	if tracker == nil {
 		return
@@ -30,6 +46,7 @@ func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware 
 	g.GET("", h.batch)
 }
 
+// heartbeat：心跳。
 func (h handler) heartbeat(c *gin.Context) {
 	me := auth.CurrentUser(c).ID
 	if err := h.tracker.Heartbeat(c.Request.Context(), me); err != nil {
@@ -39,12 +56,14 @@ func (h handler) heartbeat(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "ttlSec": int(TTL.Seconds())})
 }
 
+// leave：离开。
 func (h handler) leave(c *gin.Context) {
 	me := auth.CurrentUser(c).ID
 	_ = h.tracker.Leave(c.Request.Context(), me)
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// batch：批量。
 func (h handler) batch(c *gin.Context) {
 	raw := strings.TrimSpace(c.Query("ids"))
 	if raw == "" {

@@ -7,8 +7,15 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
+// 文件 ugb-server/internal/guandan/view.go — 本文件职责：view（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/view.go
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice guandan tick failed live hosting 托管 SeatView View
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 // SeatView is what every player may see about a seat. Hands of others are
 // exposed only as counts (spec §2.1 防篡改 / 手牌私密).
+// SeatView 结构体：座位View。
 type SeatView struct {
 	Seat       int    `json:"seat"`
 	SeatName   string `json:"seatName"`
@@ -24,7 +31,7 @@ type SeatView struct {
 	Bot        bool   `json:"bot"`    // 练习机器人席位
 }
 
-// View is the per-seat snapshot returned by every guandan endpoint.
+// View 结构体：View（见实现）。
 type View struct {
 	ID           string             `json:"id"`
 	Status       string             `json:"status"`
@@ -51,6 +58,7 @@ type View struct {
 	UpdatedAt    string             `json:"updatedAt"`
 }
 
+// buildView：组装View。
 func buildView(game *ugb.GuandanGame, players []ugb.GuandanPlayer, st *engine.State, mySeat int, profiles map[int64]seatProfile) *View {
 	v := &View{
 		ID:         formatID(game.ID),

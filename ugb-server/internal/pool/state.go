@@ -6,6 +6,12 @@ import (
 	"strings"
 )
 
+// 文件 ugb-server/internal/pool/state.go — 状态机或桌面状态。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/pool/state.go
+// 搜: 台球 ClientSettledState
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 const stateSchema = 2
 
 var errInvalidState = errors.New("invalid pool state")
@@ -18,7 +24,7 @@ const (
 	phaseSettled = "SETTLED"
 )
 
-// ClientSettledState is the table snapshot (pre-strike or post-settle).
+// ClientSettledState 结构体：ClientSettledState（见实现）。
 type ClientSettledState struct {
 	Schema      int             `json:"schema"`
 	CurrentSeat int             `json:"currentSeat"`
@@ -46,6 +52,7 @@ type ClientSettledState struct {
 	EndReason string `json:"endReason,omitempty"`
 }
 
+// gameState 结构体：游戏State。
 type gameState struct {
 	Schema        int     `json:"schema"`
 	Phase         string  `json:"phase,omitempty"`
@@ -64,10 +71,12 @@ type gameState struct {
 	Table   *ClientSettledState `json:"table,omitempty"`
 }
 
+// emptyState：emptyState（见实现）。
 func emptyState() gameState {
 	return gameState{Schema: stateSchema, Phase: phaseIdle}
 }
 
+// marshalState：marshalState（见实现）。
 func marshalState(st gameState) string {
 	if st.Schema == 0 {
 		st.Schema = stateSchema
@@ -79,6 +88,7 @@ func marshalState(st gameState) string {
 	return string(b)
 }
 
+// parseState：解析State。
 func parseState(raw string) gameState {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -98,6 +108,7 @@ func parseState(raw string) gameState {
 	return st
 }
 
+// parseClientTable：解析Client表名。
 func parseClientTable(raw string) (*ClientSettledState, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

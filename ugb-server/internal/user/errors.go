@@ -8,11 +8,19 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/user/errors.go — 本域错误类型/哨兵错误。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/user/errors.go
+// 搜: 资料 主页 形象照 拉黑 PublicProfile updateInput Error
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// serviceError 结构体：service错误。
 type serviceError struct {
 	status                 int
 	errorCode, reason, msg string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *serviceError) Error() string { return e.msg }
 
 var (
@@ -37,10 +45,12 @@ var (
 	errLocationInvalid = &serviceError{400, "VALIDATION_ERROR", "LOCATION_INVALID", "定位坐标不合法"}
 )
 
+// validationError：validation错误。
 func validationError() *serviceError {
 	return &serviceError{400, "VALIDATION_ERROR", "USER_PROFILE_INVALID", "资料参数不正确，请至少提供一个合法字段"}
 }
 
+// writeError：写入错误。
 func writeError(c *gin.Context, err error) {
 	var domain *serviceError
 	if !errors.As(err, &domain) {

@@ -13,8 +13,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
-// RedisIPRateLimit is a multi-instance-safe fixed-window counter.
-// Falls back is not handled here — callers keep process-local limiter when Redis is nil.
+// 文件 ugb-server/internal/server/redis_rate_limit.go — 本文件职责：redis_rate_limit（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/server/redis_rate_limit.go
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 Middleware NewRedisIPRateLimit RedisIPRateLimit RATE_LIMITED
+// API: （本文件无直接路由字符串）
+// ERR: RATE_LIMITED
+// RedisIPRateLimit 结构体：RedisIPRateLimit（见实现）。
 type RedisIPRateLimit struct {
 	client  redis.UniversalClient
 	prefix  string
@@ -23,6 +28,7 @@ type RedisIPRateLimit struct {
 	metrics *Metrics
 }
 
+// NewRedisIPRateLimit 构造器（类似构造方法 / Bean 工厂）。
 func NewRedisIPRateLimit(client redis.UniversalClient, prefix string, maximum int, window time.Duration, metrics *Metrics) *RedisIPRateLimit {
 	if maximum < 1 {
 		maximum = 60
@@ -42,6 +48,7 @@ func NewRedisIPRateLimit(client redis.UniversalClient, prefix string, maximum in
 	}
 }
 
+// Middleware：中间件。
 func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -72,6 +79,7 @@ func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 	}
 }
 
+// allow：允许。
 func (l *RedisIPRateLimit) allow(ctx context.Context, key string) (bool, int, error) {
 	full := l.prefix + key
 	pipe := l.client.TxPipeline()

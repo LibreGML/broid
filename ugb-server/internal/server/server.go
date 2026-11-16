@@ -15,10 +15,18 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/server/server.go — 本文件职责：server（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/server/server.go
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 HealthChecker Metrics New NewWithOptions Options Router Server /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /...
+// API: /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click
+// ERR: INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
+// HealthChecker 接口：健康检查Checker（≈ Java interface）。
 type HealthChecker interface {
 	Health(context.Context) error
 }
 
+// Server 结构体：Server（见实现）。
 type Server struct {
 	logger      *slog.Logger
 	mysql       HealthChecker
@@ -29,16 +37,19 @@ type Server struct {
 	register    []func(*gin.Engine)
 }
 
+// Options 结构体：Options（见实现）。
 type Options struct {
 	RedisClient redis.UniversalClient
 	RedisPrefix string
 	Metrics     *Metrics
 }
 
+// New 构造本包服务实例（类似构造方法）。
 func New(logger *slog.Logger, mysql, redis HealthChecker, register ...func(*gin.Engine)) *Server {
 	return NewWithOptions(logger, mysql, redis, Options{}, register...)
 }
 
+// NewWithOptions 构造器（类似构造方法 / Bean 工厂）。
 func NewWithOptions(logger *slog.Logger, mysql, redisHealth HealthChecker, opts Options, register ...func(*gin.Engine)) *Server {
 	metrics := opts.Metrics
 	if metrics == nil {
@@ -59,8 +70,10 @@ func NewWithOptions(logger *slog.Logger, mysql, redisHealth HealthChecker, opts 
 	}
 }
 
+// Metrics：Metrics（见实现）。
 func (s *Server) Metrics() *Metrics { return s.metrics }
 
+// Router：Router（见实现）。
 func (s *Server) Router() *gin.Engine {
 	router := gin.New()
 	// OpenResty terminates TLS on the same host and proxies to 127.0.0.1:8080.
@@ -93,7 +106,9 @@ func (s *Server) Router() *gin.Engine {
 	return router
 }
 
+// mountIPRateLimits：mountIPRateLimits（见实现）。
 func (s *Server) mountIPRateLimits(router *gin.Engine) {
+	// limitSpec 结构体：limitSpec（见实现）。
 	type limitSpec struct {
 		path    string
 		maximum int
@@ -117,6 +132,7 @@ func (s *Server) mountIPRateLimits(router *gin.Engine) {
 	}
 }
 
+// requestID：requestID（见实现）。
 func (s *Server) requestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestID := strings.TrimSpace(c.GetHeader("X-Request-ID"))
@@ -129,6 +145,7 @@ func (s *Server) requestID() gin.HandlerFunc {
 	}
 }
 
+// validRequestID：validRequestID（见实现）。
 func validRequestID(id string) bool {
 	if len(id) == 0 || len(id) > 128 {
 		return false
@@ -141,6 +158,7 @@ func validRequestID(id string) bool {
 	return true
 }
 
+// requestLogger：requestLogger（见实现）。
 func (s *Server) requestLogger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
@@ -158,6 +176,7 @@ func (s *Server) requestLogger() gin.HandlerFunc {
 	}
 }
 
+// newRequestID：构造RequestID。
 func newRequestID() string {
 	bytes := make([]byte, 16)
 	if _, err := rand.Read(bytes); err == nil {
@@ -166,11 +185,12 @@ func newRequestID() string {
 	return time.Now().UTC().Format("20060102T150405.000000000Z")
 }
 
+// methodNotAllowed：methodNotAllowed（见实现）。
 func methodNotAllowed(c *gin.Context) {
 	response.Error(c, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "请求方法不支持")
 }
 
-// Capability media names and arbitrary unmatched URLs must not become log credentials.
+// loggedRoute：loggedRoute（见实现）。
 func loggedRoute(c *gin.Context) string {
 	if route := c.FullPath(); route != "" {
 		return route

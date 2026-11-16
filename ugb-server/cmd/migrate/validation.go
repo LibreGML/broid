@@ -9,8 +9,13 @@ import (
 	ugbMigrations "github.com/yougeban/ugb-server/migrations"
 )
 
-// Validate the database's own version, never a deployment-side version file.
-// Only explicit local/test environments may bootstrap an empty or older schema.
+// 文件 ugb-server/cmd/migrate/validation.go — 本文件职责：validation（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/cmd/migrate/validation.go
+// 搜: validation
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// validateMigrationSource：校验MigrationSource。
 func validateMigrationSource(environment string, version uint, dirty bool, versionErr error) error {
 	if dirty {
 		return fmt.Errorf("refusing dirty migration source at version %d", version)
@@ -32,6 +37,7 @@ func validateMigrationSource(environment string, version uint, dirty bool, versi
 	return nil
 }
 
+// validateMigrationResult：校验MigrationResult。
 func validateMigrationResult(version uint, dirty bool, versionErr error) error {
 	if versionErr != nil {
 		return fmt.Errorf("read migration result version: %w", versionErr)
@@ -45,11 +51,13 @@ func validateMigrationResult(version uint, dirty bool, versionErr error) error {
 	return nil
 }
 
+// migrationRunner 接口：migrationRunner（见实现）（≈ Java interface）。
 type migrationRunner interface {
 	Version() (uint, bool, error)
 	Up() error
 }
 
+// applyReviewedMigrations：应用ReviewedMigrations。
 func applyReviewedMigrations(environment string, runner migrationRunner) (uint, error) {
 	version, dirty, err := runner.Version()
 	if err := validateMigrationSource(environment, version, dirty, err); err != nil {

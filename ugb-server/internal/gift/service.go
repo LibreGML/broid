@@ -26,7 +26,12 @@ import (
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
-// Error vocabulary; codes are stable and never copy HTTP numbers.
+// 文件 ugb-server/internal/gift/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/gift/service.go
+// 搜: 礼物 赠送 gift tim custom send failed chat persist 房间成员 GIFT_ROOM_MEMBER_REQUIRED BlockedEitherWay Catalog CatalogItem ChatGiftPersister CreditBalance DeductBalance EnsureWallet Error GiftByID IMSender InsertRecord Member...
+// API: （本文件无直接路由字符串）
+// ERR: GIFT_BLOCKED GIFT_NOT_FOUND GIFT_RECEIVER_INVALID GIFT_RECEIVER_REQUIRED GIFT_RETRY_CONFLICT GIFT_ROOM_MEMBER_REQUIRED GIFT_SELF_FORBIDDEN GIFT_WALLET_INVARIANT IDEMPOTENCY_CONFLICT INSUFFICIENT_BALANCE USER_NOT_FOUND VALIDATION_FAILED WELFARE_DAILY_LIMIT
 var (
 	ErrGiftNotFound        = &Error{Status: http.StatusNotFound, Code: "GIFT_NOT_FOUND", Message: "礼物不存在或已下架"}
 	ErrInvalidCount        = &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "赠送数量不合法"}
@@ -44,25 +49,27 @@ var (
 	errDuplicateWallet     = errors.New("gift: duplicate wallet row")
 )
 
-// IMSender pushes server-originated TIM custom messages (optional).
+// IMSender 接口：IMSender（见实现）（≈ Java interface）。
 type IMSender interface {
 	SendCustomC2C(fromBusinessID, toBusinessID int64, data []byte, desc string) error
 }
 
-// ChatGiftPersister stores GIFT MessageRecord for history pull (optional).
+// ChatGiftPersister 接口：Chat礼物Persister（≈ Java interface）。
 type ChatGiftPersister interface {
 	PersistGiftCard(ctx context.Context, senderID, receiverID int64, payload map[string]any) error
 }
 
-// Error is the gift-domain service error consumed by the shared error envelope.
+// Error 失败响应：{error:{code,message,details,requestId}}。
 type Error struct {
 	Status  int
 	Code    string
 	Message string
 }
 
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Message }
 
+// welfareDailyLimitError：福利池DailyLimit错误。
 func welfareDailyLimitError(need int64) *Error {
 	msg := fmt.Sprintf(
 		"福利U币每日限额%dU，今日剩余不足完成本次消费（需%dU），请充值U币或明日再试",
@@ -71,15 +78,14 @@ func welfareDailyLimitError(need int64) *Error {
 	return &Error{Status: http.StatusConflict, Code: "WELFARE_DAILY_LIMIT", Message: msg}
 }
 
-// Membership abstracts the party-domain checks the gift flow depends on.
+// Membership 接口：Membership（见实现）（≈ Java interface）。
 type Membership interface {
 	ActiveMemberID(ctx context.Context, roomID, userID int64) (int64, error)
 	RoomMemberActive(ctx context.Context, roomID, memberID int64) (bool, error)
 	AppendGiftAudit(ctx context.Context, roomID, senderMemberID int64, receiverMemberID *int64, giftName string, count int, giftID int64, giftCode, animationURL, recordNo string) error
 }
 
-// Store is the persistence seam; Transact hands out the same interface bound
-// to a transaction.
+// Store 接口：Store（见实现）（≈ Java interface）。
 type Store interface {
 	Catalog(ctx context.Context) ([]ugb.Gift, error)
 	GiftByID(ctx context.Context, giftID int64) (*ugb.Gift, error)
@@ -95,8 +101,7 @@ type Store interface {
 	Transact(ctx context.Context, fn func(store Store) error) error
 }
 
-// RecentRecordRow is one JOIN projection for the home gift banner: the latest
-// gift sends with sender nickname and room title. Only shared-table reads.
+// RecentRecordRow 结构体：RecentRecordRow（见实现）。
 type RecentRecordRow struct {
 	ID             int64     `gorm:"column:id"`
 	RecordNo       string    `gorm:"column:record_no"`
@@ -109,8 +114,10 @@ type RecentRecordRow struct {
 	CreatedAt      time.Time `gorm:"column:created_at"`
 }
 
+// gormStore 结构体：gormStore（见实现）。
 type gormStore struct{ db *gorm.DB }
 
+// ResolveReceiver：ResolveReceiver（见实现）。
 func (s gormStore) ResolveReceiver(ctx context.Context, roomID, memberID, userID int64) (int64, int64, error) {
 	if roomID > 0 {
 		if memberID == 0 && userID == 0 {
@@ -148,6 +155,7 @@ func (s gormStore) ResolveReceiver(ctx context.Context, roomID, memberID, userID
 	return userID, 0, nil
 }
 
+// sameGiftRequest：same礼物Request。
 func sameGiftRequest(row *ugb.GiftRecord, actor int64, request SendRequest) bool {
 	memberID, userID := int64(0), int64(0)
 	if row.ReceiverMemberID != nil {
@@ -163,15 +171,17 @@ func sameGiftRequest(row *ugb.GiftRecord, actor int64, request SendRequest) bool
 	return row.SenderUserID == actor && row.RoomID == request.RoomID && row.GiftID == request.GiftID && row.GiftCount == request.Count && memberID == request.ReceiverMemberID && userID == expectedUser
 }
 
-// New builds the gift store.
+// New 构造本包服务实例（类似构造方法）。
 func New(db *gorm.DB) Store { return gormStore{db: db} }
 
+// Transact：Transact（见实现）。
 func (s gormStore) Transact(ctx context.Context, fn func(store Store) error) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(gormStore{db: tx})
 	})
 }
 
+// Catalog：目录。
 func (s gormStore) Catalog(ctx context.Context) ([]ugb.Gift, error) {
 	var gifts []ugb.Gift
 	err := s.db.WithContext(ctx).
@@ -181,6 +191,7 @@ func (s gormStore) Catalog(ctx context.Context) ([]ugb.Gift, error) {
 	return gifts, err
 }
 
+// GiftByID：礼物ByID。
 func (s gormStore) GiftByID(ctx context.Context, giftID int64) (*ugb.Gift, error) {
 	var gift ugb.Gift
 	err := s.db.WithContext(ctx).Where("id = ? AND status = ?", giftID, 1).Take(&gift).Error
@@ -193,6 +204,7 @@ func (s gormStore) GiftByID(ctx context.Context, giftID int64) (*ugb.Gift, error
 	return &gift, nil
 }
 
+// RecordByNo：RecordByNo（见实现）。
 func (s gormStore) RecordByNo(ctx context.Context, recordNo string) (*ugb.GiftRecord, error) {
 	var record ugb.GiftRecord
 	err := s.db.WithContext(ctx).Where("record_no = ?", recordNo).Take(&record).Error
@@ -209,6 +221,7 @@ func (s gormStore) RecordByNo(ctx context.Context, recordNo string) (*ugb.GiftRe
 // rows for the home banner strip. Only OPEN+PUBLIC rooms are joinable for
 // "去围观"; CLOSED/PRIVATE gifts stay in the ledger but never surface here.
 // Read-only, never mutates shared tables.
+// RecentRecords：RecentRecords（见实现）。
 func (s gormStore) RecentRecords(ctx context.Context, limit int) ([]RecentRecordRow, error) {
 	var rows []RecentRecordRow
 	cutoff := time.Now().Add(-recentGiftMaxAge)
@@ -228,10 +241,12 @@ func (s gormStore) RecentRecords(ctx context.Context, limit int) ([]RecentRecord
 }
 
 // EnsureWallet lazily creates the starter wallet (1000 U币) if missing.
+// EnsureWallet：确保钱包。
 func (s gormStore) EnsureWallet(ctx context.Context, userID int64) error {
 	return ugb.EnsureWallet(ctx, s.db, userID)
 }
 
+// WalletForUpdate：钱包For更新。
 func (s gormStore) WalletForUpdate(ctx context.Context, userID int64) (*ugb.Wallet, error) {
 	var wallet ugb.Wallet
 	err := s.db.WithContext(ctx).
@@ -247,8 +262,7 @@ func (s gormStore) WalletForUpdate(ctx context.Context, userID int64) (*ugb.Wall
 	return &wallet, nil
 }
 
-// DeductBalance subtracts only when the balance still covers the amount;
-// false means someone spent concurrently and the send must fail.
+// DeductBalance：DeductBalance（见实现）。
 func (s gormStore) DeductBalance(ctx context.Context, userID, amount int64) (bool, error) {
 	result := s.db.WithContext(ctx).Model(&ugb.Wallet{}).
 		Where("user_id = ? AND balance_diamond >= ?", userID, amount).
@@ -258,6 +272,7 @@ func (s gormStore) DeductBalance(ctx context.Context, userID, amount int64) (boo
 
 // CreditBalance adds U币 (balance_diamond) to the receiver wallet (gift income).
 // Requires the locked wallet row to exist (RowsAffected == 1).
+// CreditBalance：入账Balance。
 func (s gormStore) CreditBalance(ctx context.Context, userID, amount int64) error {
 	if amount <= 0 {
 		return ErrInvalidRequest
@@ -275,7 +290,7 @@ func (s gormStore) CreditBalance(ctx context.Context, userID, amount int64) erro
 	return nil
 }
 
-// BlockedEitherWay is true when either user has blocked the other (Nest BlockRelation).
+// BlockedEitherWay：BlockedEitherWay（见实现）。
 func (s gormStore) BlockedEitherWay(ctx context.Context, userA, userB int64) (bool, error) {
 	if userA <= 0 || userB <= 0 || userA == userB {
 		return false, nil
@@ -288,6 +303,7 @@ func (s gormStore) BlockedEitherWay(ctx context.Context, userA, userB int64) (bo
 	return count > 0, err
 }
 
+// InsertRecord：InsertRecord（见实现）。
 func (s gormStore) InsertRecord(ctx context.Context, record *ugb.GiftRecord) error {
 	err := s.db.WithContext(ctx).Create(record).Error
 	if err != nil {
@@ -300,7 +316,7 @@ func (s gormStore) InsertRecord(ctx context.Context, record *ugb.GiftRecord) err
 	return nil
 }
 
-// Service carries the gift business logic against the store seam.
+// Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
 	store      Store
 	membership Membership
@@ -310,24 +326,24 @@ type Service struct {
 	db         *gorm.DB // optional: resolve room member → user for notices
 }
 
-// NewService wires the gift service.
+// NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store, membership Membership) *Service {
 	return &Service{store: store, membership: membership}
 }
 
-// SetNotices attaches personal inbox fan-out (optional).
+// SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher, db *gorm.DB) {
 	s.notices = p
 	s.db = db
 }
 
-// SetIM attaches TIM admin sender for private-chat gift cards (optional).
+// SetIM：设置IM。
 func (s *Service) SetIM(im IMSender) { s.im = im }
 
-// SetChat attaches chat persistence for gift message history (optional).
+// SetChat：设置Chat。
 func (s *Service) SetChat(chat ChatGiftPersister) { s.chat = chat }
 
-// CatalogItem is one gift shown in the panel.
+// CatalogItem 结构体：目录道具。
 type CatalogItem struct {
 	ID           string `json:"id"`
 	GiftCode     string `json:"giftCode"`
@@ -337,7 +353,7 @@ type CatalogItem struct {
 	AnimationURL string `json:"animationUrl"`
 }
 
-// Catalog lists enabled gifts in display order.
+// Catalog：目录。
 func (s *Service) Catalog(ctx context.Context) ([]CatalogItem, error) {
 	gifts, err := s.store.Catalog(ctx)
 	if err != nil {
@@ -357,8 +373,7 @@ func (s *Service) Catalog(ctx context.Context) ([]CatalogItem, error) {
 	return items, nil
 }
 
-// RecentGiftItem is one entry of the home gift banner strip.
-// Joinable is always true for rows returned by Recent (OPEN+PUBLIC filter).
+// RecentGiftItem 结构体：Recent礼物道具。
 type RecentGiftItem struct {
 	RecordNo       string `json:"recordNo"`
 	RoomID         string `json:"roomId"`
@@ -374,8 +389,7 @@ type RecentGiftItem struct {
 // days-old gifts. Multi-room sends still share one feed; clients queue one-shot.
 const recentGiftMaxAge = 2 * time.Hour
 
-// Recent returns the latest joinable gift sends (OPEN+PUBLIC rooms) for banners.
-// Only rows within [recentGiftMaxAge] are returned so clients cannot loop on history.
+// Recent：Recent（见实现）。
 func (s *Service) Recent(ctx context.Context, limit int) ([]RecentGiftItem, error) {
 	rows, err := s.store.RecentRecords(ctx, limit)
 	if err != nil {
@@ -407,6 +421,7 @@ func (s *Service) Recent(ctx context.Context, limit int) ([]RecentGiftItem, erro
 }
 
 // WalletBalance is the caller's dual-pool U币 snapshot.
+// WalletBalance 结构体：钱包Balance。
 type WalletBalance struct {
 	UserID             string `json:"userId"`
 	BalanceU           int64  `json:"balanceU"`
@@ -417,7 +432,7 @@ type WalletBalance struct {
 	TodayWelfareCap    int64  `json:"todayWelfareCap"`
 }
 
-// Wallet returns (and lazily creates) the caller's wallet.
+// Wallet 用户钻石钱包余额行。
 func (s *Service) Wallet(ctx context.Context, userID int64) (WalletBalance, error) {
 	if err := s.store.EnsureWallet(ctx, userID); err != nil {
 		return WalletBalance{}, err
@@ -453,8 +468,7 @@ func (s *Service) Wallet(ctx context.Context, userID int64) (WalletBalance, erro
 	}, nil
 }
 
-// SendRequest is one idempotent gift send. RequestID is the client's
-// idempotency key and becomes the ledger record_no.
+// SendRequest 结构体：发送Request。
 type SendRequest struct {
 	RoomID           int64
 	GiftID           int64
@@ -464,7 +478,7 @@ type SendRequest struct {
 	RequestID        string
 }
 
-// SendResult reports the settled ledger row and the post-send balance.
+// SendResult 结构体：发送Result。
 type SendResult struct {
 	RecordNo       string `json:"recordNo"`
 	BalanceU       int64  `json:"balanceU"`
@@ -485,10 +499,12 @@ type SendResult struct {
 // Send settles one gift inside a single locked transaction: wallet row lock,
 // idempotency lookup, membership checks, balance check, deduction, receiver
 // U币 credit and ledger insert. TIM / notices afterwards are best-effort.
+// Send：发送。
 func (s *Service) Send(ctx context.Context, userID int64, request SendRequest) (SendResult, error) {
 	return s.send(ctx, userID, request, true)
 }
 
+// send：发送。
 func (s *Service) send(ctx context.Context, userID int64, request SendRequest, retryDuplicate bool) (SendResult, error) {
 	if request.Count < 1 || request.Count > 999 || request.RequestID == "" || len(request.RequestID) > 64 {
 		return SendResult{}, ErrInvalidCount
@@ -794,6 +810,7 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 	return result, nil
 }
 
+// resultFromRecord：resultFromRecord（见实现）。
 func resultFromRecord(record *ugb.GiftRecord, balance int64) SendResult {
 	out := SendResult{
 		RecordNo: record.RecordNo,

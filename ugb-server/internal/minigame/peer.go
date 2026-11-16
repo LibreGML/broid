@@ -6,6 +6,13 @@ import (
 	"gorm.io/gorm"
 )
 
+// 文件 ugb-server/internal/minigame/peer.go — 对手校验。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/minigame/peer.go
+// 搜: 小游戏 行锁 revision WithGameLock 乐观锁 冲突 GAME_BUSY GAME_SUPERSEDED GAME_EXPIRED GET_LOCK 参与者校验 ValidateInviteParticipants ValidatePeer CONVERSATION_NOT_FOUND USER_NOT_FOUND VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: CONVERSATION_NOT_FOUND USER_NOT_FOUND VALIDATION_FAILED
+// ValidatePeer 对手必须存在且账号可用。
 func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	if peer <= 0 {
 		return Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -21,8 +28,7 @@ func ValidatePeer(ctx context.Context, db *gorm.DB, peer int64) error {
 	return nil
 }
 
-// ValidateInviteParticipants binds an optional conversation to the actual players.
-// A zero ID preserves older invitations created outside a conversation.
+// ValidateInviteParticipants 校验邀请双方；conversationId=0 兼容旧邀请。
 func ValidateInviteParticipants(ctx context.Context, db *gorm.DB, me, peer, conversationID int64) error {
 	if me <= 0 || peer <= 0 || me == peer || conversationID < 0 {
 		return Failure(400, "VALIDATION_FAILED", "对局对象不合法")

@@ -1,4 +1,10 @@
-// Package schema_guard rejects a process that would operate against an unknown shared schema.
+// Package schema_guard — 启动前 schema 守卫。
+//
+// 【Java对照】Flyway validate + 自定义断言。
+// 【路由】—
+// 【入口】guard.go：Run
+// 【表】migrations 版本；ugb_* 归属
+// 【排查】启动即退出：迁移版本/表归属/索引基线不符。
 package schema_guard
 
 import (
@@ -12,10 +18,18 @@ import (
 	"github.com/yougeban/ugb-server/migrations"
 )
 
+// 文件 ugb-server/internal/schema_guard/guard.go — 本文件职责：guard（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/schema_guard/guard.go
+// 搜: 启动失败 迁移 表结构 schema MinRuntimeVersion MaxRuntimeVersion LatestVersion dirty migration 归属 ugb_ Options Run
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// healthChecker 接口：健康检查Checker（≈ Java interface）。
 type healthChecker interface {
 	Health(context.Context) error
 }
 
+// Options 结构体：Options（见实现）。
 type Options struct {
 	CheckIndexes bool
 }
@@ -35,7 +49,7 @@ var nestTables = lowerStringSet(
 
 var infrastructureTables = lowerStringSet("_prisma_migrations")
 
-// Run performs only PING and information_schema/SHOW reads. A failure prevents startup.
+// Run 启动前检查表结构、归属、迁移版本；不对就拒绝启动。
 func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) error {
 	if db == nil {
 		return errors.New("schema guard: mysql is not configured")
@@ -69,6 +83,7 @@ func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) 
 	return nil
 }
 
+// requireTables：要求Tables。
 func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -99,6 +114,7 @@ func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}
 	return nil
 }
 
+// requireColumns：要求Columns。
 func requireColumns(ctx context.Context, db *sql.DB, table string, required map[string]string) error {
 	rows, err := db.QueryContext(ctx, "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", table)
 	if err != nil {
@@ -124,6 +140,7 @@ func requireColumns(ctx context.Context, db *sql.DB, table string, required map[
 	return nil
 }
 
+// assertOwnership：assertOwnership（见实现）。
 func assertOwnership(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -149,6 +166,7 @@ func assertOwnership(ctx context.Context, db *sql.DB) error {
 	return rows.Err()
 }
 
+// assertMigrationState：assertMigrationState（见实现）。
 func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	var count int
 	err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", migrations.TableName).Scan(&count)
@@ -184,6 +202,7 @@ func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// assertUserIndexBaseline：assertUserIndexBaseline：assert/用户/Index/Baseline。
 func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'User'")
 	if err != nil {
@@ -206,6 +225,7 @@ func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	return rows.Err()
 }
 
+// lowerStringSet：lowerString设置。
 func lowerStringSet(values ...string) map[string]struct{} {
 	result := make(map[string]struct{}, len(values))
 	for _, value := range values {

@@ -1,3 +1,10 @@
+// Package geo — 地理距离等。
+//
+// 【Java对照】Geo 工具。
+// 【路由】（用户资料等会调用）
+// 【入口】geo.go
+// 【表】—
+// 【排查】距离异常：坐标字段与单位。
 package geo
 
 import (
@@ -16,22 +23,28 @@ import (
 	"unicode/utf8"
 )
 
+// 文件 ugb-server/internal/geo/geo.go — 本文件职责：geo（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/geo/geo.go
+// 搜: 距离 城市 Cities CityCatalog Config DistanceMeters FeedCityMatch HotCities LocationResult NormalizeCity ProvinceCities Region ReverseGeocode SanitizeTrendCity
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
 //go:embed cities.json
 var citiesJSON []byte
 
-// ProvinceCities is one province node in the city catalog.
+// ProvinceCities 结构体：ProvinceCities（见实现）。
 type ProvinceCities struct {
 	Province string   `json:"province"`
 	Cities   []string `json:"cities"`
 }
 
-// CityCatalog is the picker payload.
+// CityCatalog 结构体：City目录。
 type CityCatalog struct {
 	Hot       []string         `json:"hot"`
 	Provinces []ProvinceCities `json:"provinces"`
 }
 
-// LocationResult mirrors Nest/Java SocialViews.Location.
+// LocationResult 结构体：LocationResult（见实现）。
 type LocationResult struct {
 	Province       *string `json:"province"`
 	City           *string `json:"city"`
@@ -40,7 +53,7 @@ type LocationResult struct {
 	RegionResolved bool    `json:"regionResolved"`
 }
 
-// Region is an internal reverse-geocode payload.
+// Region 结构体：Region（见实现）。
 type Region struct {
 	Province string
 	City     string
@@ -50,7 +63,7 @@ type Region struct {
 	Source   string
 }
 
-// Config drives Tencent Map reverse geocoding.
+// Config 结构体：配置。
 type Config struct {
 	Provider   string
 	MapKey     string
@@ -64,7 +77,7 @@ var (
 	catalogErr  error
 )
 
-// Cities returns the embedded China city catalog.
+// Cities：Cities（见实现）。
 func Cities() ([]ProvinceCities, error) {
 	catalogOnce.Do(func() {
 		catalogErr = json.Unmarshal(citiesJSON, &catalog)
@@ -72,12 +85,12 @@ func Cities() ([]ProvinceCities, error) {
 	return catalog, catalogErr
 }
 
-// HotCities are quick-pick entries for the picker sheet.
+// HotCities：HotCities（见实现）。
 func HotCities() []string {
 	return []string{"北京", "上海", "广州", "深圳", "杭州", "成都", "重庆", "武汉", "西安", "南京", "苏州", "长沙", "郑州", "天津", "青岛"}
 }
 
-// NormalizeCity strips common admin suffixes for loose matching (may strip repeatedly).
+// NormalizeCity：NormalizeCity（见实现）。
 func NormalizeCity(city string) string {
 	city = strings.TrimSpace(city)
 	suffixes := []string{"特别行政区", "壮族自治区", "回族自治区", "维吾尔自治区", "自治区", "市", "地区", "盟"}
@@ -97,7 +110,7 @@ func NormalizeCity(city string) string {
 	return city
 }
 
-// SanitizeTrendCity normalizes and rejects forged / oversized city labels on publish.
+// SanitizeTrendCity：Sanitize动态City。
 func SanitizeTrendCity(city string) string {
 	city = NormalizeCity(city)
 	if city == "" {
@@ -117,6 +130,7 @@ func SanitizeTrendCity(city string) string {
 
 // FeedCityMatch mirrors ugb_trend feed SQL after SanitizeTrendCity on the filter:
 // both sides NormalizeCity so legacy「市 / 自治区」rows still match.
+// FeedCityMatch：FeedCity匹配。
 func FeedCityMatch(stored, filter string) bool {
 	stored = strings.TrimSpace(stored)
 	filter = strings.TrimSpace(filter)
@@ -126,7 +140,7 @@ func FeedCityMatch(stored, filter string) bool {
 	return NormalizeCity(stored) == NormalizeCity(filter)
 }
 
-// DistanceMeters is haversine distance between two WGS84 points.
+// DistanceMeters：DistanceMeters（见实现）。
 func DistanceMeters(lat1, lon1, lat2, lon2 float64) float64 {
 	const earth = 6371000.0
 	p1 := lat1 * math.Pi / 180
@@ -138,7 +152,7 @@ func DistanceMeters(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * earth * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
-// ReverseGeocode resolves lat/lng via Tencent Map (or cityHint degrade).
+// ReverseGeocode：ReverseGeocode（见实现）。
 func ReverseGeocode(ctx context.Context, cfg Config, latitude, longitude float64, cityHint string) (Region, error) {
 	hint := strings.TrimSpace(cityHint)
 	if !strings.EqualFold(cfg.Provider, "tencent") || len(cfg.MapKey) < 16 {
@@ -237,7 +251,7 @@ func ReverseGeocode(ctx context.Context, cfg Config, latitude, longitude float64
 	return Region{Source: "UNRESOLVED"}, nil
 }
 
-// ToLocationResult converts Region into the Nest-compatible JSON shape.
+// ToLocationResult：ToLocationResult（见实现）。
 func ToLocationResult(region Region) LocationResult {
 	out := LocationResult{RegionResolved: region.Resolved}
 	if region.Province != "" {

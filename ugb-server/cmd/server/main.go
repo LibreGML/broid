@@ -1,3 +1,14 @@
+// UGB App 主进程：读配置 → MySQL/Redis → 挂各域 Register → 信号优雅退出。
+// 【Java对照】Spring Boot main + 手写组装 Bean（无 IoC 容器）。
+// 【入口】本文件 main()；各业务在 internal/*/handler.go 的 Register。
+// 【排查】启动失败看 schema_guard；路由 404 看是否调用了对应 Register。
+//
+// Go 对照 Java（速查）：
+//   package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
+//   (T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
+//   context.Context=请求上下文；*gin.Context≈Request+Response。
+//   Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
+//   上手指南：ugb-server/docs/JAVA-ONBOARDING.md
 package main
 
 import (
@@ -55,6 +66,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/vip"
 )
 
+// 文件 ugb-server/cmd/server/main.go — 进程入口。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/cmd/server/main.go
+// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// main：main（见实现）。
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

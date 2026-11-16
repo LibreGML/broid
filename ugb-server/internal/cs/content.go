@@ -7,9 +7,15 @@ import (
 	"unicode/utf8"
 )
 
+// 文件 ugb-server/internal/cs/content.go — 本文件职责：内容（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cs/content.go
+// 搜: 客服 AI 流式 AI_UNAVAILABLE UGB_CS_AI_API_KEY UGB_CS_AI_BASE_URL stream VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: VALIDATION_FAILED
 const imagePrefix = "[cs:image]"
 
-// sanitizeInboundContent trims and validates CS message bodies (text / image / voice encodings).
+// sanitizeInboundContent：sanitizeInbound内容。
 func sanitizeInboundContent(raw string) (string, *serviceError) {
 	content := strings.TrimSpace(raw)
 	if content == "" {
@@ -42,6 +48,7 @@ func sanitizeInboundContent(raw string) (string, *serviceError) {
 	}
 }
 
+// parseVoiceContent：解析Voice内容。
 func parseVoiceContent(content string) (sec int, mediaURL string, ok bool) {
 	// [cs:voice:12]\nhttps://...
 	rest := strings.TrimPrefix(content, "[cs:voice:")
@@ -69,6 +76,7 @@ func parseVoiceContent(content string) (sec int, mediaURL string, ok bool) {
 	return n, body, true
 }
 
+// safeMediaURL：safe媒体URL。
 func safeMediaURL(raw string) bool {
 	value := strings.TrimSpace(raw)
 	if value == "" || len(value) > 2048 {
@@ -93,6 +101,7 @@ func safeMediaURL(raw string) bool {
 		strings.HasSuffix(host, "ning.moe")
 }
 
+// itoa：itoa（见实现）。
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

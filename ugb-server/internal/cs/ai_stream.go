@@ -1,3 +1,10 @@
+// Package cs — 用户侧客服。
+//
+// 【Java对照】CS Controller/Service。
+// 【路由】/api/ugb/cs
+// 【入口】cs.go 等
+// 【表】ugb_cs_message / ugb_cs_config
+// 【排查】游客与登录：guest_id vs user_id 互斥。
 package cs
 
 import (
@@ -17,21 +24,30 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/cs/ai_stream.go — 本文件职责：ai_stream（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/cs/ai_stream.go
+// 搜: 客服 AI 流式 AI_UNAVAILABLE UGB_CS_AI_API_KEY UGB_CS_AI_BASE_URL stream INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
+// API: （本文件无直接路由字符串）
+// ERR: AI_UNAVAILABLE INTERNAL_ERROR UNAUTHORIZED VALIDATION_FAILED
 const defaultAIBase = "https://frp-mix.com:64363/p/llamacpp"
 
 // Upstream llama.cpp expects the loaded GGUF path; override with UGB_CS_AI_MODEL in prod.
 const defaultAIModel = `E:\models\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ3_M.gguf`
 
+// aiTurn 结构体：aiTurn（见实现）。
 type aiTurn struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
+// aiStreamRequest 结构体：aiStreamRequest（见实现）。
 type aiStreamRequest struct {
 	Messages []aiTurn `json:"messages"`
 	GuestID  string   `json:"guestId"`
 }
 
+// aiStream：aiStream（见实现）。
 func (h handler) aiStream(c *gin.Context) {
 	userID, guestID, ok := resolveIdentity(c)
 	if !ok {
@@ -198,7 +214,7 @@ func (h handler) aiStream(c *gin.Context) {
 	flusher.Flush()
 }
 
-// writeFilteredSSE only forwards content deltas / [DONE]; drops errors, usage, and raw upstream junk.
+// writeFilteredSSE：写入FilteredSSE。
 func writeFilteredSSE(w http.ResponseWriter, flusher http.Flusher, line []byte) {
 	raw := strings.TrimRight(string(line), "\r\n")
 	if raw == "" || strings.HasPrefix(raw, ":") {
@@ -250,7 +266,7 @@ func writeFilteredSSE(w http.ResponseWriter, flusher http.Flusher, line []byte) 
 	flusher.Flush()
 }
 
-// trimAIHistory keeps recent turns and drops canned welcome loops that cause the model to re-greet.
+// trimAIHistory：trimAIHistory（见实现）。
 func trimAIHistory(in []aiTurn) []aiTurn {
 	out := make([]aiTurn, 0, len(in))
 	for _, m := range in {
@@ -275,6 +291,7 @@ func trimAIHistory(in []aiTurn) []aiTurn {
 	return out
 }
 
+// isCannedGreeting：isCannedGreeting（见实现）。
 func isCannedGreeting(s string) bool {
 	if utf8.RuneCountInString(s) > 220 {
 		return false

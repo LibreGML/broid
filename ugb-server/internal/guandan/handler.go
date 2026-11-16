@@ -1,3 +1,10 @@
+// Package guandan — 掼蛋对局与练习场。
+//
+// 【Java对照】GuandanService + 规则引擎。
+// 【路由】/api/ugb/guandan
+// 【入口】handler.go → 同包；规则 engine/
+// 【表】ugb_guandan_game / ugb_guandan_player
+// 【排查】出牌非法：engine 枚举；练习场 Practice / BotAct。
 package guandan
 
 import (
@@ -12,12 +19,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/guandan/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/handler.go
+// 搜: 掼蛋 出牌 练习场 机器人 BotAct Practice guandan tick failed live hosting 托管 Register WriteError /api/ugb/guandan AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/ugb/guandan
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts /api/ugb/guandan/* (spec §5.2). All routes RequireAuth.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/guandan。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/guandan")
@@ -32,6 +48,7 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.POST("/:id/hosting", h.hosting)
 }
 
+// practice：练习场。
 func (h handler) practice(c *gin.Context) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -41,6 +58,7 @@ func (h handler) practice(c *gin.Context) {
 	h.write(c)(h.service.Practice(c.Request.Context(), me))
 }
 
+// get：获取。
 func (h handler) get(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -50,6 +68,7 @@ func (h handler) get(c *gin.Context) {
 	h.write(c)(h.service.GetWait(c.Request.Context(), me, id, c.Query("wait")))
 }
 
+// ready：就绪。
 func (h handler) ready(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -58,6 +77,7 @@ func (h handler) ready(c *gin.Context) {
 	h.write(c)(h.service.Ready(c.Request.Context(), me, id))
 }
 
+// play：出牌/行动。
 func (h handler) play(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -73,6 +93,7 @@ func (h handler) play(c *gin.Context) {
 	h.write(c)(h.service.Play(c.Request.Context(), me, id, body.CardIDs))
 }
 
+// pass：过牌。
 func (h handler) pass(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -82,6 +103,7 @@ func (h handler) pass(c *gin.Context) {
 }
 
 // hosting: body {"on": true|false} — 一键托管 / 取消托管。
+// hosting：托管。
 func (h handler) hosting(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -97,6 +119,7 @@ func (h handler) hosting(c *gin.Context) {
 	h.write(c)(h.service.SetHosting(c.Request.Context(), me, id, *body.On))
 }
 
+// resign：认输。
 func (h handler) resign(c *gin.Context) {
 	me, id, ok := h.meAndID(c)
 	if !ok {
@@ -105,6 +128,7 @@ func (h handler) resign(c *gin.Context) {
 	h.write(c)(h.service.Resign(c.Request.Context(), me, id))
 }
 
+// write：写入。
 func (h handler) write(c *gin.Context) func(*View, error) {
 	return func(view *View, err error) {
 		if err != nil {
@@ -115,6 +139,7 @@ func (h handler) write(c *gin.Context) func(*View, error) {
 	}
 }
 
+// meAndID：当前用户AndID。
 func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	me, ok := h.currentUser(c)
 	if !ok || me <= 0 {
@@ -129,7 +154,7 @@ func (h handler) meAndID(c *gin.Context) (int64, int64, bool) {
 	return me, id, true
 }
 
-// WriteError maps domain errors to the standard error envelope.
+// WriteError：写入错误。
 func WriteError(c *gin.Context, err error) {
 	var domain *minigame.Error
 	if errors.As(err, &domain) {

@@ -3,8 +3,14 @@ package ugb
 
 import "time"
 
-// Wallet is the per-user diamond balance. One row per user, created lazily
-// on first touch; it never holds real money (recharge lands in M8).
+// 文件 ugb-server/internal/store/mysql/ugb/gift.go — 本文件职责：礼物（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/gift.go
+// 搜: 实体 表 ugb_ Entity gorm Gift GiftRecord TableName Wallet ugb_gift ugb_gift_record ugb_wallet
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_gift ugb_gift_record ugb_wallet
+// Wallet 用户钻石钱包余额行。
 type Wallet struct {
 	UserID          int64     `gorm:"column:user_id;primaryKey"`
 	BalanceDiamond  int64     `gorm:"column:balance_diamond"` // = welfare + paid (compat total)
@@ -16,10 +22,10 @@ type Wallet struct {
 	UpdatedAt       time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Wallet) TableName() string { return "ugb_wallet" }
 
-// Gift is one catalog entry. iconUrl/animationUrl must point at UGB-owned
-// media; the seed keeps them empty until assets are uploaded.
+// Gift 礼物目录项。
 type Gift struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	GiftCode     string    `gorm:"column:gift_code"`
@@ -33,10 +39,10 @@ type Gift struct {
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (Gift) TableName() string { return "ugb_gift" }
 
-// GiftRecord is the immutable ledger row of one gift send. record_no doubles
-// as the client idempotency key.
+// GiftRecord 一次赠礼流水。
 type GiftRecord struct {
 	ID               int64     `gorm:"column:id;primaryKey"`
 	RecordNo         string    `gorm:"column:record_no"`
@@ -53,4 +59,5 @@ type GiftRecord struct {
 	CreatedAt        time.Time `gorm:"column:created_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (GiftRecord) TableName() string { return "ugb_gift_record" }

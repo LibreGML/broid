@@ -13,8 +13,13 @@ import (
 	"time"
 )
 
-// Envelope is CloudCustomData carried on every TIM message so callbacks can
-// reconcile to MessageRecord and reject spoofed traffic.
+// 文件 ugb-server/internal/im/envelope.go — 本文件职责：envelope（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/im/envelope.go
+// 搜: IM 腾讯云 回调 账号导入 im rest error TIM destroy_group TENCENT_IM_SDK_APP_ID TENCENT_IM_SECRET_KEY TENCENT_IM_CALLBACK_TOKEN envelope Envelope EnvelopeJSON ParseAndVerifyEnvelope ParseWireUserID SignEnvelope VerifyCallbackSig...
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// Envelope 结构体：Envelope（见实现）。
 type Envelope struct {
 	V               int    `json:"v"`
 	Source          string `json:"source"`
@@ -29,11 +34,13 @@ type Envelope struct {
 	Sig             string `json:"sig"`
 }
 
+// contentHash：内容哈希。
 func contentHash(contentJSON string) string {
 	sum := sha256.Sum256([]byte(contentJSON))
 	return hex.EncodeToString(sum[:])
 }
 
+// canonicalEnvelope：canonicalEnvelope（见实现）。
 func canonicalEnvelope(p Envelope) string {
 	return strings.Join([]string{
 		strconv.Itoa(p.V),
@@ -49,7 +56,7 @@ func canonicalEnvelope(p Envelope) string {
 	}, "\n")
 }
 
-// SignEnvelope builds a signed CloudCustomData payload.
+// SignEnvelope：签名Envelope。
 func (s *Service) SignEnvelope(
 	conversationID, messageID, clientMessageID, senderID, target, contentJSON string,
 ) (Envelope, error) {
@@ -76,7 +83,7 @@ func (s *Service) SignEnvelope(
 	return payload, nil
 }
 
-// ParseAndVerifyEnvelope validates CloudCustomData from TIM callbacks.
+// ParseAndVerifyEnvelope：解析And验签Envelope。
 func (s *Service) ParseAndVerifyEnvelope(raw any) (*Envelope, error) {
 	var value any = raw
 	switch typed := raw.(type) {
@@ -134,12 +141,12 @@ func (s *Service) ParseAndVerifyEnvelope(raw any) (*Envelope, error) {
 	return &env, nil
 }
 
-// WireUserID returns generation-scoped TIM identity for a business user.
+// WireUserID：Wire用户ID。
 func (s *Service) WireUserID(businessUserID int64) string {
 	return s.cfg.DataGeneration + "_u_" + strconv.FormatInt(businessUserID, 10)
 }
 
-// ParseWireUserID extracts business user id from TIM account.
+// ParseWireUserID：解析Wire用户ID。
 func (s *Service) ParseWireUserID(wire string) (int64, error) {
 	prefix := s.cfg.DataGeneration + "_u_"
 	if !strings.HasPrefix(wire, prefix) {
@@ -148,6 +155,7 @@ func (s *Service) ParseWireUserID(wire string) (int64, error) {
 	return strconv.ParseInt(strings.TrimPrefix(wire, prefix), 10, 64)
 }
 
+// abs64：abs64（见实现）。
 func abs64(v int64) int64 {
 	if v < 0 {
 		return -v
@@ -155,13 +163,13 @@ func abs64(v int64) int64 {
 	return v
 }
 
-// EnvelopeJSON serializes an envelope for CloudCustomData.
+// EnvelopeJSON：EnvelopeJSON（见实现）。
 func EnvelopeJSON(env Envelope) string {
 	b, _ := json.Marshal(env)
 	return string(b)
 }
 
-// VerifyCallbackSign checks Tencent console callback Sign=sha256(token+RequestTime).
+// VerifyCallbackSign：验签回调签名。
 func VerifyCallbackSign(token string, requestTime int64, signHex string) bool {
 	if len(token) < 16 || requestTime <= 0 {
 		return false

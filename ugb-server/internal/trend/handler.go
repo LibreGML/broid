@@ -1,4 +1,10 @@
-// trend HTTP surface: feed, publish, detail, like, comments.
+// Package trend — 动态（帖子）赞评。
+//
+// 【Java对照】Feed/Post Service。
+// 【路由】/api/ugb/trends
+// 【入口】handler.go → comment_*.go
+// 【表】ugb_trend / comment / like
+// 【排查】删评：归属校验 + 计数；搜 DeleteComment。
 package trend
 
 import (
@@ -13,12 +19,21 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
 
+// 文件 ugb-server/internal/trend/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/trend/handler.go
+// 搜: 动态 帖子 评论 点赞 Register /api/ugb/trends AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// API: /api/ugb/trends
+// ERR: AUTH_UNAUTHORIZED INTERNAL_ERROR VALIDATION_FAILED
+// handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
 	service     *Service
 	currentUser func(*gin.Context) (int64, bool)
 }
 
-// Register mounts the /api/ugb/trends routes behind the shared auth middleware.
+// Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
+// 路由：/api/ugb/trends。
+// 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc, currentUser func(*gin.Context) (int64, bool)) {
 	h := &handler{service: service, currentUser: currentUser}
 	group := router.Group("/api/ugb/trends")
@@ -39,11 +54,13 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group.DELETE("/:id/comments/:commentId", h.deleteComment)
 }
 
+// identity：identity（见实现）。
 func (h handler) identity(c *gin.Context) (int64, bool) {
 	id, ok := h.currentUser(c)
 	return id, ok && id > 0
 }
 
+// feed：feed（见实现）。
 func (h handler) feed(c *gin.Context) {
 	viewerID, ok := h.identity(c)
 	if !ok {
@@ -86,6 +103,7 @@ func (h handler) feed(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// topics：话题。
 func (h handler) topics(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -99,6 +117,7 @@ func (h handler) topics(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// topicFeed：话题Feed。
 func (h handler) topicFeed(c *gin.Context) {
 	viewerID, ok := h.identity(c)
 	if !ok {
@@ -124,6 +143,7 @@ func (h handler) topicFeed(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// topicInfo：话题Info。
 func (h handler) topicInfo(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -142,6 +162,7 @@ func (h handler) topicInfo(c *gin.Context) {
 	response.Data(c, http.StatusOK, info)
 }
 
+// quota：quota（见实现）。
 func (h handler) quota(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -156,6 +177,7 @@ func (h handler) quota(c *gin.Context) {
 	response.Data(c, http.StatusOK, quota)
 }
 
+// publish：publish（见实现）。
 func (h handler) publish(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -179,6 +201,7 @@ func (h handler) publish(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// parseTrendID：解析动态ID。
 func (h handler) parseTrendID(c *gin.Context) (int64, bool) {
 	raw := c.Param("id")
 	id, err := strconv.ParseUint(raw, 10, 64)
@@ -189,6 +212,7 @@ func (h handler) parseTrendID(c *gin.Context) (int64, bool) {
 	return int64(id), true
 }
 
+// detail：detail（见实现）。
 func (h handler) detail(c *gin.Context) {
 	viewerID, ok := h.identity(c)
 	if !ok {
@@ -207,6 +231,7 @@ func (h handler) detail(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"trend": item, "comments": comments})
 }
 
+// delete：删除。
 func (h handler) delete(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -224,6 +249,7 @@ func (h handler) delete(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"deleted": true})
 }
 
+// like：点赞。
 func (h handler) like(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -242,6 +268,7 @@ func (h handler) like(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"liked": true, "likesCount": count})
 }
 
+// unlike：unlike（见实现）。
 func (h handler) unlike(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -260,6 +287,7 @@ func (h handler) unlike(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"liked": false, "likesCount": count})
 }
 
+// likers：likers（见实现）。
 func (h handler) likers(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -277,6 +305,7 @@ func (h handler) likers(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// comments：comments（见实现）。
 func (h handler) comments(c *gin.Context) {
 	if _, ok := h.identity(c); !ok {
 		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
@@ -294,6 +323,7 @@ func (h handler) comments(c *gin.Context) {
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
 
+// comment：评论。
 func (h handler) comment(c *gin.Context) {
 	userID, ok := h.identity(c)
 	if !ok {
@@ -330,6 +360,7 @@ func (h handler) comment(c *gin.Context) {
 	response.Data(c, http.StatusOK, item)
 }
 
+// writeTrendError：写入动态错误。
 func writeTrendError(c *gin.Context, err error) {
 	var domain *serviceError
 	if e, ok := err.(*serviceError); ok {
@@ -342,6 +373,7 @@ func writeTrendError(c *gin.Context, err error) {
 	response.Error(c, domain.status, domain.errorCode, domain.message)
 }
 
+// deleteComment：删除评论。
 func (h handler) deleteComment(c *gin.Context) {
 	actor, ok := h.identity(c)
 	if !ok {

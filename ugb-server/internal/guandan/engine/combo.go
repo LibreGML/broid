@@ -1,6 +1,12 @@
 package engine
 
-// ComboType is the frozen constant table of Guandan hand types (spec §4.2).
+// 文件 ugb-server/internal/guandan/engine/combo.go — 本文件职责：combo（见实现）（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/guandan/engine/combo.go
+// 搜: 规则引擎 出牌 合法牌 Beats Best Combo ComboType Interpretations IsBomb
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// ComboType：ComboType（见实现）。
 type ComboType string
 
 const (
@@ -16,10 +22,7 @@ const (
 	JokerBomb     ComboType = "JOKER_BOMB"     // 天王炸（四王）
 )
 
-// Combo is one legal interpretation of a set of cards.
-//
-// Key orders combos of the same type: level-aware value for same-rank types
-// and the full house (by its triple), natural start position for sequences.
+// Combo 结构体：Combo（见实现）。
 type Combo struct {
 	Type  ComboType `json:"type"`
 	Size  int       `json:"size"`
@@ -27,11 +30,13 @@ type Combo struct {
 	Label string    `json:"label"`
 }
 
+// IsBomb：IsBomb（见实现）。
 func (c Combo) IsBomb() bool {
 	return c.Type == Bomb || c.Type == StraightFlush || c.Type == JokerBomb
 }
 
 // bombPower: 4炸 < 5炸 < 同花顺 < 6炸 < 7炸 < 8炸 < 9炸 < 10炸 < 天王炸.
+// bombPower：bombPower（见实现）。
 func (c Combo) bombPower() int {
 	switch c.Type {
 	case JokerBomb:
@@ -47,7 +52,7 @@ func (c Combo) bombPower() int {
 	return 0
 }
 
-// Beats reports whether c may be played on top of prev.
+// Beats：Beats（见实现）。
 func (c Combo) Beats(prev Combo) bool {
 	if c.IsBomb() {
 		if !prev.IsBomb() {
@@ -64,7 +69,7 @@ func (c Combo) Beats(prev Combo) bool {
 	return c.Type == prev.Type && c.Size == prev.Size && c.Key > prev.Key
 }
 
-// strength is used to pick the "best" interpretation when leading.
+// strength：strength（见实现）。
 func (c Combo) strength() int {
 	if c.IsBomb() {
 		return 10000 + c.bombPower()*100 + c.Key
@@ -74,6 +79,7 @@ func (c Combo) strength() int {
 
 // Interpretations returns every legal reading of cards under level. Heart
 // level cards (逢人配) substitute any non-joker card.
+// Interpretations：Interpretations（见实现）。
 func Interpretations(cards []Card, level int) []Combo {
 	n := len(cards)
 	if n == 0 {
@@ -158,9 +164,7 @@ func Interpretations(cards []Card, level int) []Combo {
 	return dedupe(out)
 }
 
-// Best picks the interpretation to use. With prev == nil (leading) the
-// strongest reading wins; otherwise the weakest reading that still beats prev
-// (same-type readings first), so a player never burns a bomb by accident.
+// Best：Best（见实现）。
 func Best(cards []Card, level int, prev *Combo) (Combo, bool) {
 	all := Interpretations(cards, level)
 	if len(all) == 0 {
@@ -191,6 +195,7 @@ func Best(cards []Card, level int, prev *Combo) (Combo, bool) {
 	return *pick, true
 }
 
+// better：better（见实现）。
 func better(a, b, prev Combo) bool {
 	aSame, bSame := a.Type == prev.Type, b.Type == prev.Type
 	if aSame != bSame {
@@ -199,6 +204,7 @@ func better(a, b, prev Combo) bool {
 	return a.strength() < b.strength()
 }
 
+// sameRank：sameRank（见实现）。
 func sameRank(counts map[int]int, wild, jokers, level int) (int, bool) {
 	switch len(counts) {
 	case 0:
@@ -214,6 +220,7 @@ func sameRank(counts map[int]int, wild, jokers, level int) (int, bool) {
 	return 0, false
 }
 
+// pairCandidates：pairCandidates（见实现）。
 func pairCandidates() []int {
 	out := make([]int, 0, 15)
 	for r := 2; r <= RankAce; r++ {
@@ -222,8 +229,7 @@ func pairCandidates() []int {
 	return append(out, RankSmallJoker, RankBigJoker)
 }
 
-// seqNeed builds the requirement for `length` consecutive natural ranks
-// starting at `start` (1 = A as low), `per` cards each.
+// seqNeed：seqNeed（见实现）。
 func seqNeed(start, length, per int) map[int]int {
 	need := map[int]int{}
 	for i := 0; i < length; i++ {
@@ -236,6 +242,7 @@ func seqNeed(start, length, per int) map[int]int {
 	return need
 }
 
+// seqTop：seqTop（见实现）。
 func seqTop(start, length int) int {
 	top := start + length - 1
 	if top == 1 {
@@ -244,8 +251,7 @@ func seqTop(start, length int) int {
 	return top
 }
 
-// fits checks the non-wild multiset is a sub-multiset of need and the gap is
-// exactly covered by wild cards. Jokers never fill sequence slots via wilds.
+// fits：fits（见实现）。
 func fits(counts map[int]int, wild int, need map[int]int) bool {
 	gap := 0
 	for r, c := range counts {
@@ -265,6 +271,7 @@ func fits(counts map[int]int, wild int, need map[int]int) bool {
 	return gap == wild
 }
 
+// dedupe：dedupe（见实现）。
 func dedupe(in []Combo) []Combo {
 	seen := map[Combo]bool{}
 	out := in[:0]
@@ -278,6 +285,7 @@ func dedupe(in []Combo) []Combo {
 	return out
 }
 
+// itoaCN：itoaCN（见实现）。
 func itoaCN(n int) string {
 	names := []string{"零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
 	if n >= 0 && n < len(names) {

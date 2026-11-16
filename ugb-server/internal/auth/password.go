@@ -16,14 +16,22 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// 文件 ugb-server/internal/auth/password.go — 本文件职责：密码（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/auth/password.go
+// 搜: 登录 登出 踢下线 刷新令牌 session JWT 短信 密码 RevokeOthers auth login rejected backoff 刷短信 固定验证码 UGB_JWT_ACCESS_SECRET UGB_AUTH_HMAC_SECRET invalid refresh receipt ChangePassword ChangePasswordInput PasswordRegister LEGAL_AGREEMEN...
+// API: （本文件无直接路由字符串）
+// ERR: LEGAL_AGREEMENT_VERSION_MISMATCH
+// validPassword：valid密码。
 func validPassword(value string) bool {
 	return utf8.ValidString(value) && utf8.RuneCountInString(value) >= 6 && utf8.RuneCountInString(value) <= 64 && len(value) <= 72
 }
+// allowBootstrapPassword：允许Bootstrap密码。
 func allowBootstrapPassword(env, phone string) bool {
 	return (env == "local" || env == "test") && phone == "18952131770"
 }
 
-// Registration and first password assignment both require possession of the phone.
+// PasswordRegister：密码注册。
 func (s *Service) PasswordRegister(ctx context.Context, in PasswordLoginInput) (any, error) {
 	if !s.ready() {
 		return nil, errUnavailable
@@ -93,12 +101,14 @@ func (s *Service) PasswordRegister(ctx context.Context, in PasswordLoginInput) (
 	return result, err
 }
 
+// ChangePasswordInput 结构体：Change密码Input。
 type ChangePasswordInput struct {
 	OldPassword string `json:"oldPassword"`
 	Code        string `json:"code"`
 	NewPassword string `json:"newPassword"`
 }
 
+// ChangePassword：Change密码。
 func (s *Service) ChangePassword(ctx context.Context, actor Identity, in ChangePasswordInput) error {
 	if !s.ready() {
 		return errUnavailable
@@ -161,7 +171,7 @@ func (s *Service) ChangePassword(ctx context.Context, actor Identity, in ChangeP
 	})
 }
 
-// Validate raw characters without normalizing or trimming legitimate passwords.
+// validChangePassword：validChange密码。
 func validChangePassword(value string) bool {
 	return validPassword(value) && utf8.RuneCountInString(value) >= 8 && strings.TrimSpace(value) != ""
 }

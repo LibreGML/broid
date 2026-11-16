@@ -2,7 +2,14 @@ package ugb
 
 import "time"
 
-// VipMembership is the Go-owned membership row (one per user).
+// 文件 ugb-server/internal/store/mysql/ugb/vip.go — 本文件职责：会员（包内拆分实现）。
+// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// LOC: ugb-server/internal/store/mysql/ugb/vip.go
+// 搜: 实体 表 ugb_ Entity gorm TableName VipMembership VipOrder VipTierGiftClaim ugb_vip_membership ugb_vip_order ugb_vip_tier_gift_claim
+// API: （本文件无直接路由字符串）
+// ERR: （本文件无直接 response.Error/Failure 码）
+// 表: ugb_vip_membership ugb_vip_order ugb_vip_tier_gift_claim
+// VipMembership 会员资格。
 type VipMembership struct {
 	UserID    int64      `gorm:"column:user_id;primaryKey"`
 	Tier      string     `gorm:"column:tier"` // NONE|BLUE|RED|GOLD|PURPLE (legacy VIP/SVIP migrated)
@@ -12,6 +19,7 @@ type VipMembership struct {
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipMembership) TableName() string { return "ugb_vip_membership" }
 
 // VipTierGiftClaim records per-tier开通赠币 (一生一次 per tier).
@@ -23,9 +31,10 @@ type VipTierGiftClaim struct {
 	ClaimedAt      time.Time `gorm:"column:claimed_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipTierGiftClaim) TableName() string { return "ugb_vip_tier_gift_claim" }
 
-// VipOrder is one paid membership purchase (refund support).
+// VipOrder 会员购买订单。
 type VipOrder struct {
 	ID             int64      `gorm:"column:id;primaryKey"`
 	UserID         int64      `gorm:"column:user_id"`
@@ -47,4 +56,5 @@ type VipOrder struct {
 	UpdatedAt      time.Time  `gorm:"column:updated_at"`
 }
 
+// TableName GORM 表名（≈ @Table）。
 func (VipOrder) TableName() string { return "ugb_vip_order" }
