@@ -11,11 +11,11 @@ import (
 
 	"github.com/yougeban/ugb-server/migrations"
 )
-
+// healthChecker 健康检查探针接口。
 type healthChecker interface {
 	Health(context.Context) error
 }
-
+// Options 启动门槛配置（期望表/列/基线）。
 type Options struct {
 	CheckIndexes bool
 }
@@ -34,8 +34,8 @@ var nestTables = lowerStringSet(
 )
 
 var infrastructureTables = lowerStringSet("_prisma_migrations")
-
 // Run performs only PING and information_schema/SHOW reads. A failure prevents startup.
+// Run 启动前守卫：核对表结构/归属/迁移版本/索引基线，不符即拒绝启动。
 func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) error {
 	if db == nil {
 		return errors.New("schema guard: mysql is not configured")
@@ -68,7 +68,7 @@ func Run(ctx context.Context, db *sql.DB, redis healthChecker, options Options) 
 	}
 	return nil
 }
-
+// requireTables 核对期望表存在。
 func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -98,7 +98,7 @@ func requireTables(ctx context.Context, db *sql.DB, expected map[string]struct{}
 	}
 	return nil
 }
-
+// requireColumns 核对表列名与类型。
 func requireColumns(ctx context.Context, db *sql.DB, table string, required map[string]string) error {
 	rows, err := db.QueryContext(ctx, "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", table)
 	if err != nil {
@@ -123,7 +123,7 @@ func requireColumns(ctx context.Context, db *sql.DB, table string, required map[
 	}
 	return nil
 }
-
+// assertOwnership 断言 ugb_* 表归属（防误改 Nest 表）。
 func assertOwnership(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
 	if err != nil {
@@ -148,7 +148,7 @@ func assertOwnership(ctx context.Context, db *sql.DB) error {
 	}
 	return rows.Err()
 }
-
+// assertMigrationState 断言迁移版本一致。
 func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	var count int
 	err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", migrations.TableName).Scan(&count)
@@ -183,7 +183,7 @@ func assertMigrationState(ctx context.Context, db *sql.DB) error {
 	}
 	return nil
 }
-
+// assertUserIndexBaseline 断言用户表索引基线。
 func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'User'")
 	if err != nil {
@@ -205,7 +205,7 @@ func assertUserIndexBaseline(ctx context.Context, db *sql.DB) error {
 	}
 	return rows.Err()
 }
-
+// lowerStringSet 小写化集合。
 func lowerStringSet(values ...string) map[string]struct{} {
 	result := make(map[string]struct{}, len(values))
 	for _, value := range values {

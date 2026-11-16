@@ -15,9 +15,9 @@ import (
 
 type versionKey struct{}
 type roundKey struct{}
-
 // Updated-at is the compatible revision token for older game tables. New
 // clients can send If-Match with the exact updatedAt from their last snapshot.
+// RevisionMiddleware 读取请求头中的乐观锁 revision 存入上下文。
 func RevisionMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		value := c.GetHeader("X-Game-Revision")
@@ -42,9 +42,9 @@ func RevisionMiddleware() gin.HandlerFunc {
 		c.Next()
 	}
 }
-
 // WithGameLock holds one database row lock for the complete read/decide/write
 // operation, including polling-driven timeout advancement and nested actions.
+// WithGameLock 按对局行加锁执行（SELECT FOR UPDATE + revision 校验 + 参与者校验）。
 func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, actor int64, checkRevision bool, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
 	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":
@@ -93,10 +93,10 @@ func WithGameLock[T any](ctx context.Context, db *gorm.DB, table string, id, act
 	})
 	return out, err
 }
-
 // WithPairLock serializes Invite/Rematch for one pair (+ conversation) so
 // SupersedeOpen+Create cannot race Accept or a second Invite into dual WAITING/PLAYING.
 // Uses MySQL GET_LOCK (empty open-set) plus FOR UPDATE on all open rows for the pair.
+// WithPairLock 锁定某组合在会话内的全部开放对局（防重复开局）。
 func WithPairLock[T any](ctx context.Context, db *gorm.DB, table string, layout PairLayout, me, peer, conversationID int64, fn func(*gorm.DB) (*T, error)) (*T, error) {
 	switch table {
 	case "ugb_gomoku_game", "ugb_littlego_game", "ugb_mines_game", "ugb_cards_game", "ugb_fight_game", "ugb_drawguess_game", "ugb_pool_game":
@@ -143,9 +143,9 @@ func WithPairLock[T any](ctx context.Context, db *gorm.DB, table string, layout 
 	})
 	return out, err
 }
-
 // DATETIME(3) is the existing board-game revision column. Ensure strict
 // monotonicity even when two commits occur within the same millisecond.
+// NextRevision 生成下一个 revision 时间戳（保证严格递增）。
 func NextRevision(previous time.Time) time.Time {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	if !now.After(previous) {
@@ -153,10 +153,10 @@ func NextRevision(previous time.Time) time.Time {
 	}
 	return now
 }
-
 // RevisionFrom exposes the If-Match / X-Game-Revision value captured by
 // RevisionMiddleware so newer game packages (guandan) can enforce it with
 // their own row locks.
+// RevisionFrom 取请求携带的 revision（中间件注入）。
 func RevisionFrom(ctx context.Context) (string, bool) {
 	value, ok := ctx.Value(versionKey{}).(string)
 	return value, ok && value != ""

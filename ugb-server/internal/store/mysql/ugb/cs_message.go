@@ -2,8 +2,8 @@ package ugb
 
 import "time"
 
-// CsMessage is one customer-service chat line (user or agent).
-// user_id / guest_id are mutually exclusive identity keys (no Nest FK).
+// CsMessage 客服会话中的单条消息（用户侧或客服侧）。
+// user_id 与 guest_id 互斥：登录用户用前者，游客用后者；不与 Nest 表建外键。
 type CsMessage struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	UserID    *int64    `gorm:"column:user_id"`

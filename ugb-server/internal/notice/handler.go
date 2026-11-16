@@ -13,7 +13,7 @@ import (
 
 type handler struct{ service *Service }
 
-// Register mounts the /api/ugb notice routes behind the shared auth middleware.
+// Register 挂载 /api/ugb 通知路由（共享鉴权中间件）。
 func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFunc) {
 	h := &handler{service: service}
 	group := router.Group("/api/ugb")

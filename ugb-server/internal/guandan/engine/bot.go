@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// BotAct picks a random legal play for the current turn seat.
-// Followers pass ~30% of the time even when they could beat; leaders always play.
+// BotAct 为当前行动座位随机选一手合法牌。
+// 跟牌方约 30% 概率过牌（即使压得过）；庄家（领先方）从不过牌。
 func (st *State) BotAct(rng *rand.Rand, now time.Time) {
 	st.botAct(rng, now, false)
 }
@@ -323,8 +323,8 @@ func nonBombMoves(moves [][]Card, level int, prev *Combo) [][]Card {
 	return out
 }
 
-// EnumeratePlays lists distinct legal subsets against prev (or any lead).
-// Covers 淮安掼蛋普通牌型：单/对/三/三带二/顺子/三连对/钢板，以及同点炸弹素材。
+// EnumeratePlays 枚举针对 prev（或任意领出）的不同合法出牌组合：
+// 覆盖单/对/三/三带二/顺子/三连对/钢板及同点炸弹素材。
 // 规则参考：https://guandanguize.com/#paixing · https://hi8.com/g/guandan/guize
 func EnumeratePlays(hand []Card, level int, prev *Combo) [][]Card {
 	if len(hand) == 0 {

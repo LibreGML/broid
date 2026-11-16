@@ -13,18 +13,18 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-
 // Reserved synthetic user IDs for practice bots (no Nest User row required).
+// practiceBotBase 练习场机器人 ID 段基址。
 const practiceBotBase int64 = 8888000001
-
+// isPracticeBot 是否练习场机器人账号。
 func isPracticeBot(uid int64) bool {
 	return uid >= practiceBotBase && uid < practiceBotBase+10
 }
-
+// isPracticeMatch 是否练习场匹配引用。
 func isPracticeMatch(ref string) bool {
 	return strings.HasPrefix(ref, "practice:")
 }
-
+// practiceBotNickname 机器人昵称。
 func practiceBotNickname(seat int) string {
 	switch seat {
 	case 1:
@@ -37,12 +37,12 @@ func practiceBotNickname(seat int) string {
 		return "练习机器人"
 	}
 }
-
 // Practice starts a solo debug/practice hand: caller + 3 bots, dealt immediately.
 // Bots auto-act on each poll/play so the table UI can be driven with one account.
 // Tapping 练习局 always deals a fresh table; a leftover practice mid-hand is
 // resigned first so the player is not stuck in a late 1v1 “一直我先出” endgame.
 // Real (non-practice) active matches still reconnect via Get.
+// Practice 创建练习场（1 真人 + 3 机器人）。
 func (s *Service) Practice(ctx context.Context, me int64) (*View, error) {
 	if me <= 0 {
 		return nil, minigame.Failure(401, "AUTH_UNAUTHORIZED", "请先登录")
@@ -87,11 +87,11 @@ func (s *Service) Practice(ctx context.Context, me int64) (*View, error) {
 	// must show「出牌中」before a poll steps them; Get would eat that turn.
 	return s.withGame(ctx, me, gameID, false, false, func(*engine.State, int) error { return nil })
 }
-
 // resolveBots advances bot seats: practice bots (so UI debug does not wait
 // for the normal 30s turn timeout) and any 托管 seat in every match. Only one
 // step per call so the client can paint each bot play/pass — collapsing 48
 // steps made every response look like "always my lead" with an empty trick.
+// resolveBots 补齐缺失的机器人座位资料。
 func resolveBots(st *engine.State, players []ugb.GuandanPlayer, matchRef string, rng *rand.Rand, now time.Time) {
 	practice := isPracticeMatch(matchRef)
 	seatUser := map[int]int64{}

@@ -11,11 +11,11 @@ import (
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
-
+// // Service 你画我猜业务服务。
 type Service struct{ db *gorm.DB }
-
+// // New 构造服务。
 func New(db *gorm.DB) *Service { return &Service{db: db} }
-
+// // GameView 对局视图（仅对参与者下发词底等私密字段）。
 type GameView struct {
 	ID               string   `json:"id"`
 	ConversationID   string   `json:"conversationId"`
@@ -143,7 +143,7 @@ func (s *Service) ensurePlaying(ctx context.Context, game *ugb.DrawGuessGame, me
 	}
 	return nil
 }
-
+// // Invite 发起对局邀请（同会话活跃对局复用，否则建新局）。
 func (s *Service) Invite(ctx context.Context, me, peer, conversationID int64) (*GameView, error) {
 	if me <= 0 || peer <= 0 || me == peer {
 		return nil, minigame.Failure(400, "VALIDATION_FAILED", "对局对象不合法")
@@ -509,7 +509,7 @@ func (s *Service) loadParticipant(ctx context.Context, me, gameID int64) (*ugb.D
 	}
 	return &game, nil
 }
-
+// // InviteText 邀请卡文案。
 func InviteText(gameID int64) string { return minigame.InviteText(minigame.DrawGuess, gameID) }
 
 func withLockedView(s *Service, ctx context.Context, gameID int64, me int64, checkRev bool, fn func(*Service) (*GameView, error)) (*GameView, error) {
@@ -527,55 +527,55 @@ func withLockedView(s *Service, ctx context.Context, gameID int64, me int64, che
 		return view, nil
 	})
 }
-
+// // Get 拉取对局（afterSeq 增量笔画）。
 func (s *Service) Get(ctx context.Context, me, gameID int64, afterSeq int) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, false, func(scoped *Service) (*GameView, error) {
 		return scoped.getLocked(ctx, me, gameID, afterSeq)
 	})
 }
-
+// // Accept 接受邀请。
 func (s *Service) Accept(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.acceptLocked(ctx, me, gameID)
 	})
 }
-
+// // Strokes 提交笔画。
 func (s *Service) Strokes(ctx context.Context, me, gameID int64, batch []stroke) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.strokesLocked(ctx, me, gameID, batch)
 	})
 }
-
+// // Confirm 确认画作。
 func (s *Service) Confirm(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.confirmLocked(ctx, me, gameID)
 	})
 }
-
+// // Guess 猜词。
 func (s *Service) Guess(ctx context.Context, me, gameID int64, text string) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.guessLocked(ctx, me, gameID, text)
 	})
 }
-
+// // Judge 判定。
 func (s *Service) Judge(ctx context.Context, me, gameID int64, correct bool) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.judgeLocked(ctx, me, gameID, correct)
 	})
 }
-
+// // Clear 清空画布。
 func (s *Service) Clear(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.clearLocked(ctx, me, gameID)
 	})
 }
-
+// // Resign 认输。
 func (s *Service) Resign(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.resignLocked(ctx, me, gameID)
 	})
 }
-
+// // Rematch 再来一局。
 func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, error) {
 	old, err := s.loadParticipant(ctx, me, gameID)
 	if err != nil {
@@ -596,7 +596,7 @@ func (s *Service) Rematch(ctx context.Context, me, gameID int64) (*GameView, err
 		return view, nil
 	})
 }
-
+// // Leave 退出对局（锁封装，回写 updated_at 供乐观锁）。
 func (s *Service) Leave(ctx context.Context, me, gameID int64) (*GameView, error) {
 	return withLockedView(s, ctx, gameID, me, true, func(scoped *Service) (*GameView, error) {
 		return scoped.leaveLocked(ctx, me, gameID)

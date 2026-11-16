@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 )
-
+// Type 游戏类型（邀请消息前缀标记）。
 type Type string
 
 const (
@@ -22,14 +22,14 @@ const (
 	// GuandanParty: 组队邀请，数字为 partyId。
 	GuandanParty Type = "guandanparty"
 )
-
+// Parsed 邀请消息解析结果。
 type Parsed struct {
 	Type   Type
 	GameID int64
 }
 
 var markerRe = regexp.MustCompile(`(?m)^ugb_(gomoku|cards|fight|pool|drawguess|mines|littlego|guandan|guandanparty):(\d+)\s*$`)
-
+// InviteText 生成邀请卡文案。
 func InviteText(t Type, gameID int64) string {
 	switch t {
 	case Gomoku:
@@ -54,7 +54,7 @@ func InviteText(t Type, gameID int64) string {
 		return fmt.Sprintf("小游戏邀请\nugb_%s:%d\n点开即可进入对局", t, gameID)
 	}
 }
-
+// PreviewLabel 游戏类型显示名（消息预览用）。
 func PreviewLabel(t Type) string {
 	switch t {
 	case Gomoku:
@@ -79,7 +79,7 @@ func PreviewLabel(t Type) string {
 		return "[小游戏邀请]"
 	}
 }
-
+// Parse 解析邀请消息内容。
 func Parse(content string) (Parsed, bool) {
 	m := markerRe.FindStringSubmatch(content)
 	if len(m) != 3 {
@@ -104,7 +104,7 @@ func Parse(content string) (Parsed, bool) {
 	}
 	return Parsed{Type: Type(m[1]), GameID: id}, true
 }
-
+// PreviewOfText 判断文本是否邀请卡并给出预览。
 func PreviewOfText(text string) (string, bool) {
 	if p, ok := Parse(text); ok {
 		return PreviewLabel(p.Type), true

@@ -5,7 +5,7 @@ import (
 
 	"gorm.io/gorm"
 )
-
+// AppendAudit 追加一条管理操作审计日志。
 func AppendAudit(ctx context.Context, db *gorm.DB, actor Identity, action, target, detail, ip string) error {
 	var detailPtr *string
 	if detail != "" {

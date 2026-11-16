@@ -1,7 +1,7 @@
 package user
 
 import "time"
-
+// Profile 用户资料视图（含新人/会员标识）。
 type Profile struct {
 	ID                      string   `json:"id"`
 	PublicID                *string  `json:"publicId"`
@@ -30,7 +30,7 @@ type Profile struct {
 	VipActive bool   `json:"vipActive"`
 	VipTier   string `json:"vipTier"`
 }
-
+// Me 当前登录用户完整视图（含手机号/角色/待审资料）。
 type Me struct {
 	Profile
 	Phone          string `json:"phone"`
@@ -39,18 +39,18 @@ type Me struct {
 	IDCard         any    `json:"idCard"`
 	PendingProfile any    `json:"pendingProfile"`
 }
-
+// UpdatedProfile 更新后的资料（含审核状态）。
 type UpdatedProfile struct {
 	Profile
 	ProfileModeration any `json:"profileModeration"`
 }
-
+// AvatarPreset 平台预设头像。
 type AvatarPreset struct {
 	ID        string  `json:"id"`
 	URL       *string `json:"url"`
 	SortOrder int     `json:"sortOrder"`
 }
-
+// AvatarPresets 预设头像列表。
 type AvatarPresets struct {
 	Items []AvatarPreset `json:"items"`
 }
@@ -60,12 +60,12 @@ type PhotoItem struct {
 	ID  string  `json:"id"`
 	URL *string `json:"url"`
 }
-
+// PhotoList 形象照片列表（含上限）。
 type PhotoList struct {
 	Items    []PhotoItem `json:"items"`
 	MaxCount int         `json:"maxCount"`
 }
-
+// PublicProfile 他人主页视图（含距离/动态/照片/关注态/拉黑态）。
 type PublicProfile struct {
 	Profile
 	DistanceLabel  string      `json:"distanceLabel"`
@@ -81,7 +81,7 @@ type PublicProfile struct {
 	// FansListVisible：当前访客是否可打开对方关注/粉丝列表。
 	FansListVisible bool `json:"fansListVisible"`
 }
-
+// PostWire 主页动态条目。
 type PostWire struct {
 	ID             string    `json:"id"`
 	UserID         string    `json:"userId"`
@@ -97,7 +97,7 @@ type PostWire struct {
 	CreatedAt      time.Time `json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
 }
-
+// updateInput 资料更新输入（二级指针区分「未传」与「传 null 清空」）。
 type updateInput struct {
 	Nickname                *string
 	AvatarID                **int64

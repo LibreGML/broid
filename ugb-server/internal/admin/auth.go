@@ -16,7 +16,7 @@ import (
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
-
+// 管理台角色与 JWT 常量。
 const (
 	roleSuperAdmin   = "super_admin"
 	roleOpsAdmin     = "ops_admin"
@@ -29,21 +29,21 @@ const (
 
 	adminAccessTTL = 7 * 24 * time.Hour // 管理台保留登录：JWT 7 天，前端 localStorage 同步过期
 )
-
+// Identity 当前管理员身份（JWT 解析结果，经 gin context 传递）。
 type Identity struct {
 	ID          int64
 	Username    string
 	DisplayName string
 	Roles       []string
 }
-
+// adminJWTClaims 管理台 JWT 声明（含角色列表）。
 type adminJWTClaims struct {
 	Username string   `json:"username"`
 	Roles    []string `json:"roles"`
 	TokenTyp string   `json:"typ"`
 	jwt.RegisteredClaims
 }
-
+// parseRoles 解析角色 JSON 数组（失败返回 nil）。
 func parseRoles(raw []byte) []string {
 	if len(raw) == 0 {
 		return nil
@@ -52,7 +52,7 @@ func parseRoles(raw []byte) []string {
 	_ = json.Unmarshal(raw, &roles)
 	return roles
 }
-
+// login 管理台账号密码 + 可选 MFA 登录，签发 7 天 JWT。
 func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSecret, mfaEncKey string) (token string, displayName string, roles []string, expiresIn int, err error) {
 	var row AdminUser
 	err = s.db.WithContext(ctx).Where("username = ?", username).Take(&row).Error
@@ -94,7 +94,7 @@ var (
 	errUnauthorized       = errors.New("unauthorized")
 	errForbidden          = errors.New("forbidden")
 )
-
+// signAdminToken 签发管理台访问令牌。
 func signAdminToken(adminID int64, username string, roles []string, secret string) (string, error) {
 	now := time.Now().UTC()
 	claims := adminJWTClaims{
@@ -109,7 +109,7 @@ func signAdminToken(adminID int64, username string, roles []string, secret strin
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
-
+// parseAdminToken 校验并解析管理台令牌。
 func parseAdminToken(raw, secret string) (Identity, error) {
 	claims := adminJWTClaims{}
 	token, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (any, error) {
@@ -127,7 +127,7 @@ func parseAdminToken(raw, secret string) (Identity, error) {
 	}
 	return Identity{ID: id, Username: claims.Username, Roles: claims.Roles}, nil
 }
-
+// CurrentAdmin 从 gin 上下文取当前管理员身份。
 func CurrentAdmin(c *gin.Context) Identity {
 	if v, ok := c.Get(adminCtxKey); ok {
 		if id, ok := v.(Identity); ok {
@@ -136,7 +136,7 @@ func CurrentAdmin(c *gin.Context) Identity {
 	}
 	return Identity{}
 }
-
+// HasRole 判断角色集是否含任一指定角色。
 func HasRole(roles []string, want ...string) bool {
 	for _, r := range roles {
 		if r == roleSuperAdmin {
@@ -150,7 +150,7 @@ func HasRole(roles []string, want ...string) bool {
 	}
 	return false
 }
-
+// HasPerm 判断角色集是否含指定权限点（角色→权限映射表驱动）。
 func HasPerm(roles []string, perm string) bool {
 	if HasRole(roles, roleSuperAdmin) {
 		return true
@@ -170,7 +170,7 @@ func HasPerm(roles []string, perm string) bool {
 		return HasRole(roles, roleOpsAdmin)
 	}
 }
-
+// authGuard 管理台鉴权中间件构造器。
 type authGuard struct {
 	svc     *Service
 	secret  string
@@ -211,7 +211,7 @@ func (g authGuard) middleware() gin.HandlerFunc {
 		c.Next()
 	}
 }
-
+// requireSuperAdmin 要求超级管理员角色。
 func requireSuperAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !HasRole(CurrentAdmin(c).Roles, roleSuperAdmin) {
@@ -222,7 +222,7 @@ func requireSuperAdmin() gin.HandlerFunc {
 		c.Next()
 	}
 }
-
+// requirePerm 要求指定权限点。
 func requirePerm(perm string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		actor := CurrentAdmin(c)
@@ -234,7 +234,7 @@ func requirePerm(perm string) gin.HandlerFunc {
 		c.Next()
 	}
 }
-
+// clientIP 取真实客户端 IP（含代理头）。
 func clientIP(c *gin.Context) string {
 	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
 		parts := strings.Split(xff, ",")

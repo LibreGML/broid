@@ -1,8 +1,8 @@
 package minigame
 
 import "time"
-
 // NewSession builds a lifecycle projection from common dual-game columns.
+// NewSession 从对局行组装生命周期会话。
 func NewSession(
 	id int64,
 	status string,
@@ -26,8 +26,8 @@ func NewSession(
 		SoftCloseAt:     softCloseAt,
 	}
 }
-
 // WriteBack copies lifecycle fields onto the caller's local copies (row structs).
+// WriteBack 把会话字段写回对局行结构体。
 func (s *Session) WriteBack(
 	status *string,
 	hostLastSeen, guestLastSeen **time.Time,

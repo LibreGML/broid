@@ -16,8 +16,8 @@ func privateKind(rel string) bool {
 }
 
 // CanReadPrivateMedia does not treat possession of a URL as authorization.
-// Upload owners may preview drafts. Other readers need a live, approved message
-// in an active conversation they belong to. Burned/deleted media is never read.
+// 上传者可预览草稿；他人须是对话进行中、且消息存在且过审的参与者。
+// 已焚毁/已删除的媒体一律不可读。
 func CanReadPrivateMedia(ctx context.Context, db *gorm.DB, actor int64, rel string) (bool, error) {
 	if actor <= 0 || db == nil || !privateKind(rel) {
 		return false, nil

@@ -2,8 +2,8 @@ package legacy
 
 import "time"
 
-// Follow is the follow relation (docs/08 A-class RW): followerId follows
-// followingId. Go may write it for the real follow/unfollow feature.
+// Follow 关注关系（docs/08 A 类可写）：followerId 关注 followingId，
+// Go 可为真实关注/取关功能写入。
 type Follow struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	FollowerID  int64     `gorm:"column:followerId"`
@@ -13,7 +13,7 @@ type Follow struct {
 
 func (Follow) TableName() string { return "Follow" }
 
-// BlockRelation is the Nest-shared block table (docs/08 A-class RW).
+// BlockRelation 拉黑关系（docs/08 A 类可写）。
 type BlockRelation struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	BlockerID int64     `gorm:"column:blockerId"`

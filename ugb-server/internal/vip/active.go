@@ -11,13 +11,13 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-// MemberActive is true when the user holds an unexpired drill (or permanent purple).
+// MemberActive 用户是否有效会员（未到期的档位，或永久 PURPLE）。
 func MemberActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	active, _, err := ActiveTier(ctx, db, userID)
 	return active, err
 }
 
-// ActiveTier returns whether membership is live and the normalized drill (or NONE).
+// ActiveTier 返回会员是否有效及归一档位（无效为 NONE）。
 func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, error) {
 	if db == nil || userID <= 0 {
 		return false, tierNone, nil
@@ -47,7 +47,7 @@ func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, e
 }
 
 // EitherMemberActive is true if at least one of the two users is an active member
-// (video call rule: one side unlocked is enough).
+// EitherMemberActive 双方任一为有效会员即放行（视频通话规则：一方解锁即可）。
 func EitherMemberActive(ctx context.Context, db *gorm.DB, a, b int64) (bool, error) {
 	okA, err := MemberActive(ctx, db, a)
 	if err != nil {
