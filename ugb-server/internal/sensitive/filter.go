@@ -24,6 +24,8 @@ import (
 // 搜: 敏感词 Build Contains ContainsDefault Default Engine Find Mask MaskDefault
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
+// 词库为 XOR+gzip 混淆的嵌入文件（避免二进制明文被杀软误报）。
+//go:embed words.bin
 var wordsBlob []byte
 
 var wordsKey = []byte("ugb-sw-2026")
