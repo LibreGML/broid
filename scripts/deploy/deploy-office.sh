@@ -16,9 +16,10 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 echo "AUTO-DEPLOY: ugb-office static (site root /) stamp=$STAMP"
 cd "$OFFICE"
-if [[ ! -d node_modules ]]; then
-  npm ci
-fi
+# shellcheck source=../ci/npm-cn.sh
+source "$ROOT/scripts/ci/npm-cn.sh"
+# Always refresh deps in CD — CI job workspace is not reused.
+ugb_npm_ci
 npm run build
 test -f dist/index.html
 

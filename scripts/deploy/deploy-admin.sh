@@ -14,8 +14,10 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 echo "AUTO-DEPLOY: ugb-admin static (/ugb-admin/) stamp=$STAMP"
 cd "$ADMIN"
+# shellcheck source=../ci/npm-cn.sh
+source "$ROOT/scripts/ci/npm-cn.sh"
 if [[ ! -d node_modules ]]; then
-  npm ci
+  ugb_npm_ci
 fi
 npm run build
 test -f dist/index.html
