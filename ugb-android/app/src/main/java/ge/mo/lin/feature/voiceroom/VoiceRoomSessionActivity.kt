@@ -319,8 +319,15 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         if (key.isBlank()) {
             binding.roomBackground.setImageResource(R.drawable.bg_voice_room_starfield)
         } else {
-            binding.roomBackground.load(ge.mo.lin.common.config.MediaUrl.resolve(key)) {
-                crossfade(true)
+            val resolved = ge.mo.lin.common.config.MediaUrl.resolve(key) ?: key
+            val requestUrl = ge.mo.lin.common.ui.ProgressiveFeedImages.sizedPreviewUrl(resolved, 720)
+            val w = resources.displayMetrics.widthPixels.coerceAtLeast(720)
+            val h = resources.displayMetrics.heightPixels.coerceAtLeast(1280)
+            binding.roomBackground.load(requestUrl) {
+                size(w, h)
+                memoryCacheKey("room-bg:$requestUrl")
+                diskCacheKey("room-bg:$requestUrl")
+                crossfade(binding.roomBackground.drawable == null)
                 placeholder(R.drawable.bg_voice_room_starfield)
                 error(R.drawable.bg_voice_room_starfield)
             }
@@ -360,6 +367,8 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         state.roomInfo?.owner?.avatarUrl?.takeIf { it.isNotBlank() }?.let { urls.add(it) }
         state.seats.mapNotNull { it.occupant?.avatarUrl?.takeIf(String::isNotBlank) }
             .forEach { urls.add(it) }
+        // 麦位 + 顶栏头像一并预热，滚动/重进命中磁盘
+        ge.mo.lin.common.media.ImageWarmup.prefetchAvatars(this, urls)
         binding.onlineRow.removeAllViews()
         val display = urls.take(5).toList()
         if (display.isEmpty()) {

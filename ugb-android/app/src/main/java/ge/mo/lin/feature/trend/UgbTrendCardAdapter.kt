@@ -8,11 +8,11 @@ import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import ge.mo.lin.R
 import ge.mo.lin.common.config.MediaUrl
 import ge.mo.lin.common.network.TrendItem
 import ge.mo.lin.common.ui.CenteredChipTextView
+import ge.mo.lin.common.ui.ProgressiveFeedImages
 
 /** 我的 / 他人主页共用的动态杂志卡列表。 */
 class UgbTrendCardAdapter(
@@ -143,29 +143,23 @@ class UgbTrendCardAdapter(
         holder.heroCity.visibility = if (city.isBlank()) View.GONE else View.VISIBLE
         if (city.isNotBlank()) holder.heroCity.text = city
         holder.hero.scaleType = ImageView.ScaleType.FIT_CENTER
-        val heroW = holder.hero.width.coerceAtLeast(holder.hero.layoutParams?.width ?: 0).coerceAtLeast(1)
-        val heroH = holder.hero.height.coerceAtLeast(holder.hero.layoutParams?.height ?: 0).coerceAtLeast(1)
-        holder.hero.load(url) {
-            size(heroW.coerceAtLeast(320), heroH.coerceAtLeast(320))
-            crossfade(true)
-            allowHardware(false)
-            placeholder(R.drawable.bg_mine_trend_media_well)
-            error(R.drawable.bg_mine_trend_media_well)
-            if (detectLandscape) {
-                listener(
-                    onSuccess = { _, result ->
-                        val d = result.drawable ?: return@listener
-                        val iw = d.intrinsicWidth.coerceAtLeast(1)
-                        val ih = d.intrinsicHeight.coerceAtLeast(1)
-                        if (iw >= ih) {
-                            holder.itemView.post {
-                                showLandscapeHero(holder, url, content, relative, city, density)
-                            }
-                        }
-                    },
-                )
-            }
-        }
+        val resolved = MediaUrl.resolve(url) ?: url
+        ProgressiveFeedImages.bind(
+            holder.hero,
+            resolved,
+            quality = ProgressiveFeedImages.Quality.FEED,
+            onLoaded = {
+                if (!detectLandscape) return@bind
+                val d = holder.hero.drawable ?: return@bind
+                val iw = d.intrinsicWidth.coerceAtLeast(1)
+                val ih = d.intrinsicHeight.coerceAtLeast(1)
+                if (iw >= ih) {
+                    holder.itemView.post {
+                        showLandscapeHero(holder, resolved, content, relative, city, density)
+                    }
+                }
+            },
+        ) { holder.hero.setImageResource(R.drawable.bg_mine_trend_media_well) }
     }
 
     private fun showLandscapeHero(
@@ -215,14 +209,11 @@ class UgbTrendCardAdapter(
 
     private fun bindFitThumb(image: ImageView, url: String) {
         image.scaleType = ImageView.ScaleType.FIT_CENTER
-        val w = image.width.coerceAtLeast(image.layoutParams?.width ?: 0).coerceAtLeast(1)
-        val h = image.height.coerceAtLeast(image.layoutParams?.height ?: 0).coerceAtLeast(1)
-        image.load(url) {
-            size(w.coerceAtLeast(160), h.coerceAtLeast(160))
-            crossfade(true)
-            placeholder(R.drawable.bg_mine_trend_media_well)
-            error(R.drawable.bg_mine_trend_media_well)
-        }
+        ProgressiveFeedImages.bind(
+            image,
+            MediaUrl.resolve(url) ?: url,
+            quality = ProgressiveFeedImages.Quality.FEED,
+        ) { image.setImageResource(R.drawable.bg_mine_trend_media_well) }
     }
 
     companion object {

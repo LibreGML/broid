@@ -18,12 +18,13 @@ class PrivateMediaImageInterceptor : Interceptor {
         val url = chain.request.data.toString().toHttpUrlOrNull()
         if (url == null || !policy.isChatMedia(url)) return chain.proceed(chain.request)
         val sessions = NetworkModule.sessions
+        // 账号+generation 维度的磁盘缓存：滑回聊天气泡不必反复下原图；闪照仍在 Activity 侧强关缓存。
+        val key = policy.cacheKey(url, sessions.userId, sessions.snapshot().generation)
         return chain.proceed(chain.request.newBuilder()
-            .memoryCacheKey(policy.cacheKey(url, sessions.userId, sessions.snapshot().generation))
-            .diskCachePolicy(CachePolicy.DISABLED)
-            // Coil's network read flag permits fetching. With disk disabled,
-            // READ_ONLY fetches with no-cache/no-store, rather than forcing 504.
-            .networkCachePolicy(CachePolicy.READ_ONLY)
+            .memoryCacheKey(key)
+            .diskCacheKey(key)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .networkCachePolicy(CachePolicy.ENABLED)
             .build())
     }
 }

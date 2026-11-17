@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.main
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ge.mo.lin.common.network.ApiErrorMapper
@@ -24,26 +25,12 @@ class MineViewModel : ViewModel() {
     val state = mutableState.asStateFlow()
 
     private var loaded = false
+    private var lastProfileAtMs = 0L
+    private var profileInFlight = false
 
     fun load() {
-        if (loaded || mutableState.value.loading) return
-        mutableState.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
-            runCatching { api.currentUser() }
-                .onSuccess { user ->
-                    loaded = true
-                    mutableState.value = user.toUiState()
-                    loadWallet()
-                    loadStats(user.id)
-                    loadSocialBadges()
-                    loadVipStatus()
-                }
-                .onFailure { throwable ->
-                    mutableState.update {
-                        it.copy(loading = false, error = ApiErrorMapper.message(throwable))
-                    }
-                }
-        }
+        if (loaded || mutableState.value.loading || profileInFlight) return
+        fetchProfile(showLoading = true)
     }
 
     /** 钻石余额：ugb_wallet 真实余额，懒建行后为 0。失败不阻塞资料展示。 */
@@ -58,14 +45,92 @@ class MineViewModel : ViewModel() {
 
     fun retry() {
         loaded = false
+        lastProfileAtMs = 0L
         load()
     }
 
-    /** 编辑资料/充值返回后强制重拉，保证回显真实服务端状态。 */
+    /** 编辑资料/上传背景等：强制重拉资料。 */
     fun refresh() {
         loaded = false
-        load()
+        lastProfileAtMs = 0L
+        fetchProfile(showLoading = false)
     }
+
+    /**
+     * 底栏切回「我的」：角标/钱包常刷；完整资料节流，避免每次都打 currentUser
+     * 并触发头像/背景 Coil 重绑闪烁。
+     */
+    fun refreshOnResume() {
+        loadWallet()
+        loadSocialBadges()
+        loadVipStatus()
+        val uid = mutableState.value.userId
+        if (uid.isNotBlank()) loadStats(uid)
+        val now = SystemClock.elapsedRealtime()
+        if (loaded && now - lastProfileAtMs < PROFILE_RESUME_TTL_MS) return
+        fetchProfile(showLoading = false)
+    }
+
+    private fun fetchProfile(showLoading: Boolean) {
+        if (profileInFlight) return
+        profileInFlight = true
+        if (showLoading) {
+            mutableState.update { it.copy(loading = true, error = null) }
+        }
+        viewModelScope.launch {
+            runCatching { api.currentUser() }
+                .onSuccess { user ->
+                    loaded = true
+                    lastProfileAtMs = SystemClock.elapsedRealtime()
+                    // 同内容也 update：角标等可能并行改过；图片层靠 URL 去重避免闪
+                    mutableState.value = user.toUiState(
+                        keepCounts = mutableState.value,
+                    )
+                    loadWallet()
+                    loadStats(user.id)
+                    loadSocialBadges()
+                    loadVipStatus()
+                }
+                .onFailure { throwable ->
+                    if (!loaded) {
+                        mutableState.update {
+                            it.copy(loading = false, error = ApiErrorMapper.message(throwable))
+                        }
+                    }
+                }
+            profileInFlight = false
+        }
+    }
+
+    private fun CurrentUser.toUiState(keepCounts: MineUiState? = null) = MineUiState(
+        loading = false,
+        userId = id,
+        publicId = publicId,
+        nickname = nickname,
+        avatarUrl = avatarUrl,
+        backgroundUrl = backgroundUrl,
+        city = city,
+        region = region,
+        bio = bio,
+        gender = gender,
+        birthYear = birthYear,
+        birthday = birthday,
+        zodiacLabel = Zodiac.labelWithBirthday(birthday),
+        voiceType = voiceType,
+        personaTags = personaTags,
+        interests = buildTags(interests, personaTags),
+        verified = verified,
+        isNewbie = isNewbie,
+        followingCount = keepCounts?.followingCount ?: 0,
+        followersCount = keepCounts?.followersCount ?: 0,
+        visitorCount = keepCounts?.visitorCount ?: 0,
+        newFans = keepCounts?.newFans ?: 0,
+        newVisitors = keepCounts?.newVisitors ?: 0,
+        balanceDiamond = keepCounts?.balanceDiamond ?: 0,
+        vipActive = keepCounts?.vipActive ?: false,
+        vipTier = keepCounts?.vipTier ?: "NONE",
+        vipDesc = keepCounts?.vipDesc?.ifBlank { null } ?: "未开通",
+    )
 
     /** 关注/粉丝：users/:id 真实 Follow 计数。 */
     private fun loadStats(userId: String) {
@@ -143,28 +208,6 @@ class MineViewModel : ViewModel() {
         }
     }
 
-    private fun CurrentUser.toUiState() = MineUiState(
-        loading = false,
-        // Do not parse, generate, hash, or otherwise remap this shared legacy ID.
-        userId = id,
-        publicId = publicId,
-        nickname = nickname,
-        avatarUrl = avatarUrl,
-        backgroundUrl = backgroundUrl,
-        city = city,
-        region = region,
-        bio = bio,
-        gender = gender,
-        birthYear = birthYear,
-        birthday = birthday,
-        zodiacLabel = Zodiac.labelWithBirthday(birthday),
-        voiceType = voiceType,
-        personaTags = personaTags,
-        interests = buildTags(interests, personaTags),
-        verified = verified,
-        isNewbie = isNewbie,
-    )
-
     private fun buildTags(
         interests: List<String>,
         personaTags: List<String>,
@@ -174,6 +217,11 @@ class MineViewModel : ViewModel() {
             .filter { it.isNotBlank() }
             .distinct()
             .take(6)
+    }
+
+    companion object {
+        /** 切 Tab 12s 内不重拉完整资料（编辑页返回会走 refresh() 强制）。 */
+        private const val PROFILE_RESUME_TTL_MS = 12_000L
     }
 }
 

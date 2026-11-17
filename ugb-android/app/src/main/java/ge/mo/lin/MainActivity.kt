@@ -102,6 +102,16 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
             val me = runCatching { NetworkModule.api.currentUser() }.getOrNull()
             if (me != null) {
                 NetworkModule.sessions.onboardingCompleted = me.onboardingCompleted
+                ge.mo.lin.common.media.ImageWarmup.rememberProfile(
+                    this@MainActivity,
+                    me.avatarUrl,
+                    me.backgroundUrl,
+                )
+                ge.mo.lin.common.media.ImageWarmup.prefetch(
+                    this@MainActivity,
+                    me.avatarUrl,
+                    me.backgroundUrl,
+                )
                 if (!me.onboardingCompleted) {
                     PostLoginRouter.launchClearTask(
                         this@MainActivity,

@@ -386,12 +386,15 @@ func (h *handler) serve(c *gin.Context) {
 		c.Header("Cross-Origin-Resource-Policy", "cross-origin")
 	}
 	c.Header("Content-Type", mimeType)
+	if !c.GetBool("ugb.privateMedia") && strings.HasPrefix(mimeType, "image/") {
+		c.Header("Cache-Control", "public, max-age=604800")
+	}
 	http.ServeContent(c.Writer, c.Request, filepath.Base(abs), info.ModTime(), file)
 }
 
 // serveHead：serveHead（见实现）。
 func (h *handler) serveHead(c *gin.Context) {
-	if c.Query("ugb_preview") == "48" || c.Query("ugb_stream") == "1" {
+	if _, ok := parsePreviewEdge(c.Query("ugb_preview")); ok || c.Query("ugb_stream") == "1" {
 		h.serve(c)
 		return
 	}

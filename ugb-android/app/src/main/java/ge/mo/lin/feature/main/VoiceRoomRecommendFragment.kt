@@ -254,6 +254,13 @@ class VoiceRoomRecommendFragment : BaseFragment<FragmentVoiceRoomRecommendBindin
             return
         }
         contentReveal?.ready(state.rooms.map { it.id })
+        // 宫格封面 + 预览头像灌磁盘，重进首页秒开
+        val coverUrls = state.rooms.mapNotNull { it.coverUrl }
+        val avatarUrls = state.rooms.flatMap { room ->
+            room.previewMembers.mapNotNull { it.avatarUrl } + listOfNotNull(room.owner.avatarUrl)
+        }
+        ge.mo.lin.common.media.ImageWarmup.prefetch(requireContext(), *coverUrls.toTypedArray())
+        ge.mo.lin.common.media.ImageWarmup.prefetchAvatars(requireContext(), avatarUrls)
         val before = pullBeforeIds
         val sameCategory = state.selectedCategory == pullCategory
         val updated = before != null && sameCategory && state.rooms.firstOrNull()?.id?.let { it !in before } == true

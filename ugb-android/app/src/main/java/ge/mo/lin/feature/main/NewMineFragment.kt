@@ -80,6 +80,10 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
     private var giftWallSide: String = "received"
     private val api = NetworkModule.api
     private val deletingTrendIds = mutableSetOf<String>()
+    /** 从编辑/充值等页返回时强制拉完整资料。 */
+    private var profileDirty = false
+    private var boundBackgroundUrl: String? = null
+    private var photoAlbumLoadedForUser: String? = null
 
     private val openTrendDetail = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -168,16 +172,17 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         }
         // 真实入口跳转（目标页均已实现）。
         binding.walletEntry.setOnClickListener {
+            profileDirty = true
             ge.mo.lin.feature.mine.WalletActivity.start(requireContext())
         }
-        binding.rechargeCard.setOnClickListener { go(RechargeActivity::class.java) }
-        binding.goRecharge.setOnClickListener { go(RechargeActivity::class.java) }
+        binding.rechargeCard.setOnClickListener { goDirty(RechargeActivity::class.java) }
+        binding.goRecharge.setOnClickListener { goDirty(RechargeActivity::class.java) }
         binding.merchantsCard.setOnClickListener {
             ge.mo.lin.feature.mall.MallShelfActivity.startOfficial(requireContext())
         }
-        binding.editEntry.setOnClickListener { go(EditUserInfoActivity::class.java) }
-        binding.editProfile.setOnClickListener { go(EditUserInfoActivity::class.java) }
-        binding.profileCompletenessCard.setOnClickListener { go(EditUserInfoActivity::class.java) }
+        binding.editEntry.setOnClickListener { goDirty(EditUserInfoActivity::class.java) }
+        binding.editProfile.setOnClickListener { goDirty(EditUserInfoActivity::class.java) }
+        binding.profileCompletenessCard.setOnClickListener { goDirty(EditUserInfoActivity::class.java) }
         binding.followEntry.setOnClickListener {
             viewModel.markFansRead()
             FansAttentionActivity.open(requireContext(), showFollowing = true)
@@ -337,7 +342,14 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refresh()
+        if (profileDirty) {
+            profileDirty = false
+            photoAlbumLoadedForUser = null
+            boundBackgroundUrl = null
+            viewModel.refresh()
+        } else {
+            viewModel.refreshOnResume()
+        }
         startMineGiftTicker()
         if (binding.giftPage.visibility == View.VISIBLE) {
             loadGiftWall(giftWallSide)
@@ -422,6 +434,45 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
 
     private fun go(target: Class<*>) {
         startActivity(android.content.Intent(requireContext(), target))
+    }
+
+    private fun goDirty(target: Class<*>) {
+        profileDirty = true
+        go(target)
+    }
+
+    /** 背景：720 预览 + 稳定尺寸键，冷启动走磁盘；同 URL 不重绑。 */
+    private fun bindHeaderBackground(rawUrl: String?) {
+        val remoteBg = MediaUrl.resolve(rawUrl)
+        if (remoteBg.isNullOrBlank()) {
+            if (boundBackgroundUrl != null || binding.headerBg.drawable == null) {
+                boundBackgroundUrl = null
+                binding.headerBg.setTag(R.id.ugb_coil_bound_url, null)
+                binding.headerBg.setImageResource(R.drawable.bg_mine_top)
+            }
+            return
+        }
+        val requestUrl = ge.mo.lin.common.ui.ProgressiveFeedImages.sizedPreviewUrl(remoteBg, 720)
+        if (boundBackgroundUrl == requestUrl && binding.headerBg.drawable != null) return
+        val hadContent = boundBackgroundUrl != null && binding.headerBg.drawable != null
+        boundBackgroundUrl = requestUrl
+        binding.headerBg.setTag(R.id.ugb_coil_bound_url, requestUrl)
+        val w = resources.displayMetrics.widthPixels.coerceAtLeast(720)
+        val h = (280f * resources.displayMetrics.density).toInt().coerceAtLeast(320)
+        binding.headerBg.load(requestUrl) {
+            size(w, h)
+            memoryCacheKey("mine-bg:$requestUrl")
+            diskCacheKey("mine-bg:$requestUrl")
+            placeholder(R.drawable.bg_mine_top)
+            error(R.drawable.bg_mine_top)
+            fallback(R.drawable.bg_mine_top)
+            crossfade(!hadContent)
+        }
+        ge.mo.lin.common.media.ImageWarmup.rememberProfile(
+            requireContext(),
+            viewModel.state.value.avatarUrl,
+            rawUrl,
+        )
     }
 
     private fun selectAboutTab(
@@ -610,21 +661,14 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
             zodiacBirthday.text = zodiacText
         }
         renderInterestTags(state.interests)
-        // 真实头像：与聊天列表同源（MediaUrl.resolve + CircularAvatar）。
+        // 真实头像：与聊天列表同源；同 URL 不重绑（CircularAvatar 内去重）。
         ge.mo.lin.common.ui.CircularAvatar.load(avatar, state.avatarUrl)
         // 主页大背景：独立 backgroundUrl；未上传用默认图，绝不回落头像。
-        val remoteBg = MediaUrl.resolve(state.backgroundUrl)
-        if (!remoteBg.isNullOrBlank()) {
-            headerBg.load(remoteBg) {
-                placeholder(R.drawable.bg_mine_top)
-                error(R.drawable.bg_mine_top)
-                fallback(R.drawable.bg_mine_top)
-                crossfade(true)
-            }
-        } else {
-            headerBg.setImageResource(R.drawable.bg_mine_top)
+        bindHeaderBackground(state.backgroundUrl)
+        if (photoAlbumLoadedForUser != state.userId) {
+            photoAlbumLoadedForUser = state.userId
+            loadPhotoAlbum()
         }
-        loadPhotoAlbum()
         nickname.setTextColor(0xFFFFFFFF.toInt())
         uidTv.setTextColor(0xB3FFFFFF.toInt())
         ipTv.setTextColor(0xB3FFFFFF.toInt())
@@ -650,6 +694,11 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
                     ensureActive()
                     photoAlbumAdapter.submit(result.items)
                     profilePhotoCount = result.items.size
+                    // 形象照灌磁盘，重进「我的」秒开
+                    ge.mo.lin.common.media.ImageWarmup.prefetch(
+                        requireContext(),
+                        *result.items.map { it.url }.toTypedArray(),
+                    )
                     renderProfileCompleteness(viewModel.state.value)
                     val accent = ContextCompat.getColor(requireContext(), R.color.ugb_home_accent_pink)
                     val onAbout = binding.aboutTabMe.currentTextColor == accent ||
@@ -682,6 +731,7 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
             }.onSuccess {
                 ensureActive()
                 UgbTip.show(binding.root, getString(R.string.edit_background_saved))
+                boundBackgroundUrl = null
                 viewModel.refresh()
             }.onFailure {
                 ensureActive()
@@ -730,12 +780,11 @@ private class MinePhotoAlbumAdapter : RecyclerView.Adapter<MinePhotoAlbumAdapter
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        val url = MediaUrl.resolve(items[position].url)
-        holder.photo.load(url) {
-            placeholder(R.drawable.bg_mine_avatar)
-            error(R.drawable.bg_mine_avatar)
-            crossfade(true)
-        }
+        ge.mo.lin.common.ui.FastThumbs.bind(
+            holder.photo,
+            items[position].url,
+            placeholder = R.drawable.bg_mine_avatar,
+        )
     }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {

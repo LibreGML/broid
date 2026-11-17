@@ -62,15 +62,25 @@ class PartyRoomAdapter(
                 homeRoomChildCl.background = null
                 roundCard(homeRoomChildCl, radiusDp = 14f)
                 roundCover(cover, radiusDp = 14f)
-                cover.load(ge.mo.lin.common.config.MediaUrl.resolve(room.coverUrl)) {
-                    crossfade(140)
-                    placeholder(R.drawable.bg_voice_room_cover)
-                    fallback(R.drawable.bg_voice_room_cover)
-                    error(R.drawable.bg_voice_room_cover)
+                val resolved = ge.mo.lin.common.config.MediaUrl.resolve(room.coverUrl)
+                val feed = ge.mo.lin.common.ui.ProgressiveFeedImages.feedUrl(resolved ?: "")
+                if (cover.getTag(R.id.ugb_coil_bound_url) != feed || cover.drawable == null) {
+                    cover.setTag(R.id.ugb_coil_bound_url, feed)
+                    val side = (180f * itemView.resources.displayMetrics.density).toInt()
+                    cover.load(feed) {
+                        size(side)
+                        memoryCacheKey("party-cover:$feed")
+                        diskCacheKey("party-cover:$feed")
+                        crossfade(cover.drawable == null)
+                        placeholder(R.drawable.bg_voice_room_cover)
+                        fallback(R.drawable.bg_voice_room_cover)
+                        error(R.drawable.bg_voice_room_cover)
+                    }
                 }
                 listeners.setTextColor(0xE6181818.toInt())
             } else {
                 cover.visibility = View.GONE
+                cover.setTag(R.id.ugb_coil_bound_url, null)
                 cover.setImageDrawable(null)
                 coverScrim.visibility = View.GONE
                 applyRandomGradient(homeRoomChildCl, room.id)
