@@ -34,4 +34,16 @@ class PrivateMediaPolicyTest {
         assertEquals("/ugb-api/api/ugb/media/private/chat_video/2026/10/22/a.mp4", target.encodedPath)
         assertEquals("1", target.queryParameter("ugb_stream"))
     }
+
+    @Test fun chatImagePreviewQueryAllowed() {
+        val url = "https://api.example.test/ugb-api/api/ugb/media/file/chat_image/2026/10/22/a.jpg?ugb_preview=360".toHttpUrl()
+        val target = checkNotNull(policy.privateUrl(url))
+        assertEquals("/ugb-api/api/ugb/media/private/chat_image/2026/10/22/a.jpg", target.encodedPath)
+        assertEquals("360", target.queryParameter("ugb_preview"))
+        assertNull(
+            policy.privateUrl(
+                "https://api.example.test/ugb-api/api/ugb/media/file/chat_image/a.jpg?ugb_preview=96".toHttpUrl(),
+            ),
+        )
+    }
 }

@@ -102,10 +102,16 @@ func TestPrivateAndUnknownNamespacesNeverGetDerivedPreview(t *testing.T) {
 	if denied.Code != 404 {
 		t.Fatal("preview bypassed private legacy read restriction")
 	}
-	private := httptest.NewRecorder()
-	previewRouter(directory, true).ServeHTTP(private, httptest.NewRequest("GET", "/file/trend/picture.png?ugb_preview=48", nil))
-	if !bytes.Equal(private.Body.Bytes(), original) || private.Header().Get("Cache-Control") != "private, no-store" {
-		t.Fatal("private route generated or cached public preview")
+	privateTrend := httptest.NewRecorder()
+	previewRouter(directory, true).ServeHTTP(privateTrend, httptest.NewRequest("GET", "/file/trend/picture.png?ugb_preview=48", nil))
+	if !bytes.Equal(privateTrend.Body.Bytes(), original) || privateTrend.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal("private route generated preview for public namespace")
+	}
+	// 已鉴权私聊图允许 360 预览（列表加速）；trend 等公开命名空间仍不可走 private 旗标。
+	privateChat := httptest.NewRecorder()
+	previewRouter(directory, true).ServeHTTP(privateChat, httptest.NewRequest("GET", "/file/chat_image/picture.png?ugb_preview=360", nil))
+	if privateChat.Code != 200 || privateChat.Header().Get("Content-Type") != "image/jpeg" || bytes.Equal(privateChat.Body.Bytes(), original) {
+		t.Fatal("authenticated chat_image should get derived 360 preview")
 	}
 }
 
@@ -119,9 +125,14 @@ func TestPreviewUnknownSizesAndSaturationFallBack(t *testing.T) {
 			t.Fatal("arbitrary size accepted or broke original")
 		}
 	}
-	publicPreviews.slots <- struct{}{}
-	publicPreviews.slots <- struct{}{}
-	defer func() { <-publicPreviews.slots; <-publicPreviews.slots }()
+	for i := 0; i < 4; i++ {
+		publicPreviews.slots <- struct{}{}
+	}
+	defer func() {
+		for i := 0; i < 4; i++ {
+			<-publicPreviews.slots
+		}
+	}()
 	out := httptest.NewRecorder()
 	r.ServeHTTP(out, httptest.NewRequest("GET", "/file/trend/picture.png?ugb_preview=48", nil))
 	if out.Code != 200 || !bytes.Equal(out.Body.Bytes(), original) {

@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import coil.imageLoader
 import coil.load
 import ge.mo.lin.BuildConfig
 import ge.mo.lin.R
@@ -218,6 +219,13 @@ class SettingsActivity : BaseActivity<ActivitySettingsBinding>() {
             sessions.clear()
             CsGuestIds.clear()
             ge.mo.lin.common.location.RegionSession.clear(this@SettingsActivity)
+            // 私聊图按账号落盘，退出时清 Coil，避免串号残留。
+            runCatching {
+                ge.mo.lin.common.media.ImageWarmup.clear(this@SettingsActivity)
+                val loader = imageLoader
+                loader.memoryCache?.clear()
+                loader.diskCache?.clear()
+            }
             startActivity(
                 Intent(this@SettingsActivity, LoginMainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),

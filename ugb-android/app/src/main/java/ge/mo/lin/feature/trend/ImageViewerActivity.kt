@@ -113,7 +113,11 @@ class ImageViewerActivity : BaseActivity<ActivityImageViewerBinding>() {
         override fun onCreateViewHolder(parent:ViewGroup,viewType:Int)=Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_image_viewer,parent,false))
         override fun getItemCount()=items.size
         override fun onBindViewHolder(holder:Holder,position:Int){
-            ProgressiveFeedImages.bind(holder.image,MediaUrl.resolve(items[position])){holder.image.setImageResource(R.drawable.icon_trend_pic)}
+            ProgressiveFeedImages.bind(
+                holder.image,
+                MediaUrl.resolve(items[position]),
+                quality = ProgressiveFeedImages.Quality.FULL,
+            ) { holder.image.setImageResource(R.drawable.icon_trend_pic) }
             holder.image.contentDescription="图片，右上角可保存，长按可保存或转发"
             holder.image.setOnLongClickListener {onLongPress(items[position]);true}
         }

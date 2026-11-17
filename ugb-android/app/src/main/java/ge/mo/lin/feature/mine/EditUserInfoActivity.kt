@@ -183,6 +183,10 @@ class EditUserInfoActivity : BaseActivity<ActivityEditUserInfoBinding>() {
                 .onSuccess { result ->
                     photos = result.items
                     photoAdapter.submitCells(buildCells())
+                    ge.mo.lin.common.media.ImageWarmup.prefetch(
+                        this@EditUserInfoActivity,
+                        *result.items.map { it.url }.toTypedArray(),
+                    )
                 }
                 .onFailure { toast(ApiErrorMapper.message(it)) }
         }
@@ -773,11 +777,11 @@ private class PhotoGridAdapter(
             is PhotoGridCell.Add -> (holder as AddHolder).root.setOnClickListener { onAdd() }
             is PhotoGridCell.Photo -> {
                 val photoHolder = holder as PhotoHolder
-                photoHolder.image.load(cell.item.url) {
-                    placeholder(R.drawable.bg_mine_avatar)
-                    error(R.drawable.bg_mine_avatar)
-                    fallback(R.drawable.bg_mine_avatar)
-                }
+                ge.mo.lin.common.ui.FastThumbs.bind(
+                    photoHolder.image,
+                    cell.item.url,
+                    placeholder = R.drawable.bg_mine_avatar,
+                )
                 photoHolder.image.setOnClickListener { onPhoto(cell.item) }
             }
         }

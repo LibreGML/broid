@@ -9,4 +9,6 @@
     <item name="videoPlayerStatus" type="id" />
     <item name="videoPlayerError" type="id" />
     <item name="videoPlayerQuality" type="id" />
+    <!-- Coil：已绑定的图片 URL，同 URL 跳过重复 load，避免切 Tab 闪占位 -->
+    <item name="ugb_coil_bound_url" type="id" />
 </resources>

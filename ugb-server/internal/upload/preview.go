@@ -18,15 +18,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 文件 ugb-server/internal/upload/preview.go — 本文件职责：preview（见实现）（包内拆分实现）。
-// 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
+// 文件 ugb-server/internal/upload/preview.go — 派生预览（列表用小图，避免拉原图）。
 // LOC: ugb-server/internal/upload/preview.go
-// 搜: 上传 媒体 审核 看图 403 转码 Media GatedImageKind 转码超时 ffprobe HDR needsMobileEncode 草稿预览 已焚毁
-// API: （本文件无直接路由字符串）
+// 搜: ugb_preview 48 360 720 列表缩略图
+// API: （查询参数 ugb_preview）
 // ERR: （本文件无直接 response.Error/Failure 码）
-const previewEdge = 48
 
-// publicPreviewPath：publicPreviewPath（见实现）。
+const (
+	previewEdgeTiny   = 48
+	previewEdgeFeed   = 360
+	previewEdgeDetail = 720
+)
+
+// publicPreviewPath：公开媒体命名空间可派生预览。
 func publicPreviewPath(rel string) bool {
 	kind, _, found := strings.Cut(filepath.ToSlash(rel), "/")
 	if !found {
@@ -37,6 +41,29 @@ func publicPreviewPath(rel string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// privatePreviewPath：已鉴权私聊图片也可派生预览（气泡列表加速）。
+func privatePreviewPath(rel string) bool {
+	kind, _, found := strings.Cut(filepath.ToSlash(rel), "/")
+	if !found {
+		return false
+	}
+	return kind == KindChatImage
+}
+
+// parsePreviewEdge：仅允许固定档位，防任意尺寸打爆 CPU。
+func parsePreviewEdge(raw string) (int, bool) {
+	switch raw {
+	case "48":
+		return previewEdgeTiny, true
+	case "360":
+		return previewEdgeFeed, true
+	case "720":
+		return previewEdgeDetail, true
+	default:
+		return 0, false
 	}
 }
 
@@ -54,40 +81,41 @@ type previewCache struct {
 	slots chan struct{}
 }
 
-// newPreviewCache：构造PreviewCache。
 func newPreviewCache() *previewCache {
-	return &previewCache{lru: list.New(), items: make(map[string]*list.Element), slots: make(chan struct{}, 2)}
+	return &previewCache{lru: list.New(), items: make(map[string]*list.Element), slots: make(chan struct{}, 4)}
 }
 
 var publicPreviews = newPreviewCache()
 
-// get：获取。
 func (p *previewCache) get(key string) []byte {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if item := p.items[key]; item != nil {
+	if item, ok := p.items[key]; ok {
 		p.lru.MoveToFront(item)
 		return item.Value.(previewEntry).data
 	}
 	return nil
 }
 
-// put：写入。
 func (p *previewCache) put(key string, data []byte) {
-	if len(data) > 32<<10 {
+	if len(data) == 0 || len(data) > 32<<10 {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if item := p.items[key]; item != nil {
+	if item, ok := p.items[key]; ok {
 		p.lru.MoveToFront(item)
+		item.Value = previewEntry{key: key, data: data}
 		return
 	}
 	p.items[key] = p.lru.PushFront(previewEntry{key: key, data: data})
-	if p.lru.Len() > 128 {
+	for p.lru.Len() > 128 {
 		old := p.lru.Back()
-		delete(p.items, old.Value.(previewEntry).key)
+		if old == nil {
+			break
+		}
 		p.lru.Remove(old)
+		delete(p.items, old.Value.(previewEntry).key)
 	}
 }
 
@@ -96,9 +124,12 @@ func previewDimensions(width, height int) bool {
 	return width > 0 && height > 0 && width <= 4096 && height <= 4096 && int64(width)*int64(height) <= 12_000_000
 }
 
-// makePreview：makePreview（见实现）。
-func makePreview(file io.ReadSeeker) []byte {
+// makePreview：按边长派生 JPEG。
+func makePreview(file io.ReadSeeker, edge int) []byte {
 	defer file.Seek(0, io.SeekStart)
+	if edge < previewEdgeTiny {
+		edge = previewEdgeTiny
+	}
 	config, format, err := image.DecodeConfig(io.LimitReader(file, maxUploadBytes+1))
 	if err != nil || (format != "jpeg" && format != "png") || !previewDimensions(config.Width, config.Height) {
 		return nil
@@ -114,11 +145,22 @@ func makePreview(file io.ReadSeeker) []byte {
 	if !previewDimensions(bounds.Dx(), bounds.Dy()) {
 		return nil
 	}
-	w, h := previewEdge, previewEdge
+	// 原图已小于目标边：仍重编码为较小 JPEG，避免列表拉 PNG 原图。
+	w, h := edge, edge
 	if bounds.Dx() >= bounds.Dy() {
-		h = max(1, previewEdge*bounds.Dy()/bounds.Dx())
+		h = max(1, edge*bounds.Dy()/bounds.Dx())
+		w = edge
+		if bounds.Dx() < edge {
+			w = bounds.Dx()
+			h = max(1, bounds.Dy())
+		}
 	} else {
-		w = max(1, previewEdge*bounds.Dx()/bounds.Dy())
+		w = max(1, edge*bounds.Dx()/bounds.Dy())
+		h = edge
+		if bounds.Dy() < edge {
+			h = bounds.Dy()
+			w = max(1, bounds.Dx())
+		}
 	}
 	target := image.NewRGBA(image.Rect(0, 0, w, h))
 	// Average a bounded 4x4 sample per source tile to preserve dominant tones
@@ -143,7 +185,11 @@ func makePreview(file io.ReadSeeker) []byte {
 		}
 	}
 	var encoded bytes.Buffer
-	if jpeg.Encode(&encoded, target, &jpeg.Options{Quality: 65}) != nil {
+	quality := 72
+	if edge <= previewEdgeTiny {
+		quality = 65
+	}
+	if jpeg.Encode(&encoded, target, &jpeg.Options{Quality: quality}) != nil {
 		return nil
 	}
 	return encoded.Bytes()
@@ -152,15 +198,20 @@ func makePreview(file io.ReadSeeker) []byte {
 // servePreview：servePreview（见实现）。
 func (h *handler) servePreview(c *gin.Context, rel string, file *os.File, info os.FileInfo) bool {
 	values, exists := c.GetQueryArray("ugb_preview")
-	if !exists || len(values) != 1 || values[0] != "48" || c.GetBool("ugb.privateMedia") ||
-		!publicPreviewPath(rel) || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxUploadBytes {
+	edge, edgeOK := 0, false
+	if exists && len(values) == 1 {
+		edge, edgeOK = parsePreviewEdge(values[0])
+	}
+	privateOK := c.GetBool("ugb.privateMedia") && privatePreviewPath(rel)
+	publicOK := !c.GetBool("ugb.privateMedia") && publicPreviewPath(rel)
+	if !edgeOK || (!privateOK && !publicOK) || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxUploadBytes {
 		return false
 	}
 	ext := strings.ToLower(filepath.Ext(rel))
 	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
 		return false
 	}
-	key := h.baseDir + "\x00" + rel + "\x00" + strconv.FormatInt(info.Size(), 10) + ":" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
+	key := h.baseDir + "\x00" + rel + "\x00" + strconv.Itoa(edge) + "\x00" + strconv.FormatInt(info.Size(), 10) + ":" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
 	data := publicPreviews.get(key)
 	if data == nil {
 		select {
@@ -169,7 +220,7 @@ func (h *handler) servePreview(c *gin.Context, rel string, file *os.File, info o
 		default:
 			return false
 		}
-		data = makePreview(file)
+		data = makePreview(file, edge)
 		if len(data) == 0 {
 			return false
 		}
@@ -178,6 +229,9 @@ func (h *handler) servePreview(c *gin.Context, rel string, file *os.File, info o
 	c.Header("Content-Type", "image/jpeg")
 	if strings.HasPrefix(filepath.ToSlash(rel), KindAvatar+"/") {
 		c.Header("Cross-Origin-Resource-Policy", "cross-origin")
+	}
+	if !c.GetBool("ugb.privateMedia") {
+		c.Header("Cache-Control", "public, max-age=604800")
 	}
 	// ServeContent honors HEAD, conditional requests and byte ranges consistently.
 	http.ServeContent(c.Writer, c.Request, "preview.jpg", info.ModTime(), bytes.NewReader(data))

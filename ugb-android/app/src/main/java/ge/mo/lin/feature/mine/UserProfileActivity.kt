@@ -392,13 +392,24 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         val bg = MediaUrl.resolve(profile.backgroundUrl)?.takeIf { it.isNotBlank() }
         previewBackgroundUrl = bg
         if (bg != null) {
-            headerBg.load(bg) {
-                crossfade(true)
-                placeholder(R.drawable.bg_mine_top)
-                error(R.drawable.bg_mine_top)
-                fallback(R.drawable.bg_mine_top)
+            val requestUrl = ge.mo.lin.common.ui.ProgressiveFeedImages.sizedPreviewUrl(bg, 720)
+            if (headerBg.getTag(R.id.ugb_coil_bound_url) != requestUrl || headerBg.drawable == null) {
+                headerBg.setTag(R.id.ugb_coil_bound_url, requestUrl)
+                val w = resources.displayMetrics.widthPixels.coerceAtLeast(720)
+                val h = (280f * resources.displayMetrics.density).toInt().coerceAtLeast(320)
+                headerBg.load(requestUrl) {
+                    size(w, h)
+                    memoryCacheKey("profile-bg:$requestUrl")
+                    diskCacheKey("profile-bg:$requestUrl")
+                    crossfade(headerBg.drawable == null)
+                    placeholder(R.drawable.bg_mine_top)
+                    error(R.drawable.bg_mine_top)
+                    fallback(R.drawable.bg_mine_top)
+                }
             }
+            ge.mo.lin.common.media.ImageWarmup.prefetch(this@UserProfileActivity, profile.avatarUrl, profile.backgroundUrl)
         } else {
+            headerBg.setTag(R.id.ugb_coil_bound_url, null)
             headerBg.setImageResource(R.drawable.bg_mine_top)
         }
         val ip = profile.region?.takeIf(String::isNotBlank) ?: profile.city?.takeIf(String::isNotBlank)
@@ -445,6 +456,12 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         signature.isVisible = true
         photoAlbumAdapter.submit(profile.photos)
         photoAlbumBlock.isVisible = profile.photos.isNotEmpty()
+        if (profile.photos.isNotEmpty()) {
+            ge.mo.lin.common.media.ImageWarmup.prefetch(
+                this@UserProfileActivity,
+                *profile.photos.map { it.url }.toTypedArray(),
+            )
+        }
         renderInterestTags(profile.interests)
         interestTags.isVisible = interestTags.childCount > 0
         applyActionTheme()
@@ -688,12 +705,11 @@ private class ProfilePhotoAlbumAdapter(
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        val url = MediaUrl.resolve(items[position].url)
-        holder.photo.load(url) {
-            placeholder(R.drawable.bg_mine_avatar)
-            error(R.drawable.bg_mine_avatar)
-            crossfade(true)
-        }
+        ge.mo.lin.common.ui.FastThumbs.bind(
+            holder.photo,
+            items[position].url,
+            placeholder = R.drawable.bg_mine_avatar,
+        )
         holder.photo.setOnClickListener {
             if (previewUrls.isEmpty()) return@setOnClickListener
             val resolved = MediaUrl.resolve(items[position].url)?.takeIf { it.isNotBlank() } ?: return@setOnClickListener

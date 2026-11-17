@@ -44,29 +44,33 @@ class UgbApplication : Application(), ImageLoaderFactory {
                 ge.mo.lin.common.security.SoftRiskReporter.onForeground(this@UgbApplication)
             }
         })
+        // ImageLoader 单例就绪后再预热，避免 newImageLoader 递归。
+        Handler(Looper.getMainLooper()).post {
+            runCatching { ge.mo.lin.common.media.ImageWarmup.prefetchRememberedProfile(this@UgbApplication) }
+        }
     }
 
     /**
-     * Public images keep their existing disk cache. Private chat images use
-     * account-scoped memory only; flash images retain their stricter no-cache policy.
+     * 公开图 + 私聊图（账号维度 key）共用磁盘缓存，保证杀进程重进仍快。
+     * 闪照仍在页面侧强关缓存。不清理 coil_public_v2（见 MediaCacheHygiene）。
      */
     override fun newImageLoader(): ImageLoader {
         val client = NetworkModule.mediaReadClient
         return ImageLoader.Builder(this)
             .okHttpClient(client)
             .components { add(ge.mo.lin.common.media.PrivateMediaImageInterceptor()) }
-            .crossfade(140)
+            .crossfade(100)
             .respectCacheHeaders(false)
             .allowRgb565(true)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.22)
+                    .maxSizePercent(0.28)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve(ge.mo.lin.common.media.MediaCacheHygiene.PUBLIC_CACHE))
-                    .maxSizeBytes(96L * 1024L * 1024L)
+                    .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
             .build()

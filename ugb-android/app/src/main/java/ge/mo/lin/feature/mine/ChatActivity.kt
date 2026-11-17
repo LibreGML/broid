@@ -1730,11 +1730,29 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun submitChatRows(rows: List<ChatRow>, onCommitted: (() -> Unit)? = null) {
         latestChatRows = withTypingRow(rows)
         chatRowsVersion++
+        prefetchChatImageRows(latestChatRows)
         adapter.submitList(latestChatRows) {
             onCommitted?.invoke()
             // submitList can replace an earlier send's commit callback. Every current
             // commit honours the outstanding own-send intent, including failed retries.
             if (followOwnTail) scrollToBottom(force = true)
+        }
+    }
+
+    /** 历史气泡图预热进磁盘，重进会话/回滑不必再等网络。 */
+    private fun prefetchChatImageRows(rows: List<ChatRow>) {
+        val urls = rows.asSequence()
+            .filterIsInstance<ChatRow.Message>()
+            .map { it.message }
+            .filter { it.type.equals("IMAGE", true) }
+            .mapNotNull { msg ->
+                runCatching {
+                    org.json.JSONObject(msg.contentJson).optString("url").takeIf { it.isNotBlank() }
+                }.getOrNull()
+            }
+            .toList()
+        if (urls.isNotEmpty()) {
+            ge.mo.lin.common.media.ImageWarmup.prefetch(this, *urls.toTypedArray())
         }
     }
 
@@ -4602,6 +4620,30 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         private val animateIds = linkedSetOf<String>()
         fun animateNext(id: String) { animateIds += id }
 
+        /** 气泡列表用 360 预览 + 磁盘缓存键；同 URL 不重绑。 */
+        fun bindChatBubbleImage(image: ImageView, rawUrl: String) {
+            val resolved = ge.mo.lin.common.config.MediaUrl.resolve(rawUrl) ?: rawUrl
+            val requestUrl = ge.mo.lin.common.ui.ProgressiveFeedImages.feedUrl(resolved)
+            if (image.getTag(R.id.ugb_coil_bound_url) == requestUrl && image.drawable != null) return
+            image.setTag(R.id.ugb_coil_bound_url, requestUrl)
+            val density = image.resources.displayMetrics.density
+            val w = image.width.coerceAtLeast(image.layoutParams?.width ?: 0).coerceAtLeast(1)
+            val h = image.height.coerceAtLeast(image.layoutParams?.height ?: 0).coerceAtLeast(1)
+            val target = (220 * density).toInt()
+            val sideW = w.coerceAtLeast(160).coerceAtMost(target * 2)
+            val sideH = h.coerceAtLeast(160).coerceAtMost(target * 2)
+            image.load(requestUrl) {
+                size(sideW, sideH)
+                memoryCacheKey("chat-bubble:$requestUrl:${sideW}x$sideH")
+                diskCacheKey("chat-bubble:$requestUrl:${sideW}x$sideH")
+                crossfade(image.drawable == null)
+                // 删除动效在软件画布采样，需关闭 hardware bitmap。
+                allowHardware(false)
+                placeholder(R.drawable.bg_chat_image_placeholder)
+                error(R.drawable.bg_chat_image_placeholder)
+                fallback(R.drawable.bg_chat_image_placeholder)
+            }
+        }
 
         init {
             playStateHost = this
@@ -5545,16 +5587,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     videoPlayBadge?.visibility = View.GONE
                     messageImage.contentDescription = "chat_image"
                     messageImage.setBackgroundColor(0x00000000)
-                    messageImage.setImageDrawable(null)
                     ge.mo.lin.common.ui.RoundedImages.clip(messageMediaFrame, 12f)
-                    messageImage.load(imageUrl) {
-                        crossfade(true)
-                        // The deletion effect samples this bubble on a bounded software canvas.
-                        allowHardware(false)
-                        placeholder(R.drawable.bg_chat_image_placeholder)
-                        error(R.drawable.bg_chat_image_placeholder)
-                        fallback(R.drawable.bg_chat_image_placeholder)
-                    }
+                    bindChatBubbleImage(messageImage, imageUrl)
                     bindMediaAuditOverlay(message)
                     bindTapGestures(
                         messageMediaFrame,

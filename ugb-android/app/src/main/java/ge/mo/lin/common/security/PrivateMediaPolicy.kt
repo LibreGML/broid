@@ -21,12 +21,14 @@ class PrivateMediaPolicy(baseUrl: String) {
         }
     }
 
-    /** 仅允许无查询，或流畅播放专用 ugb_stream=1（禁止其它查询串夹带凭证）。 */
+    /** 无查询 / ugb_stream=1 / ugb_preview={48,360,720}；禁止其它查询串夹带凭证。 */
     private fun queryAllowed(url: HttpUrl): Boolean {
         if (url.fragment != null) return false
         val names = url.queryParameterNames
         if (names.isEmpty()) return true
-        return names == setOf("ugb_stream") && url.queryParameter("ugb_stream") == "1"
+        if (names == setOf("ugb_stream") && url.queryParameter("ugb_stream") == "1") return true
+        return names == setOf("ugb_preview") &&
+            url.queryParameter("ugb_preview") in setOf("48", "360", "720")
     }
 
     fun privateUrl(url: HttpUrl): HttpUrl? {
