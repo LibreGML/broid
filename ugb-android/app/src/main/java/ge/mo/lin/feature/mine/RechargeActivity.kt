@@ -110,7 +110,8 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
         binding.packageGrid.layoutManager = GridLayoutManager(this, 3)
         binding.packageGrid.adapter = adapter
         binding.packageGrid.isNestedScrollingEnabled = false
-        binding.agreementCheck.isSelected = true
+        // 充值协议同样不得默认勾选（#10）。
+        binding.agreementCheck.isSelected = false
         binding.agreementCheck.refreshDrawableState()
         binding.agreementCheck.setOnClickListener {
             binding.agreementCheck.isSelected = !binding.agreementCheck.isSelected
