@@ -56,10 +56,12 @@ func (s *Service) retryCipher() (cipher.AEAD, error) {
 	}
 	return cipher.NewGCM(block)
 }
+
 // retryAAD：retryAAD（见实现）。
 func retryAAD(row *ugb.AuthRefreshRetry) []byte {
 	return []byte(fmt.Sprintf("v1\n%d\n%d\n%s\n%s", row.UserID, row.SessionID, row.RequestID, row.OldTokenHash))
 }
+
 // encryptRetry：encryptRetry（见实现）。
 func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any) error {
 	aead, err := s.retryCipher()
@@ -77,6 +79,7 @@ func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any)
 	row.ResultCipher = aead.Seal(nonce, nonce, plain, retryAAD(row))
 	return nil
 }
+
 // decryptRetry：decryptRetry（见实现）。
 func (s *Service) decryptRetry(row *ugb.AuthRefreshRetry) (map[string]any, error) {
 	aead, err := s.retryCipher()
@@ -223,6 +226,9 @@ func (s *Service) RefreshWithRequest(ctx context.Context, token, device, request
 		return nil, err
 	}
 	if committedError != nil {
+		// 重放=盗号信号：会话已在 DB 撤销，必须同步失效 Auth 缓存，
+		// 否则被盗 access token 在缓存 TTL（90s）内仍可通过鉴权。
+		s.invalidateAuthCache(ctx, claims.UserID, claims.SessionID)
 		return nil, committedError
 	}
 	return result, nil

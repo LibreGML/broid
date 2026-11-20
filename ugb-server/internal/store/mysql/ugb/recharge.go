@@ -26,7 +26,7 @@ type RechargeOrder struct {
 	Channel         string     `gorm:"column:channel"`
 	Status          string     `gorm:"column:status"`
 	WxPrepayID      *string    `gorm:"column:wx_prepay_id"`
-	WxTransactionID *string    `gorm:"column:wx_transaction_id"`
+	WxTransactionID *string    `gorm:"column:wx_transaction_id;type:VARCHAR(64)"`
 	ClientIP        string     `gorm:"column:client_ip"`
 	PaidAt          *time.Time `gorm:"column:paid_at"`
 	CreatedAt       time.Time  `gorm:"column:created_at"`

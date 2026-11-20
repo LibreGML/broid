@@ -47,6 +47,7 @@ func TestProdAliasIsNormalized(t *testing.T) {
 	t.Setenv("UGB_JWT_ACCESS_SECRET", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	t.Setenv("UGB_JWT_REFRESH_SECRET", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
 	t.Setenv("UGB_AUTH_HMAC_SECRET", "cccccccccccccccccccccccccccccccc")
+	t.Setenv("ADMIN_AUTH_ENABLED", "true")
 	cfg, err := loadEnvironment()
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +65,7 @@ func TestProductionStripsSmsDevCodeWithoutProviderDev(t *testing.T) {
 	t.Setenv("UGB_JWT_ACCESS_SECRET", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	t.Setenv("UGB_JWT_REFRESH_SECRET", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
 	t.Setenv("UGB_AUTH_HMAC_SECRET", "cccccccccccccccccccccccccccccccc")
+	t.Setenv("ADMIN_AUTH_ENABLED", "true")
 	t.Setenv("UGB_SMS_DEV_FIXED_CODE", "123456")
 	t.Setenv("UGB_SMS_PROVIDER", "")
 	cfg, err := loadEnvironment()
@@ -83,6 +85,7 @@ func TestProductionKeepsSmsDevCodeWhenProviderDev(t *testing.T) {
 	t.Setenv("UGB_JWT_ACCESS_SECRET", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	t.Setenv("UGB_JWT_REFRESH_SECRET", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
 	t.Setenv("UGB_AUTH_HMAC_SECRET", "cccccccccccccccccccccccccccccccc")
+	t.Setenv("ADMIN_AUTH_ENABLED", "true")
 	t.Setenv("UGB_SMS_DEV_FIXED_CODE", "123456")
 	t.Setenv("UGB_SMS_PROVIDER", "dev")
 	cfg, err := loadEnvironment()

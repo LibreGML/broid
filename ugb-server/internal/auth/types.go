@@ -93,6 +93,7 @@ type Error struct {
 
 // Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
 func (e *Error) Error() string { return e.Reason + ": " + e.Message }
+
 // failure：failure（见实现）。
 func failure(status int, reason, message string) *Error {
 	e := &Error{Status: status, Reason: reason, Message: message}
@@ -112,6 +113,9 @@ var (
 	errPasswordWeak     = failure(400, "AUTH_PASSWORD_WEAK", "密码长度至少6位")
 	errPhoneRegistered  = failure(409, "AUTH_PHONE_REGISTERED", "该手机号已注册，请直接登录")
 )
+
+// ErrSessionNotFound 供外部域（admin 等）判断会话不存在/已失效。
+var ErrSessionNotFound = errors.New("auth session not found")
 
 // authLookupError：authLookup错误。
 func authLookupError(err error) error {
@@ -161,10 +165,12 @@ func CurrentUser(c *gin.Context) Identity {
 	user, _ := value.(Identity)
 	return user
 }
+
 // ready：就绪。
 func (s *Service) ready() bool {
 	return s.db != nil && s.redis != nil && len(s.cfg.AccessSecret) >= 32 && len(s.cfg.RefreshSecret) >= 32 && len(s.cfg.HMACSecret) >= 32
 }
+
 // RequireAuth：要求Auth。
 func (s *Service) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
