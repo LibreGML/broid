@@ -152,6 +152,25 @@ class VoiceRoomSessionCoordinatorTest {
     }
 
     @Test
+    fun successfulSwitchJoinsNewRoomBeforeLeavingPreviousRoom() = runBlocking {
+        enqueueJson(200, joinEnvelope)
+        enqueueJson(200, joinEnvelope.replace("9007199254740993", "9007199254740994"))
+        enqueueJson(200, leaveEnvelope)
+        val coordinator = VoiceRoomSessionCoordinator(
+            repository = PartyRoomRepository(api()),
+            realtime = FakeRealtimeGateway(),
+            credentials = { RealtimeCredential(1, "u", "sig") },
+        )
+        coordinator.enter("9007199254740993", "")
+        assertTrue(coordinator.enter("9007199254740994", "") is VoiceRoomSessionCoordinator.EnterResult.Ready)
+        assertEquals("9007199254740994", coordinator.activeRoomId)
+        assertEquals("/api/party/rooms/9007199254740993/join", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+        assertEquals("/api/party/rooms/9007199254740994/join", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+        assertEquals("/api/party/rooms/9007199254740993/leave", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun unrelatedForbiddenDoesNotPromptForRoomPassword() = runBlocking {
         enqueueJson(403, """{"error":{"code":"OTHER_FORBIDDEN","message":"无权操作"}}""")
         val coordinator = VoiceRoomSessionCoordinator(
