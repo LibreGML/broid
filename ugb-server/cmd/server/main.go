@@ -4,11 +4,12 @@
 // 【排查】启动失败看 schema_guard；路由 404 看是否调用了对应 Register。
 //
 // Go 对照 Java（速查）：
-//   package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
-//   (T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
-//   context.Context=请求上下文；*gin.Context≈Request+Response。
-//   Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
-//   上手指南：ugb-server/docs/JAVA-ONBOARDING.md
+//
+//	package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
+//	(T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
+//	context.Context=请求上下文；*gin.Context≈Request+Response。
+//	Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
+//	上手指南：ugb-server/docs/JAVA-ONBOARDING.md
 package main
 
 import (

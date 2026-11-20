@@ -10,13 +10,13 @@ import (
 func TestProductionRequiresAdminAuth(t *testing.T) {
 	base := func() map[string]string {
 		return map[string]string{
-			"UGB_ENV":                 "production",
-			"UGB_MYSQL_DSN":           "user:pass@tcp(127.0.0.1:3306)/db",
-			"UGB_REDIS_ADDR":          "127.0.0.1:6379",
+			"UGB_ENV":                  "production",
+			"UGB_MYSQL_DSN":            "user:pass@tcp(127.0.0.1:3306)/db",
+			"UGB_REDIS_ADDR":           "127.0.0.1:6379",
 			"UGB_SCHEMA_GUARD_ENABLED": "true",
-			"UGB_JWT_ACCESS_SECRET":   "access-secret-0123456789abcdef012345",
-			"UGB_JWT_REFRESH_SECRET":  "refresh-secret-0123456789abcdef01234",
-			"UGB_AUTH_HMAC_SECRET":    "hmac-secret-0123456789abcdef0123456",
+			"UGB_JWT_ACCESS_SECRET":    "access-secret-0123456789abcdef012345",
+			"UGB_JWT_REFRESH_SECRET":   "refresh-secret-0123456789abcdef01234",
+			"UGB_AUTH_HMAC_SECRET":     "hmac-secret-0123456789abcdef0123456",
 		}
 	}
 	// 基线（admin auth 开启）应通过。
@@ -32,8 +32,8 @@ func TestProductionRequiresAdminAuth(t *testing.T) {
 	if err == nil {
 		t.Fatal("ADMIN_AUTH_ENABLED=false must fail in production (#19)")
 	}
-	if !strings.Contains(err.Error(), "UGB_ADMIN_AUTH_ENABLED") {
-		t.Fatalf("error should name UGB_ADMIN_AUTH_ENABLED, got: %v", err)
+	if !strings.Contains(err.Error(), "ADMIN_AUTH_ENABLED must be true") {
+		t.Fatalf("error should name ADMIN_AUTH_ENABLED, got: %v", err)
 	}
 }
 

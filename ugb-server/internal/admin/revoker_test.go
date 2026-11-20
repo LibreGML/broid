@@ -3,7 +3,14 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/yougeban/ugb-server/internal/auth"
 )
 
 // fakeRevoker 捕获调用参数，验证 ban/revoke 路由真的走了 AuthRevoker。
@@ -33,8 +40,10 @@ func (f *fakeRevoker) RevokeSession(ctx context.Context, userID, sessionID int64
 // 编译期证明 auth.Service 形态的适配可满足 admin.AuthRevoker（防止接口漂移）。
 type staticRevoker struct{}
 
-func (staticRevoker) RevokeAllSessions(ctx context.Context, userID int64) (int64, error) { return 0, nil }
-func (staticRevoker) RevokeSession(ctx context.Context, userID, sessionID int64) error   { return nil }
+func (staticRevoker) RevokeAllSessions(ctx context.Context, userID int64) (int64, error) {
+	return 0, nil
+}
+func (staticRevoker) RevokeSession(ctx context.Context, userID, sessionID int64) error { return nil }
 
 var _ AuthRevoker = staticRevoker{}
 
@@ -67,5 +76,32 @@ func TestRegisterOptionsAuthRevokerNilTolerant(t *testing.T) {
 	opts.AuthRevoker = staticRevoker{}
 	if opts.AuthRevoker == nil {
 		t.Fatal("assignment failed")
+	}
+}
+
+// TestRevokeUserSessionErrorMapping：仅 auth.ErrSessionNotFound 映射 404，其余错误 500。
+func TestRevokeUserSessionErrorMapping(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"not found", auth.ErrSessionNotFound, http.StatusNotFound},
+		{"wrapped not found", fmt.Errorf("revoke: %w", auth.ErrSessionNotFound), http.StatusNotFound},
+		{"internal", errors.New("redis down"), http.StatusInternalServerError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := handler{opts: RegisterOptions{AuthRevoker: &fakeRevoker{failSessionWt: tc.err}}}
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodDelete, "/users/1/sessions/2", nil)
+			c.Params = gin.Params{{Key: "id", Value: "1"}, {Key: "sid", Value: "2"}}
+			h.revokeUserSession(c)
+			if w.Code != tc.want {
+				t.Fatalf("status=%d want=%d body=%s", w.Code, tc.want, w.Body.String())
+			}
+		})
 	}
 }

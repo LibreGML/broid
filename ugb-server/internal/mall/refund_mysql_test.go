@@ -9,8 +9,8 @@ import (
 
 	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
-	"github.com/yougeban/ugb-server/migrations"
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
+	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
