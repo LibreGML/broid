@@ -34,6 +34,7 @@ class UgbApplication : Application(), ImageLoaderFactory {
             cleanup.execute { runCatching { ge.mo.lin.common.media.MediaCacheHygiene.retirePreviousProcessCache(cacheDir, startedAt) }; cleanup.shutdown() }
         }
         ge.mo.lin.common.security.AssetRequestIds.initialize(this)
+        ge.mo.lin.common.security.FlashViewLedger.initialize(this)
         // Sensitive dictionary warm stays off the critical path's first frames.
         java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             runCatching { ge.mo.lin.common.security.SensitiveWords.warm(this@UgbApplication) }
