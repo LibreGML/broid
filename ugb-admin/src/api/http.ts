@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../stores/auth'
+import { saveBlob } from '../utils/download'
 
 export const API_BASE = '/ugb-api/api/ugb/admin'
 
@@ -104,13 +105,5 @@ export async function download(path: string, filename: string): Promise<void> {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
   if (!res.ok) throw new ApiError(`导出失败（HTTP ${res.status}）`, 'EXPORT_FAILED', res.status)
-  const blob = await res.blob()
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  saveBlob(await res.blob(), filename)
 }

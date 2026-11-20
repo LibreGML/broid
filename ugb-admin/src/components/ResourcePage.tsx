@@ -6,6 +6,7 @@ import { ApiError, type Row } from '../api/http'
 import { pick, rowKeyOf } from './cells'
 import { DataTable, type DataColumn } from './DataTable'
 import { PageHeader, TodoNote } from './ui'
+import { usePermissions, type AdminPerm } from '../stores/auth'
 
 export type ResourceDef = {
   /** 路由路径（相对 basename），如 `finance/ledgers` */
@@ -30,6 +31,11 @@ export type ResourceDef = {
   scrollX?: number
   /** 仅本地过滤用的列（无服务端 q 时的兜底） */
   localSearchKeys?: string[]
+  /**
+   * 行内操作列 / 工具条动作所需权限点（缺省 `write`，与后端写接口 requirePerm 一致）。
+   * 无该权限时整列/工具条隐藏；同一行内混合权限的按钮用 `ctx.can()` 自行细分。
+   */
+  actionPerm?: AdminPerm
   /** 行内操作列 */
   actions?: (row: Row, ctx: ResourceCtx) => ReactNode
   /** 工具条右侧额外动作 */
@@ -40,6 +46,8 @@ export type ResourceDef = {
 
 export type ResourceCtx = {
   refresh: () => void
+  /** 当前账号是否具备某权限点（展示层；最终以后端 403 为准） */
+  can: (perm?: AdminPerm) => boolean
   rows: Row[]
   /** 执行一次写操作：成功提示 + 失败提示 + 自动刷新列表 */
   run: (fn: () => Promise<unknown>, successText?: string) => Promise<void>
@@ -68,6 +76,8 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   const [userId, setUserId] = useState('')
   const [shopId, setShopId] = useState('')
   const [status, setStatus] = useState<string | undefined>()
+  const can = usePermissions()
+  const canAct = can(def.actionPerm ?? 'write')
 
   const params: ListParams = useMemo(
     () => ({
@@ -118,10 +128,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
     })
   }
 
-  const ctx: ResourceCtx = { refresh, rows: filtered, run, confirmRun }
+  const ctx: ResourceCtx = { refresh, can, rows: filtered, run, confirmRun }
 
   const columns = useMemo(() => {
-    if (!def.actions) return def.columns
+    if (!def.actions || !canAct) return def.columns
     return [
       ...def.columns,
       {
@@ -133,7 +143,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       },
     ]
     // ctx 每次渲染都是新对象，但其成员稳定，这里按 rows 身份重算即可
-  }, [def, filtered])
+  }, [def, filtered, canAct])
 
   const showSearch = def.searchable || !!def.localSearchKeys?.length
 
@@ -192,7 +202,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
             ) : null}
           </>
         }
-        actions={def.toolbar?.(ctx)}
+        actions={canAct ? def.toolbar?.(ctx) : undefined}
       />
     </div>
   )

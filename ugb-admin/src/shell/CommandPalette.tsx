@@ -3,9 +3,11 @@ import { Modal } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ALL_NAV_ITEMS } from './nav'
+import { usePermissions } from '../stores/auth'
 
 type Entry = {
   key: string
+  perm: (typeof ALL_NAV_ITEMS)[number]['perm']
   label: string
   group: string
   path: string
@@ -14,6 +16,7 @@ type Entry = {
 
 const ENTRIES: Entry[] = ALL_NAV_ITEMS.map((i) => ({
   key: i.path,
+  perm: i.perm,
   label: i.label,
   group: i.group,
   path: i.path,
@@ -26,13 +29,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const can = usePermissions()
+  const entries = useMemo(() => ENTRIES.filter((e) => can(e.perm)), [can])
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    if (!needle) return ENTRIES.slice(0, 40)
+    if (!needle) return entries.slice(0, 40)
     const tokens = needle.split(/\s+/)
-    return ENTRIES.filter((e) => tokens.every((t) => e.haystack.includes(t))).slice(0, 40)
-  }, [query])
+    return entries.filter((e) => tokens.every((t) => e.haystack.includes(t))).slice(0, 40)
+  }, [query, entries])
 
   useEffect(() => {
     if (!open) return

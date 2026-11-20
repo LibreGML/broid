@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api } from '../../api/admin'
 import { ApiError } from '../../api/http'
 import { PageHeader, StatCard, Surface } from '../../components/ui'
+import { usePerm } from '../../stores/auth'
 import { BankOutlined, LockOutlined, SendOutlined, WalletOutlined, SwapOutlined } from '@ant-design/icons'
 
 export default function WelfarePoolPage() {
@@ -18,6 +19,9 @@ export default function WelfarePoolPage() {
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   })
+
+  // 后端 PATCH /finance/welfare-pool 需要 requireSuperAdmin；其余角色只读
+  const canEdit = usePerm('super')
 
   const save = useMutation({
     mutationFn: (value: number) => api.patchWelfarePool(value),
@@ -103,38 +107,44 @@ export default function WelfarePoolPage() {
           冻结硬锁 {lockedTarget.toLocaleString('zh-CN')}：总额 − 冻结 = 可发放上限 2.02 亿（两老总 2 亿 + 前1000 共 100 万 + 公司测试 100 万）。
           禁止把冻结调到低于 {lockedTarget.toLocaleString('zh-CN')}。仅超级管理员可上调。
         </p>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <InputNumber
-            min={0}
-            max={data.total}
-            style={{ width: 220 }}
-            value={frozen ?? data.frozen}
-            onChange={(v) => setFrozen(Number(v ?? 0))}
-            addonBefore="冻结"
-          />
-          <Button
-            type="primary"
-            loading={save.isPending}
-            disabled={frozen == null || frozen === data.frozen}
-            onClick={() =>
-              modal.confirm({
-                title: '调整发放上限冻结值',
-                content: `将冻结值从 ${data.frozen.toLocaleString('zh-CN')} 调整为 ${(frozen ?? 0).toLocaleString('zh-CN')}（影响可发放上限，不改写可用额度口径）。`,
-                okText: '确认调整',
-                cancelText: '取消',
-                okButtonProps: { danger: true },
-                onOk: () => save.mutateAsync(frozen ?? 0),
-              })
-            }
-          >
-            保存
-          </Button>
-          {frozen != null && frozen !== data.frozen ? (
-            <Button type="text" onClick={() => setFrozen(null)}>
-              撤销修改
+        {canEdit ? (
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <InputNumber
+              min={0}
+              max={data.total}
+              style={{ width: 220 }}
+              value={frozen ?? data.frozen}
+              onChange={(v) => setFrozen(Number(v ?? 0))}
+              addonBefore="冻结"
+            />
+            <Button
+              type="primary"
+              loading={save.isPending}
+              disabled={frozen == null || frozen === data.frozen}
+              onClick={() =>
+                modal.confirm({
+                  title: '调整发放上限冻结值',
+                  content: `将冻结值从 ${data.frozen.toLocaleString('zh-CN')} 调整为 ${(frozen ?? 0).toLocaleString('zh-CN')}（影响可发放上限，不改写可用额度口径）。`,
+                  okText: '确认调整',
+                  cancelText: '取消',
+                  okButtonProps: { danger: true },
+                  onOk: () => save.mutateAsync(frozen ?? 0),
+                })
+              }
+            >
+              保存
             </Button>
-          ) : null}
-        </div>
+            {frozen != null && frozen !== data.frozen ? (
+              <Button type="text" onClick={() => setFrozen(null)}>
+                撤销修改
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="md-body-medium text-variant">
+            当前冻结值 {data.frozen.toLocaleString('zh-CN')}（只读：调整需超级管理员）
+          </p>
+        )}
       </Surface>
     </div>
   )
