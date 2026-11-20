@@ -56,10 +56,12 @@ func (s *Service) retryCipher() (cipher.AEAD, error) {
 	}
 	return cipher.NewGCM(block)
 }
+
 // retryAAD：retryAAD（见实现）。
 func retryAAD(row *ugb.AuthRefreshRetry) []byte {
 	return []byte(fmt.Sprintf("v1\n%d\n%d\n%s\n%s", row.UserID, row.SessionID, row.RequestID, row.OldTokenHash))
 }
+
 // encryptRetry：encryptRetry（见实现）。
 func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any) error {
 	aead, err := s.retryCipher()
@@ -77,6 +79,7 @@ func (s *Service) encryptRetry(row *ugb.AuthRefreshRetry, result map[string]any)
 	row.ResultCipher = aead.Seal(nonce, nonce, plain, retryAAD(row))
 	return nil
 }
+
 // decryptRetry：decryptRetry（见实现）。
 func (s *Service) decryptRetry(row *ugb.AuthRefreshRetry) (map[string]any, error) {
 	aead, err := s.retryCipher()

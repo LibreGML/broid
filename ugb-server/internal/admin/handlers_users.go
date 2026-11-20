@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"github.com/yougeban/ugb-server/internal/auth"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
@@ -102,7 +103,11 @@ func (h handler) revokeUserSession(c *gin.Context) {
 	if h.opts.AuthRevoker != nil {
 		rerr := h.opts.AuthRevoker.RevokeSession(c.Request.Context(), uid, sid)
 		if rerr != nil {
-			response.Error(c, http.StatusNotFound, "NOT_FOUND", "会话不存在")
+			if errors.Is(rerr, auth.ErrSessionNotFound) {
+				response.Error(c, http.StatusNotFound, "NOT_FOUND", "会话不存在")
+				return
+			}
+			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 			return
 		}
 		actor := CurrentAdmin(c)

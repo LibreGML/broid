@@ -1173,9 +1173,9 @@ func (h handler) socialFollows(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	// row 结构体：row（见实现）。
 	type row struct {
-		ID         int64     `json:"followerId"`
-		Following  int64     `json:"followingId"`
-		CreatedAt  time.Time `json:"createdAt"`
+		ID        int64     `json:"followerId"`
+		Following int64     `json:"followingId"`
+		CreatedAt time.Time `json:"createdAt"`
 	}
 	var rows []row
 	_ = h.svc.db.WithContext(c.Request.Context()).Raw(
@@ -1197,4 +1197,3 @@ func (h handler) socialBlocks(c *gin.Context) {
 		`SELECT blockerId, blockedId, createdAt FROM UserBlock ORDER BY id DESC LIMIT ?`, limit).Scan(&rows).Error
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
-

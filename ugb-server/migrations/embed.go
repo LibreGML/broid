@@ -12,7 +12,7 @@ import "embed"
 const (
 	TableName          = "ugb_schema_migrations"
 	LatestVersion uint = 113
-	// Schema 113: ugb_recharge_order.wx_transaction_id 唯一索引（支付交易号 DB 兼底去重）.
+	// Schema 113: ugb_recharge_order.wx_transaction_id 唯一索引（支付交易号 DB 兜底去重）.
 	// Schema 112: vip block_share + ugb_vip_auto_reply (禁分享 / 离线自动回复).
 	// Schema 111: ugb_office_download_ip (官网下载按唯一 IP 计数).
 	// Schema 110: ugb_office_counter (官网 Android 下载点击持久化计数).
