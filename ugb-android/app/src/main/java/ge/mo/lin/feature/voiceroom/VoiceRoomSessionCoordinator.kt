@@ -86,13 +86,9 @@ class VoiceRoomSessionCoordinator(
     private class ActiveSession(val roomId: String, val snapshot: PartyRoomSession)
 
     suspend fun enter(roomId: String, title: String, password: String? = null): EnterResult = mutex.withLock {
-        active?.let { current ->
-            if (current.roomId == roomId) return EnterResult.Ready(current.snapshot)
-            // 最小化着 A 房又进 B 房：先离开 A，同一时间只保留一个房间会话。
-            active = null
-            minimizedFlow.value = null
-            leaveQuietly(current.roomId, closeIfRejected = false)
-        }
+        val previous = active
+        if (previous?.roomId == roomId) return EnterResult.Ready(previous.snapshot)
+        // 先进 B 房；B 被拒（密码/权限）时保留 A 房会话与悬浮条，不能先离开 A。
         val joined = try {
             repository.join(roomId, password)
         } catch (cancelled: CancellationException) {
@@ -102,6 +98,12 @@ class VoiceRoomSessionCoordinator(
                 return EnterResult.PasswordRequired(joinFailureMessage(throwable))
             }
             return EnterResult.Failed(joinFailureMessage(throwable))
+        }
+        if (previous != null) {
+            // 最小化着 A 房又成功进 B 房：离开 A，同一时间只保留一个房间会话。
+            active = null
+            minimizedFlow.value = null
+            withContext(NonCancellable) { leaveQuietly(previous.roomId, closeIfRejected = false) }
         }
         try {
             // IM/RTC login is best-effort. Never call VoiceRoomKit.enterRoom when login
