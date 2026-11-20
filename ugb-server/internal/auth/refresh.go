@@ -223,6 +223,9 @@ func (s *Service) RefreshWithRequest(ctx context.Context, token, device, request
 		return nil, err
 	}
 	if committedError != nil {
+		// 重放=盗号信号：会话已在 DB 撤销，必须同步失效 Auth 缓存，
+		// 否则被盗 access token 在缓存 TTL（90s）内仍可通过鉴权。
+		s.invalidateAuthCache(ctx, claims.UserID, claims.SessionID)
 		return nil, committedError
 	}
 	return result, nil

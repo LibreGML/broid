@@ -497,7 +497,11 @@ func (s *Service) AdminRefundOrder(ctx context.Context, orderID int64, reason st
 			out.Replayed = true
 			return nil
 		}
-		bizID := "refund:" + order.OrderNo
+		// 福利/充值两笔入账必须用不同 bizID：ugb_asset_ledger 有
+		// (user_id,currency,biz_type,biz_id) 唯一键，且两笔 currency 都是 DIAMOND，
+		// 共用同 bizID 会撞 1062 使整个退款事务回滚（gift 模块同场景用 :W/:P 区分）。
+		bizIDW := "refund:" + order.OrderNo + ":W"
+		bizIDP := "refund:" + order.OrderNo + ":P"
 		if err := ugb.EnsureWallet(ctx, tx, order.UserID); err != nil {
 			return err
 		}
@@ -506,12 +510,12 @@ func (s *Service) AdminRefundOrder(ctx context.Context, orderID int64, reason st
 			if err := walletpkg.ReserveIssued(ctx, tx, plan.CreditWelfare); err != nil {
 				return err
 			}
-			if _, err := walletpkg.Credit(ctx, tx, order.UserID, plan.CreditWelfare, walletpkg.PoolWelfare, "MALL_REFUND", bizID, nil); err != nil {
+			if _, err := walletpkg.Credit(ctx, tx, order.UserID, plan.CreditWelfare, walletpkg.PoolWelfare, "MALL_REFUND", bizIDW, nil); err != nil {
 				return err
 			}
 		}
 		if plan.CreditPaid > 0 {
-			if _, err := walletpkg.CreditPaid(ctx, tx, order.UserID, plan.CreditPaid, "MALL_REFUND", bizID, nil); err != nil {
+			if _, err := walletpkg.CreditPaid(ctx, tx, order.UserID, plan.CreditPaid, "MALL_REFUND", bizIDP, nil); err != nil {
 				return err
 			}
 		}
