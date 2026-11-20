@@ -14,6 +14,8 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api/admin'
 import { fen } from '../components/cells'
 import { Chip, PageHeader, StatCard, Surface } from '../components/ui'
+import { permForPath } from '../shell/nav'
+import { usePermissions } from '../stores/auth'
 
 function HealthRow({ label, ok, hint }: { label: string; ok: boolean; hint?: string }) {
   return (
@@ -35,6 +37,8 @@ function HealthRow({ label, ok, hint }: { label: string; ok: boolean; hint?: str
 
 export default function DashboardPage() {
   const navigate = useNavigate()
+  const can = usePermissions()
+  const canFinance = can('finance')
   const stats = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard, staleTime: 30_000 })
   const health = useQuery({ queryKey: ['health'], queryFn: api.systemHealth, staleTime: 60_000 })
   const pool = useQuery({
@@ -42,6 +46,8 @@ export default function DashboardPage() {
     queryFn: api.welfarePool,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    // 福利池接口要求 finance 权限，无权限的角色不发请求，避免必然 403
+    enabled: canFinance,
   })
 
   const d = stats.data
@@ -53,9 +59,11 @@ export default function DashboardPage() {
         title="工作台"
         description="今日经营与待办概览 · 数据来自生产库实时聚合"
         actions={
-          <Button icon={<RiseOutlined />} onClick={() => navigate('/finance/dashboard')}>
-            经营看板
-          </Button>
+          can(permForPath('/finance/dashboard')) ? (
+            <Button icon={<RiseOutlined />} onClick={() => navigate('/finance/dashboard')}>
+              经营看板
+            </Button>
+          ) : null
         }
       />
 
@@ -105,9 +113,11 @@ export default function DashboardPage() {
           icon={<FileImageOutlined />}
           tone="warning"
           footer={
-            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/content/audits')}>
-              去处理 →
-            </Button>
+            can(permForPath('/content/audits')) ? (
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/content/audits')}>
+                去处理 →
+              </Button>
+            ) : null
           }
         />
         <StatCard
@@ -116,9 +126,11 @@ export default function DashboardPage() {
           icon={<FlagOutlined />}
           tone="error"
           footer={
-            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/moderation/reports')}>
-              去处理 →
-            </Button>
+            can(permForPath('/moderation/reports')) ? (
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/moderation/reports')}>
+                去处理 →
+              </Button>
+            ) : null
           }
         />
         <StatCard
@@ -127,18 +139,22 @@ export default function DashboardPage() {
           icon={<CustomerServiceOutlined />}
           tone="primary"
           footer={
-            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/cs/inbox')}>
-              进客服台 →
-            </Button>
+            can(permForPath('/cs/inbox')) ? (
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/cs/inbox')}>
+                进客服台 →
+              </Button>
+            ) : null
           }
         />
-        <StatCard
-          label="福利池未发放"
-          value={(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
-          icon={<ThunderboltOutlined />}
-          tone="tertiary"
-          footer={`已发 ${(pool.data?.issued ?? 0).toLocaleString('zh-CN')} · 前1000 ${(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000`}
-        />
+        {canFinance ? (
+          <StatCard
+            label="福利池未发放"
+            value={(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
+            icon={<ThunderboltOutlined />}
+            tone="tertiary"
+            footer={`已发 ${(pool.data?.issued ?? 0).toLocaleString('zh-CN')} · 前1000 ${(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000`}
+          />
+        ) : null}
       </div>
 
       <div className="grid grid--half">
@@ -168,40 +184,42 @@ export default function DashboardPage() {
           )}
         </Surface>
 
-        <Surface title="福利池">
-          {pool.isLoading ? (
-            <Skeleton active paragraph={{ rows: 3 }} />
-          ) : (
-            <div className="kv">
-              <div className="kv__item">
-                <span className="kv__k">总额度</span>
-                <span className="kv__v num">{(pool.data?.total ?? 0).toLocaleString('zh-CN')}</span>
+        {canFinance ? (
+          <Surface title="福利池">
+            {pool.isLoading ? (
+              <Skeleton active paragraph={{ rows: 3 }} />
+            ) : (
+              <div className="kv">
+                <div className="kv__item">
+                  <span className="kv__k">总额度</span>
+                  <span className="kv__v num">{(pool.data?.total ?? 0).toLocaleString('zh-CN')}</span>
+                </div>
+                <div className="kv__item">
+                  <span className="kv__k">已发放</span>
+                  <span className="kv__v num">{(pool.data?.issued ?? 0).toLocaleString('zh-CN')}</span>
+                </div>
+                <div className="kv__item">
+                  <span className="kv__k">未发放</span>
+                  <span className="kv__v num">
+                    {(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
+                  </span>
+                </div>
+                <div className="kv__item">
+                  <span className="kv__k">前1000已占用（实时）</span>
+                  <span className="kv__v num">
+                    {(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000
+                  </span>
+                </div>
+                <div className="kv__item">
+                  <span className="kv__k">方案可用（前1000口径）</span>
+                  <span className="kv__v num">
+                    {(pool.data?.planAvailable ?? 0).toLocaleString('zh-CN')}
+                  </span>
+                </div>
               </div>
-              <div className="kv__item">
-                <span className="kv__k">已发放</span>
-                <span className="kv__v num">{(pool.data?.issued ?? 0).toLocaleString('zh-CN')}</span>
-              </div>
-              <div className="kv__item">
-                <span className="kv__k">未发放</span>
-                <span className="kv__v num">
-                  {(pool.data?.unissued ?? pool.data?.available ?? 0).toLocaleString('zh-CN')}
-                </span>
-              </div>
-              <div className="kv__item">
-                <span className="kv__k">前1000已占用（实时）</span>
-                <span className="kv__v num">
-                  {(pool.data?.registerSlotsUsed ?? 0).toLocaleString('zh-CN')} / 1000
-                </span>
-              </div>
-              <div className="kv__item">
-                <span className="kv__k">方案可用（前1000口径）</span>
-                <span className="kv__v num">
-                  {(pool.data?.planAvailable ?? 0).toLocaleString('zh-CN')}
-                </span>
-              </div>
-            </div>
-          )}
-        </Surface>
+            )}
+          </Surface>
+        ) : null}
       </div>
     </div>
   )

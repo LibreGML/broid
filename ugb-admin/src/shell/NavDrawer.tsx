@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { NAV } from './nav'
+import { visibleNav } from './nav'
+import { usePermissions } from '../stores/auth'
 import { useThemeStore } from '../theme/themeStore'
 
 function useNarrow(bp = 820) {
@@ -20,6 +21,8 @@ export function NavDrawer({ mobileOpen, onClose }: { mobileOpen: boolean; onClos
   const scrollRef = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
   const rail = narrow ? !mobileOpen : collapsed
+  const can = usePermissions()
+  const groups = useMemo(() => visibleNav(can), [can])
 
   useEffect(() => {
     const el = scrollRef.current?.querySelector<HTMLElement>('.nav__item--active')
@@ -41,7 +44,7 @@ export function NavDrawer({ mobileOpen, onClose }: { mobileOpen: boolean; onClos
         </div>
 
         <div className="nav__scroll" ref={scrollRef}>
-          {NAV.map((group) => (
+          {groups.map((group) => (
             <div key={group.key}>
               <div className="nav__section">{group.label}</div>
               {group.items.map((item) => {
