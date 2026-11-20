@@ -102,16 +102,19 @@ func failure(status int, reason, message string) *Error {
 	return e
 }
 
-var (
-	errUnavailable      = failure(503, "", "认证服务暂不可用")
-	errInvalidSession   = failure(401, "AUTH_SESSION_INVALID", "登录已失效，请重新登录")
-	errDisabled         = failure(401, "AUTH_ACCOUNT_DISABLED", "账号当前不可登录")
-	errInvalidCode      = failure(400, "AUTH_SMS_CODE_INVALID", "验证码错误或已过期")
-	errInvalidPassword  = failure(400, "AUTH_PASSWORD_INVALID", "手机号或密码不正确")
-	errPasswordNotReady = failure(400, "AUTH_PASSWORD_UNSET", "该手机号尚未注册，请先注册")
-	errPasswordWeak     = failure(400, "AUTH_PASSWORD_WEAK", "密码长度至少6位")
-	errPhoneRegistered  = failure(409, "AUTH_PHONE_REGISTERED", "该手机号已注册，请直接登录")
-)
+	var (
+		errUnavailable      = failure(503, "", "认证服务暂不可用")
+		errInvalidSession   = failure(401, "AUTH_SESSION_INVALID", "登录已失效，请重新登录")
+		errDisabled         = failure(401, "AUTH_ACCOUNT_DISABLED", "账号当前不可登录")
+		errInvalidCode      = failure(400, "AUTH_SMS_CODE_INVALID", "验证码错误或已过期")
+		errInvalidPassword  = failure(400, "AUTH_PASSWORD_INVALID", "手机号或密码不正确")
+		errPasswordNotReady = failure(400, "AUTH_PASSWORD_UNSET", "该手机号尚未注册，请先注册")
+		errPasswordWeak     = failure(400, "AUTH_PASSWORD_WEAK", "密码长度至少6位")
+		errPhoneRegistered  = failure(409, "AUTH_PHONE_REGISTERED", "该手机号已注册，请直接登录")
+	)
+
+// ErrSessionNotFound 供外部域（admin 等）判断会话不存在/已失效。
+var ErrSessionNotFound = errors.New("auth session not found")
 
 // authLookupError：authLookup错误。
 func authLookupError(err error) error {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -311,6 +312,15 @@ func (h handler) banUser(c *gin.Context) {
 	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_BAN", fmt.Sprintf("user:%d", id), reason, clientIP(c))
+	// 封禁必须立即踢下线：仅改 DB 状态时，Auth 缓存（TTL 90s）内的身份仍可通过鉴权，
+	// 且会话永不撤销（解封后旧 session 依然有效）。失败不阻断封禁，但必须留痕。
+	if h.opts.AuthRevoker != nil {
+		if n, err := h.opts.AuthRevoker.RevokeAllSessions(c.Request.Context(), id); err != nil {
+			slog.Error("admin ban revoke sessions failed", "userID", id, "error", err)
+		} else {
+			_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_BAN_SESSIONS_REVOKED", fmt.Sprintf("user:%d", id), fmt.Sprintf("count=%d", n), clientIP(c))
+		}
+	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
