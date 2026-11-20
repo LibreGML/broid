@@ -51,10 +51,41 @@ jobs:
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
+      # 缓存走 runner 内置 cache server（act_runner config.yaml cache.enabled）。
+      # action 从本 Gitea 的 actions/cache 镜像拉取，不依赖 github.com。
+      - name: Cache Android SDK
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: android-sdk-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh') }}
+          restore-keys: |
+            android-sdk-v1-${{ runner.os }}-
+
+      - name: Cache JDK apt packages
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/.cache/ugb-apt-archives
+          key: apt-jdk17-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
+          restore-keys: |
+            apt-jdk17-v1-${{ runner.os }}-
+
+      - name: Cache Gradle
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/*/*.lock
+            !~/.gradle/caches/*/fileHashes
+          key: gradle-v1-${{ runner.os }}-${{ hashFiles('ugb-android/**/*.gradle*', 'ugb-android/gradle/wrapper/gradle-wrapper.properties', 'ugb-android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-v1-${{ runner.os }}-
+
       - name: Setup Android SDK
         run: |
           set -euo pipefail
           chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
+          export UGB_APT_ARCHIVES="$HOME/.cache/ugb-apt-archives"
           bash scripts/ci/setup-android-sdk.sh
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
@@ -94,10 +125,41 @@ jobs:
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
+      # 缓存走 runner 内置 cache server（act_runner config.yaml cache.enabled）。
+      # action 从本 Gitea 的 actions/cache 镜像拉取，不依赖 github.com。
+      - name: Cache Android SDK
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: android-sdk-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh') }}
+          restore-keys: |
+            android-sdk-v1-${{ runner.os }}-
+
+      - name: Cache JDK apt packages
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/.cache/ugb-apt-archives
+          key: apt-jdk17-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
+          restore-keys: |
+            apt-jdk17-v1-${{ runner.os }}-
+
+      - name: Cache Gradle
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/*/*.lock
+            !~/.gradle/caches/*/fileHashes
+          key: gradle-v1-${{ runner.os }}-${{ hashFiles('ugb-android/**/*.gradle*', 'ugb-android/gradle/wrapper/gradle-wrapper.properties', 'ugb-android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-v1-${{ runner.os }}-
+
       - name: Setup Android SDK
         run: |
           set -euo pipefail
           chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
+          export UGB_APT_ARCHIVES="$HOME/.cache/ugb-apt-archives"
           bash scripts/ci/setup-android-sdk.sh
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"

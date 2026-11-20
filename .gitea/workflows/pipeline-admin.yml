@@ -60,6 +60,14 @@ jobs:
           bash scripts/ci/ensure-packages.sh ca-certificates curl xz-utils
           bash scripts/ci/install-node22.sh
 
+      - name: Cache npm
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-ugb-admin-v1-${{ runner.os }}-${{ hashFiles('ugb-admin/package-lock.json') }}
+          restore-keys: |
+            npm-ugb-admin-v1-${{ runner.os }}-
+
       - name: Verify admin
         run: |
           set -euo pipefail
