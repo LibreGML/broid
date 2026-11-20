@@ -78,13 +78,15 @@ class LoginMainActivity : BaseActivity<ActivityLoginMainBinding>() {
             // default toggle already applied; just hide notice
             if (binding.agreementCheck.isChecked) binding.agreeNotice.visibility = View.GONE
         }
-        // 真机自动化：默认已同意，避免 checkbox 热区难点导致闭环中断；用户仍可取消勾选。
-        binding.agreementCheck.isChecked = true
+        // 合规：协议必须由用户主动勾选，不得默认勾选（#10）。
+        binding.agreementCheck.isChecked = false
         binding.agreeNotice.visibility = View.GONE
-        // CUCU 兼容：长按 logo 跳过勾选（调试/自动化）；正式用户不会触发。
-        binding.loginLogo.setOnLongClickListener {
-            binding.agreementCheck.isChecked = true
-            true
+        // 真机自动化：长按 logo 勾选协议，仅 debug 包启用，release 包不存在此入口（#10）。
+        if (ge.mo.lin.BuildConfig.DEBUG) {
+            binding.loginLogo.setOnLongClickListener {
+                binding.agreementCheck.isChecked = true
+                true
+            }
         }
     }
 
