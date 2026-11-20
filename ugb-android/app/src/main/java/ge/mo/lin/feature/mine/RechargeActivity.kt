@@ -41,6 +41,7 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
     private var startingPayment = false
     private var pendingOrderNo = ""
     private var pendingGeneration = -1L
+    private var pendingAt = 0L
     private var verificationJob: kotlinx.coroutines.Job? = null
     private val paymentListener: (Int) -> Unit = { code ->
         runOnUiThread { if (!isFinishing && !isDestroyed) verifyPayment(code) }
@@ -123,7 +124,6 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
             }
             startPay()
         }
-        WechatPayBridge.setResultListener(paymentListener)
         fun selectPayMethod(selected: ImageView, method: PayMethod) {
             binding.checkAlipay.setImageResource(R.drawable.ic_check_off)
             binding.checkWechat.setImageResource(R.drawable.ic_check_off)
@@ -139,7 +139,7 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
     }
 
     override fun onDestroy() {
-        WechatPayBridge.clearResultListener(paymentListener)
+        WechatPayBridge.unregister(paymentListener)
         verificationJob?.cancel()
         super.onDestroy()
     }
@@ -165,8 +165,8 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
         verificationJob?.cancel()
         verificationJob = lifecycleScope.launch {
             var status: String? = null
-            val attempts = if (callbackCode == 0) 4 else 1
-            for (attempt in 0 until attempts) {
+            val delays = if (callbackCode == 0) ge.mo.lin.common.security.PAYMENT_POLL_DELAYS_MS else LongArray(0)
+            for (attempt in 0..delays.size) {
                 try {
                     val result = api.wechatOrderStatus(order).data
                     if (result.orderNo == order) status = result.status
@@ -176,7 +176,7 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
                     status = null
                 }
                 if (status == "PAID" || status == "CLOSED") break
-                if (attempt + 1 < attempts) kotlinx.coroutines.delay(650)
+                if (attempt < delays.size) kotlinx.coroutines.delay(delays[attempt])
             }
             if (pendingOrderNo != order ||
                 pendingGeneration != NetworkModule.sessions.snapshot().generation
@@ -203,6 +203,13 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
 
     private fun startPay() {
         if (startingPayment) return
+        if (pendingOrderNo.isNotBlank() &&
+            android.os.SystemClock.elapsedRealtime() - pendingAt < ge.mo.lin.common.security.PENDING_ORDER_GUARD_MS
+        ) {
+            UgbTip.show(binding.root, R.string.pay_sheet_pending)
+            verifyPayment(null)
+            return
+        }
         val pkg = selectedPackage ?: adapter.currentList.firstOrNull()
         if (pkg == null) {
             UgbTip.show(binding.root, R.string.recharge_pick_package)
@@ -231,7 +238,8 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
                         }
                         pendingOrderNo = params.orderNo
                         pendingGeneration = generation
-                        if (!WechatPayBridge.pay(this@RechargeActivity, params)) {
+                        pendingAt = android.os.SystemClock.elapsedRealtime()
+                        if (!WechatPayBridge.pay(this@RechargeActivity, params, paymentListener)) {
                             pendingOrderNo = ""
                             UgbTip.show(binding.root, R.string.recharge_wechat_missing, UgbTip.LENGTH_LONG)
                         }
