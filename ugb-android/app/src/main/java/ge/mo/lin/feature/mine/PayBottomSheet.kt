@@ -12,6 +12,8 @@ import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.VipWechatPayRequest
 import ge.mo.lin.common.security.AssetRequestIds
+import ge.mo.lin.common.security.PAYMENT_POLL_DELAYS_MS
+import ge.mo.lin.common.security.PENDING_ORDER_GUARD_MS
 import ge.mo.lin.common.security.PaymentConfirmation
 import ge.mo.lin.common.security.paymentConfirmation
 import ge.mo.lin.common.ui.UgbSheets
@@ -67,6 +69,7 @@ object PayBottomSheet {
         var starting = false
         var pendingOrder = ""
         var pendingGeneration = -1L
+        var pendingAt = 0L
         var verifyJob: Job? = null
         val api = NetworkModule.api
 
@@ -91,14 +94,15 @@ object PayBottomSheet {
             verifyJob?.cancel()
             verifyJob = owner.lifecycleScope.launch {
                 var status: String? = null
-                val attempts = if (callbackCode == 0) 4 else 1
-                for (attempt in 0 until attempts) {
+                // 回调成功：按退避表轮询约 30s；回到前台 / 再次点击：只查一次。
+                val delays = if (callbackCode == 0) PAYMENT_POLL_DELAYS_MS else LongArray(0)
+                for (attempt in 0..delays.size) {
                     status = runCatching { api.wechatOrderStatus(order).data }
                         .getOrNull()
                         ?.takeIf { it.orderNo == order }
                         ?.status
                     if (status == "PAID" || status == "CLOSED") break
-                    if (attempt + 1 < attempts) delay(650)
+                    if (attempt < delays.size) delay(delays[attempt])
                 }
                 if (pendingOrder != order) return@launch
                 if (callbackCode != null) {
@@ -125,14 +129,21 @@ object PayBottomSheet {
                 if (!activity.isFinishing && !activity.isDestroyed) verify(code)
             }
         }
-        WechatPayBridge.setResultListener(listener)
         sheet.setOnDismissListener {
-            WechatPayBridge.clearResultListener(listener)
+            WechatPayBridge.unregister(listener)
             verifyJob?.cancel()
         }
 
         binding.paySheetConfirm.setOnClickListener {
             if (starting) return@setOnClickListener
+            // 上一笔还没确认结果时不再下新单，改为复查那一笔，防止重复扣款（#9）。
+            if (pendingOrder.isNotBlank() &&
+                android.os.SystemClock.elapsedRealtime() - pendingAt < PENDING_ORDER_GUARD_MS
+            ) {
+                tipRes(R.string.pay_sheet_pending)
+                verify(null)
+                return@setOnClickListener
+            }
             if (method != Method.WECHAT) {
                 tipRes(R.string.recharge_pay_blocked)
                 return@setOnClickListener
@@ -153,7 +164,8 @@ object PayBottomSheet {
                     }
                     pendingOrder = params.orderNo
                     pendingGeneration = generation
-                    if (!WechatPayBridge.pay(activity, params)) {
+                    pendingAt = android.os.SystemClock.elapsedRealtime()
+                    if (!WechatPayBridge.pay(activity, params, listener)) {
                         pendingOrder = ""
                         tipRes(R.string.recharge_wechat_missing)
                     }
