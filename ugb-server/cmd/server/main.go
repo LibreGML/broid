@@ -4,11 +4,12 @@
 // 【排查】启动失败看 schema_guard；路由 404 看是否调用了对应 Register。
 //
 // Go 对照 Java（速查）：
-//   package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
-//   (T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
-//   context.Context=请求上下文；*gin.Context≈Request+Response。
-//   Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
-//   上手指南：ugb-server/docs/JAVA-ONBOARDING.md
+//
+//	package≈Java package；type Foo struct≈class Foo（值类型；*Foo 才像引用）。
+//	(T, error) 双返回值：error!=nil 即失败（不抛业务异常）。
+//	context.Context=请求上下文；*gin.Context≈Request+Response。
+//	Handler≈@RestController；Service≈@Service；json/gorm 标签≈Jackson/JPA。
+//	上手指南：ugb-server/docs/JAVA-ONBOARDING.md
 package main
 
 import (
@@ -411,6 +412,8 @@ func main() {
 					Cos:                      cosClient,
 					Notices:                  noticePublisher,
 					Mall:                     mallService,
+					// 封禁/踢下线走 auth 域：同时失效 Auth 缓存，否则被封身份在 TTL 内仍可访问。
+					AuthRevoker: adminAuthRevoker{svc: authService},
 					PingRedis: func(ctx context.Context) error {
 						return rdb.Ping(ctx).Err()
 					},
@@ -463,4 +466,15 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("http server stopped")
+}
+
+// adminAuthRevoker 把 auth.Service 适配为 admin.AuthRevoker（封禁/踢下线同步失效 Auth 缓存）。
+type adminAuthRevoker struct{ svc *auth.Service }
+
+func (a adminAuthRevoker) RevokeAllSessions(ctx context.Context, userID int64) (int64, error) {
+	return a.svc.RevokeAllByID(ctx, userID)
+}
+
+func (a adminAuthRevoker) RevokeSession(ctx context.Context, userID, sessionID int64) error {
+	return a.svc.RevokeSessionByID(ctx, userID, sessionID)
 }

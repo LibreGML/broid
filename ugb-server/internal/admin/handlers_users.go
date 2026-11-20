@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"github.com/yougeban/ugb-server/internal/auth"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
@@ -57,7 +58,23 @@ func (h handler) listUserSessions(c *gin.Context) {
 
 // revokeAllUserSessions：吊销All用户会话。
 func (h handler) revokeAllUserSessions(c *gin.Context) {
-	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效用户 ID")
+		return
+	}
+	// 走 AuthRevoker（含 Auth 缓存失效+rev 代次递增）；直改 DB 会让被踢身份在缓存 TTL 内仍可通过鉴权。
+	if h.opts.AuthRevoker != nil {
+		n, rerr := h.opts.AuthRevoker.RevokeAllSessions(c.Request.Context(), id)
+		if rerr != nil {
+			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+			return
+		}
+		actor := CurrentAdmin(c)
+		_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_SESSION_REVOKE_ALL", fmt.Sprintf("user:%d", id), fmt.Sprintf("count=%d", n), clientIP(c))
+		response.Data(c, http.StatusOK, gin.H{"ok": true, "revokedCount": n})
+		return
+	}
 	now := time.Now().UTC()
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&authSession{}).
 		Where("user_id = ? AND revoked_at IS NULL", id).
@@ -73,8 +90,31 @@ func (h handler) revokeAllUserSessions(c *gin.Context) {
 
 // revokeUserSession：吊销用户会话/对局。
 func (h handler) revokeUserSession(c *gin.Context) {
-	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
-	sid, _ := strconv.ParseInt(c.Param("sid"), 10, 64)
+	uid, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || uid <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效用户 ID")
+		return
+	}
+	sid, err := strconv.ParseInt(c.Param("sid"), 10, 64)
+	if err != nil || sid <= 0 {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "无效会话 ID")
+		return
+	}
+	if h.opts.AuthRevoker != nil {
+		rerr := h.opts.AuthRevoker.RevokeSession(c.Request.Context(), uid, sid)
+		if rerr != nil {
+			if errors.Is(rerr, auth.ErrSessionNotFound) {
+				response.Error(c, http.StatusNotFound, "NOT_FOUND", "会话不存在")
+				return
+			}
+			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+			return
+		}
+		actor := CurrentAdmin(c)
+		_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "USER_SESSION_REVOKE", fmt.Sprintf("user:%d:session:%d", uid, sid), "", clientIP(c))
+		response.Data(c, http.StatusOK, gin.H{"ok": true})
+		return
+	}
 	now := time.Now().UTC()
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&authSession{}).
 		Where("id = ? AND user_id = ? AND revoked_at IS NULL", sid, uid).

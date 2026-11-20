@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/redis/go-redis/v9"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
@@ -297,6 +298,7 @@ func (s *Service) RevokeSession(ctx context.Context, userID, sessionID, actorSes
 	s.invalidateAuthCache(ctx, userID, sessionID)
 	return map[string]any{"success": true}, nil
 }
+
 // RevokeAll：吊销All。
 func (s *Service) RevokeAll(ctx context.Context, userID int64) (any, error) {
 	res := s.db.WithContext(ctx).Model(&session{}).Where("user_id=? AND revoked_at IS NULL", userID).Update("revoked_at", time.Now().UTC())
@@ -307,12 +309,38 @@ func (s *Service) RevokeAll(ctx context.Context, userID int64) (any, error) {
 	return map[string]any{"success": true, "revokedCount": res.RowsAffected}, nil
 }
 
+// RevokeSessionByID 按用户+会话 ID 吊销单个会话并失效 Auth 缓存。
+// 供管理台（admin 包）等外部域调用；RowsAffected=0 时返回 ErrSessionNotFound。
+func (s *Service) RevokeSessionByID(ctx context.Context, userID, sessionID int64) error {
+	res := s.db.WithContext(ctx).Model(&session{}).Where("id=? AND user_id=? AND revoked_at IS NULL", sessionID, userID).Update("revoked_at", time.Now().UTC())
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return ErrSessionNotFound
+	}
+	s.invalidateAuthCache(ctx, userID, sessionID)
+	return nil
+}
+
+// RevokeAllByID 撤销用户全部会话并失效 Auth 缓存（含 rev 代次递增），
+// 供管理台封禁等流程调用；返回撤销的会话数。
+func (s *Service) RevokeAllByID(ctx context.Context, userID int64) (int64, error) {
+	res := s.db.WithContext(ctx).Model(&session{}).Where("user_id=? AND revoked_at IS NULL", userID).Update("revoked_at", time.Now().UTC())
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	s.invalidateAuthCache(ctx, userID, 0)
+	return res.RowsAffected, nil
+}
+
 // tokenClaims 结构体：令牌领取。
 type tokenClaims struct {
 	UserID    int64
 	SessionID int64
 	Nonce     string
 }
+
 // jwtClaims 结构体：jwt领取。
 type jwtClaims struct {
 	Role, TokenType string
@@ -324,6 +352,7 @@ type jwtClaims struct {
 func (s *Service) signToken(user *legacy.User, sid int64, ttl time.Duration, secret, kind string) (string, error) {
 	return s.signTokenVersion(user, sid, ttl, secret, kind, false)
 }
+
 // signTokenVersion：签名令牌Version。
 func (s *Service) signTokenVersion(user *legacy.User, sid int64, ttl time.Duration, secret, kind string, v2 bool) (string, error) {
 	now := time.Now().UTC()
@@ -337,6 +366,7 @@ func (s *Service) signTokenVersion(user *legacy.User, sid int64, ttl time.Durati
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
+
 // parseToken：解析令牌。
 func (s *Service) parseToken(raw, secret, kind string) (tokenClaims, error) {
 	claims := jwtClaims{}
@@ -356,16 +386,21 @@ func (s *Service) parseToken(raw, secret, kind string) (tokenClaims, error) {
 	}
 	return tokenClaims{UserID: uid, SessionID: sid, Nonce: claims.Nonce}, nil
 }
+
 // Authenticate：Authenticate（见实现）。
 func (s *Service) Authenticate(ctx context.Context, raw string) (Identity, error) {
 	claims, err := s.parseToken(raw, s.cfg.AccessSecret, "access")
 	if err != nil {
 		return Identity{}, errInvalidSession
 	}
-	revGen := s.userRevGeneration(ctx, claims.UserID)
-	if cached, ok := s.loadAuthCache(ctx, claims.SessionID, claims.UserID); ok && cached.RevGen == revGen {
-		return Identity{ID: cached.ID, SessionID: cached.SessionID, Role: cached.Role}, nil
+	revGen, revErr := s.userRevGeneration(ctx, claims.UserID)
+	if revErr == nil {
+		if cached, ok := s.loadAuthCache(ctx, claims.SessionID, claims.UserID); ok && cached.RevGen == revGen {
+			return Identity{ID: cached.ID, SessionID: cached.SessionID, Role: cached.Role}, nil
+		}
 	}
+	// rev 代次读不到（Redis 抖动）时跳过缓存命中，回退 DB 校验（fail-closed），
+	// 避免已撤销会话因代次误判 0==0 而被放行。
 	var sess session
 	var user legacy.User
 	if err = s.db.WithContext(ctx).Where("id=? AND user_id=? AND revoked_at IS NULL AND expires_at > ?", claims.SessionID, claims.UserID, time.Now().UTC()).Take(&sess).Error; err != nil {
@@ -392,16 +427,21 @@ func (s *Service) authUserRevKey(userID int64) string {
 	return s.prefix + "auth:userrev:" + strconv.FormatInt(userID, 10)
 }
 
-// userRevGeneration：用户RevGeneration。
-func (s *Service) userRevGeneration(ctx context.Context, userID int64) int64 {
+// userRevGeneration：用户RevGeneration。读失败返回 error，调用方必须回退 DB 校验，
+// 不得默认 0（0 会与未失效缓存里的代次 0 相等，构成 fail-open）。
+func (s *Service) userRevGeneration(ctx context.Context, userID int64) (int64, error) {
 	if s.redis == nil || userID <= 0 {
-		return 0
+		return 0, nil
 	}
 	n, err := s.redis.Get(ctx, s.authUserRevKey(userID)).Int64()
 	if err != nil {
-		return 0
+		if errors.Is(err, redis.Nil) {
+			// 键不存在=从未撤销，代次 0 是可信值。
+			return 0, nil
+		}
+		return 0, err
 	}
-	return n
+	return n, nil
 }
 
 // loadAuthCache：加载AuthCache。
@@ -445,6 +485,7 @@ func (s *Service) invalidateAuthCache(ctx context.Context, userID, sessionID int
 	_ = s.redis.Incr(ctx, s.authUserRevKey(userID)).Err()
 	_ = s.redis.Expire(ctx, s.authUserRevKey(userID), 2*time.Hour).Err()
 }
+
 // Me 当前用户（手机号、角色、待审字段）。
 func (s *Service) Me(ctx context.Context, id int64) (any, error) {
 	var user legacy.User
@@ -453,6 +494,7 @@ func (s *Service) Me(ctx context.Context, id int64) (any, error) {
 	}
 	return wireUser(&user), nil
 }
+
 // wireUser：wire用户。
 func wireUser(u *legacy.User) map[string]any {
 	result := map[string]any{"id": strconv.FormatInt(u.ID, 10), "nickname": u.Nickname, "role": u.Role}
@@ -461,11 +503,13 @@ func wireUser(u *legacy.User) map[string]any {
 	}
 	return result
 }
+
 // tokenHash：令牌哈希。
 func tokenHash(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
 }
+
 // emptyToNil：emptyToNil（见实现）。
 func emptyToNil(s string) *string {
 	if s == "" {
@@ -473,6 +517,7 @@ func emptyToNil(s string) *string {
 	}
 	return &s
 }
+
 // randomOpaque：randomOpaque（见实现）。
 func randomOpaque() (string, error) {
 	data := make([]byte, 32)

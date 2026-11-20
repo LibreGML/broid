@@ -271,6 +271,11 @@ func loadEnvironment() (Config, error) {
 	if cfg.Env == "production" && !cfg.SchemaGuardEnabled {
 		return Config{}, fmt.Errorf("UGB_SCHEMA_GUARD_ENABLED must be true in production")
 	}
+	// fail-closed：管理台鉴权开关关闭时中间件会向所有请求注入 super_admin（dev-bypass），
+	// 生产误配即等于管理接口全部免鉴权，故生产启动时强制开启。
+	if cfg.Env == "production" && !cfg.AdminAuthEnabled {
+		return Config{}, fmt.Errorf("ADMIN_AUTH_ENABLED must be true in production")
+	}
 	if cfg.JWTAccessTTLSeconds < 60 || cfg.JWTAccessTTLSeconds > 7200 || cfg.JWTRefreshTTLSeconds <= cfg.JWTAccessTTLSeconds {
 		return Config{}, errors.New("UGB JWT lifetimes are invalid")
 	}
