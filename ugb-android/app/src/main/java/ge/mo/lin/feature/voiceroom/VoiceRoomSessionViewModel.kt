@@ -326,6 +326,30 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
 
     fun denyHand(memberId: String) = act("已拒绝") { repository.denyHand(roomId, memberId) }
 
+    /** 收起房间页、保留会话；返回 false 表示尚未进房成功，调用方应按退出处理。 */
+    fun minimize(title: String, coverUrl: String, category: String): Boolean {
+        val ready = mutableState.value as? VoiceRoomSessionUiState.Ready ?: return false
+        val memberId = ready.snapshot.memberId
+        val mySeat = ready.seats.firstOrNull { memberId.isNotBlank() && it.occupantMemberId == memberId }
+        val mic = when {
+            mySeat == null -> VoiceRoomSessionCoordinator.MicState.OFF_SEAT
+            mySeat.muted -> VoiceRoomSessionCoordinator.MicState.MUTED
+            else -> VoiceRoomSessionCoordinator.MicState.ON
+        }
+        val info = ready.roomInfo
+        return coordinator.minimize(
+            VoiceRoomSessionCoordinator.MinimizedRoom(
+                roomId = roomId,
+                title = info?.title?.takeIf(String::isNotBlank) ?: title,
+                coverUrl = info?.coverUrl?.takeIf(String::isNotBlank) ?: coverUrl,
+                category = category,
+                mic = mic,
+            ),
+        )
+    }
+
+    fun restoreFromMinimized() = coordinator.restore(roomId)
+
     fun closeRoom() = act("房间已关闭", finishOnSuccess = true) { repository.closeRoom(roomId) }
 
     private fun act(successMessage: String, finishOnSuccess: Boolean = false, action: suspend () -> Unit) {
@@ -349,8 +373,9 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
 
     override fun onCleared() {
         // A cleared ViewModel means the activity is really finishing; leave the
-        // room on a scope that outlives this ViewModel.
-        VoiceRoomSessionModule.exitAsync()
+        // room on a scope that outlives this ViewModel. 最小化时页面也会 finish，
+        // 但会话要保留给「回到房间」悬浮条（#22）。
+        if (!coordinator.isMinimized(roomId)) VoiceRoomSessionModule.exitAsync()
     }
 }
 
