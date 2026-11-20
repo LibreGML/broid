@@ -58,7 +58,6 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         decodeRoomLabel(raw).ifBlank { getString(R.string.voice_room_default_title) }
     }
     private val roomCover: String by lazy { intent.getStringExtra(EXTRA_ROOM_COVER).orEmpty() }
-    @Suppress("unused") // 进房透传分类标签，后续顶栏角标可复用
     private val roomCategory: String by lazy { intent.getStringExtra(EXTRA_ROOM_CATEGORY).orEmpty() }
     private val seatViews = mutableListOf<SeatItemView>()
     private var hostSeatView: SeatItemView? = null
@@ -214,6 +213,17 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             }
         }
         viewModel.start(roomId, roomTitle)
+        // 从「回到房间」悬浮条或其它入口回到本房：收起态结束，悬浮条消失（#22）。
+        viewModel.restoreFromMinimized()
+    }
+
+    /**
+     * 最小化：保留房间会话，只收起本页并回到主壳，由主壳「回到房间」悬浮条再进入（#22）。
+     * 以前访客走 moveTaskToBack 直接退到桌面，房主走 finish 会触发离房。
+     */
+    private fun minimizeRoom() {
+        viewModel.minimize(roomTitle, roomCover, roomCategory)
+        finish()
     }
 
     override fun onResume() {
@@ -834,7 +844,7 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             },
             MoreEntry(R.drawable.icon_mini_room, getString(R.string.voice_room_more_minimize)) {
                 dialog.dismiss()
-                moveTaskToBack(true)
+                minimizeRoom()
             },
             MoreEntry(
                 R.drawable.icon_close_room,
@@ -956,14 +966,14 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
             // 房主 leave 会 409；最小化只收起页，OPEN 房留给「回到房间」。
             UgbDialog.Builder(this)
                 .setMessage(R.string.voice_room_back_owner_message)
-                .setNegativeButton(R.string.voice_room_more_minimize) { finish() }
+                .setNegativeButton(R.string.voice_room_more_minimize) { minimizeRoom() }
                 .setPositiveButton(R.string.voice_room_more_close) { viewModel.closeRoom() }
                 .show()
             return
         }
         UgbDialog.Builder(this)
             .setMessage(R.string.voice_room_back_guest_message)
-            .setNegativeButton(R.string.voice_room_more_minimize) { moveTaskToBack(true) }
+            .setNegativeButton(R.string.voice_room_more_minimize) { minimizeRoom() }
             .setPositiveButton(R.string.voice_room_more_quit) { finish() }
             .show()
     }
