@@ -15,8 +15,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Flyout } from '../components/Flyout'
 import { THEMES } from '../theme/schemes'
 import { systemMode, useThemeStore } from '../theme/themeStore'
-import { useAuthStore } from '../stores/auth'
-import { findNavItem } from './nav'
+import { useAuthStore, usePerm } from '../stores/auth'
+import { findNavItem, permForPath } from './nav'
 
 function ThemePicker() {
   const themeId = useThemeStore((s) => s.themeId)
@@ -72,6 +72,7 @@ export function TopAppBar({
   const displayName = useAuthStore((s) => s.displayName)
   const roles = useAuthStore((s) => s.roles)
   const logout = useAuthStore((s) => s.logout)
+  const canStaff = usePerm(permForPath('/system/staff'))
   const [menu, setMenu] = useState<'theme' | 'account' | null>(null)
 
   const current = findNavItem(location.pathname)
@@ -179,18 +180,20 @@ export function TopAppBar({
               <div className="account-menu__name">{displayName ?? '未命名管理员'}</div>
               <div className="md-body-small text-variant">{roles.join(' · ') || '无角色'}</div>
             </div>
-            <button
-              type="button"
-              className="account-menu__item"
-              role="menuitem"
-              onClick={() => {
-                setMenu(null)
-                navigate('/system/staff')
-              }}
-            >
-              <UserOutlined />
-              员工账号
-            </button>
+            {canStaff ? (
+              <button
+                type="button"
+                className="account-menu__item"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null)
+                  navigate('/system/staff')
+                }}
+              >
+                <UserOutlined />
+                员工账号
+              </button>
+            ) : null}
             <button
               type="button"
               className="account-menu__item account-menu__item--danger"

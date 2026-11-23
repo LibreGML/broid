@@ -20,6 +20,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useThemeStore } from '../theme/themeStore'
+import { saveBlob } from '../utils/download'
 
 export type DataColumn<T> = ColumnType<T> & {
   /** 列设置里展示的名称；默认取 title */
@@ -393,12 +394,7 @@ export function DataTable<T extends object>({
     const blob = new Blob([bom + [header, ...lines].join('\n')], {
       type: 'text/csv;charset=utf-8',
     })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${storageKey || 'export'}-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    saveBlob(blob, `${storageKey || 'export'}-${new Date().toISOString().slice(0, 10)}.csv`)
   }, [visibleColumns, data, storageKey])
 
   const start = data.length === 0 ? 0 : (page - 1) * pageSize + 1
