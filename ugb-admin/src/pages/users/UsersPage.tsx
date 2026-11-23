@@ -5,8 +5,9 @@ import { useMemo, useState } from 'react'
 import { api } from '../../api/admin'
 import { ApiError, type Row } from '../../api/http'
 import { DataTable, type DataColumn } from '../../components/DataTable'
-import { str } from '../../components/cells'
+import { Money, str } from '../../components/cells'
 import { Chip, PageHeader } from '../../components/ui'
+import { usePerm } from '../../stores/auth'
 import { BalanceEditCell } from './BalanceEditCell'
 import { UserDrawer } from './UserDrawer'
 
@@ -18,6 +19,9 @@ export default function UsersPage() {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [openId, setOpenId] = useState<string | null>(null)
+  // 封禁/解封走 write；余额单元格调账要求 finance（与后端 requirePerm 一致）
+  const canWrite = usePerm('write')
+  const canFinance = usePerm('finance')
 
   const { data, isFetching } = useQuery({
     queryKey: ['resource', '/users', { q }],
@@ -153,14 +157,17 @@ export default function UsersPage() {
         width: 140,
         align: 'right',
         sorter: (a, b) => Number(a.balanceWelfare ?? 0) - Number(b.balanceWelfare ?? 0),
-        render: (_, r) => (
-          <BalanceEditCell
-            row={r}
-            pool="welfare"
-            value={Number(r.balanceWelfare ?? 0)}
-            onSaved={refresh}
-          />
-        ),
+        render: (_, r) =>
+          canFinance ? (
+            <BalanceEditCell
+              row={r}
+              pool="welfare"
+              value={Number(r.balanceWelfare ?? 0)}
+              onSaved={refresh}
+            />
+          ) : (
+            <Money value={Number(r.balanceWelfare ?? 0)} />
+          ),
       },
       {
         key: 'balancePaid',
@@ -168,14 +175,17 @@ export default function UsersPage() {
         width: 140,
         align: 'right',
         sorter: (a, b) => Number(a.balancePaid ?? 0) - Number(b.balancePaid ?? 0),
-        render: (_, r) => (
-          <BalanceEditCell
-            row={r}
-            pool="paid"
-            value={Number(r.balancePaid ?? 0)}
-            onSaved={refresh}
-          />
-        ),
+        render: (_, r) =>
+          canFinance ? (
+            <BalanceEditCell
+              row={r}
+              pool="paid"
+              value={Number(r.balancePaid ?? 0)}
+              onSaved={refresh}
+            />
+          ) : (
+            <Money value={Number(r.balancePaid ?? 0)} />
+          ),
       },
       {
         key: 'banReason',
@@ -195,7 +205,7 @@ export default function UsersPage() {
               <Button size="small" type="text" onClick={() => setOpenId(str(r, 'id'))}>
                 详情
               </Button>
-              {banned ? (
+              {!canWrite ? null : banned ? (
                 <Tooltip title="解除封禁">
                   <Button
                     size="small"
@@ -222,7 +232,7 @@ export default function UsersPage() {
     ],
     // confirmBan / refresh 闭包随 render；列结构稳定即可
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [unban],
+    [unban, canWrite, canFinance],
   )
 
   return (

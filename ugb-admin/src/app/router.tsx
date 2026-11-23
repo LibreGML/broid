@@ -1,8 +1,10 @@
+import { Button, Result } from 'antd'
 import { type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ResourcePage } from '../components/ResourcePage'
 import { AppShell } from '../shell/AppShell'
-import { useAuthStore } from '../stores/auth'
+import { permForPath } from '../shell/nav'
+import { useAuthStore, usePerm } from '../stores/auth'
 import { RESOURCES } from '../pages/resources'
 import { lazyPage } from './lazyPage'
 
@@ -30,6 +32,33 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/**
+ * 页面级权限守卫：所需权限点取自 `shell/nav.ts`（与菜单同源）。
+ * 仅为展示层收敛，越权请求仍由后端 requirePerm 返回 403。
+ */
+function RequirePerm({ path, children }: { path: string; children: ReactNode }) {
+  const allowed = usePerm(permForPath(path))
+  const navigate = useNavigate()
+  if (allowed) return <>{children}</>
+  return (
+    <Result
+      status="403"
+      title="无权访问"
+      subTitle="当前账号的角色没有该页面的权限，如需开通请联系超级管理员。"
+      extra={
+        <Button type="primary" onClick={() => navigate('/dashboard', { replace: true })}>
+          返回工作台
+        </Button>
+      }
+    />
+  )
+}
+
+/** 包一层权限守卫；path 为绝对路径（如 `/users`） */
+function guarded(path: string, element: ReactNode) {
+  return <RequirePerm path={path}>{element}</RequirePerm>
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -43,17 +72,21 @@ export function AppRoutes() {
         }
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
-        <Route path="finance/welfare-pool" element={<WelfarePoolPage />} />
-        <Route path="cs/inbox" element={<CsInboxPage />} />
-        <Route path="cs/config" element={<CsConfigPage />} />
-        <Route path="system/health" element={<SystemHealthPage />} />
-        <Route path="system/roles" element={<SystemRolesPage />} />
+        <Route path="dashboard" element={guarded('/dashboard', <DashboardPage />)} />
+        <Route path="users" element={guarded('/users', <UsersPage />)} />
+        <Route path="finance/dashboard" element={guarded('/finance/dashboard', <FinanceDashboardPage />)} />
+        <Route path="finance/welfare-pool" element={guarded('/finance/welfare-pool', <WelfarePoolPage />)} />
+        <Route path="cs/inbox" element={guarded('/cs/inbox', <CsInboxPage />)} />
+        <Route path="cs/config" element={guarded('/cs/config', <CsConfigPage />)} />
+        <Route path="system/health" element={guarded('/system/health', <SystemHealthPage />)} />
+        <Route path="system/roles" element={guarded('/system/roles', <SystemRolesPage />)} />
 
         {RESOURCES.map((def) => (
-          <Route key={def.path} path={def.path} element={<ResourcePage def={def} />} />
+          <Route
+            key={def.path}
+            path={def.path}
+            element={guarded(`/${def.path}`, <ResourcePage def={def} />)}
+          />
         ))}
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

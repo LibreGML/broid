@@ -20,6 +20,7 @@ import { DataTable, type DataColumn } from '../../components/DataTable'
 import { DateCell, str } from '../../components/cells'
 import { Chip, EmptyState } from '../../components/ui'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { usePerm } from '../../stores/auth'
 import { WalletAdjustSheet } from './WalletAdjustSheet'
 
 function useUserMutation(userId: string) {
@@ -43,6 +44,9 @@ function ProfileTab({ userId, detail }: { userId: string; detail: Row }) {
   const mobile = useIsMobile()
   const run = useUserMutation(userId)
   const [adjustOpen, setAdjustOpen] = useState(false)
+  // 封禁/禁言走 write；调账 POST /users/:id/wallet-adjust 要求 finance
+  const canWrite = usePerm('write')
+  const canFinance = usePerm('finance')
   const banned = str(detail, 'status') !== 'ACTIVE'
   const mutedUntil = str(detail, 'mutedUntil')
   const muted = !!mutedUntil && new Date(mutedUntil).getTime() > Date.now()
@@ -177,53 +181,61 @@ function ProfileTab({ userId, detail }: { userId: string; detail: Row }) {
         ]}
       />
 
-      <div className={mobile ? 'user-drawer-actions' : undefined} style={{ marginTop: 20 }}>
-        <Space wrap={!mobile} direction={mobile ? 'vertical' : 'horizontal'} style={{ width: '100%' }}>
-          {banned ? (
-            <Button
-              block={mobile}
-              size={mobile ? 'large' : 'middle'}
-              icon={<UnlockOutlined />}
-              onClick={() => run.mutate(() => api.unbanUser(userId))}
-              loading={run.isPending}
-            >
-              解除封禁
-            </Button>
-          ) : (
-            <Button
-              block={mobile}
-              size={mobile ? 'large' : 'middle'}
-              danger
-              icon={<StopOutlined />}
-              onClick={confirmBan}
-            >
-              封禁账号
-            </Button>
-          )}
-          {muted ? (
-            <Button
-              block={mobile}
-              size={mobile ? 'large' : 'middle'}
-              onClick={() => run.mutate(() => api.unmuteUser(userId))}
-              loading={run.isPending}
-            >
-              解除禁言
-            </Button>
-          ) : (
-            <Button block={mobile} size={mobile ? 'large' : 'middle'} onClick={confirmMute}>
-              禁言
-            </Button>
-          )}
-          <Button
-            block={mobile}
-            size={mobile ? 'large' : 'middle'}
-            icon={<WalletOutlined />}
-            onClick={() => setAdjustOpen(true)}
-          >
-            调账
-          </Button>
-        </Space>
-      </div>
+      {canWrite || canFinance ? (
+        <div className={mobile ? 'user-drawer-actions' : undefined} style={{ marginTop: 20 }}>
+          <Space wrap={!mobile} direction={mobile ? 'vertical' : 'horizontal'} style={{ width: '100%' }}>
+            {canWrite ? (
+              <>
+                {banned ? (
+                  <Button
+                    block={mobile}
+                    size={mobile ? 'large' : 'middle'}
+                    icon={<UnlockOutlined />}
+                    onClick={() => run.mutate(() => api.unbanUser(userId))}
+                    loading={run.isPending}
+                  >
+                    解除封禁
+                  </Button>
+                ) : (
+                  <Button
+                    block={mobile}
+                    size={mobile ? 'large' : 'middle'}
+                    danger
+                    icon={<StopOutlined />}
+                    onClick={confirmBan}
+                  >
+                    封禁账号
+                  </Button>
+                )}
+                {muted ? (
+                  <Button
+                    block={mobile}
+                    size={mobile ? 'large' : 'middle'}
+                    onClick={() => run.mutate(() => api.unmuteUser(userId))}
+                    loading={run.isPending}
+                  >
+                    解除禁言
+                  </Button>
+                ) : (
+                  <Button block={mobile} size={mobile ? 'large' : 'middle'} onClick={confirmMute}>
+                    禁言
+                  </Button>
+                )}
+              </>
+            ) : null}
+            {canFinance ? (
+              <Button
+                block={mobile}
+                size={mobile ? 'large' : 'middle'}
+                icon={<WalletOutlined />}
+                onClick={() => setAdjustOpen(true)}
+              >
+                调账
+              </Button>
+            ) : null}
+          </Space>
+        </div>
+      ) : null}
       <WalletAdjustSheet
         open={adjustOpen}
         target={
@@ -252,13 +264,15 @@ function ProfileTab({ userId, detail }: { userId: string; detail: Row }) {
 function SessionsTab({ userId }: { userId: string }) {
   const { modal } = App.useApp()
   const run = useUserMutation(userId)
+  // 吊销会话要求 write；只读角色仅可查看
+  const canWrite = usePerm('write')
   const { data, isLoading } = useQuery({
     queryKey: ['user-sessions', userId],
     queryFn: () => api.userSessions(userId),
   })
 
   const rows = (data ?? []) as Row[]
-  const columns: Array<DataColumn<Row>> = [
+  const baseColumns: Array<DataColumn<Row>> = [
     {
       key: 'id',
       title: '会话 ID',
@@ -285,26 +299,27 @@ function SessionsTab({ userId }: { userId: string }) {
       render: (_, r) =>
         r.revokedAt ?? r.RevokedAt ? <Chip tone="neutral">已吊销</Chip> : <Chip tone="success">活跃</Chip>,
     },
-    {
-      key: '__actions',
-      title: '操作',
-      width: 88,
-      locked: true,
-      render: (_, r) =>
-        r.revokedAt ?? r.RevokedAt ? null : (
-          <div className="dt__row-actions">
-            <Button
-              size="small"
-              type="text"
-              danger
-              onClick={() => run.mutate(() => api.revokeSession(userId, str(r, 'id', 'sessionId')))}
-            >
-              吊销
-            </Button>
-          </div>
-        ),
-    },
   ]
+  const actionColumn: DataColumn<Row> = {
+    key: '__actions',
+    title: '操作',
+    width: 88,
+    locked: true,
+    render: (_, r) =>
+      r.revokedAt ?? r.RevokedAt ? null : (
+        <div className="dt__row-actions">
+          <Button
+            size="small"
+            type="text"
+            danger
+            onClick={() => run.mutate(() => api.revokeSession(userId, str(r, 'id', 'sessionId')))}
+          >
+            吊销
+          </Button>
+        </div>
+      ),
+  }
+  const columns = canWrite ? [...baseColumns, actionColumn] : baseColumns
 
   if (isLoading) return <Skeleton active />
   if (!rows.length) return <EmptyState title="没有活跃会话" />
@@ -321,22 +336,24 @@ function SessionsTab({ userId }: { userId: string }) {
       pageSize={20}
       title="会话"
       actions={
-        <Button
-          size="small"
-          danger
-          onClick={() =>
-            modal.confirm({
-              title: `吊销用户 ${userId} 的全部会话`,
-              content: '该用户所有设备将被强制下线，需要重新登录。',
-              okText: '全部吊销',
-              okButtonProps: { danger: true },
-              cancelText: '取消',
-              onOk: () => run.mutateAsync(() => api.revokeAllSessions(userId)),
-            })
-          }
-        >
-          全部吊销
-        </Button>
+        canWrite ? (
+          <Button
+            size="small"
+            danger
+            onClick={() =>
+              modal.confirm({
+                title: `吊销用户 ${userId} 的全部会话`,
+                content: '该用户所有设备将被强制下线，需要重新登录。',
+                okText: '全部吊销',
+                okButtonProps: { danger: true },
+                cancelText: '取消',
+                onOk: () => run.mutateAsync(() => api.revokeAllSessions(userId)),
+              })
+            }
+          >
+            全部吊销
+          </Button>
+        ) : undefined
       }
     />
   )
@@ -345,6 +362,8 @@ function SessionsTab({ userId }: { userId: string }) {
 function SecurityTab({ userId, detail }: { userId: string; detail: Row }) {
   const { modal } = App.useApp()
   const run = useUserMutation(userId)
+  // 重置/清空密码、解锁域锁均要求 write
+  const canWrite = usePerm('write')
   const locks = (detail.domainLocks as Array<{ domain: string; createdAt: string }>) ?? []
 
   const resetPassword = () => {
@@ -373,27 +392,29 @@ function SecurityTab({ userId, detail }: { userId: string; detail: Row }) {
 
   return (
     <>
-      <Space wrap>
-        <Button icon={<KeyOutlined />} onClick={resetPassword}>
-          重置密码
-        </Button>
-        <Button
-          danger
-          icon={<DeleteOutlined />}
-          onClick={() =>
-            modal.confirm({
-              title: `清空用户 ${userId} 的登录密码`,
-              content: '清空后该用户只能通过短信验证码登录。',
-              okText: '确认清空',
-              okButtonProps: { danger: true },
-              cancelText: '取消',
-              onOk: () => run.mutateAsync(() => api.clearPassword(userId)),
-            })
-          }
-        >
-          清空密码
-        </Button>
-      </Space>
+      {canWrite ? (
+        <Space wrap>
+          <Button icon={<KeyOutlined />} onClick={resetPassword}>
+            重置密码
+          </Button>
+          <Button
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() =>
+              modal.confirm({
+                title: `清空用户 ${userId} 的登录密码`,
+                content: '清空后该用户只能通过短信验证码登录。',
+                okText: '确认清空',
+                okButtonProps: { danger: true },
+                cancelText: '取消',
+                onOk: () => run.mutateAsync(() => api.clearPassword(userId)),
+              })
+            }
+          >
+            清空密码
+          </Button>
+        </Space>
+      ) : null}
 
       <h4 className="md-title-small" style={{ margin: '24px 0 8px' }}>
         域锁
@@ -414,9 +435,11 @@ function SecurityTab({ userId, detail }: { userId: string; detail: Row }) {
           >
             <span style={{ flex: 1, fontWeight: 500 }}>{lk.domain}</span>
             <DateCell value={lk.createdAt} />
-            <Button size="small" onClick={() => run.mutate(() => api.unlockDomain(userId, lk.domain))}>
-              解锁
-            </Button>
+            {canWrite ? (
+              <Button size="small" onClick={() => run.mutate(() => api.unlockDomain(userId, lk.domain))}>
+                解锁
+              </Button>
+            ) : null}
           </div>
         ))
       )}
@@ -473,6 +496,8 @@ function EditTab({ userId, detail }: { userId: string; detail: Row }) {
 }
 
 export function UserDrawer({ userId, onClose }: { userId: string | null; onClose: () => void }) {
+  // 编辑资料 PATCH /users/:id 要求 write，无权限时整个标签页隐藏
+  const canWrite = usePerm('write')
   const mobile = useIsMobile()
   const [tab, setTab] = useState('profile')
   const { data, isLoading } = useQuery({
@@ -506,7 +531,9 @@ export function UserDrawer({ userId, onClose }: { userId: string | null; onClose
               label: '档案与处置',
               children: <ProfileTab userId={userId!} detail={data} />,
             },
-            { key: 'edit', label: '编辑资料', children: <EditTab userId={userId!} detail={data} /> },
+            ...(canWrite
+              ? [{ key: 'edit', label: '编辑资料', children: <EditTab userId={userId!} detail={data} /> }]
+              : []),
             { key: 'sessions', label: '会话与设备', children: <SessionsTab userId={userId!} /> },
             {
               key: 'security',

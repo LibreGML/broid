@@ -24,6 +24,8 @@ const userCol = colMono('userId', '用户 ID', 104, ['userId', 'ownerUserId', 'u
 export const RESOURCES: ResourceDef[] = [
 {
     path: 'finance/ledgers',
+    // 导出走 GET /finance/ledgers/export，后端要求 finance
+    actionPerm: 'finance',
     title: 'U 币流水',
     description: '只追加的资产分录；支持按用户检索与 CSV 导出',
     endpoint: '/finance/ledgers',
@@ -49,6 +51,8 @@ export const RESOURCES: ResourceDef[] = [
   },
 {
     path: 'finance/orders',
+    // 关单 POST /finance/orders/:orderNo/close 要求 finance
+    actionPerm: 'finance',
     title: '充值 / VIP 现金单',
     description: '已支付金额不可修改；冲正请走调账',
     endpoint: '/finance/orders',

@@ -1,27 +1,37 @@
+import { useCallback } from 'react'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { AdminRole } from '../api/types'
 
-/** 角色 → 权限点前缀；super_admin 通配 */
-const ROLE_PERMS: Record<AdminRole, string[] | '*'> = {
-  super_admin: '*',
-  ops_admin: [
-    'admin.user.',
-    'admin.content.',
-    'admin.moderation.',
-    'admin.ops.',
-    'admin.party.',
-    'admin.cs.',
-    'admin.vip.',
-    'admin.mall.',
-    'admin.social.',
-    'admin.im.',
-    'admin.virtual.',
-    'admin.games.',
-  ],
-  finance_admin: ['admin.finance.', 'admin.wallet.', 'admin.vip.order'],
-  cs_agent: ['admin.cs.'],
-  auditor: ['admin.system.audit', 'admin.finance.ledger', 'admin.finance.dashboard'],
+/**
+ * 前端权限点：与后端 `ugb-server/internal/admin/auth.go` 的 `HasPerm` / `requireSuperAdmin`
+ * 一一对应（同名同义），只用于菜单/路由/按钮的展示层收敛；真正的鉴权由后端裁决。
+ * - read    只读查看（auditor / ops / finance / cs）
+ * - write   一般写操作（ops / finance / cs）
+ * - finance 资金类（finance）
+ * - cs      客服台（cs / ops）
+ * - staff   员工与角色管理（仅 super_admin）
+ * - super   要求超级管理员（requireSuperAdmin）
+ * super_admin 拥有全部权限点。
+ */
+export type AdminPerm = 'read' | 'write' | 'finance' | 'cs' | 'staff' | 'super'
+
+const PERM_ROLES: Record<AdminPerm, AdminRole[]> = {
+  read: ['auditor', 'ops_admin', 'finance_admin', 'cs_agent'],
+  write: ['ops_admin', 'finance_admin', 'cs_agent'],
+  finance: ['finance_admin'],
+  cs: ['cs_agent', 'ops_admin'],
+  staff: [],
+  super: [],
+}
+
+/** 纯函数版本：给定角色是否具备权限点（未知权限点一律拒绝） */
+export function rolesHavePerm(roles: readonly AdminRole[], perm: AdminPerm): boolean {
+  if (!roles.length) return false
+  if (roles.includes('super_admin')) return true
+  const allowed = PERM_ROLES[perm]
+  if (!allowed) return false
+  return roles.some((r) => allowed.includes(r))
 }
 
 /** 本地会话比 JWT 早一分钟作废，避免带着将过期的 token 发请求 */
@@ -36,7 +46,7 @@ type AuthState = {
   signIn: (token: string, displayName: string, roles: AdminRole[], expiresInSec?: number) => void
   logout: () => void
   isAuthenticated: () => boolean
-  hasPerm: (perm: string) => boolean
+  hasPerm: (perm: AdminPerm) => boolean
   setHydrated: (v: boolean) => void
 }
 
@@ -63,15 +73,7 @@ export const useAuthStore = create<AuthState>()(
         }
         return true
       },
-      hasPerm: (perm) => {
-        const { roles } = get()
-        if (!roles.length) return false
-        return roles.some((role) => {
-          const rules = ROLE_PERMS[role]
-          if (rules === '*') return true
-          return rules?.some((p) => perm === p || perm.startsWith(p) || p.startsWith(perm)) ?? false
-        })
-      },
+      hasPerm: (perm) => rolesHavePerm(get().roles, perm),
     }),
     {
       name: 'ugb-admin-auth',
@@ -92,6 +94,21 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 )
+
+/**
+ * 组件内用：订阅 roles，角色变化（登录/登出/切号）时自动重渲染。
+ * 返回 `can(perm)`；不传 perm 视为无需权限。
+ */
+export function usePermissions(): (perm?: AdminPerm) => boolean {
+  const roles = useAuthStore((s) => s.roles)
+  return useCallback((perm?: AdminPerm) => (perm ? rolesHavePerm(roles, perm) : true), [roles])
+}
+
+/** 组件内用：单个权限点 */
+export function usePerm(perm?: AdminPerm): boolean {
+  const roles = useAuthStore((s) => s.roles)
+  return perm ? rolesHavePerm(roles, perm) : true
+}
 
 queueMicrotask(() => {
   const store = useAuthStore

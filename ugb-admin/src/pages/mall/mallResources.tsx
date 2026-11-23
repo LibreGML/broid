@@ -238,13 +238,16 @@ export const MALL_RESOURCES: ResourceDef[] = [
               发货
             </Button>
           ) : null}
-          {st === 'PAID' || st === 'SHIPPED' ? <RefundOrderButton row={r} ctx={ctx} /> : null}
+          {/* 退款 POST /mall/orders/:id/refund 要求 finance，发货只要 write */}
+          {(st === 'PAID' || st === 'SHIPPED') && ctx.can('finance') ? <RefundOrderButton row={r} ctx={ctx} /> : null}
         </>
       )
     },
   },
   {
     path: 'mall/settlement',
+    // 结算 POST /mall/payables/settle 要求 finance
+    actionPerm: 'finance',
     title: '商家结算',
     description: '按店铺汇总应付（分）；线下打款后填写凭证号标记已结算。退款冲正（负数行）自动抵扣',
     endpoint: '/mall/payables/summary',
