@@ -51,6 +51,23 @@ jobs:
           git checkout --force FETCH_HEAD
           git log -1 --oneline
 
+      # Go 工具链 + 模块/构建缓存（runner 内置 cache server）。
+      - name: Cache Go toolchain
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: /usr/local/go
+          key: go-toolchain-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/install-go.sh') }}
+
+      - name: Cache Go modules and build
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-mod-v1-${{ runner.os }}-${{ hashFiles('ugb-server/go.sum') }}
+          restore-keys: |
+            go-mod-v1-${{ runner.os }}-
+
       - name: Install Go 1.26.10
         run: |
           set -euo pipefail
