@@ -16,4 +16,11 @@ run() {
   fi
 }
 run apt-get update -y
-run apt-get install -y --no-install-recommends "$@"
+# Optional: keep downloaded .deb files in a CI-cached dir (UGB_APT_ARCHIVES)
+# so the next run skips the download (e.g. ~120 MB of JDK 17).
+APT_OPTS=()
+if [[ -n "${UGB_APT_ARCHIVES:-}" ]]; then
+  mkdir -p "$UGB_APT_ARCHIVES/partial"
+  APT_OPTS=(-o "Dir::Cache::Archives=$UGB_APT_ARCHIVES" -o APT::Keep-Downloaded-Packages=true)
+fi
+run apt-get install -y --no-install-recommends "${APT_OPTS[@]}" "$@"

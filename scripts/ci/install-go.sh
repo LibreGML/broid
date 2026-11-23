@@ -8,10 +8,13 @@ case "$ARCH" in
   aarch64|arm64) GOARCH=arm64 ;;
   *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
 esac
+# Prefer a toolchain restored from the CI cache at /usr/local/go.
+export PATH="/usr/local/go/bin:$PATH"
 if command -v go >/dev/null 2>&1; then
   cur="$(go version || true)"
   if echo "$cur" | grep -q "go${VER} "; then
     echo "go already: $cur"
+    echo "/usr/local/go/bin" >> "${GITHUB_PATH:-/dev/null}" || true
     exit 0
   fi
 fi
