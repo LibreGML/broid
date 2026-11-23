@@ -6,6 +6,7 @@ import android.os.Bundle
 import com.tencent.mm.opensdk.constants.ConstantsAPI
 import com.tencent.mm.opensdk.modelbase.BaseReq
 import com.tencent.mm.opensdk.modelbase.BaseResp
+import com.tencent.mm.opensdk.modelpay.PayResp
 import com.tencent.mm.opensdk.openapi.IWXAPI
 import com.tencent.mm.opensdk.openapi.IWXAPIEventHandler
 import com.tencent.mm.opensdk.openapi.WXAPIFactory
@@ -39,7 +40,7 @@ class WXPayEntryActivity : Activity(), IWXAPIEventHandler {
 
     override fun onResp(resp: BaseResp?) {
         if (resp?.type == ConstantsAPI.COMMAND_PAY_BY_WX) {
-            WechatPayBridge.onPayResp(resp.errCode)
+            WechatPayBridge.onPayResp((resp as? PayResp)?.prepayId, resp.errCode)
         }
         finish()
     }

@@ -763,6 +763,9 @@
     <string name="mall_save">保存</string>
     <string name="mall_cancel">取消</string>
     <string name="home_back_to_room">回到房间</string>
+    <string name="voice_room_mini_mic_on">回到房间 · 麦克风开启</string>
+    <string name="voice_room_mini_mic_muted">回到房间 · 麦克风已关</string>
+    <string name="voice_room_mini_listening">回到房间 · 未上麦</string>
     <string name="resume_to_last_room">恢复到上次进房</string>
     <string name="common_close">关闭</string>
     <string name="last_room_once_entered">曾经进入</string>
