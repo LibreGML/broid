@@ -15,6 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,7 +39,36 @@ class VoiceRoomSessionCoordinator(
     private val credentials: suspend () -> RealtimeCredential,
 ) {
     private val mutex = Mutex()
-    private var active: ActiveSession? = null
+    @Volatile private var active: ActiveSession? = null
+
+    /** 麦克风在最小化那一刻的状态，用于「回到房间」悬浮条展示。 */
+    enum class MicState { ON, MUTED, OFF_SEAT }
+
+    /** 已最小化（页面收起但仍在房内）的房间；全局唯一状态源，主壳悬浮条订阅它（#22）。 */
+    data class MinimizedRoom(
+        val roomId: String,
+        val title: String,
+        val coverUrl: String,
+        val category: String,
+        val mic: MicState,
+    )
+
+    private val minimizedFlow = MutableStateFlow<MinimizedRoom?>(null)
+    val minimizedRoom: StateFlow<MinimizedRoom?> = minimizedFlow.asStateFlow()
+
+    /** 收起房间页但保留会话；仅对当前已进入的房间生效。 */
+    fun minimize(room: MinimizedRoom): Boolean {
+        if (active?.roomId != room.roomId) return false
+        minimizedFlow.value = room
+        return true
+    }
+
+    /** 重新打开房间页时调用：悬浮条消失。 */
+    fun restore(roomId: String) {
+        if (minimizedFlow.value?.roomId == roomId) minimizedFlow.value = null
+    }
+
+    fun isMinimized(roomId: String): Boolean = minimizedFlow.value?.roomId == roomId
 
     /** UI hook; leave it unset until the TUILiveKit UI increment lands. */
     var opener: VoiceRoomOpener? = null
@@ -54,9 +86,9 @@ class VoiceRoomSessionCoordinator(
     private class ActiveSession(val roomId: String, val snapshot: PartyRoomSession)
 
     suspend fun enter(roomId: String, title: String, password: String? = null): EnterResult = mutex.withLock {
-        active?.let { current ->
-            if (current.roomId == roomId) return EnterResult.Ready(current.snapshot)
-        }
+        val previous = active
+        if (previous?.roomId == roomId) return EnterResult.Ready(previous.snapshot)
+        // 先进 B 房；B 被拒（密码/权限）时保留 A 房会话与悬浮条，不能先离开 A。
         val joined = try {
             repository.join(roomId, password)
         } catch (cancelled: CancellationException) {
@@ -66,6 +98,12 @@ class VoiceRoomSessionCoordinator(
                 return EnterResult.PasswordRequired(joinFailureMessage(throwable))
             }
             return EnterResult.Failed(joinFailureMessage(throwable))
+        }
+        if (previous != null) {
+            // 最小化着 A 房又成功进 B 房：离开 A，同一时间只保留一个房间会话。
+            active = null
+            minimizedFlow.value = null
+            withContext(NonCancellable) { leaveQuietly(previous.roomId, closeIfRejected = false) }
         }
         try {
             // IM/RTC login is best-effort. Never call VoiceRoomKit.enterRoom when login
@@ -104,21 +142,36 @@ class VoiceRoomSessionCoordinator(
         }
     }
 
-    /** Idempotent exit. Owner room-closing arrives with the in-room UI increment. */
-    suspend fun exit() {
+    /**
+     * Idempotent exit. [closeIfRejected]：悬浮条上点关闭时，房主 leave 会被拒（409），
+     * 此时改走 close，避免房间一直 OPEN（与旧悬浮条行为一致）。
+     */
+    suspend fun exit(closeIfRejected: Boolean = false) {
         mutex.withLock {
+            minimizedFlow.value = null
             val current = active ?: return
             active = null
-            try {
-                repository.leave(current.roomId)
-            } catch (throwable: Throwable) {
-                Log.w(TAG, "voice room leave compensation failed type=${throwable.javaClass.simpleName}")
+            leaveQuietly(current.roomId, closeIfRejected)
+        }
+    }
+
+    private suspend fun leaveQuietly(roomId: String, closeIfRejected: Boolean) {
+        try {
+            repository.leave(roomId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (throwable: Throwable) {
+            Log.w(TAG, "voice room leave compensation failed type=${throwable.javaClass.simpleName}")
+            if (closeIfRejected) {
+                runCatching { repository.close(roomId) }
+                    .onFailure { Log.w(TAG, "voice room close failed type=${it.javaClass.simpleName}") }
             }
         }
     }
 
     private suspend fun compensate(roomId: String) {
         active = null
+        minimizedFlow.value = null
         withContext(NonCancellable) {
             try {
                 repository.leave(roomId)
@@ -167,8 +220,8 @@ object VoiceRoomSessionModule {
             coordinator = instance
         }
 
-    fun exitAsync() {
-        exitScope.launch { coordinator?.exit() }
+    fun exitAsync(closeIfRejected: Boolean = false) {
+        exitScope.launch { coordinator?.exit(closeIfRejected) }
     }
 
     /** Fetches a fresh UserSig from ugb-server; never generates or caches credentials locally. */

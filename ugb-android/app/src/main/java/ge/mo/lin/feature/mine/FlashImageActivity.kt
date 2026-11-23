@@ -15,6 +15,7 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.security.FlashViewLedger
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityFlashImageBinding
 import kotlinx.coroutines.Job
@@ -52,6 +53,18 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
             UgbTip.show(binding.root, R.string.chat_flash_invalid)
             finish()
             return
+        }
+        if (burnOnClose) {
+            // 接收方：已看过（哪怕上次 burn 失败）就不再展示；展示前先落盘「已查看」（#11）。
+            if (FlashViewLedger.isViewed(conversationId, messageId) ||
+                !FlashViewLedger.markViewed(conversationId, messageId)
+            ) {
+                UgbTip.show(binding.root, R.string.chat_flash_destroyed)
+                burned = true
+                setResult(RESULT_OK)
+                finish()
+                return
+            }
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -118,7 +131,11 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
         burned = true
         runCatching {
             api.burnFlashImage(conversationId, messageId)
+        }.onSuccess {
+            FlashViewLedger.markBurned(conversationId, messageId)
         }.onFailure {
+            // 服务端未确认销毁：本机账本仍记为已查看，聊天页会补偿重试 burn，图片不会再展示。
+            if (it is kotlinx.coroutines.CancellationException) throw it
             UgbTip.show(binding.root, ApiErrorMapper.message(it))
         }
     }

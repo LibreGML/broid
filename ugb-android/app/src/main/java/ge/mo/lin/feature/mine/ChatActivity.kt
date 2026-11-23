@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import ge.mo.lin.common.security.FlashViewLedger
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.Configuration
@@ -223,6 +224,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         },
         onDualInviteVisible = { type, gameId -> probeDualInviteIfNeeded(type, gameId) },
         onFlashImage = { message -> openFlashImage(message) },
+        isFlashViewedLocally = { message ->
+            message.senderId != sessions.userId && FlashViewLedger.isViewed(conversationId, message.id)
+        },
         onNormalImage = { url -> openNormalImage(url) },
         onVideoClick = { url, poster -> openChatVideo(url, poster) },
         onRetry = { id -> retryOptimisticMessage(id) },
@@ -440,6 +444,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     override fun onResume() {
         super.onResume()
+        retryPendingFlashBurns()
         applyChatBackground()
         applyChatTheme()
         startPresencePolling()
@@ -2432,6 +2437,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         val status = flashStatusOf(message)
         if (status == "DESTROYED") {
             UgbTip.show(binding.root, R.string.chat_flash_destroyed)
+            retryPendingFlashBurns()
             return
         }
         val url = flashUrlOf(message) ?: run {
@@ -2641,7 +2647,37 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
-    private fun flashStatusOf(message: ChatMessage): String {
+    private fun flashStatusOf(message: ChatMessage): String =
+        rawFlashStatusOf(message).let { status ->
+            // 接收方本机已看过但服务端 burn 尚未成功：本地一律按已销毁处理（#11）。
+            if (status.isNotEmpty() && status != "DESTROYED" &&
+                message.senderId != sessions.userId &&
+                FlashViewLedger.isViewed(conversationId, message.id)
+            ) "DESTROYED" else status
+        }
+
+    /** 补偿：把本机已查看、服务端未确认销毁的闪照重新 burn。 */
+    private fun retryPendingFlashBurns() {
+        val conv = conversationId
+        if (conv.isBlank()) return
+        val pending = FlashViewLedger.pendingBurns(conv)
+        if (pending.isEmpty()) return
+        lifecycleScope.launch {
+            var changed = false
+            for (messageId in pending) {
+                val ok = runCatching { NetworkModule.api.burnFlashImage(conv, messageId) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .isSuccess
+                if (ok) {
+                    FlashViewLedger.markBurned(conv, messageId)
+                    changed = true
+                }
+            }
+            if (changed) refreshMessagesFromServer(scroll = false)
+        }
+    }
+
+    private fun rawFlashStatusOf(message: ChatMessage): String {
         if (!message.type.equals("FLASH_IMAGE", true) && !message.type.equals("FLASH", true)) {
             val json = runCatching { org.json.JSONObject(message.contentJson) }.getOrNull()
             if (json?.optBoolean("flash") != true) return ""
@@ -4596,6 +4632,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         private val isDualInviteExpired: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Boolean,
         private val onDualInviteVisible: (ge.mo.lin.feature.game.dual.MiniGameType, String) -> Unit,
         private val onFlashImage: (ChatMessage) -> Unit,
+        private val isFlashViewedLocally: (ChatMessage) -> Boolean,
         private val onNormalImage: (String) -> Unit,
         private val onVideoClick: (String, String?) -> Unit,
         private val onRetry: (String) -> Unit,
@@ -6167,8 +6204,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             private fun flashStatus(message: ChatMessage): String {
                 val json = runCatching { org.json.JSONObject(message.contentJson) }.getOrNull()
                 val status = json?.optString("flashStatus").orEmpty().uppercase()
-                if (status.isNotBlank()) return status
-                return if (message.content.contains("已销毁")) "DESTROYED" else "PENDING"
+                    .ifBlank { if (message.content.contains("已销毁")) "DESTROYED" else "PENDING" }
+                // 接收方本机已看过但服务端 burn 未成功：气泡也按已销毁显示（#11）。
+                return if (status != "DESTROYED" && isFlashViewedLocally(message)) "DESTROYED" else status
             }
 
             private fun extractVideoUrl(message: ChatMessage): String? {

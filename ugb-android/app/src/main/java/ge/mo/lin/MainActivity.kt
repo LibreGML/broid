@@ -45,6 +45,8 @@ import ge.mo.lin.feature.login.LoginMainActivity
 import ge.mo.lin.feature.login.PostLoginRouter
 import ge.mo.lin.feature.mine.ProfileOnboardingActivity
 import ge.mo.lin.feature.voiceroom.VoiceRoomSessionActivity
+import ge.mo.lin.feature.voiceroom.VoiceRoomSessionCoordinator
+import ge.mo.lin.feature.voiceroom.VoiceRoomSessionModule
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -247,7 +249,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                 }
             }
         }
-        loadGlobalMiniEntry()
+        // 「回到房间」悬浮条跟随全局房间会话：每次回到主壳及最小化 / 回房 / 关闭时刷新（#22）。
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                VoiceRoomSessionModule.coordinator(this@MainActivity).minimizedRoom
+                    .collect { loadGlobalMiniEntry() }
+            }
+        }
     }
 
     /** 悬浮胶囊：半高圆角裁切亚克力层。 */
@@ -315,61 +323,106 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
         window.statusBarColor = Color.TRANSPARENT
     }
 
-    override fun onResume() {
-        super.onResume()
-        loadGlobalMiniEntry()
-    }
-
-    /** CUCU VoiceRoomMiniEntry：主壳全局悬浮，各 Tab 可见，可自由拖动。 */
+    /**
+     * CUCU VoiceRoomMiniEntry：主壳全局悬浮，各 Tab 可见，可自由拖动。
+     * 优先展示 [VoiceRoomSessionCoordinator] 里「已最小化、仍在房内」的会话（房间名 + 麦克风状态，#22）；
+     * 没有最小化会话时才回落到服务端最近访问记录。
+     */
     private fun loadGlobalMiniEntry() {
+        val minimized = VoiceRoomSessionModule.coordinator(this).minimizedRoom.value
+        if (minimized != null) {
+            bindMiniEntry(
+                roomId = minimized.roomId,
+                title = minimized.title,
+                coverUrl = minimized.coverUrl,
+                category = minimized.category,
+                hint = getString(
+                    when (minimized.mic) {
+                        VoiceRoomSessionCoordinator.MicState.ON -> R.string.voice_room_mini_mic_on
+                        VoiceRoomSessionCoordinator.MicState.MUTED -> R.string.voice_room_mini_mic_muted
+                        VoiceRoomSessionCoordinator.MicState.OFF_SEAT -> R.string.voice_room_mini_listening
+                    },
+                ),
+                onClose = { VoiceRoomSessionModule.exitAsync(closeIfRejected = true) },
+            )
+            return
+        }
         lifecycleScope.launch {
             runCatching { ge.mo.lin.common.network.NetworkModule.api.lastRoomVisit() }
                 .onSuccess { result ->
-                    val room = result.data.room
-                    val bar = binding.globalLastRoomBar
-                    if (room == null) {
-                        bar.root.visibility = android.view.View.GONE
+                    // 请求期间用户可能刚最小化了一个房间：以全局会话为准。
+                    if (VoiceRoomSessionModule.coordinator(this@MainActivity).minimizedRoom.value != null) {
                         return@onSuccess
                     }
-                    bar.root.visibility = android.view.View.VISIBLE
-                    bar.lastRoomTitle.text = room.title
-                    bar.lastRoomCover.load(ge.mo.lin.common.config.MediaUrl.resolve(room.coverUrl)) {
-                        placeholder(R.drawable.bg_mine_avatar)
-                        error(R.drawable.bg_mine_avatar)
+                    val room = result.data.room
+                    if (room == null) {
+                        binding.globalLastRoomBar.root.visibility = android.view.View.GONE
+                        return@onSuccess
                     }
-                    bar.lastRoomCover.outlineProvider = object : android.view.ViewOutlineProvider() {
-                        override fun getOutline(v: android.view.View, outline: android.graphics.Outline) {
-                            outline.setOval(0, 0, v.width, v.height)
-                        }
-                    }
-                    bar.lastRoomCover.clipToOutline = true
-                    enableMiniEntryDrag(bar.root)
-                    bar.root.setOnClickListener {
-                        startActivity(
-                            Intent(this@MainActivity, VoiceRoomSessionActivity::class.java)
-                                .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_ID, room.roomId)
-                                .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_TITLE, room.title)
-                                .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_COVER, room.coverUrl)
-                        )
-                    }
-                    bar.lastRoomClose.setOnClickListener {
-                        bar.root.visibility = android.view.View.GONE
-                        lifecycleScope.launch {
-                            // 房主 leave 会被拒，需改走 close，否则房间一直 OPEN。
-                            val leave = runCatching {
-                                ge.mo.lin.common.network.NetworkModule.api.partyLeave(room.roomId)
-                            }
-                            if (leave.isFailure) {
-                                runCatching {
-                                    ge.mo.lin.common.network.NetworkModule.api.partyClose(room.roomId)
+                    bindMiniEntry(
+                        roomId = room.roomId,
+                        title = room.title,
+                        coverUrl = room.coverUrl,
+                        category = null,
+                        hint = getString(R.string.home_back_to_room),
+                        onClose = {
+                            lifecycleScope.launch {
+                                // 房主 leave 会被拒，需改走 close，否则房间一直 OPEN。
+                                val leave = runCatching {
+                                    ge.mo.lin.common.network.NetworkModule.api.partyLeave(room.roomId)
+                                }
+                                if (leave.isFailure) {
+                                    runCatching {
+                                        ge.mo.lin.common.network.NetworkModule.api.partyClose(room.roomId)
+                                    }
                                 }
                             }
-                        }
-                    }
+                        },
+                    )
                 }
                 .onFailure {
-                    binding.globalLastRoomBar.root.visibility = android.view.View.GONE
+                    if (VoiceRoomSessionModule.coordinator(this@MainActivity).minimizedRoom.value == null) {
+                        binding.globalLastRoomBar.root.visibility = android.view.View.GONE
+                    }
                 }
+        }
+    }
+
+    private fun bindMiniEntry(
+        roomId: String,
+        title: String,
+        coverUrl: String?,
+        category: String?,
+        hint: String,
+        onClose: () -> Unit,
+    ) {
+        val bar = binding.globalLastRoomBar
+        bar.root.visibility = android.view.View.VISIBLE
+        bar.lastRoomTitle.text = title
+        bar.lastRoomHint.text = hint
+        bar.lastRoomCover.load(ge.mo.lin.common.config.MediaUrl.resolve(coverUrl)) {
+            placeholder(R.drawable.bg_mine_avatar)
+            error(R.drawable.bg_mine_avatar)
+        }
+        bar.lastRoomCover.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: android.view.View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, v.width, v.height)
+            }
+        }
+        bar.lastRoomCover.clipToOutline = true
+        enableMiniEntryDrag(bar.root)
+        bar.root.setOnClickListener {
+            startActivity(
+                Intent(this@MainActivity, VoiceRoomSessionActivity::class.java)
+                    .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_ID, roomId)
+                    .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_TITLE, title)
+                    .putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_COVER, coverUrl.orEmpty())
+                    .apply { if (category != null) putExtra(VoiceRoomSessionActivity.EXTRA_ROOM_CATEGORY, category) },
+            )
+        }
+        bar.lastRoomClose.setOnClickListener {
+            bar.root.visibility = android.view.View.GONE
+            onClose()
         }
     }
 
