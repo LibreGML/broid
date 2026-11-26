@@ -2,7 +2,7 @@
 
 > **用途**: 全部运维/构建脚本的用途、入参、副作用、幂等与危险级别  
 > **适用对象**: AI 与运维  
-> **最后更新**: 2026-11-16  
+> **最后更新**: 2026-11-26  
 > **状态**: 最新  
 > **可信度**: 高
 
@@ -35,11 +35,13 @@
 | `deploy/deploy-admin.ps1` | 管理端静态部署 | 改 `ugb-admin` 后 | 见脚本头 | 远程静态资源 | 否 | 中 |
 | `diagnose/diagnose.ps1` | 环境+ready(+可选 go build) | 排障 | `-SkipBuild` | 无写生产 | 是 | 否 |
 | `diagnose/ready-check.ps1` | GET `/ready` | 探活 | `-BaseUrl` | HTTP GET | 是 | 否 |
-| `diagnose/metrics-check.ps1` | GET `/metrics` | 并发/SLO 抽检 | 见脚本头 | HTTP GET | 是 | 否 |
+| `diagnose/metrics-check.ps1` | 经 SSH 取指标汇总（公网 `/metrics` 已 403） | 并发/SLO 抽检 | `-Remote` `-SshKey` | 主机回环 GET | 是 | 否 |
+| `diagnose/metrics-fetch.ps1` | 经 SSH 取指标：JSON 或 Prometheus 文本，可指定副本 | 运维接入 / 压测取证 | `-Format` `-Target` `-Remote` `-SshKey` | 主机回环 GET | 是 | 否 |
 | `ops/reconcile-wallet.ps1` | 钱包对账 | 账本异常 | 见脚本头 | 只读/报表 | 视实现 | 中 |
 | `device/shot.ps1` | 真机截图 | UI 验收 | 见脚本头 | 写 `.shots/`（gitignore） | 是 | 低 |
 | `device/dump.ps1` | uiautomator dump | 自动化定位 | 见脚本头 | 写 `.shots/` | 是 | 低 |
 | `device/device.ps1` | 默认设备辅助 | 真机 | 见脚本头 | adb | 是 | 低 |
+| `security/metrics-exposure-smoke.ps1` | 断言公网拿不到 `/ugb-api/metrics`，且 `/ready` 仍 200 | 部署后 / 专项 | `-BaseUrl` `-EvidencePath` | 只读 GET | 是 | 否 |
 | `security/security-smoke.ps1` | 安全冒烟 | 专项 | 见脚本头 | 可能打测试流量 | 视实现 | 中 |
 | `security/security-authz-smoke.ps1` | 授权冒烟 | 专项 | 见脚本头 | 同上 | 视实现 | 中 |
 | `android/env-check.ps1` | 闭环环境自检 | 真机验证前 | `-Serial` | 无 | 是 | 否 |

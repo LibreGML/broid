@@ -54,6 +54,7 @@
 | API Base | `.../common/config/ApiConfig.kt`（及 BuildConfig） |
 | 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **112**） |
 | Ready | `https://minip.jsxzygb.com/ugb-api/ready` · `scripts/diagnose/ready-check.ps1` |
+| **Metrics / Prometheus** | `docs/ops/prometheus-metrics.md` · `ugb-server/internal/server/metrics.go` · `scripts/diagnose/metrics-fetch.ps1`（公网 403，经 SSH 取数） |
 | **私聊 / IM** | `docs/specs/chat-im.md` · `feature/mine/ChatActivity.kt` · `common/realtime/` |
 | **私聊 Markdown / 剧透 / 代码块 / 表格** | `docs/specs/chat-im.md` §3 · `feature/mine/ChatLimitedMarkdown.kt` · `ChatMarkdownTableView.kt` · `ChatSpoilerSpan.kt` |
 | **私聊任务清单** | `feature/mine/ChatTaskList.kt` · `ChatTaskListView.kt` |
@@ -355,10 +356,10 @@ Test/
 | `scripts/ci/` | secret-scan · validate-workflows · install-* · npm-cn · android SDK/gradle · `_remote_*` |
 | `scripts/android/` | 闭环（build-install · verify-loop · capture · ui-dump · env-check · diag） |
 | `scripts/deploy/` | **deploy-{server,admin,office}.{ps1,sh}** · **deploy-android-apk.sh** · `lib/` |
-| `scripts/diagnose/` | diagnose · ready · metrics |
+| `scripts/diagnose/` | diagnose · ready · metrics-check · metrics-fetch |
 | `scripts/stress/` | 长连接 / 写满载 |
 | `scripts/ops/` | `reconcile-wallet.ps1` · `credit-paid-u.ps1` |
-| `scripts/security/` | 安全冒烟 |
+| `scripts/security/` | 安全冒烟 · metrics-exposure-smoke |
 | `scripts/device/` | 旧真机辅助 |
 | **脚本全表** | `docs/00-INDEX.md` §D3 |
 | 台账 | `scripts/README.md` |

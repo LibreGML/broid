@@ -15,7 +15,7 @@ description: Gemorin/UGB 生产运维排障入口。线上 ready/5xx/延迟/连�
 3. Ready / Metrics：  
    - `scripts\diagnose\ready-check.ps1`  
    - `scripts\diagnose\metrics-check.ps1`  
-   - 或 `GET https://minip.jsxzygb.com/ugb-api/ready` · `/ugb-api/metrics`  
+   - 或 `GET https://minip.jsxzygb.com/ugb-api/ready`；`/ugb-api/metrics` 公网已 403，指标经 SSH 取（`docs/ops/prometheus-metrics.md`）  
 4. 现象 → 文件：`docs/ops/code-map.md` · 精定位 `docs/FILE-LOCATOR.md`  
 5. 高并发/打满：`docs/ops/concurrency-report-2026-11-02.md` · `docs/specs/high-concurrency.md` · `scripts/stress/`  
 6. 需要回滚/重发：`.agents/skills/server-deploy/SKILL.md` + `docs/workflow/server-autodeploy.md`  
