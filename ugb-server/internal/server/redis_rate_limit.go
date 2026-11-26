@@ -62,19 +62,19 @@ func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 		}
 		allowed, retryAfter, err := l.allow(c.Request.Context(), ip+"|"+pathPrefix)
 		if err != nil {
-			if l.metrics != nil {
-				l.metrics.IncRedisError()
-			}
+			l.metrics.observeRateLimit(pathPrefix, rateLimitRedisError)
 			// Fail open on Redis errors so a cache blip does not take auth offline.
 			c.Next()
 			return
 		}
 		if !allowed {
+			l.metrics.observeRateLimit(pathPrefix, rateLimitLimited)
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
 			response.Error(c, http.StatusTooManyRequests, "RATE_LIMITED", "请求过于频繁，请稍后再试")
 			c.Abort()
 			return
 		}
+		l.metrics.observeRateLimit(pathPrefix, rateLimitAllowed)
 		c.Next()
 	}
 }

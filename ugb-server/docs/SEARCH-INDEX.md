@@ -29,6 +29,8 @@
 | 会话失效进 IM | `AUTH_SESSION_INVALID` | `internal/im/handler.go` |
 | 高峰返回 503 DEGRADED | `DEGRADED UGB_DEGRADE_NONCRITICAL_WRITES 高峰降级` | `internal/server/degrade.go` |
 | 限流但 Redis 故障仍放行 | `Fail open redis_rate_limit abuse budget unavailable` | `internal/server/redis_rate_limit.go / abuse` |
+| 指标取不到 / 公网 `/metrics` 403 | `metrics deny all ugb-api.conf metrics-fetch prometheus-metrics` | `ugb-server/deploy/ugb-api.conf` · `internal/server/metrics.go` |
+| 哪个接口慢或报 5xx | `ugb_http_requests_total route status histogram_quantile request_duration_seconds` | `internal/server/metrics.go` |
 | 429 限流 | `RATE_LIMITED UGB_ABUSE_LIMITS Apply` | `internal/abuse/limits.go` |
 | 支付回调验签失败 | `notify validateNotify 验签 微信` | `internal/pay/handler.go` |
 | 支付回调金额不一致 | `MarkPaid amountFen 金额` | `internal/pay/service.go` |

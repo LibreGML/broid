@@ -1,31 +1,77 @@
 package server
 
 import (
+	"database/sql"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/redis/go-redis/v9"
 )
 
-// 文件 ugb-server/internal/server/metrics.go — 本文件职责：metrics（见实现）（包内拆分实现）。
+// 文件 ugb-server/internal/server/metrics.go — 本文件职责：指标（Prometheus 文本 + JSON 汇总）。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/server/metrics.go
-// 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 IncMySQLWait IncRedisError Metrics NewMetrics ObserveRequest
-// API: （本文件无直接路由字符串）
+// 搜: 指标 Prometheus metrics client_golang promhttp ObserveRequest NewMetrics wantsPrometheusText 直方图 histogram 标签基数 route 探针 /ready unauthorized rateLimitRedisErrors 连接池 pool
+// API: /metrics
 // ERR: （本文件无直接 response.Error/Failure 码）
-// Metrics 结构体：Metrics（见实现）。
+
+// latencyBuckets：0.3s / 0.8s 是 docs/specs/high-concurrency.md 的读、写 P95 目标。
+// 桶边界落在目标上，才能直接算「达标占比」：
+//
+//	sum(rate(ugb_http_request_duration_seconds_bucket{le="0.3"}[5m]))
+//	/ sum(rate(ugb_http_request_duration_seconds_count[5m]))
+var latencyBuckets = []float64{0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.3, 2, 3, 5, 10, 30}
+
+// 限流器的三种结果，作为 ugb_http_rate_limit_total 的 outcome 标签值。
+const (
+	rateLimitAllowed    = "allowed"
+	rateLimitLimited    = "limited"
+	rateLimitRedisError = "redis_error"
+)
+
+// probeRoutes：探活与指标端点自身。Prometheus 输出带 route 标签照常计入，JSON 汇总不计入。
+var probeRoutes = map[string]struct{}{
+	"/ready":   {},
+	"/metrics": {},
+}
+
+// Metrics 结构体：进程内指标。同一份数据两个出口：Prometheus 文本给抓取方，JSON 汇总给人看。
 type Metrics struct {
 	startedUnix int64
+	registry    *prometheus.Registry
+	exposition  http.Handler
 
-	requests  atomic.Int64
-	errors5xx atomic.Int64
-	authFail  atomic.Int64
-	redisErr  atomic.Int64
-	mysqlWait atomic.Int64
+	// Dashboard: rate(ugb_http_requests_total[5m])
+	// Dashboard: sum by (route) (rate(ugb_http_requests_total[5m]))
+	// Dashboard: topk(10, sum by (route) (rate(ugb_http_requests_total{status=~"5.."}[5m])))
+	// Alert:     sum(rate(ugb_http_requests_total{status=~"5.."}[5m])) / sum(rate(ugb_http_requests_total[5m])) > 0.01
+	// route 是路由模板（未匹配记 /<unmatched>），不是原始路径，否则标签基数不可控。
+	requests *prometheus.CounterVec
+	// Dashboard: histogram_quantile(0.95, sum by (le) (rate(ugb_http_request_duration_seconds_bucket[5m])))
+	// Dashboard: histogram_quantile(0.95, sum by (le, route) (rate(ugb_http_request_duration_seconds_bucket[5m])))
+	duration *prometheus.HistogramVec
+	// Dashboard: ugb_http_requests_in_flight
+	inFlight prometheus.Gauge
+	// Alert: increase(ugb_http_panics_total[10m]) > 0
+	panics *prometheus.CounterVec
+	// Alert: increase(ugb_http_rate_limit_total{outcome="redis_error"}[10m]) > 0
+	// redis_error 期间限流器是 fail open 的，等于没有限流。
+	rateLimit *prometheus.CounterVec
+
+	// JSON 汇总，只含业务请求（不含 probeRoutes）。
+	businessRequests   atomic.Int64
+	errors5xx          atomic.Int64
+	unauthorized       atomic.Int64
+	rateLimitRedisErrs atomic.Int64
 
 	mu        sync.Mutex
 	latencies []int64
@@ -34,41 +80,276 @@ type Metrics struct {
 	filled    bool
 }
 
-// NewMetrics 构造器（类似构造方法 / Bean 工厂）。
+// NewMetrics 构造器：只含 HTTP 指标与 Go 运行时指标，不含连接池指标。
 func NewMetrics() *Metrics {
-	return &Metrics{
+	return newMetrics(nil, nil)
+}
+
+// newMetrics：db 与 redisClient 可为 nil，为 nil 时不注册对应的连接池指标。
+func newMetrics(db *sql.DB, redisClient redis.UniversalClient) *Metrics {
+	// 每个实例一个独立 registry：测试里反复构造不会撞「重复注册」，也不碰全局默认 registry。
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+	)
+	m := &Metrics{
 		startedUnix: time.Now().Unix(),
-		latencies:   make([]int64, 2048),
-		cap:         2048,
+		registry:    registry,
+		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "ugb_http_requests_total",
+			Help: "HTTP requests by method, route template and status code.",
+		}, []string{"method", "route", "status"}),
+		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "ugb_http_request_duration_seconds",
+			Help:    "HTTP request duration in seconds by method and route template.",
+			Buckets: latencyBuckets,
+		}, []string{"method", "route"}),
+		inFlight: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "ugb_http_requests_in_flight",
+			Help: "HTTP requests currently being processed.",
+		}),
+		panics: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "ugb_http_panics_total",
+			Help: "Recovered HTTP handler panics by route template.",
+		}, []string{"route"}),
+		rateLimit: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "ugb_http_rate_limit_total",
+			Help: "IP rate limiter decisions by path prefix and outcome (allowed, limited, redis_error).",
+		}, []string{"scope", "outcome"}),
+		latencies: make([]int64, 2048),
+		cap:       2048,
+	}
+	registry.MustRegister(m.requests, m.duration, m.inFlight, m.panics, m.rateLimit)
+	if db != nil {
+		registry.MustRegister(mysqlPoolCollectors(db)...)
+	}
+	if redisClient != nil {
+		registry.MustRegister(redisPoolCollectors(redisClient)...)
+	}
+	m.exposition = promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+	return m
+}
+
+// mysqlPoolCollectors：连接池状态在抓取时现读 sql.DBStats，进程内不留副本。
+// Dashboard: ugb_mysql_pool_in_use_connections / ugb_mysql_pool_max_open_connections
+// Alert:     increase(ugb_mysql_pool_wait_count_total[5m]) > 0
+func mysqlPoolCollectors(db *sql.DB) []prometheus.Collector {
+	return []prometheus.Collector{
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_mysql_pool_max_open_connections",
+			Help: "MySQL connection pool upper bound (0 means unlimited).",
+		}, func() float64 { return float64(db.Stats().MaxOpenConnections) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_mysql_pool_open_connections",
+			Help: "MySQL connections currently established, idle and in use.",
+		}, func() float64 { return float64(db.Stats().OpenConnections) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_mysql_pool_in_use_connections",
+			Help: "MySQL connections currently in use.",
+		}, func() float64 { return float64(db.Stats().InUse) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_mysql_pool_idle_connections",
+			Help: "MySQL connections currently idle in the pool.",
+		}, func() float64 { return float64(db.Stats().Idle) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Name: "ugb_mysql_pool_wait_count_total",
+			Help: "Times a request had to wait for a MySQL pool connection, since process start.",
+		}, func() float64 { return float64(db.Stats().WaitCount) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Name: "ugb_mysql_pool_wait_duration_seconds_total",
+			Help: "Total time requests spent waiting for a MySQL pool connection.",
+		}, func() float64 { return db.Stats().WaitDuration.Seconds() }),
 	}
 }
 
-// ObserveRequest：ObserveRequest（见实现）。
-func (m *Metrics) ObserveRequest(status int, latencyMs int64) {
+// redisPoolCollectors：数值来自 go-redis 自身的连接池统计。
+// Alert: increase(ugb_redis_pool_timeouts_total[5m]) > 0
+func redisPoolCollectors(client redis.UniversalClient) []prometheus.Collector {
+	return []prometheus.Collector{
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_redis_pool_open_connections",
+			Help: "Redis connections currently established, total in the pool.",
+		}, func() float64 { return float64(client.PoolStats().TotalConns) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "ugb_redis_pool_idle_connections",
+			Help: "Redis connections currently idle in the pool.",
+		}, func() float64 { return float64(client.PoolStats().IdleConns) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Name: "ugb_redis_pool_hits_total",
+			Help: "Times an idle Redis connection was reused.",
+		}, func() float64 { return float64(client.PoolStats().Hits) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Name: "ugb_redis_pool_misses_total",
+			Help: "Times no idle Redis connection was available and a new one had to be established.",
+		}, func() float64 { return float64(client.PoolStats().Misses) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{
+			Name: "ugb_redis_pool_timeouts_total",
+			Help: "Times waiting for a Redis connection timed out.",
+		}, func() float64 { return float64(client.PoolStats().Timeouts) }),
+	}
+}
+
+// ObserveRequest：每个请求结束时调用一次。route 必须是路由模板（loggedRoute），不能是原始路径。
+func (m *Metrics) ObserveRequest(
+	method string,
+	route string,
+	status int,
+	duration time.Duration,
+) {
 	if m == nil {
 		return
 	}
-	m.requests.Add(1)
-	if status >= 500 {
+	label := methodLabel(method)
+	m.requests.WithLabelValues(label, route, strconv.Itoa(status)).Inc()
+	m.duration.WithLabelValues(label, route).Observe(duration.Seconds())
+	if isProbeRoute(route) {
+		return
+	}
+	m.businessRequests.Add(1)
+	switch {
+	case status >= http.StatusInternalServerError:
 		m.errors5xx.Add(1)
+	case status == http.StatusUnauthorized:
+		m.unauthorized.Add(1)
 	}
-	if status == http.StatusUnauthorized {
-		m.authFail.Add(1)
-	}
-	m.recordLatency(latencyMs)
+	m.recordLatency(duration.Milliseconds())
 }
 
-// IncRedisError：IncRedis错误。
-func (m *Metrics) IncRedisError() {
+// beginRequest / endRequest：成对调用，放在 c.Next() 两侧。
+func (m *Metrics) beginRequest() {
 	if m != nil {
-		m.redisErr.Add(1)
+		m.inFlight.Inc()
 	}
 }
 
-// IncMySQLWait：IncMySQLWait（见实现）。
-func (m *Metrics) IncMySQLWait() {
+// endRequest：见 beginRequest。
+func (m *Metrics) endRequest() {
 	if m != nil {
-		m.mysqlWait.Add(1)
+		m.inFlight.Dec()
+	}
+}
+
+// observePanic：被恢复中间件接住的 panic。
+func (m *Metrics) observePanic(route string) {
+	if m != nil {
+		m.panics.WithLabelValues(route).Inc()
+	}
+}
+
+// observeRateLimit：scope 是限流前缀（如 /api/auth），outcome 取 rateLimit* 常量。
+func (m *Metrics) observeRateLimit(scope, outcome string) {
+	if m == nil {
+		return
+	}
+	m.rateLimit.WithLabelValues(scope, outcome).Inc()
+	if outcome == rateLimitRedisError {
+		m.rateLimitRedisErrs.Add(1)
+	}
+}
+
+// methodLabel：method 只认标准方法。任意方法名会进标签，不设白名单等于把标签基数交给调用方。
+func methodLabel(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch,
+		http.MethodDelete, http.MethodHead, http.MethodOptions:
+		return method
+	default:
+		return "OTHER"
+	}
+}
+
+// isProbeRoute：见 probeRoutes。
+func isProbeRoute(route string) bool {
+	_, ok := probeRoutes[route]
+	return ok
+}
+
+// servePrometheus：输出 Prometheus 文本。promhttp 按 Accept 头在 text 0.0.4 与 OpenMetrics 之间选格式。
+func (m *Metrics) servePrometheus(w http.ResponseWriter, r *http.Request) {
+	if m == nil || m.exposition == nil {
+		http.Error(w, "metrics unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	m.exposition.ServeHTTP(w, r)
+}
+
+// wantsPrometheusText：Prometheus 抓取时带 version 参数的 text/plain，或 OpenMetrics 的 Accept 头。
+// 浏览器和 curl 的 Accept（text/html…、*/*）不算，所以同一个 /metrics 对人是 JSON、对 Prometheus 是文本，
+// 抓取方用默认的 metrics_path 就能工作。
+func wantsPrometheusText(accept string) bool {
+	for _, part := range strings.Split(accept, ",") {
+		mediaType, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		switch strings.TrimSpace(mediaType) {
+		case "application/openmetrics-text":
+			return true
+		case "text/plain":
+			if strings.Contains(params, "version=") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// metricsSnapshot 结构体：GET /metrics 的 JSON 汇总，只统计业务请求（不含 probeRoutes）。
+type metricsSnapshot struct {
+	Status               string          `json:"status"`
+	UptimeSec            int64           `json:"uptimeSec"`
+	Requests             int64           `json:"requests"`
+	QPS                  float64         `json:"qps"`
+	Errors5xx            int64           `json:"errors5xx"`
+	Unauthorized         int64           `json:"unauthorized"`
+	RateLimitRedisErrors int64           `json:"rateLimitRedisErrors"`
+	LatencyMs            latencySnapshot `json:"latencyMs"`
+	SLO                  sloHints        `json:"slo"`
+}
+
+// sloHints 结构体：sloHints（见实现）。
+type sloHints struct {
+	L1ReadP95Ms  int64   `json:"l1ReadP95Ms"`
+	L1WriteP95Ms int64   `json:"l1WriteP95Ms"`
+	L1ErrorRate  float64 `json:"l1ErrorRate"`
+	L2Max5xxRate float64 `json:"l2Max5xxRate"`
+}
+
+// latencySnapshot 结构体：latencySnapshot（见实现）。
+type latencySnapshot struct {
+	Samples int   `json:"samples"`
+	P50     int64 `json:"p50"`
+	P95     int64 `json:"p95"`
+	P99     int64 `json:"p99"`
+}
+
+// snapshot：snapshot（见实现）。分位数取最近 2048 个业务请求，不是进程启动以来的全量。
+func (m *Metrics) snapshot() metricsSnapshot {
+	now := time.Now().Unix()
+	uptime := now - m.startedUnix
+	if uptime < 1 {
+		uptime = 1
+	}
+	reqs := m.businessRequests.Load()
+	samples := m.copyLatencies()
+	return metricsSnapshot{
+		Status:               "ok",
+		UptimeSec:            uptime,
+		Requests:             reqs,
+		QPS:                  float64(reqs) / float64(uptime),
+		Errors5xx:            m.errors5xx.Load(),
+		Unauthorized:         m.unauthorized.Load(),
+		RateLimitRedisErrors: m.rateLimitRedisErrs.Load(),
+		LatencyMs: latencySnapshot{
+			Samples: len(samples),
+			P50:     percentile(samples, 50),
+			P95:     percentile(samples, 95),
+			P99:     percentile(samples, 99),
+		},
+		SLO: sloHints{
+			L1ReadP95Ms:  300,
+			L1WriteP95Ms: 800,
+			L1ErrorRate:  0.005,
+			L2Max5xxRate: 0.01,
+		},
 	}
 }
 
@@ -83,69 +364,6 @@ func (m *Metrics) recordLatency(ms int64) {
 	m.idx = (m.idx + 1) % m.cap
 	if m.idx == 0 {
 		m.filled = true
-	}
-}
-
-// latencySnapshot 结构体：latencySnapshot（见实现）。
-type latencySnapshot struct {
-	Samples int   `json:"samples"`
-	P50     int64 `json:"p50"`
-	P95     int64 `json:"p95"`
-	P99     int64 `json:"p99"`
-}
-
-// sloHints 结构体：sloHints（见实现）。
-type sloHints struct {
-	L1ReadP95Ms  int64   `json:"l1ReadP95Ms"`
-	L1WriteP95Ms int64   `json:"l1WriteP95Ms"`
-	L1ErrorRate  float64 `json:"l1ErrorRate"`
-	L2Max5xxRate float64 `json:"l2Max5xxRate"`
-}
-
-// metricsSnapshot 结构体：metricsSnapshot（见实现）。
-type metricsSnapshot struct {
-	Status      string          `json:"status"`
-	UptimeSec   int64           `json:"uptimeSec"`
-	Requests    int64           `json:"requests"`
-	QPS         float64         `json:"qps"`
-	Errors5xx   int64           `json:"errors5xx"`
-	AuthFail    int64           `json:"authFail"`
-	RedisErrors int64           `json:"redisErrors"`
-	MySQLWait   int64           `json:"mysqlWait"`
-	LatencyMs   latencySnapshot `json:"latencyMs"`
-	SLO         sloHints        `json:"slo"`
-}
-
-// snapshot：snapshot（见实现）。
-func (m *Metrics) snapshot() metricsSnapshot {
-	now := time.Now().Unix()
-	uptime := now - m.startedUnix
-	if uptime < 1 {
-		uptime = 1
-	}
-	reqs := m.requests.Load()
-	samples := m.copyLatencies()
-	return metricsSnapshot{
-		Status:      "ok",
-		UptimeSec:   uptime,
-		Requests:    reqs,
-		QPS:         float64(reqs) / float64(uptime),
-		Errors5xx:   m.errors5xx.Load(),
-		AuthFail:    m.authFail.Load(),
-		RedisErrors: m.redisErr.Load(),
-		MySQLWait:   m.mysqlWait.Load(),
-		LatencyMs: latencySnapshot{
-			Samples: len(samples),
-			P50:     percentile(samples, 50),
-			P95:     percentile(samples, 95),
-			P99:     percentile(samples, 99),
-		},
-		SLO: sloHints{
-			L1ReadP95Ms:  300,
-			L1WriteP95Ms: 800,
-			L1ErrorRate:  0.005,
-			L2Max5xxRate: 0.01,
-		},
 	}
 }
 
@@ -179,25 +397,14 @@ func percentile(samples []int64, p int) int64 {
 	return sorted[idx]
 }
 
-// metricsHandler：metricsHandler（见实现）。
+// metricsHandler：GET /metrics。Prometheus 默认配置直接抓就是文本；format=prometheus 强制文本；
+// 其余客户端拿到 JSON 汇总。
 func (s *Server) metricsHandler(c *gin.Context) {
-	format := c.Query("format")
-	snap := s.metrics.snapshot()
 	c.Header("Cache-Control", "no-store")
-	if format == "prometheus" {
-		c.Header("Content-Type", "text/plain; version=0.0.4")
-		body := "" +
-			"# HELP ugb_http_requests_total Total HTTP requests observed\n" +
-			"# TYPE ugb_http_requests_total counter\n" +
-			"ugb_http_requests_total " + strconv.FormatInt(snap.Requests, 10) + "\n" +
-			"ugb_http_errors_5xx_total " + strconv.FormatInt(snap.Errors5xx, 10) + "\n" +
-			"ugb_http_auth_fail_total " + strconv.FormatInt(snap.AuthFail, 10) + "\n" +
-			"ugb_redis_errors_total " + strconv.FormatInt(snap.RedisErrors, 10) + "\n" +
-			"ugb_http_latency_ms{quantile=\"0.5\"} " + strconv.FormatInt(snap.LatencyMs.P50, 10) + "\n" +
-			"ugb_http_latency_ms{quantile=\"0.95\"} " + strconv.FormatInt(snap.LatencyMs.P95, 10) + "\n" +
-			"ugb_http_latency_ms{quantile=\"0.99\"} " + strconv.FormatInt(snap.LatencyMs.P99, 10) + "\n"
-		c.String(http.StatusOK, body)
+	forceText := c.Query("format") == "prometheus"
+	if forceText || wantsPrometheusText(c.GetHeader("Accept")) {
+		s.metrics.servePrometheus(c.Writer, c.Request)
 		return
 	}
-	c.JSON(http.StatusOK, snap)
+	c.JSON(http.StatusOK, s.metrics.snapshot())
 }
