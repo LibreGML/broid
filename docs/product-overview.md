@@ -65,7 +65,7 @@
 ```
 Android (Kotlin · Gradle 9.5 / AGP 9.3.2 · minSdk 24 · target/compile 37)
   → HTTPS https://minip.jsxzygb.com/ugb-api
-  → OpenResty → 127.0.0.1:8080 ugb-server (Go 1.26.10 · Gin · 双副本+lb)
+  → OpenResty → 127.0.0.1:8080 ugb-server (Go 1.27.4 · Gin · 双副本+lb)
        → MySQL（共享库 yougeban · 仅 ugb_* 新表）
        → Redis（App 独立 DB/前缀，见 docs/08）
 TIM / CallKit / LiveKit：vendored 模块 + common/realtime

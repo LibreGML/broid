@@ -40,7 +40,7 @@ if (-not $javaOk) {
 
 try {
   $gv = (& go version 2>&1 | Out-String).Trim()
-  $want = '1.26.10'
+  $want = '1.27.4'
   if ($gv -match 'go1\.') {
     if ($gv -match [regex]::Escape('go' + $want)) { Ok "go: $gv" }
     else { Write-Host "[WARN] go: $gv (go.mod toolchain wants $want; build may still work)" }

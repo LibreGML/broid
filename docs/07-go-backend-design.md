@@ -4,7 +4,7 @@
 > **适用对象**: 任何 `ugb-server` 改动；生产发布前  
 > **最后更新**: 2026-11-16  
 > **状态**: 最新  
-> **可信度**: 高（Go **1.26.10** · schema **112** ← `embed.go`）  
+> **可信度**: 高（Go **1.27.4** · schema **112** ← `embed.go`）  
 > **配对**: 动库必加读 `docs/08`；自部署 `docs/workflow/server-autodeploy.md`；CI/CD `docs/ops/gitea-actions.md`；安全总表 `docs/conventions/ai-manual.md` §3
 
 开篇三句：后端架构、同构策略与部署红线。行为变更 = **本会话自部署**（§7.5），零请示；合入 `main` 后 `pipeline-server` 再跑同构 bash CD。总章程 `docs/workflow/ai-full-automation.md`。读完应能按模块落代码并走部署闭环。
