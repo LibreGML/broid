@@ -193,6 +193,7 @@ func main() {
 		Handler: server.NewWithOptions(logger, mysql, redis, server.Options{
 			RedisClient: redis.Client(),
 			RedisPrefix: redis.KeyPrefix(),
+			MySQLDB:     mysql.SQLDB(),
 		},
 			func(router *gin.Engine) {
 				risk.Register(router, authService.RequireAuth(), redis.Client(), redis.KeyPrefix(), cfg.RASPMode, logger)
