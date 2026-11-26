@@ -17,7 +17,12 @@ param(
   [Parameter(Mandatory = $false)]
   [string]$EvidenceDir = '',
   [Parameter(Mandatory = $false)]
-  [string]$AccessToken = ''
+  [string]$AccessToken = '',
+  # Used only to fetch the after-run metrics snapshot: /metrics is not reachable from the public Internet.
+  [Parameter(Mandatory = $false)]
+  [string]$Remote = 'root@124.220.198.219',
+  [Parameter(Mandatory = $false)]
+  [string]$SshKey = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -92,8 +97,9 @@ $log = Join-Path $EvidenceDir 'ladder-log.txt'
 
 $stages = @(
   @{ name = 'S0'; path = '/ready'; auth = $false },
-  # Prefer /metrics for S1 — /api/auth/* is IP-limited (60/min) and trips under fan-out.
-  @{ name = 'S1'; path = '/metrics'; auth = $false },
+  # S1 used to hit the public /metrics (unauthenticated and not IP-limited). /metrics is no longer
+  # reachable from the public Internet, so S1 is gone. S0 and S2 keep their names so that older
+  # evidence stays comparable.
   @{ name = 'S2'; path = '/api/ugb/trends?limit=20'; auth = $true }
 )
 
@@ -123,8 +129,10 @@ foreach ($stage in $stages) {
   }
 }
 
+# One snapshot per replica: through the lb the request lands on either replica, so before/after
+# snapshots would not be comparable.
 try {
-  (Invoke-WebRequest -Uri ($BaseUrl.TrimEnd('/') + '/metrics') -UseBasicParsing -TimeoutSec 20).Content |
+  & (Join-Path $root 'scripts\diagnose\metrics-fetch.ps1') -Format json -Target all -Remote $Remote -SshKey $SshKey |
     Set-Content -LiteralPath (Join-Path $EvidenceDir 'metrics-after.json') -Encoding UTF8
 } catch { '{"status":"unavailable"}' | Set-Content (Join-Path $EvidenceDir 'metrics-after.json') }
 
