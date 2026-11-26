@@ -1,6 +1,5 @@
 module github.com/yougeban/ugb-server
 
-
 go 1.27.4
 
 // CVE-2026-98432: disable Multipath TCP listen default (kernel UAF mitigation).

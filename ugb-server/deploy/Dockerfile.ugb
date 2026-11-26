@@ -3,7 +3,7 @@ ARG SCHEMA_MIN
 ARG SCHEMA_MAX
 ARG SCHEMA_TARGET
 WORKDIR /src
-ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=https://goproxy.cn,direct GOTOOLCHAIN=local
+ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=https://goproxy.cn,direct GOTOOLCHAIN=auto
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
