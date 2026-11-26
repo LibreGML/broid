@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署） |
-| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性） |
-| 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED |
-| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算 |
-| 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment |
+| 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署）；Prometheus 指标接入（PR 待合并，合入 main 后由 Gitea CD 部署） |
+| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性）；**Prometheus 指标**：`/metrics` 改用 `client_golang`（接口/方法/状态码 + 耗时直方图 + panic + 限流结果 + 连接池 + Go 运行时），nginx 收紧公网 `/metrics`，相关脚本改走 SSH |
+| 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED；Prometheus 指标与 nginx 收紧待 PR 合并后部署 |
+| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算；按 `fix/metrics-public-access` → `feat/prometheus-metrics-endpoint` → `docs/prometheus-metrics-handoff` 的顺序合并 → Gitea CD 自动部署 → `metrics-exposure-smoke.ps1` 退出 0 |
+| 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment；`client_golang` 强制把 `golang-jwt/v5` 升到 v5.3.1；当前开发机没有生产 SSH 密钥 |
 
 ---
 
@@ -59,6 +59,7 @@
 | B2 | TIM/TRTC 专业版生产核实 |
 | B3 | 微信移动应用 + APP 支付资质 |
 | B4 | 人脸核身厂商 |
+| B5 | 当前开发机没有生产 SSH 密钥（`shanghai_cvm_ugb.pem` / `id_ed25519_1panel`）→ 后端改动无法自部署，只能经 Gitea CD 上线 |
 
 安全余项：`docs/13` R01–R15。
 
@@ -72,23 +73,26 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
+### 1. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
+- `internal/server/metrics.go` 改用 `client_golang` v1.25.0：按接口/方法/状态码的计数、耗时直方图、in-flight、panic、限流结果、MySQL/Redis 连接池、Go 运行时；Prometheus 按默认配置即可抓
+- JSON 汇总去掉探活；`authFail`→`unauthorized`、`redisErrors`→`rateLimitRedisErrors`、删 `mysqlWait`
+- `deploy/ugb-api.conf` 加 `location = /ugb-api/metrics { deny all; }`；新增 `metrics-fetch` / `metrics-exposure-smoke`，`metrics-check` / `backup-pre-stress` / `run-ladder` 改走 SSH
+- 依赖被动升级 `golang-jwt/v5` v5.3.0→v5.3.1（`client_golang` 强制；`internal/auth`、`internal/admin` 测试通过）
+- 本机无生产密钥（B5），未自部署：合入 main 后由 Gitea CD 部署；本地 CI 门禁通过、真实 Prometheus 演练 16 项通过、nginx 预演通过；上线判据 `metrics-exposure-smoke.ps1` 退出 0
+
+### 2. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
 - 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
 - Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
 - Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
 - 未部署、未真机（业主本次明确不要）
 
-### 2. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+### 3. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
 - 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
 - 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
 
-### 3. 2026-11-13 · 登录底视频/字标与取消默认手机号
+### 4. 2026-11-13 · 登录底视频/字标与取消默认手机号
 - `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
 
-### 4. 2026-11-13 · 聊天内容搜索 MD3 重构
+### 5. 2026-11-13 · 聊天内容搜索 MD3 重构
 - `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
 - 证据 `evidence/2026-11-13/chat-history-search-md3/final/`
-
-### 5. 2026-11-13 · 全站输入光标/拖拽柄跟主题
-- `ChatThemeUi.applyEditorChromeToTree` + 生命周期刷树
-- 证据 `evidence/2026-11-13/theme-editor-chrome/final/`

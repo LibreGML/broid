@@ -9,8 +9,8 @@
 | 面 | 路径 |
 |---|---|
 | Ready | `GET /ugb-api/ready` |
-| Metrics JSON | `GET /ugb-api/metrics` |
-| Metrics Prometheus | `GET /ugb-api/metrics?format=prometheus` |
+| Metrics JSON | 公网 403；`scripts/diagnose/metrics-fetch.ps1`（经 SSH，可按副本） |
+| Metrics Prometheus | 同上加 `-Format prometheus`；接入见 `docs/ops/prometheus-metrics.md` |
 | 采证目录 | `evidence/<yyyy-MM-dd>/concurrency/` |
 | 压测台账 | `server-handoff/stress/<stamp>/manifest.json`（大包 gitignore） |
 

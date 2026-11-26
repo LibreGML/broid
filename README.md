@@ -577,7 +577,7 @@ powershell -NoProfile -File .\scripts\diagnose\metrics-check.ps1
 ## 11. 接口域与响应约定
 
 公网基址：`https://minip.jsxzygb.com/ugb-api`。  
-探活：`GET /ready` · 指标：`GET /metrics`。
+探活：`GET /ready` · 指标：`GET /metrics`（公网 403，主机回环或经 SSH 取数，见 `docs/ops/prometheus-metrics.md`）。
 
 ### 11.1 客户端业务域（`internal/*`）
 
