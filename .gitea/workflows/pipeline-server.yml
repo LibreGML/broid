@@ -68,7 +68,7 @@ jobs:
           restore-keys: |
             go-mod-v1-${{ runner.os }}-
 
-      - name: Install Go 1.26.10
+      - name: Install Go 1.27.4
         run: |
           set -euo pipefail
           chmod +x scripts/ci/ensure-packages.sh scripts/ci/install-go.sh

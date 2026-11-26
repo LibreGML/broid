@@ -21,7 +21,7 @@
 | 项 | 值 |
 |---|---|
 | module | `github.com/yougeban/ugb-server` |
-| Go | **1.26.10**（`go.mod`） |
+| Go | **1.27.4**（`go.mod`） |
 | HTTP | Gin |
 | 数据 | MySQL + Redis |
 | 迁移 | embed `migrations/*.up.sql`；常量 `migrations/embed.go` |

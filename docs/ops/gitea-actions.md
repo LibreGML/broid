@@ -4,7 +4,7 @@
 > **适用对象**: 运维 / Agent 发布  
 > **最后更新**: 2026-11-16  
 > **状态**: 最新  
-> **可信度**: 高（与现网 Runner / 生产路径对齐 · schema **112** · Go **1.26.10**）
+> **可信度**: 高（与现网 Runner / 生产路径对齐 · schema **112** · Go **1.27.4**）
 
 开篇三句：Actions 跑在内网 Gitea（`192.168.1.111` / `git.zgugb.com:3001`）。  
 **密钥永不进 Git**；CD 用 Repo Secrets + Runner 主机 `/etc/ugb-ci`。  
@@ -108,7 +108,7 @@ ssh -i /etc/ugb-ci/prod_deploy_key root@124.220.198.219 'hostname'
 | Gradle / Maven | settings Aliyun repos + `scripts/ci/setup-gradle-mirrors.sh`（Tencent Gradle 发行版） |
 | Android JDK | `gradle/gradle-daemon-jvm.properties` 固定 `toolchainVersion=17`；禁止 foojay 拉 GitHub Temurin 25 |
 
-CI 镜像门禁需能拉 `golang:1.26.10-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。
+CI 镜像门禁需能拉 `golang:1.27.4-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。
 
 Server CD 使用 **逐台滚动**（摘 upstream → 排水 → 单副本重建 → 回挂）；冒烟失败会自动 `ugb_deploy.sh --rollback`（同样滚动）。详见 `docs/07` §7.1 · `ugb_deploy.sh` `roll_to_image`。
 
