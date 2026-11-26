@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install Go toolchain from a CN-friendly mirror (go.dev often TLS-fails inland).
 set -euo pipefail
-VER="${GO_VERSION:-1.26.10}"
+VER="${GO_VERSION:-1.27.4}"
 ARCH="$(uname -m)"
 case "$ARCH" in
   x86_64|amd64) GOARCH=amd64 ;;

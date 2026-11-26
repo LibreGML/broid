@@ -1,6 +1,4 @@
-# Go 1.26.10：CVE-2026-111943 + 1.26.9 HTTP/2 等安全修复（须重编全部二进制）。
-# Prefer registry-mirrors (Tencent) after bare-metal reinstall; digest pin to ning.moe is too slow cold.
-FROM golang:1.26.10-alpine AS build
+FROM golang:1.27.4-alpine AS build
 ARG SCHEMA_MIN
 ARG SCHEMA_MAX
 ARG SCHEMA_TARGET

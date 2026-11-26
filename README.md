@@ -17,7 +17,7 @@
 | 官网 / APK | `https://minip.jsxzygb.com/` · [`/download/GemorinIM-android-latest.apk`](https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk) |
 | 包名 | `ge.mo.lin` |
 | Schema | **112**（`ugb-server/migrations/embed.go`） |
-| 工具链 | Go **1.26.10** · Gradle **9.5** / AGP **9.3.2** · JDK **17** |
+| 工具链 | Go **1.27.4** · Gradle **9.5** / AGP **9.3.2** · JDK **17** |
 
 <br/>
 
@@ -352,7 +352,7 @@
 | 层 | 技术 |
 |:---|:---|
 | Android | Kotlin · AGP **9.3.2** · Gradle **9.5** · daemon JDK **17** · minSdk 24 / target·compile 37 · Retrofit · Coil · TIM/TRTC（vendored） |
-| Server | Go **1.26.10** · Gin · GORM · MySQL · Redis · embed migrations（**112**） |
+| Server | Go **1.27.4** · Gin · GORM · MySQL · Redis · embed migrations（**112**） |
 | Admin | React 19 · Vite 8 · TypeScript · Ant Design 5 · TanStack Query · Zustand · ECharts |
 | Office | Vite / React · Framer Motion · Lenis |
 | 边缘 | OpenResty（API 反代 · 静态 SPA · APK） |
@@ -372,7 +372,7 @@
 | Windows 10+ · PowerShell **5.1** | 本仓脚本按 5.1 编写 |
 | JDK **17+** | 设 `JAVA_HOME`；Android 构建强制 daemon 17 |
 | Android SDK | `compileSdk` 37；`ugb-android/local.properties` → `sdk.dir=...` |
-| Go | **与 `ugb-server/go.mod` 一致（1.26.10）**；勿为迁就本机改 go.mod |
+| Go | **与 `ugb-server/go.mod` 一致（1.27.4）**；勿为迁就本机改 go.mod |
 | Node.js 22 + npm | 改 / 部署 admin、office |
 | adb · Git · OpenSSH | 真机验收与部署 |
 | （仅生产机） | Docker · MySQL · Redis · OpenResty — 见 `server-handoff/MANIFEST.txt` |
@@ -672,6 +672,6 @@ powershell -NoProfile -File .\scripts\diagnose\metrics-check.ps1
 
 <br/>
 
-<sub>Gemorin IM · `ge.mo.lin` · Go 1.26.10 · schema 112 · Gitea Actions</sub>
+<sub>Gemorin IM · `ge.mo.lin` · Go 1.27.4 · schema 112 · Gitea Actions</sub>
 
 </div>

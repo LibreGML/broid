@@ -417,7 +417,7 @@ Test/
 | `scripts/ci/secret-scan.sh` | 密钥执法 |
 | `scripts/ci/validate-workflows.sh` | 静态契约 |
 | `scripts/ci/checkout.sh` | Runner checkout |
-| `scripts/ci/install-go.sh` | Go 1.26.10（CN mirror） |
+| `scripts/ci/install-go.sh` | Go 1.27.4（CN mirror） |
 | `scripts/ci/install-node22.sh` | Node 22 tarball |
 | `scripts/ci/npm-cn.sh` | npmmirror + npm ci 重试 |
 | `scripts/ci/ensure-packages.sh` | apt 包装 |

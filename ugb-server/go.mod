@@ -1,7 +1,7 @@
 module github.com/yougeban/ugb-server
 
-// Go 1.26.10: CVE-2026-111943 (crypto/x509) + 1.26.9 HTTP/2 security batch.
-go 1.26.10
+
+go 1.27.4
 
 // CVE-2026-98432: disable Multipath TCP listen default (kernel UAF mitigation).
 godebug multipathtcp=0

@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 入口 | `cmd/server` |
-| Go | **1.26.10**（`go.mod`） |
+| Go | **1.27.4**（`go.mod`） |
 | LatestVersion | **112** ← `migrations/embed.go`（以源码为准） |
 | 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=112` |
 | 验证 | `scripts/build/verify-server.sh`（CI）· `.ps1`（本机） |
