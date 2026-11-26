@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"io"
 	"log/slog"
@@ -41,7 +42,9 @@ type Server struct {
 type Options struct {
 	RedisClient redis.UniversalClient
 	RedisPrefix string
-	Metrics     *Metrics
+	// MySQLDB 只用于导出连接池指标，可为 nil。
+	MySQLDB *sql.DB
+	Metrics *Metrics
 }
 
 // New 构造本包服务实例（类似构造方法）。
@@ -53,7 +56,7 @@ func New(logger *slog.Logger, mysql, redis HealthChecker, register ...func(*gin.
 func NewWithOptions(logger *slog.Logger, mysql, redisHealth HealthChecker, opts Options, register ...func(*gin.Engine)) *Server {
 	metrics := opts.Metrics
 	if metrics == nil {
-		metrics = NewMetrics()
+		metrics = newMetrics(opts.MySQLDB, opts.RedisClient)
 	}
 	prefix := strings.TrimSpace(opts.RedisPrefix)
 	if prefix == "" {
@@ -81,6 +84,7 @@ func (s *Server) Router() *gin.Engine {
 	_ = router.SetTrustedProxies(trustedProxyIPs())
 	router.HandleMethodNotAllowed = true
 	router.Use(SecurityHeaders(), s.requestID(), s.requestLogger(), gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered any) {
+		s.metrics.observePanic(loggedRoute(c))
 		s.logger.Error("request panic", "requestId", response.RequestID(c))
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
 		c.Abort()
@@ -162,16 +166,24 @@ func validRequestID(id string) bool {
 func (s *Server) requestLogger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
+		s.metrics.beginRequest()
 		c.Next()
-		latency := time.Since(started).Milliseconds()
+		s.metrics.endRequest()
+		elapsed := time.Since(started)
 		status := c.Writer.Status()
-		s.metrics.ObserveRequest(status, latency)
+		route := loggedRoute(c)
+		s.metrics.ObserveRequest(
+			c.Request.Method,
+			route,
+			status,
+			elapsed,
+		)
 		s.logger.Info("http request",
 			"requestId", response.RequestID(c),
 			"method", c.Request.Method,
-			"path", loggedRoute(c),
+			"path", route,
 			"status", status,
-			"latencyMs", latency,
+			"latencyMs", elapsed.Milliseconds(),
 		)
 	}
 }
