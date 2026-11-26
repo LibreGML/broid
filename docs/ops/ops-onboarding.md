@@ -37,7 +37,7 @@
 |---|---|---|
 | D1 | 会探活、会看容器 | 下文 §2；`scripts/diagnose/ready-check.ps1`；生产 SSH + `docker ps` |
 | D2 | 会按症状搜代码/配置 | `docs/ops/troubleshooting.md`；`ugb-server/docs/SEARCH-INDEX.md`；`docs/ops/code-map.md` |
-| D3 | 会看指标与降级 | `GET …/ugb-api/ready` · `…/ugb-api/metrics`；`UGB_DEGRADE_*` |
+| D3 | 会看指标与降级 | `GET …/ugb-api/ready`；指标用 `scripts/diagnose/metrics-check.ps1`（经 SSH，接入见 `docs/ops/prometheus-metrics.md`）；`UGB_DEGRADE_*` |
 | D4 | 会发布/回滚 | `docs/ops/gitea-actions.md`；`scripts/deploy/deploy-server.*` |
 | D5 | 会容灾与密钥台账 | `docs/ops/disaster-recovery.md`；`docs/ops/credentials-ledger.md`（只看键名，勿扩散真值） |
 
@@ -61,8 +61,8 @@ powershell -NoProfile -File .\scripts\diagnose\diagnose.ps1
 | 检查 | URL 含义 |
 |---|---|
 | 就绪 | `GET /ugb-api/ready` → DB/Redis/迁移窗是否 OK |
-| 指标 JSON | `GET /ugb-api/metrics` |
-| 指标 Prometheus | `GET /ugb-api/metrics?format=prometheus` |
+| 指标 JSON | 公网已不开放（403）。用 `scripts\diagnose\metrics-check.ps1` 经 SSH 在主机取数；接入见 `docs/ops/prometheus-metrics.md` |
+| 指标 Prometheus | 同上脚本加 `-Format prometheus`；Prometheus 在容器网络内逐副本抓 `ugb-api:8080/metrics` |
 
 **判读口诀**：
 
@@ -101,7 +101,7 @@ free -h
 
 **最低可落地（本周就能做）**：  
 腾讯云「拨测」打 `/ugb-api/ready` + 云监控磁盘/CPU/MySQL + 告警到运维手机/企微。  
-有余力再上：Prometheus 刮 `/metrics?format=prometheus` + Grafana 一张「UGB 总览」看板。
+有余力再上：Prometheus 逐副本刮 `ugb-api:8080/metrics`（默认抓取配置即可，见 `docs/ops/prometheus-metrics.md`）+ Grafana 一张「UGB 总览」看板。
 
 ---
 
@@ -160,7 +160,7 @@ free -h
 |---|---|---|
 | L0 现在就能做 | 脚本探活 + 文档排障 | 人在就能查 |
 | L1 新人入职当周 | 云拨测 ready + 磁盘/CPU/MySQL 告警到手机 | **故障先喊人** |
-| L2 一个月内 | metrics → Prometheus/Grafana；5xx/延迟面板；日志集中（CLS） | 分钟级定位 |
+| L2 一个月内 | 指标接 Prometheus/Grafana（应用侧已适配，接入见 `docs/ops/prometheus-metrics.md`）；5xx/延迟面板；日志集中（CLS） | 分钟级定位 |
 | L3 季度 | 按业务 SLO（登录/支付/IM）分告警；演练回滚与双机切换 | 少熬夜 |
 
 ---

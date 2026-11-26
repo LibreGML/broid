@@ -2,7 +2,7 @@
 
 > **用途**: 按意图跳到正确文档/脚本/源码/生产目录；全仓**禁止**另起第二份全局导航  
 > **适用对象**: 任何 AI / 运维 / 接手开发  
-> **最后更新**: 2026-11-16  
+> **最后更新**: 2026-11-26  
 > **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **Gitea Actions CI/CD** + **生产机路径** + **FILE-LOCATOR**）  
 > **可信度**: 高（对照 tip `ab8f599` · schema **112** · Go **1.26.10** · 现网 Actions 绿）
 
@@ -137,7 +137,7 @@
 | **生产自部署** | 本机 `deploy-server.ps1` · **Runner `deploy-server.sh`**（失败 rollback） |
 | 管理端 | `deploy-admin.ps1` / **`deploy-admin.sh`** |
 | **Gitea Actions（主路径）** | **§B4a** · `docs/ops/gitea-actions.md` · `docs/workflow/gitea-cicd.md` |
-| Ready / Metrics | `scripts/diagnose/ready-check.ps1` · 公网 `/ugb-api/ready` |
+| Ready / Metrics | `scripts/diagnose/ready-check.ps1` · 公网 `/ugb-api/ready` · 指标 `scripts/diagnose/metrics-check.ps1`（经 SSH，公网 403）· **`docs/ops/prometheus-metrics.md`** |
 | 脚本台账 | `scripts/README.md` |
 
 ### B4a · Gitea Actions（推代码会发生什么 · 全自动）
@@ -176,6 +176,7 @@
 | **线上事故运维 skills** | `.agents/OPS_SKILLS_INDEX.md` |
 | **真实并发观测报告** | `docs/ops/concurrency-report-2026-11-02.md` |
 | 高并发门槛 / 隔离 | `docs/specs/high-concurrency.md` |
+| **Prometheus 指标接入（运维）** | `docs/ops/prometheus-metrics.md` · `scripts/diagnose/metrics-fetch.ps1` · ADR `0010` |
 | 压测脚本（阶梯 / 万级 / 写满载） | `scripts/stress/`（见 §D2） |
 | 压测台账（dump 大包 gitignore） | `server-handoff/stress/<stamp>/` |
 | 一键诊断 | `scripts/diagnose/diagnose.ps1` |
@@ -195,7 +196,7 @@
 | **腾讯云采购 / 经典双机（≤5 万/年）** | `docs/ops/tencent-cloud-deploy-plan.md` |
 | 密钥路径（无明文） | `docs/ops/credentials-ledger.md` |
 | 换机包 | `server-handoff/MANIFEST.txt` · `FILELIST.txt` |
-| 安全冒烟 | `scripts/security/security-smoke.ps1` · `security-authz-smoke.ps1` |
+| 安全冒烟 | `scripts/security/security-smoke.ps1` · `security-authz-smoke.ps1` · `metrics-exposure-smoke.ps1`（公网取不到 `/metrics`） |
 
 ### B7 · Agent 工具配置
 
@@ -298,6 +299,7 @@
 | `0007-guandan-2v2-matchmaking.md` | 掼蛋真 2v2 + 通用匹配骨架 |
 | `0008-dual-game-session-lifecycle.md` | 私聊双人局短会话生命周期 |
 | `0009-mall-merchant-u-coin.md` | 周边商家 U币 购买 + 商家应付结算（覆盖 docs/12 收款口径） |
+| `0010-prometheus-metrics-endpoint.md` | 指标端点：`client_golang` + nginx 层收紧公网访问 |
 
 ### C5 · workflow/ · ops/（全文件）
 
@@ -316,6 +318,7 @@
 | `ops/tencent-cloud-deploy-plan.md` | 腾讯云经典双机采购（≤5 万/年） |
 | `ops/credentials-ledger.md` | 密钥路径台账 |
 | `ops/concurrency-report-2026-11-02.md` | 真实并发观测报告 |
+| `ops/prometheus-metrics.md` | **Prometheus 指标接入说明**（端点、抓取目标、指标清单、上线判据） |
 
 ### C6 · 领域长文（docs 根）
 
@@ -394,9 +397,9 @@
 | `ci/` | **`secret-scan.sh` · `validate-workflows.sh` · `checkout.sh` · `ensure-packages.sh` · `install-go.sh` · `install-node22.sh` · `npm-cn.sh` · `setup-android-sdk.sh` · `setup-gradle-mirrors.sh`** · `_remote_*.{sh,py}`（运维一次性） |
 | `android/` | `build-install.ps1` · `verify-loop.ps1` · `capture.ps1` · `env-check.ps1` · `diag.ps1` · `ui-dump.ps1`（及同名 `.sh`） |
 | `deploy/` | **`deploy-{server,admin,office}.ps1` + `.sh`** · **`deploy-android-apk.sh`** · `lib/ssh.sh` · `lib/smoke.sh` |
-| `diagnose/` | `diagnose.ps1` · `ready-check.ps1` · `metrics-check.ps1` |
+| `diagnose/` | `diagnose.ps1` · `ready-check.ps1` · `metrics-check.ps1` · `metrics-fetch.ps1` |
 | `ops/` | `reconcile-wallet.ps1` · `credit-paid-u.ps1`（+ `.sh`） |
-| `security/` | `security-smoke.ps1` · `security-authz-smoke.ps1` |
+| `security/` | `security-smoke.ps1` · `security-authz-smoke.ps1` · `metrics-exposure-smoke.ps1` |
 | `device/` | `device.ps1` · `dump.ps1` · `shot.ps1` |
 | `stress/` | 见 §D2 |
 

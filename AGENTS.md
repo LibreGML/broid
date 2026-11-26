@@ -3,7 +3,7 @@
 @docs/00-INDEX.md
 
 > **用途**: 全仓规则与动作序列；其它工具文件只 `@` 引用，禁止复制正文  
-> **最后更新**: 2026-11-16  
+> **最后更新**: 2026-11-26  
 > **状态**: 最新
 
 **第 0 步：`@docs/00-INDEX.md`（最终版导航 · §0 秒跳 · §B · **§B4a Gitea CI/CD** · §F 源码 · **§F6 生产机**）→ `PROGRESS.md` 交接区 → 按 INDEX §B / §F / §F6 跳转；精定位 `@docs/FILE-LOCATOR.md`（含 **§8 workflows**）。**
@@ -79,7 +79,7 @@
 | **Gitea Actions** | `docs/00-INDEX.md` §B4a · `docs/ops/gitea-actions.md` · `.gitea/workflows/` |
 | 诊断 | `scripts\diagnose\diagnose.ps1` |
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
-| Metrics | `GET https://minip.jsxzygb.com/ugb-api/metrics` |
+| Metrics | `scripts\diagnose\metrics-check.ps1`（经 SSH；公网 `/ugb-api/metrics` 为 403）· 接入 `docs/ops/prometheus-metrics.md` |
 | 万级/写压测 | `scripts\stress\run-conn-ladder.ps1` · `run-write-load.ps1` |
 | LatestVersion | `ugb-server/migrations/embed.go`（现网 **112**；以 `embed.go` + 生产 `.schema-version` 为准） |
 | 官网 / APK | `deploy-office.sh` · `deploy-android-apk.sh` · `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
