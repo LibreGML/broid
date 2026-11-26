@@ -19,8 +19,12 @@ $readyUrl = 'https://minip.jsxzygb.com/ugb-api/ready'
 (Invoke-WebRequest -Uri $readyUrl -UseBasicParsing -TimeoutSec 20).Content |
   Set-Content -LiteralPath (Join-Path $outDir 'ready-before.json') -Encoding UTF8
 
+# /ugb-api/metrics is not reachable from the public Internet. Fetch on the host over SSH and store
+# each replica separately: going through the lb lands on either replica, which makes before/after
+# snapshots incomparable.
+$metricsFetch = Join-Path $root 'scripts\diagnose\metrics-fetch.ps1'
 try {
-  (Invoke-WebRequest -Uri 'https://minip.jsxzygb.com/ugb-api/metrics' -UseBasicParsing -TimeoutSec 20).Content |
+  & $metricsFetch -Format json -Target all -Remote $Remote -SshKey $SshKey |
     Set-Content -LiteralPath (Join-Path $outDir 'metrics-before.json') -Encoding UTF8
 } catch {
   '{"status":"unavailable"}' | Set-Content -LiteralPath (Join-Path $outDir 'metrics-before.json') -Encoding UTF8
