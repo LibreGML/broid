@@ -277,6 +277,7 @@
 | `visitors.md` | 访客 |
 | `voiceroom.md` | 语音房 |
 | `wallet-pay.md` | 钱包 / 支付 |
+| `u-coin-rules.md` | U 币规则汇总（获取 / 消费 / 流转 / 退款 / 商家结算；不替代原始规格） |
 | `u-coin-membership-redesign.md` | U 币 / 会员 |
 | `mall.md` | 商城（权威仍听 `docs/12`） |
 | `games.md` | 玩法总表 |
