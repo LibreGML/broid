@@ -173,7 +173,7 @@ Test/
 | SSH 私钥 | **不进仓**；宿主机 `~/.ssh/` |
 | yinsheng 证书 | **保留灾备**；当前 Go 未引用，勿删 |
 | specs 字段表 | **不维护第二份**；指向源码 |
-| Go / JDK | `go.mod` 权威；JDK **17+** + `JAVA_HOME` |
+| Go / JDK | `go.mod` 权威；JDK **21+** + `JAVA_HOME` |
 | 弱网 | 可选加分；非闭环阻塞 |
 | TUIKit | `docs/05` + ADR 0006 |
 | UI 图片 | **四角必圆角**（质量杠 §5） |

@@ -106,7 +106,7 @@ ssh -i /etc/ugb-ci/prod_deploy_key root@124.220.198.219 'hostname'
 | Go modules | `GOPROXY=https://goproxy.cn,direct`（`verify-server.sh` / `Dockerfile.ugb`） |
 | npm | **`scripts/ci/npm-cn.sh`** → npmmirror + `npm ci` 重试；Node 安装走国内源 |
 | Gradle / Maven | settings Aliyun repos + `scripts/ci/setup-gradle-mirrors.sh`（Tencent Gradle 发行版） |
-| Android JDK | `gradle/gradle-daemon-jvm.properties` 固定 `toolchainVersion=17`；禁止 foojay 拉 GitHub Temurin 25 |
+| Android JDK | `gradle/gradle-daemon-jvm.properties` 固定 `toolchainVersion=21`；禁止 foojay 从 GitHub 自动下载 JDK |
 
 CI 镜像门禁需能拉 `golang:1.27.4-alpine` / `alpine:3.22.6`；拉不动时先在 Runner 宿主机 `docker pull` 预热。
 

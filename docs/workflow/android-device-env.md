@@ -52,7 +52,7 @@
 |---|---|
 | PowerShell | 5.1 |
 | adb | SDK platform-tools，在 PATH |
-| JDK | **17+**；优先 `JAVA_HOME`（见 `docs/ops/disaster-recovery.md` §1） |
+| JDK | **21+**；优先 `JAVA_HOME`（见 `docs/ops/disaster-recovery.md` §1） |
 | 仓库脚本 | `scripts\bootstrap\prepare-env.ps1` + `scripts\android\env-check.ps1` |
 
 ## 4. 自检（开跑前）

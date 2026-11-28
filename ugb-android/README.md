@@ -21,7 +21,7 @@
 | applicationId | `ge.mo.lin` |
 | AGP | **9.3.2** |
 | Gradle Wrapper | **9.5** |
-| Daemon JDK | **17**（`gradle/gradle-daemon-jvm.properties`；禁 foojay 拉 Temurin 25） |
+| Daemon JDK | **21**（`gradle/gradle-daemon-jvm.properties`；禁 foojay 自动下载 JDK） |
 | minSdk / targetSdk | 24 / 37 |
 | compileSdk | release(37) |
 | 网络 | Retrofit + OkHttp |

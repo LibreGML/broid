@@ -27,7 +27,7 @@
     "change": "Remove package attribute; namespace is declared in the AGP 9 library build. Original application attributes retained."
   },
   "integrationChanges": [
-    "New AGP built-in Kotlin Android library, namespace com.opensource.svgaplayer, compileSdk 37, minSdk 24, Java 17.",
+    "New AGP built-in Kotlin Android library, namespace com.opensource.svgaplayer, compileSdk 37, minSdk 24, Java 21.",
     "Recompile unchanged upstream Java sources against Wire runtime 6.4.5, including enum adapter factory calls.",
     "Consumer rule preserves generated fromValue(int) methods used by Wire enum adapter reflection.",
     "Kotlin compatibility only: non-null Android override parameters; stable Any monitor instead of boxed Int; require non-null freshly allocated bitmap; preserve empty Path when optional shape path is absent. No Java proto or resource contents changed.",

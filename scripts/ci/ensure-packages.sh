@@ -17,7 +17,7 @@ run() {
 }
 run apt-get update -y
 # Optional: keep downloaded .deb files in a CI-cached dir (UGB_APT_ARCHIVES)
-# so the next run skips the download (e.g. ~120 MB of JDK 17).
+# so the next run skips the download (e.g. ~120 MB of JDK 21).
 APT_OPTS=()
 if [[ -n "${UGB_APT_ARCHIVES:-}" ]]; then
   mkdir -p "$UGB_APT_ARCHIVES/partial"
