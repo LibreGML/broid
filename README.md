@@ -10,9 +10,9 @@ Android 客户端 + 自建 Go 后端 + Web 运营中台 + 品牌官网
 
 <br/>
 
-| [![Android](https://img.shields.io/badge/Android-24%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](ugb-android/) | [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](ugb-android/) | [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square&logo=go&logoColor=white)](ugb-server/) | [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](ugb-admin/) | [![JDK](https://img.shields.io/badge/JDK-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](ugb-android/gradle/gradle-daemon-jvm.properties) |
-|:---:|:---:|:---:|:---:|:---:|
-| ![Monorepo](https://img.shields.io/badge/Repo-Monorepo-374151?style=flat-square) | ![Schema](https://img.shields.io/badge/Schema-112-6366F1?style=flat-square) | ![CI](https://img.shields.io/badge/CI%2FCD-Gitea%20Actions-609926?style=flat-square) | ![compileSdk](https://img.shields.io/badge/compileSdk-37-0EA5E9?style=flat-square) | |
+[![Android](https://img.shields.io/badge/Android-24%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](ugb-android/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](ugb-android/) [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square&logo=go&logoColor=white)](ugb-server/) [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](ugb-admin/) [![JDK](https://img.shields.io/badge/JDK-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](ugb-android/gradle/gradle-daemon-jvm.properties)
+
+[![Monorepo](https://img.shields.io/badge/Repo-Monorepo-374151?style=flat-square)](#05-仓库地图) [![Schema](https://img.shields.io/badge/Schema-112-6366F1?style=flat-square)](ugb-server/migrations/embed.go) [![CI](https://img.shields.io/badge/CI%2FCD-Gitea%20Actions-609926?style=flat-square)](#10-cicd-五条流水线) [![compileSdk](https://img.shields.io/badge/compileSdk-37-0EA5E9?style=flat-square)](#06-技术栈)
 
 </div>
 
@@ -216,47 +216,22 @@ Android 客户端 + 自建 Go 后端 + Web 运营中台 + 品牌官网
 ## 04 系统架构
 
 ```mermaid
-graph TB
-    subgraph Client["客户端"]
-        A["Android App<br/>ge.mo.lin"]
-        B["运营中台浏览器"]
-        C["官网访客"]
-    end
-
-    subgraph Edge["边缘层 · OpenResty"]
-        R1["/ugb-api → Go LB"]
-        R2["/ugb-admin → 管理端 SPA"]
-        R3["/ → 官网 SPA"]
-        R4["/download → APK"]
-    end
-
-    subgraph Server["ugb-server · Go / Gin"]
-        S1["ugb-api"]
-        S2["ugb-api-2"]
-        LB["nginx LB"]
-    end
-
-    subgraph Data["自建数据层"]
-        D1[("MySQL<br/>共享库 · ugb_* 新表")]
-        D2[("Redis<br/>独立 DB / 前缀")]
-    end
-
-    subgraph Cloud["第三方云服务"]
-        T1["腾讯云 TIM / TRTC"]
-        T2["腾讯云 COS + 内容安审"]
-        T3["微信支付"]
-    end
-
-    A --> R1
-    B --> R2
-    C --> R3
-    C --> R4
-    R1 --> LB --> S1 & S2
-    S1 & S2 --> D1
-    S1 & S2 --> D2
-    S1 & S2 --> T2
-    S1 & S2 --> T3
-    A --> T1
+graph TD
+    A["Android App"] --> R1["OpenResty · /ugb-api"]
+    B["运营中台"] --> R2["OpenResty · /ugb-admin"]
+    C["官网访客"] --> R3["OpenResty · / 与 /download"]
+    R1 --> LB["nginx LB"]
+    LB --> S1["ugb-api"]
+    LB --> S2["ugb-api-2"]
+    S1 --> D1[("MySQL")]
+    S2 --> D1
+    S1 --> D2[("Redis")]
+    S2 --> D2
+    S1 --> T2["腾讯云 COS"]
+    S2 --> T2
+    S1 --> T3["微信支付"]
+    S2 --> T3
+    A -.-> T1["腾讯云 TIM / TRTC"]
 ```
 
 ### 4.1 数据归属
