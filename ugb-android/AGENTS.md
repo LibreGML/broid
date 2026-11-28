@@ -10,7 +10,7 @@
 |---|---|
 | applicationId | `ge.mo.lin` |
 | 主码 | `app/src/main/java/ge/mo/lin/` |
-| 构建 | Gradle **9.5** · AGP **9.3.2** · daemon JDK **17** |
+| 构建 | Gradle **9.5** · AGP **9.3.2** · daemon JDK **21** |
 | 验证 | `scripts/android/*` 闭环 + `verify-android.ps1` / **`.sh`（CI）** |
 | 可见 UI | **强制**真机闭环（`android-autonomous-loop.md`） |
 | 质量/UI | `docs/conventions/ai-quality-bar.md`（圆角图；`Widget.Ugb.BackButton`） |

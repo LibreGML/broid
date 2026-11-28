@@ -449,7 +449,7 @@
 | Vendored | `tuicallkit` · `tuilivekit` · `atomic_x` · `svga-player` · `normal-render-check` |
 | 包名 / API | `ge.mo.lin` · `https://minip.jsxzygb.com/ugb-api` |
 | 签名（本地/CD Secrets） | `keystore.properties` · `app/ugb-release.jks`（**gitignore**；CD 见 §B4a） |
-| Gradle daemon | `ugb-android/gradle/gradle-daemon-jvm.properties`（CI 固定 JDK **17**） |
+| Gradle daemon | `ugb-android/gradle/gradle-daemon-jvm.properties`（CI 固定 JDK **21**） |
 
 **Activity 逐文件表**: `docs/FILE-LOCATOR.md` §3.2。端说明：`ugb-android/README.md`。
 

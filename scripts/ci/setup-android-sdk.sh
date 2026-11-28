@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install a minimal Android SDK + JDK 17 for CI (idempotent with cache dir).
+# Install a minimal Android SDK + JDK 21 for CI (idempotent with cache dir).
 set -euo pipefail
 SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
@@ -8,7 +8,7 @@ mkdir -p "$SDK_ROOT/cmdline-tools"
 
 if ! command -v java >/dev/null 2>&1; then
   ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-  bash "$ROOT/scripts/ci/ensure-packages.sh" openjdk-17-jdk-headless wget unzip curl ca-certificates
+  bash "$ROOT/scripts/ci/ensure-packages.sh" openjdk-21-jdk-headless wget unzip curl ca-certificates
 fi
 
 if [[ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then

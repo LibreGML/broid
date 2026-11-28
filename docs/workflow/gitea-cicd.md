@@ -30,7 +30,7 @@
 | security | `secret-scan.sh` · `validate-workflows.sh` · 大二进制拦截 |
 | server | vet / test / build 三入口 · migration embed · Docker 镜像门禁（有 sock 时） |
 | admin / office | `npm-cn.sh` + `npm ci` + lint + build；admin 断言 `base='/ugb-admin/'`；audit 默认告警（`UGB_NPM_AUDIT_STRICT=1` 才硬失败） |
-| android | SDK · `assembleDebug` · unit test · `assembleReleaseValidation`（无正式 jks）；daemon JDK **17** |
+| android | SDK · `assembleDebug` · unit test · `assembleReleaseValidation`（无正式 jks）；daemon JDK **21** |
 
 ## 4. 部署后冒烟
 

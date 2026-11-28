@@ -22,7 +22,7 @@
 | 工具 | 版本要求（读自仓库） | 获取 |
 |---|---|---|
 | Windows 10+ / PowerShell | **5.1**（本仓脚本按 5.1 写） | 系统自带 |
-| JDK | **17+**（Temurin / Oracle / Microsoft 均可）；AGP **9.3.2** / Gradle **9.5.0** 要求。优先设 `JAVA_HOME`；仅 PATH 有 `java` → `prepare-env` WARN | 本机安装 |
+| JDK | **21**（Temurin / Oracle / Microsoft 均可）；项目统一 21，已在 AGP **9.3.2** / Gradle **9.5.0** 下验证。优先设 `JAVA_HOME`；仅 PATH 有 `java` → `prepare-env` WARN | 本机安装 |
 | Android SDK | `compileSdk` **37**、`minSdk` **24** | Studio 或 cmdline-tools；`ugb-android/local.properties` → `sdk.dir` |
 | Go | **以 `ugb-server/go.mod` 为准（声明 1.26.x）**；本机较低版本若仍能 `go build` → WARN，**勿为迁就本机改 go.mod** | https://go.dev/dl/ |
 | adb | 随 platform-tools | Android SDK |

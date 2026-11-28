@@ -65,9 +65,9 @@ jobs:
         uses: http://git.zgugb.com:3001/actions/cache@v4
         with:
           path: ~/.cache/ugb-apt-archives
-          key: apt-jdk17-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
+          key: apt-jdk21-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
           restore-keys: |
-            apt-jdk17-v1-${{ runner.os }}-
+            apt-jdk21-v1-${{ runner.os }}-
 
       - name: Cache Gradle
         uses: http://git.zgugb.com:3001/actions/cache@v4
@@ -139,9 +139,9 @@ jobs:
         uses: http://git.zgugb.com:3001/actions/cache@v4
         with:
           path: ~/.cache/ugb-apt-archives
-          key: apt-jdk17-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
+          key: apt-jdk21-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh', 'scripts/ci/ensure-packages.sh') }}
           restore-keys: |
-            apt-jdk17-v1-${{ runner.os }}-
+            apt-jdk21-v1-${{ runner.os }}-
 
       - name: Cache Gradle
         uses: http://git.zgugb.com:3001/actions/cache@v4

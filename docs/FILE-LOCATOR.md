@@ -422,13 +422,13 @@ Test/
 | `scripts/ci/install-node22.sh` | Node 22 tarball |
 | `scripts/ci/npm-cn.sh` | npmmirror + npm ci 重试 |
 | `scripts/ci/ensure-packages.sh` | apt 包装 |
-| `scripts/ci/setup-android-sdk.sh` | JDK17 + cmdline-tools |
-| `scripts/ci/setup-gradle-mirrors.sh` | wrapper 镜像 · daemon JDK17 |
+| `scripts/ci/setup-android-sdk.sh` | JDK21 + cmdline-tools |
+| `scripts/ci/setup-gradle-mirrors.sh` | wrapper 镜像 · daemon JDK21 |
 | `scripts/build/verify-*.sh` | 各域 CI 门禁 |
 | `scripts/deploy/deploy-*.sh` | 各域 CD |
 | `scripts/deploy/lib/ssh.sh` | 生产 SSH（可叠加 EXIT hook） |
 | `scripts/deploy/lib/smoke.sh` | ready / HTTP / APK 冒烟 |
-| `ugb-android/gradle/gradle-daemon-jvm.properties` | CI 固定 toolchain 17 |
+| `ugb-android/gradle/gradle-daemon-jvm.properties` | CI 固定 toolchain 21 |
 | `scripts/ci/_remote_*.{sh,py}` | **仅** Gitea 机运维（装 Runner/派发/看日志）；开发勿当日常入口 |
 
 **推 main 后行为**：见 `docs/00-INDEX.md` §B4a（paths → 哪条 pipeline → 是否自动部署）。
