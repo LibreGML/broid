@@ -19,10 +19,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import java.io.File
 import java.io.IOException
 
-/** Local JPEG posters for new posts; legacy remote frames use native ranged reads, never full-file downloads. */
+/** Local selections use [ge.mo.lin.common.media.VideoPoster]; legacy remote frames use native ranged reads, never full-file downloads. */
 internal object TrendVideoFrames {
     private val queues = TrendFrameQueues()
     private val frames = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
@@ -47,20 +46,19 @@ internal object TrendVideoFrames {
         val key = uri.toString()
         frames.get(key)?.let { return it }
         return queues.decode(local) {
+            // Local selections use the shared multi-strategy extractor (bounded time, OEM codec fallbacks).
+            if (local) return@decode ge.mo.lin.common.media.VideoPoster.frame(context, null, uri, maxEdge = 640)?.also { frames.put(key, it) }
             withContext(Dispatchers.IO) {
                 val retriever = MediaMetadataRetriever()
                 var ranges: VideoByteRanges? = null
                 try {
-                    if (local) retriever.setDataSource(context, uri)
-                    else {
-                        val reader = VideoByteRanges(uri.toString(), ge.mo.lin.common.network.NetworkModule.mediaReadClient)
-                        ranges = reader
-                        retriever.setDataSource(object : MediaDataSource() {
-                            override fun getSize() = reader.size()
-                            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = reader.readAt(position, buffer, offset, size)
-                            override fun close() = reader.close()
-                        })
-                    }
+                    val reader = VideoByteRanges(uri.toString(), ge.mo.lin.common.network.NetworkModule.mediaReadClient)
+                    ranges = reader
+                    retriever.setDataSource(object : MediaDataSource() {
+                        override fun getSize() = reader.size()
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = reader.readAt(position, buffer, offset, size)
+                        override fun close() = reader.close()
+                    })
                     val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
                     val time = (duration / 3).coerceAtMost(1000L).coerceAtLeast(0) * 1000
                     val bitmap = if (Build.VERSION.SDK_INT >= 27) retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 640, 640)
@@ -70,17 +68,6 @@ internal object TrendVideoFrames {
                 } finally { try { retriever.release() } finally { ranges?.close() } }
             }
         }
-    }
-
-    /** Caller uploads and deletes this temporary JPEG; no video copy is made. */
-    suspend fun createPoster(context: Context, local: Uri): File = withContext(Dispatchers.IO) {
-        check(local.scheme == "content") { "视频封面需要本地视频" }
-        val bitmap = frame(context, local.toString(), allowSelectedContent = true) ?: throw IOException("无法提取视频封面")
-        val file = File.createTempFile("trend_poster_", ".jpg", context.cacheDir)
-        try {
-            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)) { "视频封面保存失败" } }
-            file
-        } catch (failure: Throwable) { file.delete(); throw failure }
     }
 
     private data class Binding(val job: Job, val listener: View.OnAttachStateChangeListener)

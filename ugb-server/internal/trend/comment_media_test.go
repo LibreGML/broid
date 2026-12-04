@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -74,7 +75,7 @@ func TestMySQLCommentMedia(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}))
+	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}, &ugb.UserAvatar{}))
 	// Match the deployed column capacity; no production schema changes.
 	must(db.Exec("ALTER TABLE ugb_trend_comment MODIFY content VARCHAR(500) NOT NULL").Error)
 	must(db.Exec("CREATE TABLE `User` (id BIGINT PRIMARY KEY,nickname VARCHAR(100),avatarId BIGINT NULL)").Error)
@@ -88,6 +89,9 @@ func TestMySQLCommentMedia(t *testing.T) {
 		{ID: 3, OwnerUserID: 20, Kind: upload.KindTrend, Path: "trend/2026/10/20/peer.png", Mime: "image/png", Status: "NORMAL"},
 		{ID: 4, OwnerUserID: 10, Kind: upload.KindChatVoice, Path: "chat_voice/2026/10/20/private.m4a", Mime: "audio/mp4", Status: "NORMAL"},
 		{ID: 5, OwnerUserID: 10, Kind: upload.KindTrend, Path: "trend/2026/10/20/video.mp4", Mime: "video/mp4", Status: "NORMAL"},
+		{ID: 6, OwnerUserID: 10, Kind: upload.KindTrend, Path: "trend/2026/10/20/auditing.png", Mime: "image/png", Status: "AUDITING"},
+		{ID: 7, OwnerUserID: 10, Kind: upload.KindTrend, Path: "trend/2026/10/20/blocked.png", Mime: "image/png", Status: "QUARANTINE"},
+		{ID: 8, OwnerUserID: 10, Kind: upload.KindTrend, Path: "trend/2026/10/20/decided.png", Mime: "image/png", Status: "AUDITING"},
 	} {
 		must(db.Create(&m).Error)
 	}
@@ -130,6 +134,23 @@ func TestMySQLCommentMedia(t *testing.T) {
 		t.Fatal("deleted avatar exposed")
 	}
 	must(db.Exec("UPDATE PlatformAvatar SET deletedAt=NULL WHERE id=2").Error)
+	// Audit outcomes must surface as audit errors, never as the "不超过 200 字" text validation.
+	if _, err = svc.CommentWithMedia(ctx, 10, 1, "", 0, &CommentMedia{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/auditing.png"}); err != errCommentMediaPending {
+		t.Fatalf("auditing image: %v", err)
+	}
+	if _, err = svc.CommentWithMedia(ctx, 10, 1, "带图", 0, &CommentMedia{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/blocked.png"}); err != errCommentMediaBlocked {
+		t.Fatalf("blocked image: %v", err)
+	}
+	if _, err = svc.CommentWithMedia(ctx, 10, 1, "", 0, &CommentMedia{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/missing.png"}); err != errCommentMedia {
+		t.Fatalf("missing image: %v", err)
+	}
+	// A decided audit row wins over the not-yet-flipped media status (matches /media/:id/audit).
+	must(db.Exec("CREATE TABLE ugb_media_audit (id BIGINT AUTO_INCREMENT PRIMARY KEY, media_id BIGINT NULL, status VARCHAR(16) NOT NULL)").Error)
+	must(db.Exec("INSERT INTO ugb_media_audit (media_id,status) VALUES (8,'PASS')").Error)
+	decided, err := svc.CommentWithMedia(ctx, 10, 1, "", 0, &CommentMedia{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/decided.png"})
+	must(err)
+	must(db.Exec("DELETE FROM ugb_trend_comment WHERE id = ?", mustID(t, decided.ID)).Error)
+	must(db.Exec("UPDATE ugb_trend SET comments_count = 2 WHERE id = 1").Error)
 	for _, m := range []*CommentMedia{
 		{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/peer.png"},
 		{Type: "AUDIO", URL: "/api/ugb/media/file/chat_voice/2026/10/20/private.m4a", DurationSeconds: 2},
@@ -209,4 +230,13 @@ func TestMySQLCommentMedia(t *testing.T) {
 		t.Fatal("delete counter")
 	}
 
+}
+
+func mustID(t *testing.T, raw string) int64 {
+	t.Helper()
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

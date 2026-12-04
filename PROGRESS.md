@@ -73,26 +73,28 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
+### 1. 2026-12-04 · 动态评论图片审核提示 + 视频封面卡死修复（分支 `fix/trend-media-audit-poster`，PR 待合并 · 工单 #30 #31 #32）
+- Go `trend/comment_media.go`：评论附件审核中、驳回、无效分别返回 `MEDIA_AUDIT_PENDING` / `MEDIA_AUDIT_BLOCKED` / `MEDIA_INVALID`，不再回落成「200 字」；发布动态的媒体错误改为 `MEDIA_INVALID`（原来报「2000 字」）；`upload.Reference` 在审核行已有结论时以它为准，与 `/media/:id/audit` 一致
+- Android：评论图等审核通过后才能发送；新增 `common/media/VideoPoster`（多数据源、多取帧策略、系统缩略图兜底、12 秒超时）；视频封面改为可选，删除 `#poster` 假 key 和 `retryPoster`；Activity 重建后继续轮询审核；长按可清除被驳回的媒体；私聊视频抽帧失败或审核超时不再中断发送
+- 验证：`go test ./...` 全部通过；MySQL 集成测试新增审核用例（旧代码上能复现「200 字」报错）；`compileDebugKotlin` 通过；trend 单测 28/28 通过
+- 未做：真机截图（本机没有 adb 设备）；生产部署（本机没有生产密钥，合入 main 后由 CD 部署）
+
+### 2. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
 - `internal/server/metrics.go` 改用 `client_golang` v1.25.0：按接口/方法/状态码的计数、耗时直方图、in-flight、panic、限流结果、MySQL/Redis 连接池、Go 运行时；Prometheus 按默认配置即可抓
 - JSON 汇总去掉探活；`authFail`→`unauthorized`、`redisErrors`→`rateLimitRedisErrors`、删 `mysqlWait`
 - `deploy/ugb-api.conf` 加 `location = /ugb-api/metrics { deny all; }`；新增 `metrics-fetch` / `metrics-exposure-smoke`，`metrics-check` / `backup-pre-stress` / `run-ladder` 改走 SSH
 - 依赖被动升级 `golang-jwt/v5` v5.3.0→v5.3.1（`client_golang` 强制；`internal/auth`、`internal/admin` 测试通过）
 - 本机无生产密钥（B5），未自部署：合入 main 后由 Gitea CD 部署；本地 CI 门禁通过、真实 Prometheus 演练 16 项通过、nginx 预演通过；上线判据 `metrics-exposure-smoke.ps1` 退出 0
 
-### 2. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
+### 3. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
 - 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
 - Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
 - Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
 - 未部署、未真机（业主本次明确不要）
 
-### 3. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+### 4. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
 - 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
 - 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
 
-### 4. 2026-11-13 · 登录底视频/字标与取消默认手机号
+### 5. 2026-11-13 · 登录底视频/字标与取消默认手机号
 - `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
-
-### 5. 2026-11-13 · 聊天内容搜索 MD3 重构
-- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
-- 证据 `evidence/2026-11-13/chat-history-search-md3/final/`

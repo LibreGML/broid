@@ -30,7 +30,7 @@ import (
 // LOC: ugb-server/internal/trend/trend.go
 // 搜: 动态 帖子 评论 点赞 AuthorProfileCity BumpCounters Comment CommentByID CommentItem CommentRow CommentWithMedia Comments CountActiveByUser CountLikes Delete Detail /api/users/media/platform-avatars/ MEDIA_AUDIT_BLOCKED MEDIA_A...
 // API: /api/users/media/platform-avatars/
-// ERR: MEDIA_AUDIT_BLOCKED MEDIA_AUDIT_PENDING SENSITIVE_WORD TREND_CLEANUP_REQUIRED TREND_FORBIDDEN TREND_LIMIT_REACHED TREND_NOT_FOUND VALIDATION_FAILED
+// ERR: MEDIA_AUDIT_BLOCKED MEDIA_AUDIT_PENDING MEDIA_INVALID SENSITIVE_WORD TREND_CLEANUP_REQUIRED TREND_FORBIDDEN TREND_LIMIT_REACHED TREND_NOT_FOUND VALIDATION_FAILED
 const FreeTrendLimit = 20
 
 var (
@@ -41,8 +41,13 @@ var (
 	errComment        = &serviceError{status: http.StatusBadRequest, errorCode: "VALIDATION_FAILED", message: "评论内容不能为空且不超过 200 字"}
 	errMediaPending   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_PENDING", message: "图片仍在审核中，请稍候再发布"}
 	errMediaBlocked   = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_BLOCKED", message: "图片未通过审核，请更换后重试"}
-	errTrendLimit     = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_LIMIT_REACHED", message: "普通用户最多保留 20 条动态，请先删除后再发或开通会员"}
-	errTrendCleanup   = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_CLEANUP_REQUIRED", message: "会员已到期，动态超过 20 条，请先清理到 20 条以内或续费会员"}
+	errTrendMedia     = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_INVALID", message: "媒体无效或已失效，请移除后重新上传"}
+	// 评论附件独立文案：附件问题不能再回落成「评论内容不能为空且不超过 200 字」。
+	errCommentMedia        = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_INVALID", message: "评论附件无效或已失效，请重新添加"}
+	errCommentMediaPending = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_PENDING", message: "图片仍在审核中，请稍候再发送"}
+	errCommentMediaBlocked = &serviceError{status: http.StatusBadRequest, errorCode: "MEDIA_AUDIT_BLOCKED", message: "图片未通过审核，请更换后重试"}
+	errTrendLimit          = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_LIMIT_REACHED", message: "普通用户最多保留 20 条动态，请先删除后再发或开通会员"}
+	errTrendCleanup        = &serviceError{status: http.StatusPaymentRequired, errorCode: "TREND_CLEANUP_REQUIRED", message: "会员已到期，动态超过 20 条，请先清理到 20 条以内或续费会员"}
 
 	trendPresetFilename  = regexp.MustCompile(`^avatar-[a-z0-9-]+\.png$`)
 	trendManagedFilename = regexp.MustCompile(`^[a-f0-9]{48}\.(?:jpg|png|webp)$`)
@@ -548,7 +553,6 @@ func (s gormStore) BumpCounters(ctx context.Context, trendID int64, likes, comme
 		}).Error
 }
 
-
 // ---------- wire types ----------
 // TrendItem 结构体：动态道具。
 type TrendItem struct {
@@ -612,13 +616,13 @@ func (s *Service) gormDB() *gorm.DB {
 
 // Quota 结构体：Quota（见实现）。
 type Quota struct {
-	Limit         int   `json:"limit"`
-	Used          int64 `json:"used"`
-	Remaining     int64 `json:"remaining"`
-	VipActive     bool  `json:"vipActive"`
-	CanPublish    bool  `json:"canPublish"`
-	NeedsCleanup  bool  `json:"needsCleanup"`
-	Unlimited     bool  `json:"unlimited"`
+	Limit        int   `json:"limit"`
+	Used         int64 `json:"used"`
+	Remaining    int64 `json:"remaining"`
+	VipActive    bool  `json:"vipActive"`
+	CanPublish   bool  `json:"canPublish"`
+	NeedsCleanup bool  `json:"needsCleanup"`
+	Unlimited    bool  `json:"unlimited"`
 }
 
 // Quota：Quota（见实现）。
@@ -890,7 +894,7 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 	if mediaJSON != "" {
 		var references []string
 		if json.Unmarshal([]byte(mediaJSON), &references) != nil || len(references) > 9 {
-			return TrendItem{}, errTrendText
+			return TrendItem{}, errTrendMedia
 		}
 		if gs, ok := s.store.(gormStore); ok {
 			videos, audios := 0, 0
@@ -902,8 +906,11 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 				if errors.Is(err, upload.ErrMediaAuditBlocked) {
 					return TrendItem{}, errMediaBlocked
 				}
+				if errors.Is(err, upload.ErrMediaReference) {
+					return TrendItem{}, errTrendMedia
+				}
 				if err != nil {
-					return TrendItem{}, errTrendText
+					return TrendItem{}, err
 				}
 				switch {
 				case media.Mime == "video/mp4":
@@ -913,12 +920,12 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 				case strings.HasPrefix(media.Mime, "image/"):
 					// ok
 				default:
-					return TrendItem{}, errTrendText
+					return TrendItem{}, errTrendMedia
 				}
 			}
 			// 1 video (+ optional JPEG poster), or images + at most 1 trend_voice; never mix video with audio.
 			if videos > 1 || audios > 1 || (videos > 0 && audios > 0) || (videos == 1 && len(references) > 2) {
-				return TrendItem{}, errTrendText
+				return TrendItem{}, errTrendMedia
 			}
 		}
 	}

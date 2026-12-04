@@ -2552,38 +2552,25 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 error(getString(R.string.chat_video_too_large))
             }
             val sizeBytes = file.length()
+            // Metadata and thumbnail are best-effort: some OEM decoders reject HEVC/HDR files in
+            // MediaMetadataRetriever, which must not abort sending an otherwise valid video.
+            var durationMs = 0
+            var width = 0
+            var height = 0
             val retriever = android.media.MediaMetadataRetriever()
-            val durationMs: Int
-            val width: Int
-            val height: Int
             try {
-                retriever.setDataSource(this@ChatActivity, uri)
-                durationMs = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                width = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                height = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                val frame = retriever.getFrameAtTime(
-                    0L,
-                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                )
-                thumbFile = if (frame != null) {
-                    val out = java.io.File(cacheDir, "chat_vid_thumb_${System.currentTimeMillis()}.jpg")
-                    out.outputStream().use { stream ->
-                        frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
-                    }
-                    frame.recycle()
-                    out
-                } else {
-                    null
+                val opened = runCatching { retriever.setDataSource(file.absolutePath) }.isSuccess ||
+                    runCatching { retriever.setDataSource(this@ChatActivity, uri) }.isSuccess
+                if (opened) {
+                    fun meta(key: Int) = runCatching { retriever.extractMetadata(key) }.getOrNull()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                    durationMs = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    width = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                    height = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
                 }
             } finally {
                 runCatching { retriever.release() }
             }
+            thumbFile = ge.mo.lin.common.media.VideoPoster.writeJpeg(this@ChatActivity, file, uri, prefix = "chat_vid_thumb_", quality = 82)
             val videoBody = file.asRequestBody("video/mp4".toMediaType())
             val videoPart = MultipartBody.Part.createFormData("file", file.name, videoBody)
             val videoKind = "chat_video".toRequestBody("text/plain".toMediaType())
@@ -2619,10 +2606,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 UgbTip.error(this@ChatActivity, msg)
                                 error(msg)
                             }
-                            else -> {
-                                UgbTip.error(this@ChatActivity, "封面审核较慢，请稍后重试")
-                                error("封面审核较慢，请稍后重试")
-                            }
+                            // thumbUrl is optional on the wire; a slow audit sends the video without it.
+                            else -> ""
                         }
                     }
                 }

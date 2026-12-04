@@ -3,6 +3,7 @@ package trend
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/yougeban/ugb-server/internal/upload"
@@ -13,7 +14,7 @@ import (
 // LOC: ugb-server/internal/trend/comment_media.go
 // 搜: 动态 帖子 评论 点赞 CommentMedia /api/ugb/media/file/
 // API: /api/ugb/media/file/
-// ERR: （本文件无直接 response.Error/Failure 码）
+// ERR: MEDIA_AUDIT_PENDING MEDIA_AUDIT_BLOCKED VALIDATION_FAILED（经 errComment* 返回）
 const commentMediaPrefix = "\x1eugb-comment-v1:"
 
 // CommentMedia 结构体：评论媒体。
@@ -65,30 +66,37 @@ func (s *Service) encodeComment(ctx context.Context, actor int64, text string, m
 		return text, nil
 	}
 	if !validateCommentMedia(media) {
-		return "", errComment
+		return "", errCommentMedia
 	}
 	gs, ok := s.store.(gormStore)
 	if !ok {
-		return "", errComment
+		return "", errCommentMedia
 	} // Never bypass ownership validation.
 	kind := upload.KindTrend
 	if media.Type == "AUDIO" {
 		kind = upload.KindTrendVoice
 	}
 	asset, err := upload.Reference(ctx, gs.db, actor, media.URL, []string{kind}, false)
-	if err != nil {
-		return "", errComment
+	switch {
+	case errors.Is(err, upload.ErrMediaAuditPending):
+		return "", errCommentMediaPending
+	case errors.Is(err, upload.ErrMediaAuditBlocked):
+		return "", errCommentMediaBlocked
+	case errors.Is(err, upload.ErrMediaReference):
+		return "", errCommentMedia
+	case err != nil:
+		return "", err
 	}
 	if (media.Type == "IMAGE" && !strings.HasPrefix(asset.Mime, "image/")) ||
 		(media.Type == "AUDIO" && !strings.HasPrefix(asset.Mime, "audio/")) {
-		return "", errComment
+		return "", errCommentMedia
 	}
 	// Canonical short path also bounds storage independently of deployment host.
 	media.URL = "/api/ugb/media/file/" + asset.Path
 	data, err := json.Marshal(commentEnvelope{Text: text, Media: *media})
 	stored := commentMediaPrefix + string(data)
 	if err != nil || len([]rune(stored)) > 500 {
-		return "", errComment
+		return "", errCommentMedia
 	}
 	return stored, nil
 }
