@@ -120,7 +120,9 @@ export const api = {
   rejectAvatar: (id: string) => apiPost(`/content/avatars/${id}/reject`),
   rejectPhoto: (id: string) => apiPost(`/content/photos/${id}/reject`),
   quarantineMedia: (id: string) => apiPost(`/content/media/${id}/quarantine`),
-  createTopic: (body: { name: string; status?: number }) => apiPost('/content/topics', body),
+  // 服务端 Status 是 *string（ACTIVE/INACTIVE）：发数字会让整个 body 绑定失败。
+  createTopic: (body: { name: string; status?: 'ACTIVE' | 'INACTIVE' }) =>
+    apiPost('/content/topics', body),
   patchTopic: (id: string, body: Row) => apiPatch(`/content/topics/${id}`, body),
   closeReport: (id: string) => apiPost(`/moderation/reports/${id}/close`),
 
