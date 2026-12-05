@@ -4,12 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
+	gormmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	mysqlclient "github.com/go-sql-driver/mysql"
 	"github.com/golang-migrate/migrate/v4"
 	migratemysql "github.com/golang-migrate/migrate/v4/database/mysql"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -28,14 +31,7 @@ func (r *observedMySQLRunner) Up() error                    { r.upCalls++; r.upE
 // This fixture never uses a shared/production schema. Both the supplied DSN
 // and the fixed disposable destination must have the isolated test prefix.
 func TestMySQLReviewedMigrationRunner(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := mysqlclient.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test DSN")
-	}
+	cfg := mysqltest.Config(t)
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 30 * time.Second
 	cfg.WriteTimeout = 15 * time.Second
@@ -69,6 +65,57 @@ func TestMySQLReviewedMigrationRunner(t *testing.T) {
 		t.Fatal("cannot open isolated migration fixture")
 	}
 	defer db.Close()
+	// 迁移链含 MySQL 8 专有语法（000067 的 CAST(... AS JSON)），MariaDB 执行不了；
+	// 本地 MariaDB 跳过，CI（mysql:8.0）必须真跑，避免又一次「静默全绿」。
+	var flavor string
+	if err := db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&flavor); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToLower(flavor), "mariadb") {
+		const msg = "迁移链依赖 MySQL 8 语法（000067 的 JSON 列），MariaDB 无法覆盖"
+		if mysqltest.Required() {
+			t.Fatal(msg)
+		}
+		t.Skip(msg)
+	}
+	// 模拟「已经升级到 MinMigrationVersion 的生产库」：按序执行 ≤73 的迁移。
+	// 否则 76/84/109/113 等 ALTER 会直接打在空库上失败——这正是这些
+	// 测试在 CI 里长期被跳过而没人发现的原因。夹具改用 migrations/ 建表（#39）。
+	func() {
+		// 47/50 等旧迁移会 UPDATE legacy PartyRoom/PartyCategory；空库必须先建这两张表，
+		// 否则从 73 升级的路径根本跑不通（#39）。
+		adminDB, openErr := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{})
+		if openErr != nil {
+			t.Fatal(openErr)
+		}
+		if migErr := adminDB.AutoMigrate(&legacy.PartyRoom{}, &legacy.PartyCategory{}); migErr != nil {
+			t.Fatal(migErr)
+		}
+		if conn, dbErr := adminDB.DB(); dbErr == nil {
+			_ = conn.Close()
+		}
+		entries, err := ugbMigrations.Embedded.ReadDir(".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if !strings.HasSuffix(name, ".up.sql") {
+				continue
+			}
+			version, convErr := strconv.Atoi(strings.SplitN(name, "_", 2)[0])
+			if convErr != nil || uint(version) > ugbMigrations.MinMigrationVersion {
+				continue
+			}
+			data, readErr := ugbMigrations.Embedded.ReadFile(name)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if _, execErr := db.ExecContext(ctx, string(data)); execErr != nil {
+				t.Fatalf("apply %s: %v", name, execErr)
+			}
+		}
+	}()
 	driver, err := migratemysql.WithInstance(db, &migratemysql.Config{MigrationsTable: ugbMigrations.TableName})
 	if err != nil {
 		t.Fatal("cannot initialize isolated migration driver")

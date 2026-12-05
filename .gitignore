@@ -133,6 +133,9 @@ output.json
 
 # ---- AI 工具本机会话缓存 ----
 .claude/settings.local.json
+# 各 AI 工具在 .agents/ 下的本机个人配置（含工具权限/本机路径），永不进仓（#46）。
+.agents/settings.local.json
+.agents/**/settings.local.json
 .claude/agent-memory/**
 !.claude/agent-memory/README.md
 .codex/auth.json

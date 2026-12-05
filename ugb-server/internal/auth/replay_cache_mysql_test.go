@@ -2,15 +2,14 @@ package auth
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	driver "github.com/go-sql-driver/mysql"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -21,17 +20,7 @@ import (
 // 数据库名守卫先于连接（与 security_mysql_test.go 同规则）。
 func replayFixture(t *testing.T) (*gorm.DB, *redisclient.Client) {
 	t.Helper()
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil {
-		t.Fatal("invalid isolated test DSN")
-	}
-	if !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test database")
-	}
+	cfg := mysqltest.Config(t)
 	cfg.MultiStatements = true
 	cfg.ParseTime = true
 	admin, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
@@ -72,14 +61,10 @@ func replayFixture(t *testing.T) (*gorm.DB, *redisclient.Client) {
 			t.Fatal(err)
 		}
 	}
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:6380"
-	}
-	client := redisclient.NewClient(&redisclient.Options{Addr: addr})
+	client := redisclient.NewClient(&redisclient.Options{Addr: mysqltest.RedisAddr(t)})
 	t.Cleanup(func() { _ = client.Close() })
 	if err := client.Ping(context.Background()).Err(); err != nil {
-		t.Skipf("isolated Redis unavailable: %v", err)
+		t.Fatalf("isolated Redis unavailable: %v", err)
 	}
 	if err := client.FlushDB(context.Background()).Err(); err != nil {
 		t.Fatal(err)

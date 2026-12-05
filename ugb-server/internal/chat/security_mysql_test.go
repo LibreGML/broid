@@ -6,14 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"github.com/gin-gonic/gin"
-	driver "github.com/go-sql-driver/mysql"
-	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
-	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
-	"github.com/yougeban/ugb-server/internal/upload"
-	gmysql "gorm.io/driver/mysql"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"github.com/yougeban/ugb-server/migrations"
 	"image"
 	"image/png"
 	"net"
@@ -21,21 +14,23 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
+	driver "github.com/go-sql-driver/mysql"
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
+	"github.com/yougeban/ugb-server/internal/upload"
+	gmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func TestMySQLChatAuthorization(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, e := driver.ParseDSN(raw)
-	if e != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated DSN")
-	}
+	cfg := mysqltest.Config(t)
 	cfg.ParseTime = true
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 20 * time.Second
@@ -72,6 +67,12 @@ func TestMySQLChatAuthorization(t *testing.T) {
 	if e = db.AutoMigrate(&legacy.Conversation{}, &legacy.ConversationMember{}, &legacy.MessageRecord{}); e != nil {
 		t.Fatal(e)
 	}
+	// 出站与静读会读会员档位；按 migrations 建表，避免手写 DDL 与生产 schema 漂移（#39）。
+	if data, err := migrations.Embedded.ReadFile("000055_create_ugb_vip_membership.up.sql"); err != nil {
+		t.Fatal(err)
+	} else if err := db.Exec(string(data)).Error; err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 	defer cancel()
 	db = db.WithContext(ctx)
@@ -81,6 +82,8 @@ func TestMySQLChatAuthorization(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	// 闪照是会员能力：给发送者 10 开通 VIP，夹具自洽（#39 暴露该用例从未真正跑过）。
+	must(db.Exec("INSERT INTO ugb_vip_membership (user_id, tier, expire_at) VALUES (?, 'VIP', ?)", 10, time.Now().Add(time.Hour)).Error)
 	must(db.Create(&[]legacy.Conversation{{ID: 1, Type: "DIRECT", Status: "ACTIVE"}, {ID: 2, Type: "GROUP", Status: "ACTIVE"}}).Error)
 	must(db.Create(&[]legacy.ConversationMember{{ID: 1, ConversationID: 1, UserID: 10, JoinedAt: time.Now()}, {ID: 2, ConversationID: 1, UserID: 20, JoinedAt: time.Now()}, {ID: 3, ConversationID: 2, UserID: 10, Role: "MEMBER", JoinedAt: time.Now()}, {ID: 4, ConversationID: 2, UserID: 20, Role: "OWNER", JoinedAt: time.Now()}}).Error)
 	seed := func(id, conv, sender int64, status string) {

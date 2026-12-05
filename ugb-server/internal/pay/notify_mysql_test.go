@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,11 +19,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	driver "github.com/go-sql-driver/mysql"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/auth/verifiers"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/notify"
 	"github.com/yougeban/ugb-server/internal/securityops"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -32,15 +31,7 @@ import (
 )
 
 func TestMySQLSignedPaymentNotifySettlement(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	admin, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated MySQL unavailable")
@@ -63,7 +54,8 @@ func TestMySQLSignedPaymentNotifySettlement(t *testing.T) {
 	}
 	sql, _ := db.DB()
 	defer sql.Close()
-	if err := db.AutoMigrate(&ugb.RechargeOrder{}, &ugb.Wallet{}); err != nil {
+	// 入账要落 ugb_asset_ledger（dual-pool 列）；缺表会让回调一律「入账失败」（#39 暴露）。
+	if err := db.AutoMigrate(&ugb.RechargeOrder{}, &ugb.Wallet{}, &ugb.AssetLedger{}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := migrations.Embedded.ReadFile("000073_security_foundation.up.sql")

@@ -2,30 +2,21 @@ package minigame_test
 
 import (
 	"context"
-	driver "github.com/go-sql-driver/mysql"
+	"testing"
+	"time"
+
 	"github.com/yougeban/ugb-server/internal/im"
 	"github.com/yougeban/ugb-server/internal/minigame"
 	"github.com/yougeban/ugb-server/internal/relation"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"os"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestMySQLInviteParticipantPermissions(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	db, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated MySQL unavailable")

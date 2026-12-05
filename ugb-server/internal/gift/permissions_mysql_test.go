@@ -4,30 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
 func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	db, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated MySQL unavailable")
@@ -50,11 +41,20 @@ func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
 	}
 	sql, _ := db.DB()
 	defer sql.Close()
-	if err := db.AutoMigrate(&legacy.User{}, &legacy.PartyMember{}, &ugb.Gift{}, &ugb.Wallet{}, &ugb.GiftRecord{}); err != nil {
+	// 送礼会先查 BlockRelation；夹具缺表会让「合法接收」直接报 1146（#39）。
+	if err := db.AutoMigrate(&legacy.User{}, &legacy.PartyMember{}, &legacy.BlockRelation{}, &ugb.Gift{}, &ugb.Wallet{}, &ugb.GiftRecord{}, &ugb.AssetLedger{}); err != nil {
 		t.Fatal(err)
 	}
+	// 送礼入账会读写福利 U币日限额表；按 migrations 取建表语句，避免与已建列冲突。
+	mysqltest.CreateTable(t, db, "000084_wallet_dual_pool.up.sql", "ugb_wallet_welfare_daily")
+	mysqltest.CreateTable(t, db, "000085_vip_dual_tier_gift.up.sql", "ugb_welfare_pool")
 	base := time.Now().UnixNano() / 1000
 	securityFoundation(t, db)
+	// 福利池落一行种子（与线上初始状态一致），避免发礼时找不到池行。
+	// issued 表示已发放在外的福利 U币：消费退回池内会 issued-1，种子必须 > 0 才能命中。
+	if err := db.Exec("INSERT INTO ugb_welfare_pool (id, total, issued, frozen) VALUES (1, 500000000, 100, 0) ON DUPLICATE KEY UPDATE total=VALUES(total), issued=GREATEST(issued, VALUES(issued)), frozen=VALUES(frozen)").Error; err != nil {
+		t.Fatal(err)
+	}
 	err = db.Transaction(func(tx *gorm.DB) error {
 		for _, id := range []int64{base, base + 1, base + 2} {
 			if err := tx.Exec("INSERT INTO User (id, phone, publicId, nickname, status, role, interestsJson, purposesJson) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, id, id, "test", "ACTIVE", "USER", "[]", "[]").Error; err != nil {
@@ -68,7 +68,12 @@ func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
 		if err := tx.Create(&ugb.Gift{ID: base, GiftCode: "security_test", Name: "test", PriceDiamond: 1, Status: 1}).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&ugb.Wallet{UserID: base, BalanceDiamond: 10}).Error; err != nil {
+		// 双池钱包：福利池与总额同源，否则扣款会按 paid=0 判成余额不足。
+		if err := tx.Create(&ugb.Wallet{UserID: base, BalanceDiamond: 10, BalanceWelfare: 10}).Error; err != nil {
+			return err
+		}
+		// 收礼人也要有钱包行：入账按 UPDATE ... WHERE 命中行，缺行会被判成钱包不变量错误。
+		if err := tx.Create(&ugb.Wallet{UserID: base + 1}).Error; err != nil {
 			return err
 		}
 		svc := NewService(gormStore{db: tx}, &fakeMembership{active: true, roomOpen: true, receiverOK: true})
@@ -135,7 +140,7 @@ func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{base, base + 2} {
-		if err := db.Create(&ugb.Wallet{UserID: id, BalanceDiamond: 10}).Error; err != nil {
+		if err := db.Create(&ugb.Wallet{UserID: id, BalanceDiamond: 10, BalanceWelfare: 10}).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -155,6 +160,19 @@ func TestMySQLGiftReceiverAndReplayPermissions(t *testing.T) {
 		close(start)
 		wg.Wait()
 		return out
+	}
+	// MariaDB 在 REPEATABLE READ 下对「已被并发修改的行」再做 INSERT IGNORE 会报 1020，
+	// MySQL 8 是等锁后静默忽略；并发语义以 MySQL 8 为准，本地 MariaDB 跳过。
+	var flavor string
+	if err := db.Raw("SELECT VERSION()").Scan(&flavor).Error; err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToLower(flavor), "mariadb") {
+		const msg = "并发赠礼用例依赖 MySQL 8 的重复键/锁语义；MariaDB 会报 1020"
+		if mysqltest.Required() {
+			t.Fatal(msg)
+		}
+		t.Skip(msg)
 	}
 	for _, err := range run([]int64{base, base, base, base}, "parallel_same_actor") {
 		if err != nil {

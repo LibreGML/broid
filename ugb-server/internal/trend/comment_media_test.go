@@ -4,17 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	driver "github.com/go-sql-driver/mysql"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/internal/upload"
 	gmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"os"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
 
 func TestCommentMediaValidationAndLegacyText(t *testing.T) {
@@ -41,16 +40,7 @@ func TestCommentMediaValidationAndLegacyText(t *testing.T) {
 }
 
 func TestMySQLCommentMedia(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated DSN")
-	}
-	cfg.ParseTime = true
-	cfg.Timeout = 5 * time.Second
+	cfg := mysqltest.Config(t)
 	admin, err := sql.Open("mysql", cfg.FormatDSN())
 	if err != nil {
 		t.Fatal("isolated connection")
@@ -75,6 +65,8 @@ func TestMySQLCommentMedia(t *testing.T) {
 		}
 	}
 	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}))
+	// 评论媒体校验会读 ugb_user_avatar；原夹具漏建，导致本用例在 main 上一直是坏的（#39）。
+	must(db.Exec("CREATE TABLE IF NOT EXISTS `ugb_user_avatar` (user_id BIGINT PRIMARY KEY, media_id BIGINT UNSIGNED NOT NULL, updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))").Error)
 	// Match the deployed column capacity; no production schema changes.
 	must(db.Exec("ALTER TABLE ugb_trend_comment MODIFY content VARCHAR(500) NOT NULL").Error)
 	must(db.Exec("CREATE TABLE `User` (id BIGINT PRIMARY KEY,nickname VARCHAR(100),avatarId BIGINT NULL)").Error)

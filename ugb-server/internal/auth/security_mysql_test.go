@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,10 +13,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	driver "github.com/go-sql-driver/mysql"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	"golang.org/x/crypto/bcrypt"
 	gormmysql "gorm.io/driver/mysql"
@@ -28,17 +27,7 @@ import (
 // Opt-in real InnoDB/Redis tests. The database-name guard runs BEFORE opening
 // the connection; production/shared schemas can never be fixture targets.
 func TestMySQLSecurity(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil {
-		t.Fatal("invalid isolated test DSN")
-	}
-	if !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test database")
-	}
+	cfg := mysqltest.Config(t)
 	cfg.MultiStatements = true
 	cfg.ParseTime = true
 	cfg.Timeout = 5 * time.Second
@@ -71,11 +60,7 @@ func TestMySQLSecurity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		t.Fatal("isolated Redis address required")
-	}
-	client := redisclient.NewClient(&redisclient.Options{Addr: addr})
+	client := redisclient.NewClient(&redisclient.Options{Addr: mysqltest.RedisAddr(t)})
 	defer client.Close()
 	ctx := context.Background()
 	if err := client.Ping(ctx).Err(); err != nil {

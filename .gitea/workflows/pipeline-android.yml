@@ -6,6 +6,7 @@ on:
     paths:
       - 'ugb-android/**'
       - 'scripts/build/verify-android.sh'
+      - 'scripts/android/device-smoke.sh'
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
       - 'scripts/ci/setup-gradle-mirrors.sh'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'ugb-android/**'
       - 'scripts/build/verify-android.sh'
+      - 'scripts/android/device-smoke.sh'
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
       - 'scripts/ci/setup-gradle-mirrors.sh'
@@ -29,7 +31,8 @@ concurrency:
 jobs:
   ci:
     name: ci-android
-    runs-on: ugb-linux
+    # PR 构建不接触生产凭据：pr-runner 未安装生产 SSH 密钥/部署目录（#46）。
+    runs-on: pr-runner
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -40,15 +43,22 @@ jobs:
           SHA="${GITHUB_SHA}"
           TOKEN="${GITHUB_TOKEN:-}"
           BASE="${SERVER_URL%/}"
-          if [[ -n "$TOKEN" ]]; then
-            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
-          else
-            AUTH_URL="$BASE"
-          fi
           git init
-          git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 2 origin "$SHA"
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            # token 只经 GIT_CONFIG_* 环境变量交给 git：不拼进 remote URL、不写 .git/config，
+            # 也不出现在进程参数里；PR 流水线因此不接触也不需要生产凭据（#46）。
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
           git checkout --force FETCH_HEAD
+          # 结束时清掉 remote，避免 .git/config 留下仓库地址/凭据痕迹。
+          git remote remove origin
           git log -1 --oneline
 
       # 缓存走 runner 内置 cache server（act_runner config.yaml cache.enabled）。
@@ -96,6 +106,93 @@ jobs:
           chmod +x scripts/build/verify-android.sh
           bash scripts/build/verify-android.sh
 
+  device-smoke:
+    name: device-smoke
+    needs: ci
+    # 真机只读冒烟（#41）：需要常驻 ubg-device runner（USB 接 2 台测试机）。
+    # 该 runner 未注册时整个 job 不排期，用仓库变量 UGB_DEVICE_SMOKE=1 显式开启，
+    # 避免每个 PR 永久排队的假门禁；写操作用例只在 staging 的每夜回归跑。
+    if: |
+      vars.UGB_DEVICE_SMOKE == '1' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    runs-on: ubg-device
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        run: |
+          set -euo pipefail
+          SERVER_URL="${GITHUB_SERVER_URL:-http://git.zgugb.com:3001}"
+          REPO="${GITHUB_REPOSITORY}"
+          SHA="${GITHUB_SHA}"
+          TOKEN="${GITHUB_TOKEN:-}"
+          BASE="${SERVER_URL%/}"
+          git init
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
+          git checkout --force FETCH_HEAD
+          git remote remove origin
+          git log -1 --oneline
+
+      - name: Cache Android SDK
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: android-sdk-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh') }}
+          restore-keys: |
+            android-sdk-v1-${{ runner.os }}-
+
+      - name: Cache Gradle
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-device-v1-${{ runner.os }}-${{ hashFiles('ugb-android/**/*.gradle*', 'ugb-android/gradle/wrapper/gradle-wrapper.properties', 'ugb-android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-device-v1-${{ runner.os }}-
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
+          export UGB_APT_ARCHIVES="$HOME/.cache/ugb-apt-archives"
+          bash scripts/ci/setup-android-sdk.sh
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Install platform-tools
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/ensure-packages.sh
+          bash scripts/ci/ensure-packages.sh android-sdk-platform-tools-common adb || true
+
+      - name: Device smoke (read-only)
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          UGB_DEVICE_SMOKE_DIR: ${{ runner.temp }}/ugb-device-smoke
+        run: |
+          set -euo pipefail
+          chmod +x scripts/android/device-smoke.sh
+          bash scripts/android/device-smoke.sh
+
+      - name: Upload device evidence on failure
+        if: failure()
+        uses: http://git.zgugb.com:3001/actions/upload-artifact@v4
+        with:
+          name: device-smoke-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ugb-device-smoke/**
+            ugb-android/app/build/reports/androidTests/**
+          if-no-files-found: ignore
+
   deploy:
     name: cd-android-apk
     needs: ci
@@ -114,15 +211,22 @@ jobs:
           SHA="${GITHUB_SHA}"
           TOKEN="${GITHUB_TOKEN:-}"
           BASE="${SERVER_URL%/}"
-          if [[ -n "$TOKEN" ]]; then
-            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
-          else
-            AUTH_URL="$BASE"
-          fi
           git init
-          git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 2 origin "$SHA"
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            # token 只经 GIT_CONFIG_* 环境变量交给 git：不拼进 remote URL、不写 .git/config，
+            # 也不出现在进程参数里；PR 流水线因此不接触也不需要生产凭据（#46）。
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
           git checkout --force FETCH_HEAD
+          # 结束时清掉 remote，避免 .git/config 留下仓库地址/凭据痕迹。
+          git remote remove origin
           git log -1 --oneline
 
       # 缓存走 runner 内置 cache server（act_runner config.yaml cache.enabled）。

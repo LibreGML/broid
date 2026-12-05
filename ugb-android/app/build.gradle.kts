@@ -140,6 +140,16 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// 各 buildType 的 API 基址：允许 -PugbApiBaseUrl / -PugbStagingApiBaseUrl
+// 或环境变量覆盖。正式包默认仍指向生产；staging 构建类型默认指向同机
+// staging 反代（127.0.0.1），CI/真机写操作只在 staging 跑（#41）。
+val apiBaseUrl = (findProperty("ugbApiBaseUrl") as String?)?.trim().orEmpty()
+    .ifEmpty { System.getenv("UGB_API_BASE_URL")?.trim().orEmpty() }
+    .ifEmpty { "https://minip.jsxzygb.com/ugb-api" }
+val stagingApiBaseUrl = (findProperty("ugbStagingApiBaseUrl") as String?)?.trim().orEmpty()
+    .ifEmpty { System.getenv("UGB_STAGING_API_BASE_URL")?.trim().orEmpty() }
+    .ifEmpty { "http://127.0.0.1:8081/ugb-api" }
+
 android {
     namespace = "ge.mo.lin"
     compileSdk {
@@ -153,7 +163,6 @@ android {
         versionCode = 4
         versionName = "1.0-20261115-1820"
 
-        buildConfigField("String", "UGB_API_BASE_URL", "\"https://minip.jsxzygb.com/ugb-api\"")
         buildConfigField("boolean", "UGB_TLS_PIN_ENFORCE", tlsEnforce.toString())
         buildConfigField("boolean", "UGB_TLS_PIN_ROTATION_VALIDATED", tlsRotationValidated.toString())
         buildConfigField("String", "UGB_TLS_PIN_ACTIVE", "\"$tlsActive\"")
@@ -195,9 +204,20 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "UGB_API_BASE_URL", "\"$apiBaseUrl\"")
+        }
+        // staging：只给真机写操作/联调用，默认不指向生产，安装包与正式包共存。
+        create("staging") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".staging"
+            buildConfigField("String", "UGB_API_BASE_URL", "\"$stagingApiBaseUrl\"")
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // Preserve source image bytes; PNG re-compression is independent
             // from R8 and stalls the native compiler on legacy artwork.
+            buildConfigField("String", "UGB_API_BASE_URL", "\"$apiBaseUrl\"")
             isCrunchPngs = false
             optimization {
                 enable = true
@@ -213,6 +233,7 @@ android {
             initWith(getByName("release"))
             // Same optimizer and non-debuggable behavior; only the local signing
             // identity differs so the existing physical install/data are retained.
+            buildConfigField("String", "UGB_API_BASE_URL", "\"$apiBaseUrl\"")
             isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")

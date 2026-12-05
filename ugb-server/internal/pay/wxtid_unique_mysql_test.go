@@ -2,12 +2,11 @@ package pay
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
-	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -17,15 +16,7 @@ import (
 // TestMySQLWxTransactionUniqueGuard：#20 回归——
 // 两个不同订单携带相同 wx_transaction_id 结算时，DB 唯一键必须拒绝第二单（COUNT 查重的并发兜底）。
 func TestMySQLWxTransactionUniqueGuard(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	admin, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated MySQL unavailable")

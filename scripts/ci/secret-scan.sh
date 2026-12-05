@@ -12,7 +12,7 @@ report() { echo "SECRET-SCAN FAIL: $*" >&2; fail=1; }
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   report "tracked forbidden path: $f"
-done < <(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^/]+$|keystore\.properties$|\.jks$|\.keystore$|(^|/)id_ed25519$|(^|/)id_rsa$|\.pem$|google-services\.json$' | grep -vE '\.env\.example$|keystore\.properties\.example$' || true)
+done < <(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^/]+$|keystore\.properties$|\.jks$|\.keystore$|(^|/)id_ed25519$|(^|/)id_rsa$|\.pem$|google-services\.json$|(^|/)settings\.local\.json$' | grep -vE '\.env\.example$|keystore\.properties\.example$' || true)
 
 # Content heuristics on tracked text (limit size).
 # Skip docs/skills examples under ugb-ios (out of CI scope) and agent skill references.
@@ -20,7 +20,9 @@ while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   [[ -f "$f" ]] || continue
   case "$f" in
-    ugb-ios/*|.agents/skills/*|*/.agents/skills/*|*references/*) continue ;;
+    # 只跳过明确是「文档/示例」的目录；不再用 *references/* 这类过宽通配把真实配置
+    # （config/reference.env、nginx reference.conf 等）整体跳过（#46）。
+    ugb-ios/*|.agents/skills/*|*/.agents/skills/*) continue ;;
   esac
   # skip known binary / large
   size=$(wc -c <"$f" | tr -d ' ')
@@ -35,7 +37,7 @@ while IFS= read -r f; do
   if grep -a -E -- 'AKIA[0-9A-Z]{16}' "$f" >/dev/null 2>&1; then
     report "AWS-like key in $f"
   fi
-done < <(git ls-files '*.env' '*.yml' '*.yaml' '*.sh' '*.ps1' '*.md' '*.kt' '*.go' '*.ts' '*.tsx' '*.json' '*.properties' '*.txt' '*.ini' 2>/dev/null || true)
+done < <(git ls-files '*.env' '*.yml' '*.yaml' '*.sh' '*.ps1' '*.md' '*.kt' '*.go' '*.ts' '*.tsx' '*.json' '*.jsonc' '*.properties' '*.toml' '*.conf' '*.service' '*.socket' '*.timer' '*.txt' '*.ini' 2>/dev/null || true)
 
 # Working tree untracked danger (warn hard fail if present near root secrets)
 for p in ugb-server/.env ugb-android/keystore.properties ugb-android/app/ugb-release.jks; do
