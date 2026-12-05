@@ -58,7 +58,7 @@ write_env() {
   local mysql_port="$1" redis_port="${2:-}"
   mkdir -p "$WORK"
   {
-    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(127.0.0.1:$mysql_port)/$DB_NAME'"
+    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(${MYSQL_DSN_HOST:-127.0.0.1}:$mysql_port)/$DB_NAME'"
     if [[ -n "$redis_port" ]]; then
       printf "export UGB_AUTH_TEST_REDIS_ADDR=%s\n" "'127.0.0.1:$redis_port'"
     fi
@@ -104,6 +104,13 @@ start_docker() {
   docker exec "$mysql_cid" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS $DB_NAME" >/dev/null
   log "mysql-test-db: database $DB_NAME ready"
 
+  MYSQL_DSN_HOST="127.0.0.1"
+  job_net=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' "$(hostname)" 2>/dev/null | grep -m1 GITEA-ACTIONS || true)
+  if [[ -n $job_net ]] && docker network connect $job_net $mysql_cid >/dev/null 2>&1; then
+    MYSQL_DSN_HOST=ugb-ci-mysql-$mark
+    mysql_port=3306
+    log mysql-test-db: attached to $job_net as $MYSQL_DSN_HOST:3306
+  fi
   redis_port=""
   if redis_cid="$(docker run -d --rm --name "ugb-ci-redis-$mark" -p 127.0.0.1::6379 "$REDIS_IMAGE" 2>/dev/null)"; then
     trap 'docker rm -f "$mysql_cid" "$redis_cid" >/dev/null 2>&1 || true' EXIT
