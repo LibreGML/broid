@@ -1,0 +1,131 @@
+name: pipeline-android-nightly
+
+on:
+  # 每天 02:00（Asia/Shanghai）跑一次 staging 基址上的只读 androidTest（#41）。
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-android-nightly
+  cancel-in-progress: false
+
+jobs:
+  staging-readonly:
+    name: staging-readonly
+    # 真机 runner：与 device-smoke 同一台 USB 测试机；未注册时不会排期。
+    runs-on: ubg-device
+    timeout-minutes: 120
+    env:
+      UGB_STAGING_API_BASE_URL: ${{ vars.UGB_STAGING_API_BASE_URL }}
+      ARTIFACT_DIR: ${{ runner.temp }}/ugb-android-nightly
+    steps:
+      - name: Checkout
+        run: |
+          set -euo pipefail
+          SERVER_URL="${GITHUB_SERVER_URL:-http://git.zgugb.com:3001}"
+          REPO="${GITHUB_REPOSITORY}"
+          SHA="${GITHUB_SHA}"
+          TOKEN="${GITHUB_TOKEN:-}"
+          BASE="${SERVER_URL%/}"
+          git init
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            # token 只经 GIT_CONFIG_* 环境变量交给 git：不拼进 remote URL、不写 .git/config。
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
+          git checkout --force FETCH_HEAD
+          git remote remove origin
+          git log -1 --oneline
+
+      - name: Check staging base URL
+        run: |
+          set -euo pipefail
+          : "${UGB_STAGING_API_BASE_URL:?必须配置仓库变量 UGB_STAGING_API_BASE_URL（staging 基址）；禁止连生产}"
+          case "$UGB_STAGING_API_BASE_URL" in
+            *minip.jsxzygb.com*)
+              echo "ERROR: UGB_STAGING_API_BASE_URL 指向生产域名，拒绝执行（#41）" >&2
+              exit 1
+              ;;
+          esac
+          mkdir -p "$ARTIFACT_DIR"
+
+      - name: Cache Android SDK
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: android-sdk-v1-${{ runner.os }}-${{ hashFiles('scripts/ci/setup-android-sdk.sh') }}
+          restore-keys: |
+            android-sdk-v1-${{ runner.os }}-
+
+      - name: Cache Gradle
+        uses: http://git.zgugb.com:3001/actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-nightly-v1-${{ runner.os }}-${{ hashFiles('ugb-android/**/*.gradle*', 'ugb-android/gradle/wrapper/gradle-wrapper.properties', 'ugb-android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-nightly-v1-${{ runner.os }}-
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci/setup-android-sdk.sh scripts/ci/ensure-packages.sh
+          export UGB_APT_ARCHIVES="$HOME/.cache/ugb-apt-archives"
+          bash scripts/ci/setup-android-sdk.sh
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Assemble staging + androidTest APKs
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -euo pipefail
+          chmod +x ugb-android/gradlew
+          cd ugb-android
+          # 只组装 staging 主包与测试包；不做 connected* 聚合任务，避免顺带跑生产变体。
+          ./gradlew --no-daemon -PugbStagingApiBaseUrl="$UGB_STAGING_API_BASE_URL" assembleStaging assembleAndroidTest
+
+      - name: Run read-only tests on staging
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -euo pipefail
+          STAGING_APK="$(ls ugb-android/app/build/outputs/apk/staging/*.apk | head -n 1)"
+          TEST_APK="$(ls ugb-android/app/build/outputs/apk/androidTest/staging/*.apk | head -n 1)"
+          test -n "$STAGING_APK" -a -n "$TEST_APK"
+          adb wait-for-device
+          adb install -r -t "$STAGING_APK"
+          adb install -r -t "$TEST_APK"
+          # 只跑分层里不写内容的只读用例：写操作 Live 用例（评论/图片语音/聊天删除、
+          # 真实 feed 视频）要人工控制的账号，仍走人工闭环，不进每夜流水线。
+          # 写用例与安全远程用例共 10 个，人工闭环覆盖。
+          READONLY_CLASSES="ge.mo.lin.ExampleInstrumentedTest,ge.mo.lin.ui.AboutPlanetRenderTest,ge.mo.lin.ui.AboutUniverseTest,ge.mo.lin.ui.CardsInviteParseTest,ge.mo.lin.ui.ChatEditAndSymmetryTest,ge.mo.lin.ui.ChatEditorThemeTest,ge.mo.lin.ui.ChatInlineCodeSpanTest,ge.mo.lin.ui.ChatInviteCardWidthTest,ge.mo.lin.ui.ChatLinkPreviewDeviceTest,ge.mo.lin.ui.ChatMarkdownTableLiveSendTest,ge.mo.lin.ui.ChatMarkdownTableVisualTest,ge.mo.lin.ui.ChatReactionThemeTest,ge.mo.lin.ui.ChatSandDeleteTest,ge.mo.lin.ui.ChatSandFrameCaptureTest,ge.mo.lin.ui.ChatSandLiveVisualTest,ge.mo.lin.ui.ChatSpoilerFullQaTest,ge.mo.lin.ui.ChatSpoilerHeightShotTest,ge.mo.lin.ui.ChatSpoilerLiveSendTest,ge.mo.lin.ui.ChatSpoilerMultiRevealTest,ge.mo.lin.ui.ChatSpoilerRevealFrameTest,ge.mo.lin.ui.LaunchPortalArtworkTest,ge.mo.lin.ui.LoadingRecoveryTest,ge.mo.lin.ui.MineTrendCardLayoutTest,ge.mo.lin.ui.MineTrendThumbRoundTest,ge.mo.lin.ui.TabSmoothTest"
+          # 基址只经 -e ugbApiBaseUrl 传入；LiveTestEnv 会拒绝生产域名与不匹配的包基址。
+          adb shell am instrument -w -r -e class "$READONLY_CLASSES" -e ugbApiBaseUrl "$UGB_STAGING_API_BASE_URL" ge.mo.lin.staging.test/androidx.test.runner.AndroidJUnitRunner | tee "$ARTIFACT_DIR/instrument.txt"
+          # am instrument 的退出码在真机上空跑也可能是 0：以输出里的 FAILURES 为准。
+          if grep -q "FAILURES!!!" "$ARTIFACT_DIR/instrument.txt"; then
+            echo "ERROR: androidTest failures on staging" >&2
+            exit 1
+          fi
+          adb uninstall ge.mo.lin.staging || true
+
+      - name: Upload androidTest reports
+        if: always()
+        uses: http://git.zgugb.com:3001/actions/upload-artifact@v4
+        with:
+          name: android-nightly-${{ github.run_id }}
+          path: |
+            ${{ env.ARTIFACT_DIR }}/**
+            ugb-android/app/build/reports/**
+            ugb-android/app/build/outputs/androidTest-results/**
+          if-no-files-found: ignore

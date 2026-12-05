@@ -18,6 +18,7 @@ import androidx.test.runner.lifecycle.Stage
 import ge.mo.lin.MainActivity
 import ge.mo.lin.R
 import ge.mo.lin.common.config.ApiConfig
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -54,6 +55,7 @@ class TrendVideoPlaybackTest {
     }
 
     @Test fun realPhoneVideoTransferTiming() {
+        LiveTestEnv.requireStagingBase()
         main()
         val attachment = runBlocking { withTimeout(15_000) {
             NetworkModule.api.trends().data.items.asSequence()
@@ -74,6 +76,7 @@ class TrendVideoPlaybackTest {
     }
 
     @Test fun realLegacyPosterFirstFrameSeekAndRecreation() {
+        LiveTestEnv.requireStagingBase()
         val main = main()
         val attachment = runBlocking { withTimeout(15_000) {
             NetworkModule.api.trends().data.items.asSequence()
@@ -153,6 +156,7 @@ class TrendVideoPlaybackTest {
     }
 
     @Test fun missingRemoteVideoStopsSpinnerAndOffersRetry() {
+        LiveTestEnv.requireStagingBase()
         val main = main()
         ui { TrendVideoPlayerActivity.start(main, ApiConfig.baseUrl.trimEnd('/') +
             "/api/ugb/media/file/trend/video-smoke-missing.mp4") }

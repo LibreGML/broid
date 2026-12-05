@@ -20,7 +20,7 @@ import (
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/server/server.go
 // 搜: 中间件 限流 降级 指标 UGB_DEGRADE_NONCRITICAL_WRITES DEGRADED 高峰降级 redis_rate_limit Fail open ready 探针 HealthChecker Metrics New NewWithOptions Options Router Server /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /...
-// API: /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click
+// API: /api/auth /api/ugb/cs /api/ugb/cs/ai/stream /api/ugb/media /api/ugb/office/download-click /api/ugb/office/download-stats /api/ugb/office/contact
 // ERR: INTERNAL_ERROR METHOD_NOT_ALLOWED RESOURCE_NOT_FOUND
 // HealthChecker 接口：健康检查Checker（≈ Java interface）。
 type HealthChecker interface {
@@ -122,6 +122,11 @@ func (s *Server) mountIPRateLimits(router *gin.Engine) {
 		{"/api/ugb/cs/ai/stream", 8},
 		{"/api/ugb/cs", 30},
 		{"/api/ugb/office/download-click", 30},
+		// 官网下载统计是公开读接口：轮询改成「页面可见时共享一次」后仍要限流，
+		// 否则脚本可以直接高频读库（#62.3）。
+		{"/api/ugb/office/download-stats", 120},
+		// 联系表单是公开写接口：10 次/分钟足够真人填写，重复提交另有指纹去重。
+		{"/api/ugb/office/contact", 10},
 	}
 	if s.redisClient != nil {
 		for _, spec := range specs {

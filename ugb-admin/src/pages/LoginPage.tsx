@@ -34,9 +34,22 @@ export default function LoginPage() {
         return
       }
       signIn(result.token, result.displayName, result.roles as AdminRole[], result.expiresIn)
-      const from = params.get('from')
+      // 回跳地址有两种写法：路由守卫给的是 basename 已剥掉的路径（/users），
+      // 401 拦截器给的是带 basename 的完整 pathname（/admin/users）。
+      // 只认带前缀的一种时，非根路径部署登录后一律回工作台、丢掉原来页面（#57）。
+      const from = params.get('from') ?? ''
       const base = import.meta.env.BASE_URL.replace(/\/$/, '')
-      const target = from && from.startsWith(base) ? from.slice(base.length) || '/dashboard' : '/dashboard'
+      const stripped =
+        base && (from === base || from.startsWith(`${base}/`))
+          ? from.slice(base.length) || '/'
+          : from
+      // 只接受站内绝对路径：不接受 //host 或 http(s):// 这类站外跳转。
+      const target =
+        stripped.startsWith('/') &&
+        !stripped.startsWith('//') &&
+        !stripped.startsWith('/login')
+          ? stripped
+          : '/dashboard'
       navigate(target, { replace: true })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '登录失败，请稍后重试')

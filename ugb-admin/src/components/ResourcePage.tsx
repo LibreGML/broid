@@ -50,7 +50,11 @@ export type ResourceCtx = {
   can: (perm?: AdminPerm) => boolean
   rows: Row[]
   /** 执行一次写操作：成功提示 + 失败提示 + 自动刷新列表 */
-  run: (fn: () => Promise<unknown>, successText?: string) => Promise<void>
+  /**
+   * 执行一次写操作；成功返回 true，失败返回 false（已弹错误提示）。
+   * 弹窗据此决定是否关闭：失败时保持打开并保留输入（#57）。
+   */
+  run: (fn: () => Promise<unknown>, successText?: string) => Promise<boolean>
   /** 危险操作二次确认；文案须含对象标识 */
   confirmRun: (opts: {
     title: string
@@ -112,8 +116,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       await fn()
       message.success(successText)
       refresh()
+      return true
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : '操作失败')
+      return false
     }
   }
 
@@ -124,7 +130,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       okText: okText ?? '确认',
       cancelText: '取消',
       okButtonProps: danger ? { danger: true } : undefined,
-      onOk: () => run(fn),
+      // Modal 的 onOk 只接受 void/Promise<void>：这里不把 bool 直接返回。
+      onOk: async () => {
+        await run(fn)
+      },
     })
   }
 

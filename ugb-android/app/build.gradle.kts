@@ -213,6 +213,9 @@ android {
             applicationIdSuffix = ".staging"
             buildConfigField("String", "UGB_API_BASE_URL", "\"$stagingApiBaseUrl\"")
             signingConfig = signingConfigs.getByName("debug")
+            // 依赖的库模块只有 debug/release：staging 必须回退到 debug 变体，
+            // 否则 assembleStaging 在变体匹配阶段就失败（#41 每夜 staging 回归）。
+            matchingFallbacks += listOf("debug")
         }
         release {
             // Preserve source image bytes; PNG re-compression is independent

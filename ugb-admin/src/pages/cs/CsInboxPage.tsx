@@ -71,7 +71,8 @@ export default function CsInboxPage() {
 
   const send = () => {
     const text = draft.trim()
-    if (!text || !activeKey) return
+    // 发送中再按一次 Ctrl+Enter 会重复入库：先早退，按钮同时置灰（#57）。
+    if (!text || !activeKey || reply.isPending) return
     reply.mutate(text)
   }
 
@@ -187,6 +188,7 @@ export default function CsInboxPage() {
                   onKeyDown={(e) => {
                     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                       e.preventDefault()
+                      if (reply.isPending) return
                       send()
                     }
                   }}
@@ -195,7 +197,7 @@ export default function CsInboxPage() {
                   type="primary"
                   icon={<SendOutlined />}
                   loading={reply.isPending}
-                  disabled={!draft.trim()}
+                  disabled={!draft.trim() || reply.isPending}
                   onClick={send}
                 >
                   发送

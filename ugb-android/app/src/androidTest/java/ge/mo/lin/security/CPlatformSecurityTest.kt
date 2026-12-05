@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.R
 import ge.mo.lin.common.media.ShareableMediaCache
 import ge.mo.lin.feature.message.NoticeDetailActivity
@@ -138,8 +139,10 @@ class CPlatformSecurityTest {
     }
 
     @Test fun remoteHttpsReadinessLoadsWithoutNativeBridge() {
+        // 不再写死生产域名：基址来自 staging 参数，缺参数/指向生产直接失败（#41）。
+        val base = LiveTestEnv.requireStagingBase()
         val intent = Intent(context, WebViewActivity::class.java)
-            .putExtra(WebViewActivity.EXTRA_URL, "https://minip.jsxzygb.com/ugb-api/ready")
+            .putExtra(WebViewActivity.EXTRA_URL, "$base/ready")
         withActivity(WebViewActivity::class.java, intent) { activity ->
             val deadline = SystemClock.elapsedRealtime() + 25000
             var ready = false

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { brand } from "../data/site";
 import {
-  fetchDownloadStats,
   formatDownloadCount,
+  getDownloadStats,
   recordDownloadClick,
+  subscribeDownloadStats,
 } from "../lib/downloadStats";
 import "./DownloadButton.css";
 
@@ -18,34 +19,17 @@ export function DownloadButton({
   ghost = false,
   showCount = true,
 }: Props) {
-  const [clicks, setClicks] = useState<number | null>(null);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    let alive = true;
-
-    const pull = async () => {
-      const stats = await fetchDownloadStats(ctrl.signal);
-      if (alive && stats != null) setClicks(stats.clicks);
-    };
-
-    void pull();
-    const timer = window.setInterval(() => {
-      void pull();
-    }, 5000);
-
-    return () => {
-      alive = false;
-      ctrl.abort();
-      window.clearInterval(timer);
-    };
-  }, []);
+  // 共享轮询（#62.2）：首屏、页脚、下载区三个按钮共用一次 5s 轮询，
+  // 页面不可见时自动停表；不再是每个按钮各起一个 setInterval。
+  const stats = useSyncExternalStore(
+    subscribeDownloadStats,
+    getDownloadStats,
+    getDownloadStats,
+  );
 
   const onClick = useCallback(() => {
     // 不做本地乐观 +1：同 IP 重复点击服务端不会增加，必须以回写为准。
-    void recordDownloadClick().then((stats) => {
-      if (stats != null) setClicks(stats.clicks);
-    });
+    void recordDownloadClick();
   }, []);
 
   const btnClass = ["btn", ghost ? "btn-ghost" : "", className]
@@ -65,9 +49,9 @@ export function DownloadButton({
       </a>
       {showCount ? (
         <p className="download-count" aria-live="polite">
-          {clicks == null
+          {stats == null
             ? "下载次数加载中…"
-            : `已下载 ${formatDownloadCount(clicks)} 次`}
+            : `已下载 ${formatDownloadCount(stats.clicks)} 次`}
         </p>
       ) : null}
     </div>

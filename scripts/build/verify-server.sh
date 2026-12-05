@@ -50,7 +50,8 @@ TestMySQLPartyVsPartyKeepsTeammatesOpposite
 TestMySQLPrivateRoomStartsAndPlays
 TestMySQLFavoriteRoomVisibility
 TestMySQLCommentMedia
-TestMySQLReviewedMigrationRunner"
+TestMySQLReviewedMigrationRunner
+TestMySQLOfficeContactDedupe"
 
 echo "== mysql integration database =="
 MYSQL_ENV_FILE=""

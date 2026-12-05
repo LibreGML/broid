@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.feature.mine.ChatActivity
 import kotlinx.coroutines.runBlocking
@@ -22,6 +23,7 @@ import java.io.File
 class ChatDeleteSandE2ETest {
     @Test
     fun deleteOwnMessageShowsSandFrames() = runBlocking {
+        LiveTestEnv.requireStagingBase()
         val instr = InstrumentationRegistry.getInstrumentation()
         val context = instr.targetContext
         val device = UiDevice.getInstance(instr)

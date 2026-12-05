@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署）；Prometheus 指标接入（PR 待合并，合入 main 后由 Gitea CD 部署） |
-| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性）；**Prometheus 指标**：`/metrics` 改用 `client_golang`（接口/方法/状态码 + 耗时直方图 + panic + 限流结果 + 连接池 + Go 运行时），nginx 收紧公网 `/metrics`，相关脚本改走 SSH |
-| 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED；Prometheus 指标与 nginx 收紧待 PR 合并后部署 |
-| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算；按 `fix/metrics-public-access` → `feat/prometheus-metrics-endpoint` → `docs/prometheus-metrics-handoff` 的顺序合并 → Gitea CD 自动部署 → `metrics-exposure-smoke.ps1` 退出 0 |
-| 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment；`client_golang` 强制把 `golang-jwt/v5` 升到 v5.3.1；当前开发机没有生产 SSH 密钥 |
+| 阶段 | CI/运营收尾（分支 `fix/ci-ops-webadmin-2`，未部署）：官网联系表单 + 压测隔离/凭据 + 每夜 staging 只读回归 + 后台字段/回跳/重复提交 + 镜像保留 + 双副本演练 |
+| 本次 | 见 DELTA 1：官网联系表单接口（迁移 114）+ 共享轮询 + 画布降级；压测只跑清单表/隔离库、遇资金表拒绝、token 移出证据；Android Live 测试改 staging 基址 + 每夜只读回归；后台分类字段对齐、登录回跳兼容、发送中早退、弹窗失败不关；镜像清理保留回滚镜像 + 双副本演练脚本 |
+| 未完成 | 部署 schema 114（含新接口，B5 本机无生产密钥，待 main CD）；官网/后台未构建（无 node_modules、npm 离线被策略禁用）；PowerShell 未执行（无 pwsh）；Android 未编译（无 SDK）；压测/演练未在隔离环境实跑 |
+| 下一步 | 合并本 PR → Gitea CD 部署 114 → 官网提交一条联系表单验证三态 → 隔离环境跑 `backup/run-write-load/restore` 验证清单表与清理 → 配仓库变量 `UGB_STAGING_API_BASE_URL` 后观察每夜只读回归 → 隔离环境 `drill-dual-replica.sh --execute` 四场景 |
+| 坑 | MySQL `ON CONFLICT DO NOTHING` 的 RowsAffected 不可靠（会把重复当新写入）→ 先查 + 唯一索引 1062 兜底；GORM `Updates` 自带事务（sqlmock 需 Begin/Commit）；Admin `ctx.run` 吞异常（必须按返回值决定关弹窗）；npm 离线安装被 `EALLOWREMOTE` 阻断；当前开发机没有生产 SSH 密钥 |
 
 ---
 
@@ -73,26 +73,32 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
+### 1. 2026-12-05 · CI/运营收尾：#62 官网 / #44 压测隔离 / #43 压测凭据 / #41 每夜 staging / #47 演练与镜像 / #57 后台字段
+- 官网：新增 `POST /api/ugb/office/contact`（迁移 **114** `ugb_office_contact` + 10 分钟指纹去重 + 10 次/分钟/IP 限流；成功/重复/失败三态反馈）；下载统计改共享轮询（仅页面可见、三入口一次）；联系表单/下载统计注释明确网关与匿名口径；HeroStage 加 WebGL 探测 + 画布错误边界降级
+- 压测：`stress-policy.ps1` 统一清单表/资金表模式/清理条件/专用账号；备份只 dump 清单表 + CHECKSUM 基线，恢复只进隔离库、只重放清单表、遇资金表拒绝、按账号清理并按本轮 Redis 前缀（`STRESS_<stamp>`）；写压测要求隔离基址、备份失败即刻中止
+- 压测凭据：mint 只读隔离环境短信配置、号码限 `stress-accounts.txt`、token 移出证据目录（`server-handoff/stress/tokens/` 已 gitignore），证据只记 sha256 前 12 位/长度
+- Android：5 个 Live 类 + 视频 3 例 + 安全远程用例改读 `-e ugbApiBaseUrl`（拒绝生产域名、校验包基址）；新增每夜 `pipeline-android-nightly.yml`（只组装 staging + 测试 APK，用 am instrument 跑 25 个只读用例）；staging 变体加 `matchingFallbacks=debug`（AGP 9 下库模块无 staging 变体）
+- 后台：分类 `visible/name/sort` 与服务端 `enabled/label/sortOrder` 双向对齐；登录 `from` 兼容 basename 有/无两种写法；客服 Ctrl+Enter 发送中早退；弹窗提交失败保持打开并保留输入（`ctx.run` 返回 bool）
+- 运维：`prune_disk.sh` 保护 `.last-good-image`/最近 release/最近 3 个标签；新增 `drill-dual-replica.sh`（默认 dry-run，拒绝生产，四场景 A/B/C/D，C 未给命令则 SKIP）+ `docs/ops/dual-replica-drill.md`
+- 验证：`verify-server.sh` 通过（真实 MySQL 3307，含新增 `TestMySQLOfficeContactDedupe`）；官网/后台未构建（本机无 node_modules、npm 离线被策略禁用 remote 包）；PowerShell 未执行（无 pwsh，仅内嵌 Python 编译 + `bash -n`）；未部署（B5，待 main CD）
+
+### 2. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
 - `internal/server/metrics.go` 改用 `client_golang` v1.25.0：按接口/方法/状态码的计数、耗时直方图、in-flight、panic、限流结果、MySQL/Redis 连接池、Go 运行时；Prometheus 按默认配置即可抓
 - JSON 汇总去掉探活；`authFail`→`unauthorized`、`redisErrors`→`rateLimitRedisErrors`、删 `mysqlWait`
 - `deploy/ugb-api.conf` 加 `location = /ugb-api/metrics { deny all; }`；新增 `metrics-fetch` / `metrics-exposure-smoke`，`metrics-check` / `backup-pre-stress` / `run-ladder` 改走 SSH
 - 依赖被动升级 `golang-jwt/v5` v5.3.0→v5.3.1（`client_golang` 强制；`internal/auth`、`internal/admin` 测试通过）
 - 本机无生产密钥（B5），未自部署：合入 main 后由 Gitea CD 部署；本地 CI 门禁通过、真实 Prometheus 演练 16 项通过、nginx 预演通过；上线判据 `metrics-exposure-smoke.ps1` 退出 0
 
-### 2. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
+### 3. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
 - 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
 - Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
 - Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
 - 未部署、未真机（业主本次明确不要）
 
-### 3. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+### 4. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
 - 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
 - 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
 
-### 4. 2026-11-13 · 登录底视频/字标与取消默认手机号
+### 5. 2026-11-13 · 登录底视频/字标与取消默认手机号
 - `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
 
-### 5. 2026-11-13 · 聊天内容搜索 MD3 重构
-- `ChatHistorySearchActivity`：主题搜索栏/结果卡/关键词高亮；跳转定位闪
-- 证据 `evidence/2026-11-13/chat-history-search-md3/final/`

@@ -100,6 +100,8 @@ evidence/**
 !evidence/concurrency/README.md
 40/
 
+# 压测 Bearer 是凭据：只放独立 token 目录，绝不入库（#43.10）。
+server-handoff/stress/tokens/**
 # Stress dump blobs（台账/README 可跟踪）
 server-handoff/stress/**/*.sql
 server-handoff/stress/**/*.sql.gz
