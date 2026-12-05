@@ -19,7 +19,8 @@ done
 
 SERVER_ROOT="$ROOT/ugb-server"
 DEPLOY_DIR="$SERVER_ROOT/deploy"
-RELEASE="$(date +%Y%m%d-%H%M%S)-$(head -c 16 /dev/urandom | xxd -p | head -c 8)"
+# xxd 不是所有最小化 runner/容器都带（Debian slim 就没有）；用 od + tr 生成同样的 8 位十六进制。
+RELEASE="$(date +%Y%m%d-%H%M%S)-$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n' | head -c 8)"
 STAGE="$SERVER_ROOT/bin/releases/$RELEASE"
 mkdir -p "$STAGE"
 
