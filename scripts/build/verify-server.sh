@@ -85,6 +85,9 @@ else
   set -e
   tail -n 120 /tmp/ugb-go-test.log
   if [[ $TEST_RC -ne 0 ]]; then
+    # tail 会截掉失败细节；失败时把具体失败用例与包单独打出来（否则 CI 只说 FAIL）。
+    echo "== failing tests ==" >&2
+    grep -E '^(--- FAIL|FAIL[[:space:]]|panic:|\s+\S+_test\.go:[0-9]+:)' /tmp/ugb-go-test.log | head -n 40 >&2 || true
     echo "go test failed (exit=$TEST_RC)" >&2
     exit $TEST_RC
   fi
