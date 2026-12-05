@@ -39,7 +39,7 @@ func TestMySQLOfficeContactDedupe(t *testing.T) {
 	conn, _ := db.DB()
 	defer conn.Close()
 
-	up, err := migrations.Embedded.ReadFile("000114_office_contact.up.sql")
+	up, err := migrations.Embedded.ReadFile("000116_office_contact.up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
