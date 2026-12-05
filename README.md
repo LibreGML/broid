@@ -74,6 +74,43 @@ Android 客户端 + 自建 Go 后端 + Web 运营中台 + 品牌官网
 | **消息** | 会话列表、未读、通知入口 | `MessageFragment` |
 | **我的** | 资料、钱包、会员、访客、设置、周边商家 | `NewMineFragment` |
 
+### 2.1 界面实拍
+
+<div align="center"><sub>16 张真机截图 · 简体中文 · 按「发现 → 社区 → 消息 → 资产」顺序</sub></div>
+
+<br/>
+
+<div align="center">
+
+<table border="0" cellspacing="12" cellpadding="0">
+<tr>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-01.jpg" width="196" alt="精选首页"/><br/><sub><b>01</b> · 精选首页</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-03.jpg" width="196" alt="找朋友"/><br/><sub><b>02</b> · 找朋友</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-06.jpg" width="196" alt="随缘匹配"/><br/><sub><b>03</b> · 随缘匹配</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-01.jpg" width="196" alt="一起玩"/><br/><sub><b>04</b> · 一起玩</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-05.jpg" width="196" alt="动态详情"/><br/><sub><b>05</b> · 动态详情</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-04.jpg" width="196" alt="发布动态"/><br/><sub><b>06</b> · 发布动态</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-02.jpg" width="196" alt="消息列表"/><br/><sub><b>07</b> · 消息列表</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-06.jpg" width="196" alt="会话详情"/><br/><sub><b>08</b> · 会话详情</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-07.jpg" width="196" alt="富文本消息"/><br/><sub><b>09</b> · 富文本消息</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-08.jpg" width="196" alt="会话操作"/><br/><sub><b>10</b> · 会话操作</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-04.jpg" width="196" alt="消息操作"/><br/><sub><b>11</b> · 消息操作</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-08.jpg" width="196" alt="聊天设置"/><br/><sub><b>12</b> · 聊天设置</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-02.jpg" width="196" alt="钱包"/><br/><sub><b>13</b> · 钱包</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r1-05.jpg" width="196" alt="礼物面板"/><br/><sub><b>14</b> · 礼物面板</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-03.jpg" width="196" alt="我的主页"/><br/><sub><b>15</b> · 我的主页</sub></td>
+<td align="center" valign="top"><img src="docs/Screenshot/r2-07.jpg" width="196" alt="协议与版本"/><br/><sub><b>16</b> · 协议与版本</sub></td>
+</tr>
+</table>
+
+</div>
+
 ---
 
 ## 03 能力矩阵
