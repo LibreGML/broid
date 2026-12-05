@@ -154,13 +154,27 @@ func (h handler) exportFinanceLedgers(c *gin.Context) {
 		_ = w.Write([]string{
 			strconv.FormatInt(r.ID, 10),
 			strconv.FormatInt(r.UserID, 10),
-			r.Currency,
+			csvSafe(r.Currency),
 			strconv.FormatInt(r.Delta, 10),
 			strconv.FormatInt(r.BalanceAfter, 10),
-			r.BizType,
-			r.BizID,
+			csvSafe(r.BizType),
+			csvSafe(r.BizID),
 			r.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	w.Flush()
+}
+
+// csvSafe：把以 = + - @ 开头的单元格前缀一个单引号，避免导出的流水在 Excel 里
+// 被当成公式执行（bizId/bizType 来自客户端参数，可被构造）。
+func csvSafe(value string) string {
+	if value == "" {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + value
+	default:
+		return value
+	}
 }

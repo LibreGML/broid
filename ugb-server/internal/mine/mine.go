@@ -586,6 +586,8 @@ var (
 	errDressNotFound = &dressError{status: http.StatusNotFound, code: "DRESS_NOT_FOUND", message: "装扮不存在"}
 	errDressPrice    = &dressError{status: http.StatusBadRequest, code: "DRESS_NOT_FOR_SALE", message: "该装扮暂不可购买"}
 	errDressShort    = &dressError{status: http.StatusBadRequest, code: "DIAMOND_INSUFFICIENT", message: "U币不足"}
+	// 福利日限额是可预期的业务状态，不是 500。
+	errDressWelfareLimited = &dressError{status: http.StatusTooManyRequests, code: "WELFARE_DAILY_LIMITED", message: "福利 U币 今日额度已用完，请明天再试"}
 )
 
 // dressError 结构体：装扮错误。
@@ -640,6 +642,10 @@ func (s *Service) BuyDress(ctx context.Context, userID int64, req BuyDressReques
 					spend, err := walletpkg.Spend(ctx, gs.db, userID, item.PriceDiamond, walletpkg.DayKey(time.Now()), "DRESS_BUY", requestID, &operationID)
 					if errors.Is(err, walletpkg.ErrInsufficient) {
 						return errDressShort
+					}
+					// 福利日限额不是服务器故障：按可读的 429 返回，否则前端只能看到 500。
+					if errors.Is(err, walletpkg.ErrWelfareDailyLimited) {
+						return errDressWelfareLimited
 					}
 					if err != nil {
 						return err
@@ -996,4 +1002,3 @@ func (h handler) diamondLedger(c *gin.Context) {
 	}
 	response.Data(c, http.StatusOK, map[string]any{"items": items})
 }
-

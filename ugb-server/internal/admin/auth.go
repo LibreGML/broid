@@ -255,10 +255,8 @@ func requirePerm(perm string) gin.HandlerFunc {
 }
 
 // clientIP：clientIP（见实现）。
+// clientIP：审计来源 IP。必须走 gin 的可信代理链，直接读 X-Forwarded-For 第一段
+// 会让任何人伪造审计里的操作来源，事后无法定位真实操作者。
 func clientIP(c *gin.Context) string {
-	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
-	}
 	return c.ClientIP()
 }
