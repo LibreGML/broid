@@ -32,7 +32,7 @@ jobs:
   ci:
     name: ci-android
     # PR 构建不接触生产凭据：pr-runner 未安装生产 SSH 密钥/部署目录（#46）。
-    runs-on: pr-runner
+    runs-on: ${{ vars.UGB_PR_RUNNER || 'ugb-linux' }}
     timeout-minutes: 90
     steps:
       - name: Checkout

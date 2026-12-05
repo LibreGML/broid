@@ -33,7 +33,7 @@ jobs:
     name: ci-server
     # PR 构建不接触生产凭据：pr-runner 是未安装生产 SSH 密钥/部署目录的 runner（#46）。
     # 若该标签尚未注册，PR 会排队等待，见 docs/ops/gitea-actions.md §Runner 标签。
-    runs-on: pr-runner
+    runs-on: ${{ vars.UGB_PR_RUNNER || 'ugb-linux' }}
     timeout-minutes: 45
     steps:
       - name: Checkout

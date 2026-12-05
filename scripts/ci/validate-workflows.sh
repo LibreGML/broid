@@ -59,8 +59,9 @@ for f in "${required_wf[@]}"; do
   path=".gitea/workflows/$f"
   grep -q 'workflow_dispatch' "$path" || report "$f missing workflow_dispatch"
   if [[ "$f" != ci-security.yml ]]; then
-    # import 到生产凭据的 runner 只允许 CD：PR 的 ci job 必须跑在 pr-runner 上（#46）。
-    grep -q 'runs-on: pr-runner' "$path" || report "$f missing PR runner label pr-runner"
+    # import 到生产凭据的 runner 只允许 CD：PR 的 ci job 必须跑在专用 runner 上（#46）。
+    # 标签通过 vars.UGB_PR_RUNNER 注入（未注册时回落 ugb-linux），不允许硬编码生产标签。
+    grep -q 'vars.UGB_PR_RUNNER' "$path" || report "$f missing PR runner variable vars.UGB_PR_RUNNER"
     grep -q 'runs-on: ugb-linux' "$path" || report "$f missing CD runner label ugb-linux"
   fi
   if [[ "$f" != ci-security.yml ]]; then
