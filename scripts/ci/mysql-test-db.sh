@@ -79,7 +79,9 @@ wait_tcp() {
 }
 
 start_docker() {
-  local mark mysql_cid redis_cid mysql_port redis_port
+  # 不能用 local：EXIT trap 在函数返回后才执行，那时局部变量已销毁，
+  # set -u 下拿到就是 unbound variable（CI 已实测踩到）。这里用全局并先置空。
+  mark=""; mysql_cid=""; redis_cid=""; mysql_port=""; redis_port=""
   mark="$(date +%s)-$$-$RANDOM"
   # 随机宿主端口：映射容器内固定端口，避免并发 job 抢端口。
   mysql_cid="$(docker run -d --rm --name "ugb-ci-mysql-$mark" \
