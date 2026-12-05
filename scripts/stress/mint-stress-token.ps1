@@ -1,16 +1,25 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   用压测池手机号 + 现网 dev SMS 固定码换取 Bearer（写入文件，不全量打印）。
 #>
 param(
-  [string]$BaseUrl = 'https://minip.jsxzygb.com/ugb-api',
+  # 绝不默认指向生产：必须显式给隔离环境地址（或用 UGB_STRESS_BASE_URL）。
+  [string]$BaseUrl = $env:UGB_STRESS_BASE_URL,
+  # 显式确认后才允许对生产域名操作（部署验证之外的压测一律不该连生产）。
+  [switch]$AllowProduction,
   [string]$Phone = '13800009991',
   [string]$OutFile = '',
   [string]$Remote = 'root@124.220.198.219',
   [string]$SshKey = ''
 )
 $ErrorActionPreference = 'Stop'
+if (-not $BaseUrl) {
+  throw 'BaseUrl 必填：请设置 UGB_STRESS_BASE_URL 指向隔离环境，禁止默认连生产'
+}
+if ($BaseUrl -match 'minip\.jsxzygb\.com' -and -not $AllowProduction) {
+  throw "拒绝在生产环境铸造压测 token：$BaseUrl（确需验证请显式加 -AllowProduction）"
+}
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SshKey) { $SshKey = Join-Path $env:USERPROFILE '.ssh\id_ed25519_1panel' }
 if (-not $OutFile) {
