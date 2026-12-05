@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
+import ge.mo.lin.common.network.CancellationSafe
 import ge.mo.lin.common.network.GomokuMoveRequest
 import ge.mo.lin.common.network.MinesGame
 import ge.mo.lin.common.network.NetworkModule
@@ -87,15 +88,22 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
         lifecycleScope.launch {
             val rev = game?.updatedAt?.takeIf { it.isNotBlank() }
             val req = GomokuMoveRequest(row, col)
-            val call = if (cell.revealed && cell.adjMines > 0) {
-                api.minesChord(gameId, req, revision = rev)
-            } else {
-                api.minesReveal(gameId, req, revision = rev)
+            try {
+                // The request itself throws, so it has to be inside the guard: building the call
+                // first let a network failure escape the page coroutine and crash.
+                CancellationSafe.call {
+                    if (cell.revealed && cell.adjMines > 0) {
+                        api.minesChord(gameId, req, revision = rev)
+                    } else {
+                        api.minesReveal(gameId, req, revision = rev)
+                    }
+                }
+                    .onSuccess { applyGame(it.data) }
+                    .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+            } finally {
+                // Reset even when cancelled or failed, or the board stays locked for the session.
+                poller.acting = false
             }
-            runCatching { call }
-                .onSuccess { applyGame(it.data) }
-                .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
-            poller.acting = false
         }
     }
 
@@ -112,19 +120,22 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
         poller.acting = true
         lifecycleScope.launch {
             val rev = game?.updatedAt?.takeIf { it.isNotBlank() }
-            runCatching {
-                api.minesFlag(gameId, GomokuMoveRequest(row, col), revision = rev)
-            }
-                .onSuccess {
-                    applyGame(it.data)
-                    val now = it.data.grid.getOrNull(row * 9 + col)
-                    UgbTip.show(
-                        binding.root,
-                        if (now?.flagged == true) R.string.mines_flagged else R.string.mines_unflagged,
-                    )
+            try {
+                CancellationSafe.call {
+                    api.minesFlag(gameId, GomokuMoveRequest(row, col), revision = rev)
                 }
-                .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
-            poller.acting = false
+                    .onSuccess {
+                        applyGame(it.data)
+                        val now = it.data.grid.getOrNull(row * 9 + col)
+                        UgbTip.show(
+                            binding.root,
+                            if (now?.flagged == true) R.string.mines_flagged else R.string.mines_unflagged,
+                        )
+                    }
+                    .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
+            } finally {
+                poller.acting = false
+            }
         }
     }
 
