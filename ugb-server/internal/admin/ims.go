@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -140,12 +141,20 @@ func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, s
 		} else if strings.TrimSpace(media.ObjectKey) != "" {
 			// Cos client may be nil in tests; still mark path-ready.
 		}
-		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).Updates(updates).Error
+		// 写库失败必须返回错误让回调回 5xx：吞掉就等于「审核通过了但媒体还是 AUDITING」。
+		if err := db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).Updates(updates).Error; err != nil {
+			return err
+		}
 	case "BLOCK":
-		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).
-			Updates(map[string]any{"status": "QUARANTINE", "updated_at": now}).Error
+		if err := db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).
+			Updates(map[string]any{"status": "QUARANTINE", "updated_at": now}).Error; err != nil {
+			return err
+		}
 		if fx.Cos != nil && fx.Cos.Ready() && strings.TrimSpace(media.ObjectKey) != "" {
-			_ = fx.Cos.DeleteObject(ctx, media.ObjectKey)
+			// 删对象是外部副作用：失败只记日志，重试整段回调反而会重复删。
+			if err := fx.Cos.DeleteObject(ctx, media.ObjectKey); err != nil {
+				slog.Warn("media object delete failed", "mediaId", mediaID, "objectKey", media.ObjectKey, "err", err)
+			}
 		}
 		detachMediaAttachments(ctx, db, &media)
 		scrubTrendsForMedia(ctx, db, &media)
