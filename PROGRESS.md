@@ -73,24 +73,31 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
+### 1. 2026-12-05 · 支付日键/事务化 + 后台审计收口（PR #66，已部署）
+- release `20261205-174529-15812fff`：滚动部署到生产，`/ugb-api/ready` 200（mysql/redis connected），冒烟 12/12 200
+- `wallet.Spend/spendLegacy` 全链路事务化（持锁/扣减/日计数/池划转/流水同提交）；`fate` 改用 `wallet.DayKey` 与 `WELFARE_DAILY_LIMITED`
+- `cs` 上游 TLS 默认校验；限流 `ExpireNX` 只在窗口首计数；评论取最新 50 条
+- `admin` 审计 IP 走可信代理链、CSV 公式转义；`imcleanup` 归属校验；compose 加 `mem_limit`/`GOMEMLIMIT` 与 tmpfs 256m
+- `pay` 已关单收到成功回调改 `ReconcileRequiredError`（回 SUCCESS 停止重发、留对账痕迹）
+
+### 2. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
 - `internal/server/metrics.go` 改用 `client_golang` v1.25.0：按接口/方法/状态码的计数、耗时直方图、in-flight、panic、限流结果、MySQL/Redis 连接池、Go 运行时；Prometheus 按默认配置即可抓
 - JSON 汇总去掉探活；`authFail`→`unauthorized`、`redisErrors`→`rateLimitRedisErrors`、删 `mysqlWait`
 - `deploy/ugb-api.conf` 加 `location = /ugb-api/metrics { deny all; }`；新增 `metrics-fetch` / `metrics-exposure-smoke`，`metrics-check` / `backup-pre-stress` / `run-ladder` 改走 SSH
 - 依赖被动升级 `golang-jwt/v5` v5.3.0→v5.3.1（`client_golang` 强制；`internal/auth`、`internal/admin` 测试通过）
 - 本机无生产密钥（B5），未自部署：合入 main 后由 Gitea CD 部署；本地 CI 门禁通过、真实 Prometheus 演练 16 项通过、nginx 预演通过；上线判据 `metrics-exposure-smoke.ps1` 退出 0
 
-### 2. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
+### 3. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
 - 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
 - Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
 - Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
 - 未部署、未真机（业主本次明确不要）
 
-### 3. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
+### 4. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
 - 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
 - 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
 
-### 4. 2026-11-13 · 登录底视频/字标与取消默认手机号
+### 5. 2026-11-13 · 登录底视频/字标与取消默认手机号
 - `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
 
 ### 5. 2026-11-13 · 聊天内容搜索 MD3 重构
