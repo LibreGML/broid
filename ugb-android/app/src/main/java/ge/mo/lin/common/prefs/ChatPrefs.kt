@@ -146,6 +146,13 @@ object ChatPrefs {
         return ids
     }
 
+    /** 写回待恢复列表：解静音失败的那些要留着下次重试，不能整批清空。 */
+    fun setAutoSilencedIds(ids: Collection<String>) {
+        val clean = ids.filter { it.isNotBlank() }.toSet()
+        if (clean.isEmpty()) kv.removeValueForKey(KEY_AUTO_SILENCED)
+        else kv.encode(KEY_AUTO_SILENCED, clean.joinToString(""))
+    }
+
     private const val KEY_ASK_BEFORE_CALL = "ugb_chat_ask_before_call"
     private const val KEY_CONFIRM_VOICE_SEND = "ugb_chat_confirm_voice_send"
     private const val KEY_HIDE_KEYBOARD_ON_SCROLL = "ugb_chat_hide_keyboard_on_scroll"

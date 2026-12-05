@@ -267,6 +267,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private var lastMessageActionAnchor: View? = null
     /** 上一帧 IME 是否可见，用于弹出时把列表顶到底。 */
     private var imeVisible: Boolean = false
+    /** 软刷新轮询只在 started 时跑：页面被 B 盖住后不能继续后台拉会话。 */
+    private val pollGate = ChatPollGate()
+
     /** 当前已应用到 UI 的主题 id；偏好变更后 onResume 对比刷新。 */
     private var appliedThemeId: String? = null
     /** 对方开启「禁止分享」：禁转发 + FLAG_SECURE。 */
@@ -279,19 +282,35 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sharedLease.acquire()
         if (chatMotionState.pending.isEmpty() && savedInstanceState?.getString("chat.actor") == sessions.userId &&
             savedInstanceState?.getLong("chat.generation", -1L) == sessions.snapshot().generation) {
-            val saved = runCatching { org.json.JSONArray(savedInstanceState?.getString("chat.pending") ?: "[]") }.getOrNull()
-            if (saved != null) for (i in 0 until saved.length()) {
-                val item = saved.optJSONObject(i) ?: continue
-                val id = item.optString("id")
-                val text = item.optString("text")
-                if (id.isBlank() || text.isBlank()) continue
-                val request = ChatOutboundRequest(type = "TEXT", text = text, clientMsgId = id,
-                    targetUserId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty())
-                chatMotionState.pending[id] = ChatMotionViewModel.Pending(request,
-                    ChatMessage(id = "local:$id", senderId = sessions.userId, content = text,
-                        clientMessageId = id, createdAt = item.optString("at"), deliveryStatus = "LOCAL_FAILED"), sessions.snapshot())
+            // 类型与内容 JSON 必须一起恢复：只存 text 会把图片/语音/闪照重建调用成纯文本。
+            for (item in ChatPendingSnapshot.decode(savedInstanceState.getString("chat.pending"))) {
+                val type = item.type.ifBlank { "TEXT" }
+                val url = runCatching { org.json.JSONObject(item.contentJson).optString("url") }
+                    .getOrDefault("")
+                val request = ChatOutboundRequest(
+                    type = type,
+                    text = item.text,
+                    url = url,
+                    clientMsgId = item.id,
+                    targetUserId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty(),
+                )
+                chatMotionState.pending[item.id] = ChatMotionViewModel.Pending(
+                    request,
+                    ChatMessage(
+                        id = "local:${item.id}",
+                        senderId = sessions.userId,
+                        type = type,
+                        content = item.text,
+                        contentJson = item.contentJson,
+                        clientMessageId = item.id,
+                        createdAt = item.createdAt,
+                        deliveryStatus = ChatLocalDelivery.failedForRetry(item.deliveryStatus),
+                    ),
+                    sessions.snapshot(),
+                )
             }
         }
         peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
@@ -446,6 +465,16 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        pollGate.onStart()
+    }
+
+    override fun onStop() {
+        pollGate.onStop()
+        super.onStop()
     }
 
     override fun onResume() {
@@ -1924,15 +1953,22 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             outState.putString("chat.edit.originalQuoteAuthor", preEditQuoteAuthor)
         }
         // Pending content is ordinary conversation data, never a credential; avoid Binder overflow.
-        val pending = org.json.JSONArray()
-        var bytes = 0
-        for ((id, value) in chatMotionState.pending) {
-            bytes += value.request.text.length * 2
-            if (bytes > 96_000) break
-            pending.put(org.json.JSONObject().put("id", id).put("text", value.request.text)
-                .put("at", value.message.createdAt.orEmpty()))
-        }
-        outState.putString("chat.pending", pending.toString())
+        // 同时保存 type / contentJson：否则重建后图片气泡会变成一段 "[图片]" 文本。
+        outState.putString(
+            "chat.pending",
+            ChatPendingSnapshot.encode(
+                chatMotionState.pending.values.map { value ->
+                    ChatPendingSnapshot.Entry(
+                        id = value.request.clientMsgId,
+                        type = value.request.type,
+                        text = value.request.text,
+                        contentJson = value.message.contentJson,
+                        createdAt = value.message.createdAt.orEmpty(),
+                        deliveryStatus = ChatLocalDelivery.FAILED,
+                    )
+                },
+            ),
+        )
         super.onSaveInstanceState(outState)
     }
 
@@ -1945,8 +1981,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         sandEffects.toList().forEach { it.dispose() }
         sandEffects.clear()
         giftEffectPlayer.release()
-        TimChatClient.clearListener()
-        ChatListAdapter.releasePlayer()
+        // TIM 监听器与语音播放器是进程级共享的：第二个聊天页销毁时不能把
+        // 第一个还开着的页面的监听/播放状态一起清掉，只有最后一个实例才清。
+        if (sharedLease.release()) {
+            TimChatClient.clearListener()
+            ChatListAdapter.releasePlayer()
+        }
         stopVoiceHoldWave()
         runCatching { voiceRecorder?.release() }
         voiceRecorder = null
@@ -2982,6 +3022,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             while (coroutineContext.isActive) {
                 // 略加快：编辑/清单勾选依赖拉历史，5s 体感偏慢
                 delay(2_500)
+                // 被下一个页面盖住（stopped）后不再后台拉会话，回到前台再继续
+                if (!pollGate.shouldRun) continue
                 adapter.refreshPendingDeliveryLabels()
                 refreshMessagesFromServer(scroll = false)
             }
@@ -3018,7 +3060,19 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 val sameReactions = msgs.map { it.reactions } == currentMsgs.map { it.reactions }
                 if (!sameIds || !sameRead || !sameDelivery || !sameContent || !sameBody || !sameReactions) {
                     val card = latestChatRows.filterIsInstance<ChatRow.PeerCard>().firstOrNull()
-                    val newCount = (msgs.size - currentMsgs.size).coerceAtLeast(if (grew) 1 else 0)
+                    val plan = ChatSoftRefreshPlan.plan(
+                        currentIds = currentMsgs.map { it.id },
+                        incomingIds = msgs.map { it.id },
+                        atBottom = atBottom,
+                    )
+                    if (!plan.rerender) {
+                        // 用户在翻历史（如从搜索结果跳到旧消息）：只累计新消息，不整页覆盖视图
+                        if (plan.appended > 0) {
+                            pendingNewCount += plan.appended
+                            showScrollToBottomButton()
+                        }
+                        return@onSuccess
+                    }
                     renderList(card?.profile, card?.trends.orEmpty(), msgs) {
                         when {
                             scroll -> {
@@ -3027,7 +3081,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 scrollToBottom(force = true)
                                 hideScrollToBottomButton()
                             }
-                            grew -> onIncomingOrListGrew(newCount)
+                            plan.appended > 0 || grew -> onIncomingOrListGrew(plan.appended)
                             else -> Unit
                         }
                     }
@@ -5235,6 +5289,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                 // 无外层气泡后，旁白文字统一用深色字（表身也是白底风格）
                 val textColor = chatTheme.ink
                 var added = 0
+                var tableIndex = 0
                 for (seg in segs) {
                     when (seg) {
                         is ChatLimitedMarkdown.Segment.Text -> {
@@ -5275,6 +5330,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 theme = chatTheme,
                                 maxWidthPx = maxW,
                                 message = message,
+                                tableIndex = tableIndex++,
                             )
                             col.addView(scroll)
                             added++
@@ -6470,6 +6526,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     }
 
     companion object {
+        /** 聊天页实例计数：进程级 TIM 监听器 / 语音播放器由所有实例共享。 */
+        private val sharedLease = ge.mo.lin.common.util.LeaseCounter()
+
         private const val DOODLE_ENTRY_ID = "doodle"
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_PEER_NAME = "peer_name"

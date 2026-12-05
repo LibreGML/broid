@@ -170,6 +170,17 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         viewModel.load()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // 仅前台可见时轮询在线点：退后台 / 切 Tab 后不再每 5s 打 presence。
+        viewModel.setPresenceVisible(true)
+    }
+
+    override fun onStop() {
+        viewModel.setPresenceVisible(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.load()
@@ -552,6 +563,13 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
             citySelector.setTextColor(ContextCompat.getColor(requireContext(), R.color.friend_ink))
         }
         locateCityButton.isEnabled = !state.locating
+        // 首屏已容下全部结果时没有「下一批」可取，直接禁用而不是跳到空第 2 页。
+        shuffleBatchButton.isEnabled = DiscoverShufflePolicy.canShuffle(
+            page = state.page,
+            hasMore = state.hasMore,
+            total = state.total,
+            pageSize = FriendTabViewModel.PAGE_SIZE,
+        )
         locateCityButton.text = getString(
             if (state.locating) R.string.friend_city_locating else R.string.friend_city_locate,
         )

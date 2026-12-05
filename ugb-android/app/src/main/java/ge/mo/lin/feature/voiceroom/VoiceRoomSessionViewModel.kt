@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
  */
 class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(application) {
     private val coordinator = VoiceRoomSessionModule.coordinator(application)
+
+    /** 本页是否成功进过房；只有进过房，页面销毁时才应该离开房间。 */
+    private var joinedOnce = false
     private val repository = PartyRoomRepository()
     private val giftRepository = GiftRepository()
     private val mutableState = MutableStateFlow<VoiceRoomSessionUiState>(VoiceRoomSessionUiState.Entering)
@@ -79,6 +82,7 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
         viewModelScope.launch {
             when (val result = coordinator.enter(roomId, title, password)) {
                 is VoiceRoomSessionCoordinator.EnterResult.Ready -> {
+                    joinedOnce = true
                     mutableState.value =
                         VoiceRoomSessionUiState.Ready(result.snapshot, emptyList(), emptyList(), emptyList())
                     loadRoomInfo()
@@ -375,7 +379,15 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
         // A cleared ViewModel means the activity is really finishing; leave the
         // room on a scope that outlives this ViewModel. 最小化时页面也会 finish，
         // 但会话要保留给「回到房间」悬浮条（#22）。
-        if (!coordinator.isMinimized(roomId)) VoiceRoomSessionModule.exitAsync()
+        // 判据是「本页有没有真正进过房」：进 B 房密码错误时退出 B 页，
+        // 原先会把悬浮条里 A 的会话也 exit 掉（悬浮条凭空消失）。
+        val shouldExit = VoiceRoomLeavePolicy.shouldExitOnCleared(
+            joinedOnce = joinedOnce,
+            minimizedHere = coordinator.isMinimized(roomId),
+            activeRoomId = coordinator.activeRoomId,
+            roomId = roomId,
+        )
+        if (shouldExit) VoiceRoomSessionModule.exitAsyncFor(roomId)
     }
 }
 

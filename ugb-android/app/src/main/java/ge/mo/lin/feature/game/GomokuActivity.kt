@@ -46,6 +46,9 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
     private var game: GomokuGame? = null
     private var moving = false
 
+    /** 终局时轮询被 cancel；重赛成功后必须重启，否则只能退出重进。 */
+    private var pollStoppedByTerminal = false
+
     override fun inflateBinding(inflater: LayoutInflater) = ActivityGomokuBinding.inflate(inflater)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,6 +139,7 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
 
     private fun startPolling() {
         pollJob?.cancel()
+        pollStoppedByTerminal = false
         pollJob = lifecycleScope.launch {
             while (isActive) {
                 delay(1000)
@@ -177,6 +181,11 @@ class GomokuActivity : BaseActivity<ActivityGomokuBinding>(), GomokuBoardView.Li
         if (DualGameSession.isEndedSession(g.status)) {
             DualGameSession.noteEnded(this, MiniGameType.GOMOKU, gameId)
             pollJob?.cancel()
+            pollStoppedByTerminal = true
+        } else if (GomokuPollPlan.shouldRestart(pollStoppedByTerminal, g.status)) {
+            // 重赛把状态推回 PLAYING/WAITING：不重启轮询会一直停在第一手
+            pollStoppedByTerminal = false
+            startPolling()
         }
         val me = session.userId
         val iAmBlack = g.myColor == "BLACK" || g.blackUserId == me

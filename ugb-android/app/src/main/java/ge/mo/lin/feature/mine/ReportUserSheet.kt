@@ -37,7 +37,7 @@ object ReportUserSheet {
                 return@setOnClickListener
             }
             // 举报提交接口还没接：不能提示「已提交」，否则用户以为已经举报成功。
-            UgbTip.show(activity, "举报功能准备中，暂未开放")
+            UgbTip.show(activity, PendingFeatures.REPORT)
             sheet.dismiss()
         }
         sheet.setContentView(panel)

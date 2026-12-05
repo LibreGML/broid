@@ -24,6 +24,8 @@ class TopicDetailActivity : BaseActivity<ActivityTopicDetailBinding>() {
     private val topic: String by lazy { intent.getStringExtra(EXTRA_TOPIC).orEmpty() }
     private var hotTab = false
     private var fadeReveal: ScrollFadeReveal? = null
+    /** 热点/最新切换代次：迟到的旧 Tab 响应必须丢弃，否则会覆盖刚切到的新列表。 */
+    private val feedEpoch = ge.mo.lin.common.util.RequestEpoch()
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityTopicDetailBinding.inflate(inflater)
 
@@ -107,12 +109,15 @@ class TopicDetailActivity : BaseActivity<ActivityTopicDetailBinding>() {
     }
 
     private fun loadFeed() {
+        val token = feedEpoch.next()
         lifecycleScope.launch {
             runCatching { api.topicTrends(topic, sort = if (hotTab) "hot" else null) }
                 .onSuccess { result ->
+                    if (!feedEpoch.isCurrent(token)) return@onSuccess
                     render(result.data.items)
                 }
                 .onFailure {
+                    if (!feedEpoch.isCurrent(token)) return@onFailure
                     UgbTip.show(binding.root, ApiErrorMapper.message(it))
                 }
         }

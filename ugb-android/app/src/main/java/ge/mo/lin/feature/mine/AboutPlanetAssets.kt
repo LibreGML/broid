@@ -49,10 +49,8 @@ object AboutPlanetAssets {
     private var yawGrid: FloatArray? = null
     private var yawGw = 40
     private var yawGh = 40
-    private var yawBufA: Bitmap? = null
-    private var yawBufB: Bitmap? = null
-    @Volatile
-    private var yawFrontIsA = true
+    /** Y-yaw 双缓冲：绘制线程只读 front，烘焙线程写 back，写完再原子换 front。 */
+    private val yawFrames = ge.mo.lin.common.media.YawFramePublisher<Bitmap>()
     @Volatile
     private var yawRequestRad = 0f
     private val yawThread: HandlerThread =
@@ -62,17 +60,10 @@ object AboutPlanetAssets {
 
     fun isReady(): Boolean = ready.get()
 
-    fun canSpin(): Boolean = ready.get() && yawBufA != null && rings != null
+    fun canSpin(): Boolean = ready.get() && yawFrames.hasFront && rings != null
 
     /** Latest Y-yaw orb (horizontal spin). Falls back to static [orb]. */
-    fun currentOrb(): Bitmap? {
-        val a = yawBufA
-        val b = yawBufB
-        return when {
-            a != null && b != null -> if (yawFrontIsA) a else b
-            else -> orb
-        }
-    }
+    fun currentOrb(): Bitmap? = yawFrames.front() ?: orb
 
     /**
      * Ask for a horizontal yaw frame at [angleDeg].
@@ -88,7 +79,7 @@ object AboutPlanetAssets {
     }
 
     fun prefetch() {
-        if (ready.get() && yawBufA != null && rings != null) return
+        if (ready.get() && yawFrames.hasFront && rings != null) return
         if (!started.compareAndSet(false, true)) return
         Thread({
             try {
@@ -117,14 +108,14 @@ object AboutPlanetAssets {
     }
 
     private fun bakeRequestedYaw() {
-        val frontA = yawFrontIsA
-        val target = if (frontA) yawBufB else yawBufA
+        val target = yawFrames.back() ?: return
         val pixels = yawPixels
         val grid = yawGrid
-        if (target == null || pixels == null || grid == null) return
+        if (pixels == null || grid == null) return
         if (target.isRecycled) return
         bakeOrbInto(target, yawRequestRad, pixels, grid, yawGw, yawGh)
-        yawFrontIsA = !frontA
+        // 写完 back 再发布 front：绘制线程不会读到半张图。
+        yawFrames.publish()
     }
 
     /** Rings + double-buffered orb at yaw 0; live Y-yaw continues on [yawHandler]. */
@@ -144,11 +135,9 @@ object AboutPlanetAssets {
         val first = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         bakeOrbInto(first, 0f, pixels, grid, gw, gh)
         orb = first
-        yawBufA = first
-        yawBufB = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
-            bakeOrbInto(it, 0f, pixels, grid, gw, gh)
-        }
-        yawFrontIsA = true
+        val second = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bakeOrbInto(second, 0f, pixels, grid, gw, gh)
+        yawFrames.seed(front = first, back = second)
         ready.set(true)
     }
 

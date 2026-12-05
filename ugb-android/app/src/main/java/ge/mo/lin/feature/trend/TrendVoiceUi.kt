@@ -110,10 +110,16 @@ internal object TrendVoiceUi {
     }
 
     fun probeSeconds(url: String): Int = runCatching {
-        MediaMetadataRetriever().use { retriever ->
+        // MediaMetadataRetriever 到 API 29 才实现 Closeable：minSdk 24 上 Kotlin 的 use()
+        // 依赖 AutoCloseable，真机会 NoSuchMethodError，必须 try/finally。
+        val retriever = MediaMetadataRetriever()
+        try {
             retriever.setDataSource(url, HashMap())
-            val ms = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1000L
-            ((ms + 999) / 1000).toInt().coerceIn(1, 60)
+            VoiceSeconds.fromMetadataMs(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION),
+            )
+        } finally {
+            runCatching { retriever.release() }
         }
     }.getOrDefault(1)
 }

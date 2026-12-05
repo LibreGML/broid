@@ -107,30 +107,47 @@ class SessionStore : TokenStore {
         fun init(key: String) {
             synchronized(sessionLock) {
                 cryptKey = key
-                val plain = MMKV.mmkvWithID("ugb_session") ?: return
-                val enc = MMKV.mmkvWithID("ugb_session_enc", MMKV.SINGLE_PROCESS_MODE, key) ?: return
-                // Never resurrect plaintext credentials over a persisted encrypted logout.
-                if (!enc.containsKey(KEY_RECORD) && enc.decodeString(KEY_ACCESS_TOKEN, "").isNullOrBlank()) {
-                    val access = plain.decodeString(KEY_ACCESS_TOKEN, "").orEmpty()
-                    if (access.isNotBlank()) {
-                        val migrated = SessionRecord(
-                            accessToken = access,
-                            refreshToken = plain.decodeString(KEY_REFRESH_TOKEN, "").orEmpty(),
-                            userId = plain.decodeString(KEY_USER_ID, "").orEmpty(),
-                            nickname = plain.decodeString(KEY_NICKNAME, "").orEmpty(),
-                            onboardingCompleted = plain.decodeBool(KEY_ONBOARDING_COMPLETED, false),
-                            generation = 1,
-                        )
-                        check(enc.encode(KEY_RECORD, json.encodeToString(migrated))) { "迁移登录状态失败" }
-                        enc.encode(KEY_LAST_LOGIN_METHOD, plain.decodeString(KEY_LAST_LOGIN_METHOD, "").orEmpty())
-                    }
-                }
-                plain.removeValuesForKeys(LEGACY_SESSION_KEYS)
+                // 迁移失败（加密库不可用 / 旧库损坏）不能阻断启动：后续 encryptedOrPlain 会降级。
+                runCatching { migratePlaintext() }
             }
         }
 
-        private fun encryptedOrPlain(): MMKV = cryptKey?.takeIf { it.isNotBlank() }?.let {
-            requireNotNull(MMKV.mmkvWithID("ugb_session_enc", MMKV.SINGLE_PROCESS_MODE, it))
-        } ?: requireNotNull(MMKV.mmkvWithID("ugb_session"))
+        private fun migratePlaintext() {
+            val key = cryptKey?.takeIf { it.isNotBlank() }
+            val plain = MMKV.mmkvWithID("ugb_session") ?: return
+            val enc = key?.let { MMKV.mmkvWithID("ugb_session_enc", MMKV.SINGLE_PROCESS_MODE, it) }
+            if (enc == null) {
+                // 加密库不可用：保留明文旧键，SessionStore 仍能从 plain 读到登录态。
+                return
+            }
+            // Never resurrect plaintext credentials over a persisted encrypted logout.
+            if (!enc.containsKey(KEY_RECORD) && enc.decodeString(KEY_ACCESS_TOKEN, "").isNullOrBlank()) {
+                val access = plain.decodeString(KEY_ACCESS_TOKEN, "").orEmpty()
+                if (access.isNotBlank()) {
+                    val migrated = SessionRecord(
+                        accessToken = access,
+                        refreshToken = plain.decodeString(KEY_REFRESH_TOKEN, "").orEmpty(),
+                        userId = plain.decodeString(KEY_USER_ID, "").orEmpty(),
+                        nickname = plain.decodeString(KEY_NICKNAME, "").orEmpty(),
+                        onboardingCompleted = plain.decodeBool(KEY_ONBOARDING_COMPLETED, false),
+                        generation = 1,
+                    )
+                    check(enc.encode(KEY_RECORD, json.encodeToString(migrated))) { "迁移登录状态失败" }
+                    enc.encode(KEY_LAST_LOGIN_METHOD, plain.decodeString(KEY_LAST_LOGIN_METHOD, "").orEmpty())
+                }
+            }
+            plain.removeValuesForKeys(LEGACY_SESSION_KEYS)
+        }
+
+        private fun encryptedOrPlain(): MMKV {
+            val key = cryptKey?.takeIf { it.isNotBlank() }
+            if (key != null) {
+                // 加密库初始化失败时退化为明文库，不能因此让会话整体崩掉。
+                runCatching {
+                    return requireNotNull(MMKV.mmkvWithID("ugb_session_enc", MMKV.SINGLE_PROCESS_MODE, key))
+                }
+            }
+            return requireNotNull(MMKV.mmkvWithID("ugb_session"))
+        }
     }
 }

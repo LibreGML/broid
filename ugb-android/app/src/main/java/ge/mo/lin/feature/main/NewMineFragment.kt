@@ -42,6 +42,7 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.UserPhotoItem
 import ge.mo.lin.databinding.FragmentMineBinding
 import ge.mo.lin.feature.gift.GiftIcons
+import ge.mo.lin.feature.mine.MineIdSpacing
 import ge.mo.lin.feature.mine.SettingsActivity
 import ge.mo.lin.feature.mine.EditUserInfoActivity
 import ge.mo.lin.feature.mine.FansAttentionActivity
@@ -629,8 +630,9 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         val ip = state.ipLabel
         ipTv.visibility = if (ip.isNullOrBlank()) View.GONE else View.VISIBLE
         ipTv.text = ip?.let { getString(R.string.mine_ip_fmt, it) }.orEmpty()
-        // IP 闅愯棌鏃?ID 寰界珷璐村乏锛屼繚鐣欎笌 CUCU 鍚屾帓鑳跺泭鏍峰紡銆?        (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart =
-            if (ip.isNullOrBlank()) 0 else dp(6)
+        // IP 隐藏时 UID 徽章紧贴，留白与 CUCU 同排版胶囊样式。
+        (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart =
+            dp(MineIdSpacing.marginStartDp(!ip.isNullOrBlank()))
         val age = state.ageLabel
         genderPill.visibility = if (age == null) View.GONE else View.VISIBLE
         if (age != null) {

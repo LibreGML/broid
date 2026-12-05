@@ -63,6 +63,9 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
     private var actionGateUntil = 0L
     private val strokeQueue = Channel<DrawGuessStroke>(Channel.UNLIMITED)
     private var strokeWorker: Job? = null
+
+    /** 已入队 / 已上传完的笔画数；队列空不代表最后一笔已经到服务端。 */
+    private val uploadTracker = DrawGuessUploadTracker()
     private var clockJob: Job? = null
     private var localSecondsLeft = 0
 
@@ -128,30 +131,36 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
 
     private fun startStrokeWorker() {
         strokeWorker?.cancel()
+        uploadTracker.reset()
         strokeWorker = lifecycleScope.launch {
             for (stroke in strokeQueue) {
                 if (!isActive) break
-                val actionRound = game?.round ?: continue
-                poller.acting = true
-                val result = runCatchingCancellable {
-                    api.drawGuessStrokes(gameId, DrawGuessStrokesRequest(listOf(stroke)), round = actionRound)
+                try {
+                    val actionRound = game?.round ?: continue
+                    poller.acting = true
+                    val result = runCatchingCancellable {
+                        api.drawGuessStrokes(gameId, DrawGuessStrokesRequest(listOf(stroke)), round = actionRound)
+                    }
+                    result.onSuccess {
+                        afterSeq = maxOf(afterSeq, stroke.seq)
+                        // Keep local stroke; merge any accepted echo without wiping canvas.
+                        applyGame(it.data, fromPoll = true)
+                    }.onFailure {
+                        // Never drop local ink blindly — resync from server so both sides match.
+                        UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                        runCatching { api.drawGuessGame(gameId, 0) }
+                            .onSuccess { envelope ->
+                                binding.canvasView.replaceAll(envelope.data.strokes)
+                                afterSeq = envelope.data.strokes.maxOfOrNull { s -> s.seq } ?: 0
+                                lastCanvasEpoch = envelope.data.canvasEpoch
+                                applyGame(envelope.data, fromPoll = false, hydrateCanvas = true)
+                            }
+                    }
+                    poller.acting = false
+                } finally {
+                    // 成功、失败、跳过轮次都算这一笔不再「在路上」。
+                    uploadTracker.onCompleted()
                 }
-                result.onSuccess {
-                    afterSeq = maxOf(afterSeq, stroke.seq)
-                    // Keep local stroke; merge any accepted echo without wiping canvas.
-                    applyGame(it.data, fromPoll = true)
-                }.onFailure {
-                    // Never drop local ink blindly — resync from server so both sides match.
-                    UgbTip.show(binding.root, ApiErrorMapper.message(it))
-                    runCatching { api.drawGuessGame(gameId, 0) }
-                        .onSuccess { envelope ->
-                            binding.canvasView.replaceAll(envelope.data.strokes)
-                            afterSeq = envelope.data.strokes.maxOfOrNull { s -> s.seq } ?: 0
-                            lastCanvasEpoch = envelope.data.canvasEpoch
-                            applyGame(envelope.data, fromPoll = false, hydrateCanvas = true)
-                        }
-                }
-                poller.acting = false
             }
         }
     }
@@ -173,7 +182,7 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
             binding.canvasView.removeStroke(stroke.seq)
             return
         }
-        strokeQueue.trySend(stroke)
+        if (strokeQueue.trySend(stroke).isSuccess) uploadTracker.onEnqueued()
     }
 
     private fun clearCanvas() {
@@ -205,8 +214,11 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
         poller.acting = true
         setActionEnabled(false)
         lifecycleScope.launch {
-            // Flush pending stroke uploads before confirm.
-            while (!strokeQueue.isEmpty) delay(40)
+            // Flush pending stroke uploads before confirm：只看队列空会漏掉最后一条正在上传的笔画。
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            while ((!strokeQueue.isEmpty || !uploadTracker.idle) && SystemClock.elapsedRealtime() < deadline) {
+                delay(40)
+            }
             delay(80)
             runCatching { api.drawGuessConfirm(gameId, round = actionRound) }
                 .onSuccess { applyGame(it.data, fromPoll = false) }

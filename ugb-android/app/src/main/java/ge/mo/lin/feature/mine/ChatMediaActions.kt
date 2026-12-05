@@ -86,8 +86,8 @@ object ChatMediaActions {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-            var sample = 1
-            while (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096) sample *= 2
+            // 原先上限 4096：4000² 位图配同尺寸 IntArray 就是 64MB，低端机直接 OOM
+            val sample = QrDecodePlan.sampleSize(bounds.outWidth, bounds.outHeight)
             val bmp = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@withContext null
             try { decodeQrBitmap(bmp) } finally { bmp.recycle() }
         } finally {
@@ -95,10 +95,16 @@ object ChatMediaActions {
         }
     }
 
+    /** 复用像素缓冲：连续扫几张图时不必每张都新分配 width*height 的 IntArray。 */
+    private var pixelBuffer: IntArray = IntArray(0)
+
     fun decodeQrBitmap(bitmap: Bitmap): String? {
         val width = bitmap.width
         val height = bitmap.height
-        val pixels = IntArray(width * height)
+        if (width <= 0 || height <= 0) return null
+        val size = width * height
+        if (pixelBuffer.size < size) pixelBuffer = IntArray(size)
+        val pixels = pixelBuffer
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val hints = mapOf(
             com.google.zxing.DecodeHintType.TRY_HARDER to true,

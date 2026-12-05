@@ -33,9 +33,8 @@ class FaceVerifyActivity : BaseActivity<ActivityFaceVerifyBinding>() {
             }
         }
         binding.submitButton.setOnClickListener {
-            UgbTip.show(this, R.string.face_verify_submitted)
-            setResult(RESULT_OK)
-            finish()
+            // 核验未接入：不能返回 RESULT_OK，否则上游会当作认证通过。
+            UgbTip.show(this, PendingFeatures.FACE_VERIFY)
         }
     }
 

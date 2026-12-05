@@ -55,6 +55,8 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     private val sessions = NetworkModule.sessions
     private val targetId: String by lazy { intent.getStringExtra(EXTRA_USER_ID).orEmpty() }
     private var isFollowing = false
+    /** 服务端返回的真实关注关系：按钮动作以此为准（本地 isFollowing 仅用于渲染）。 */
+    private var serverFollowing: Boolean? = null
     /** 当前访客是否可打开对方关注/粉丝列表；加载前对他人默认 false（防 fail-open）。 */
     private var fansListVisible = false
     private var profileLoaded = false
@@ -160,6 +162,7 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         nickname.text = getString(R.string.profile_loading_nickname)
         nickname.alpha = 0.72f
         uidTv.text = getString(R.string.profile_uid_loading)
+        binding.followButton.isEnabled = false
         uidTv.isVisible = true
         copyUid.isVisible = false
         ipTv.isVisible = false
@@ -274,7 +277,7 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         lifecycleScope.launch {
             runCatching { api.myBlocks() }
                 .onSuccess { list ->
-                    blockedByMe = list.any { it.id.toString() == uid }
+                    blockedByMe = list.any { it.id == uid }
                 }
         }
     }
@@ -384,6 +387,8 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
     private fun render(profile: PublicProfile) = with(binding) {
         stopSkeletonPulse()
         isFollowing = profile.isFollowing
+        serverFollowing = profile.isFollowing
+        binding.followButton.isEnabled = true
         blockedByMe = profile.blockedByMe
         nickname.alpha = 1f
         nickname.text = profile.nickname.ifBlank { getString(R.string.mine_tab_title) }
@@ -420,7 +425,7 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
         uidTv.isVisible = uid.isNotBlank()
         copyUid.isVisible = uid.isNotBlank()
         uidTv.updateLayoutParams<LinearLayout.LayoutParams> {
-            marginStart = if (ipTv.isVisible) (8f * resources.displayMetrics.density).toInt() else 0
+            marginStart = (MineIdSpacing.marginStartDp(ipTv.isVisible) * resources.displayMetrics.density).toInt()
         }
         val age = profile.birthYear
             ?.takeIf { it in 1900..Calendar.getInstance().get(Calendar.YEAR) }
@@ -574,10 +579,17 @@ class UserProfileActivity : BaseActivity<ActivityUserProfileBinding>() {
 
     private fun toggleFollow() {
         val target = targetId
+        if (target.isBlank()) return
+        // 未拿到目标用户关系前不下发：避免对已关注的人重复 follow。
+        val action = FollowTogglePlan.action(serverFollowing, profileLoaded) ?: return
         lifecycleScope.launch {
             runCatching {
-                if (isFollowing) api.unfollowUser(target) else api.followUser(target)
+                when (action) {
+                    FollowAction.FOLLOW -> api.followUser(target)
+                    FollowAction.UNFOLLOW -> api.unfollowUser(target)
+                }
             }.onSuccess { result ->
+                serverFollowing = result.following
                 isFollowing = result.following
                 renderFollowButton()
                 load()

@@ -92,6 +92,9 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     private var voiceLevelPulse: Runnable? = null
     private var playingVoiceId: String? = null
     private var voicePlayer: MediaPlayer? = null
+
+    /** 重叠点击时后一次请求胜出：旧请求返回后自删文件、不再建第二个播放器。 */
+    private val playbackToken = ge.mo.lin.common.media.VoicePlaybackToken()
     private var aiStreamJob: Job? = null
     private var cursorVisible = true
     private var streamWaitTick = 0
@@ -1073,16 +1076,19 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
         stopVoicePlayback()
         playingVoiceId = msg.id
         adapter.notifyDataSetChanged()
+        val token = playbackToken.next()
         lifecycleScope.launch {
             runCatching {
                 val file = ge.mo.lin.common.media.PrivateAudioDownload.fetch(
                     applicationContext,
                     payload.url,
                 )
-                if (playingVoiceId != msg.id) {
+                if (!playbackToken.isCurrent(token) || playingVoiceId != msg.id) {
                     file.delete()
                     return@launch
                 }
+                // 上一次的播放器必须在这里释放：只靠 playVoice 开头的 stop 会漏掉并发的旧请求
+                releaseVoicePlayer()
                 voicePlayer = MediaPlayer().apply {
                     setDataSource(file.absolutePath)
                     setOnPreparedListener { start() }
@@ -1108,10 +1114,16 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     }
 
     private fun stopVoicePlayback() {
+        playbackToken.invalidate()
+        releaseVoicePlayer()
+        playingVoiceId = null
+    }
+
+    /** 只释放播放器：不动作废在途请求（新请求自己在 fetch 返回后调用）。 */
+    private fun releaseVoicePlayer() {
         runCatching { voicePlayer?.stop() }
         runCatching { voicePlayer?.release() }
         voicePlayer = null
-        playingVoiceId = null
     }
 
     private fun hideKeyboard() {

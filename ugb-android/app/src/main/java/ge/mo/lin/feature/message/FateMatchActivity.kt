@@ -116,14 +116,16 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
 
     override fun onStart() {
         super.onStart()
-        loadData()
+        // 在途匹配不打断：重新拉数据会把「正在寻找」状态冲掉。
+        if (!matching && !unlocking) loadData()
+        if (matching) binding.wheel.startSpin(matching = true)
     }
 
     override fun onStop() {
+        // 匹配请求要活过 onStop（切后台 / 进聊天再回来）：交给 lifecycleScope 到 onDestroy 再取消，
+        // 否则次数已扣、结果却被丢掉，用户回来还得重新匹配。
         loadJob?.cancel()
-        matchJob?.cancel()
         loading = false
-        matching = false
         quotaReady = false
         binding.wheel.setRotationEnabled(false)
         binding.wheel.stopSpin()

@@ -19,10 +19,13 @@ import ge.mo.lin.common.prefs.ChatThemeUi
 class UgbApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
-        val cryptKey = ge.mo.lin.common.security.SecureStoreKey.mmkvCryptKey(this)
+        // Keystore 派生失败（机型差异 / 密钥失效）不能让整个 App 崩：退化为明文库启动。
+        val secure = ge.mo.lin.common.security.SecureBoot.resolve {
+            ge.mo.lin.common.security.SecureStoreKey.mmkvCryptKey(this)
+        }
         MMKV.initialize(this)
         // Warm encrypted session store so TokenStore uses Keystore-backed MMKV.
-        ge.mo.lin.common.storage.SessionStore.init(cryptKey)
+        runCatching { ge.mo.lin.common.storage.SessionStore.init(secure.cryptKey) }
         NetworkModule.initialize(this)
         ge.mo.lin.common.location.RegionSession.init(this)
         registerActivityLifecycleCallbacks(ThemeEditorChromeCallbacks)

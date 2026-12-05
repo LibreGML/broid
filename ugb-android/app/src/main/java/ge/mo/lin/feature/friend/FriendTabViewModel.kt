@@ -25,13 +25,26 @@ class FriendTabViewModel : ViewModel() {
     private var loadJob: Job? = null
     private var presenceJob: Job? = null
     private var requestGeneration = 0
+    /** 只有「前台 + 页面可见」才轮询在线点；退后台 / 切 Tab 时停。 */
+    private val presenceGate = ge.mo.lin.common.presence.PresencePollGate()
 
     init {
         presenceJob = viewModelScope.launch {
             while (isActive) {
                 delay(5_000L)
+                if (!presenceGate.shouldPoll) continue
                 refreshPresenceDots()
             }
+        }
+    }
+
+    /** 页面 onStart/onStop 驱动：退后台或切走时停止 5s 轮询。 */
+    fun setPresenceVisible(visible: Boolean) {
+        presenceGate.setForeground(visible)
+        presenceGate.setHostVisible(visible)
+        if (visible) {
+            // 回到前台立刻校正一次，避免绿点在后台期间已经过期。
+            viewModelScope.launch { refreshPresenceDots() }
         }
     }
 
@@ -66,14 +79,15 @@ class FriendTabViewModel : ViewModel() {
         loadPage(page = 1, appending = false)
     }
 
-    /** 换一批：在已有分页上切到下一页（无更多时回到第 1 页）。 */
+    /** 换一批：只有存在下一页时才翻页；结果全在首屏时禁用，避免第 2 页空列表清空。 */
     fun shuffleDiscover() {
         val current = mutableState.value
-        val nextPage = when {
-            current.hasMore && current.page > 0 -> current.page + 1
-            current.page > 1 -> 1
-            else -> 2
-        }
+        val nextPage = ge.mo.lin.feature.friend.DiscoverShufflePolicy.nextPage(
+            page = current.page,
+            hasMore = current.hasMore,
+            total = current.total,
+            pageSize = PAGE_SIZE,
+        ) ?: return
         loadPage(page = nextPage, appending = false)
     }
 
@@ -300,7 +314,8 @@ class FriendTabViewModel : ViewModel() {
     }
 
     companion object {
-        private const val PAGE_SIZE = 20
+        /** 分页大小：换一批的可用性判定与请求共用同一个值。 */
+        const val PAGE_SIZE = 20
     }
 }
 

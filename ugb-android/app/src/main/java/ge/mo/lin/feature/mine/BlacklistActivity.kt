@@ -34,7 +34,7 @@ class BlacklistActivity : BaseActivity<ActivityBlacklistBinding>() {
     private val adapter = Adapter(
         items = items,
         onUnblock = { item -> unblock(item) },
-        onOpenProfile = { item -> UserProfileActivity.start(this, item.id.toString()) },
+        onOpenProfile = { item -> UserProfileActivity.start(this, item.id) },
     )
     private var fadeReveal: ScrollFadeReveal? = null
 
@@ -86,7 +86,7 @@ class BlacklistActivity : BaseActivity<ActivityBlacklistBinding>() {
 
     private fun unblock(item: BlockUserItem) {
         lifecycleScope.launch {
-            runCatching { api.unblockUser(item.id.toString()) }
+            runCatching { api.unblockUser(item.id) }
                 .onSuccess {
                     val idx = items.indexOfFirst { it.id == item.id }
                     if (idx >= 0) {

@@ -166,7 +166,7 @@ class ChatSettingActivity : BaseActivity<ActivityChatSettingBinding>() {
         lifecycleScope.launch {
             runCatching { api.myBlocks() }
                 .onSuccess { list ->
-                    blockedByMe = list.any { it.id.toString() == uid }
+                    blockedByMe = list.any { it.id == uid }
                     bindBlacklistRow()
                 }
                 .onFailure { bindBlacklistRow() }

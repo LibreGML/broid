@@ -34,6 +34,8 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.PoolGame
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityPoolGameBinding
+import ge.mo.lin.feature.game.dual.DualGameExit
+import ge.mo.lin.feature.game.dual.DualGameExitPlan
 import ge.mo.lin.feature.game.dual.DualGamePoller
 import ge.mo.lin.feature.game.dual.DualGameSession
 import ge.mo.lin.feature.game.dual.MiniGameType
@@ -41,7 +43,9 @@ import ge.mo.lin.feature.game.dual.dualGameEnded
 import ge.mo.lin.feature.game.dual.dualOutcomeText
 import ge.mo.lin.feature.mine.ChatActivity
 import ge.mo.lin.ui.common.UgbDialog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -205,26 +209,36 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
      * onDestroy 勿触 ::binding.isInitialized（拆 dex IllegalAccessError 会杀进程像重载）。
      */
     private fun exitPool() {
-        if (online && gameId.isNotBlank()) {
-            lifecycleScope.launch {
-                DualGameSession.leave(api, MiniGameType.POOL, gameId)
+        // 先离房、后移除 task：反序会让请求随 Activity 一起被取消（对手一直等）。
+        val steps = DualGameExitPlan.steps(online, gameId)
+        val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
+        val peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
+        val peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty()
+        val peerAvatar = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty()
+        val leaveGameId = gameId
+        val leaveApi = api
+        DualGameExit.scope.launch {
+            if (steps.first() == DualGameExitPlan.Step.LEAVE) {
+                runCatchingCancellable { DualGameSession.leave(leaveApi, MiniGameType.POOL, leaveGameId) }
+            }
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                if (conversationId.isNotBlank()) {
+                    val chat = Intent(this@PoolGameActivity, ChatActivity::class.java)
+                        .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversationId)
+                        .putExtra(ChatActivity.EXTRA_PEER_ID, peerId)
+                        .putExtra(ChatActivity.EXTRA_PEER_NAME, peerName)
+                        .putExtra(ChatActivity.EXTRA_PEER_AVATAR, peerAvatar)
+                        .addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                        )
+                    startActivity(chat)
+                }
+                finishAndRemoveTask()
             }
         }
-        val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty()
-        if (conversationId.isNotBlank()) {
-            val chat = Intent(this, ChatActivity::class.java)
-                .putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversationId)
-                .putExtra(ChatActivity.EXTRA_PEER_ID, intent.getStringExtra(EXTRA_PEER_ID).orEmpty())
-                .putExtra(ChatActivity.EXTRA_PEER_NAME, intent.getStringExtra(EXTRA_PEER_NAME).orEmpty())
-                .putExtra(ChatActivity.EXTRA_PEER_AVATAR, intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty())
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                )
-            startActivity(chat)
-        }
-        finishAndRemoveTask()
     }
 
     override fun onNewIntent(intent: Intent) {

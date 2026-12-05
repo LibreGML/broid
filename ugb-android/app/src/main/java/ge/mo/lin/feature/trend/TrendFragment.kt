@@ -372,7 +372,7 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
             try {
                 val items = when (tab) {
                     TAB_FOLLOW -> {
-                        val following = api.myFollowing().map { it.id.toString() }.toSet()
+                        val following = api.myFollowing().map { it.id }.toSet()
                         if (following.isEmpty()) {
                             emptyList()
                         } else {

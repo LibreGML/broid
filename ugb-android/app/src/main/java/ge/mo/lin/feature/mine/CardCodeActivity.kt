@@ -28,7 +28,7 @@ class CardCodeActivity : BaseActivity<ActivityCardCodeBinding>() {
                 UgbTip.show(binding.root, R.string.card_code_required)
             } else {
                 // 兑换接口还没开放：不能提示「已提交」，否则用户以为卡密已经用掉了。
-                UgbTip.show(binding.root, "卡密兑换暂未开放，请稍后再试")
+                UgbTip.show(binding.root, PendingFeatures.CARD_CODE)
             }
         }
     }

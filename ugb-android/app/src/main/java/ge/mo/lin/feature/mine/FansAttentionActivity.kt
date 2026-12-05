@@ -34,7 +34,7 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
         onOpen = { user ->
             startActivity(
                 Intent(this, UserProfileActivity::class.java)
-                    .putExtra(UserProfileActivity.EXTRA_USER_ID, user.id.toString()),
+                    .putExtra(UserProfileActivity.EXTRA_USER_ID, user.id),
             )
         },
         onToggle = { user, done -> toggleFollow(user, done) },
@@ -135,17 +135,15 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
 
     private fun toggleFollow(user: FollowUserItem, done: (Boolean) -> Unit) {
         lifecycleScope.launch {
+            // 以目标用户真实关系为准：在「粉丝」Tab 也不能对已关注的人再发 follow。
+            val unfollow = user.isFollowing
             val ok = runCatching {
-                if (showFollowing) {
-                    api.unfollowUser(user.id.toString())
-                    false
-                } else {
-                    api.followUser(user.id.toString())
-                    true
-                }
-            }.getOrDefault(showFollowing)
+                if (unfollow) api.unfollowUser(user.id) else api.followUser(user.id)
+                !unfollow
+            }.getOrDefault(unfollow)
             done(ok)
-            if (showFollowing) loadList()
+            // 两个 Tab 的行关系都会变，统一刷新。
+            loadList()
         }
     }
 
@@ -159,7 +157,7 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
         fun submit(rows: List<FollowUserItem>, followingMode: Boolean) {
             this.followingMode = followingMode
             items.clear()
-            items.addAll(rows)
+            items.addAll(FollowRowState.rows(rows, followingMode))
             notifyDataSetChanged()
         }
 
@@ -179,7 +177,8 @@ class FansAttentionActivity : BaseActivity<ActivityFansAttentionBinding>() {
                 row.avatarUrl,
                 placeholder = R.drawable.bg_visitor_avatar_placeholder,
             )
-            holder.action.text = if (followingMode) {
+            // 按钮文案按该用户真实关系渲染，而不是按当前 Tab 反向着写。
+            holder.action.text = if (row.isFollowing) {
                 holder.itemView.context.getString(R.string.follow_action_done)
             } else {
                 holder.itemView.context.getString(R.string.follow_action)

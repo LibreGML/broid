@@ -1800,7 +1800,9 @@ data class CardsCard(
 
 @Serializable
 data class CardsLastPlay(
-    val userId: Long = 0,
+    // 服务端用户 ID 是字符串（AGENTS 铁律 §3）：Long 会在超大 ID 上溢出成 0。
+    @Serializable(with = StringIdSerializer::class)
+    val userId: String = "",
     val card: CardsCard = CardsCard(),
 )
 
@@ -2467,10 +2469,13 @@ data class RoomVisitList(val items: List<RoomVisitItem> = emptyList())
 
 @Serializable
 data class FollowUserItem(
-    val id: Long,
+    @Serializable(with = StringIdSerializer::class)
+    val id: String,
     val nickname: String = "",
     val avatarUrl: String? = null,
     val bio: String? = null,
+    /** 我是否已关注对方：按钮动作以此为准，不能按当前 Tab 反推。 */
+    val isFollowing: Boolean = false,
 )
 
 @Serializable
@@ -2552,7 +2557,8 @@ data class DiscoverUserList(
 
 @Serializable
 data class BlockUserItem(
-    val id: Long,
+    @Serializable(with = StringIdSerializer::class)
+    val id: String,
     val nickname: String = "",
     val avatarUrl: String? = null,
     val createdAt: String? = null,
