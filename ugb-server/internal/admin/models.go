@@ -11,16 +11,20 @@ import "time"
 // 表: ugb_admin_audit ugb_admin_user ugb_auth_session ugb_cs_config ugb_media_audit ugb_party_room_ban ugb_report ugb_sensitive_word ugb_sys_dict ugb_wallet_welfare_daily ugb_welfare_pool
 // AdminUser 结构体：管理员用户。
 type AdminUser struct {
-	ID           int64          `gorm:"column:id;primaryKey"`
-	Username     string         `gorm:"column:username"`
-	PasswordHash string         `gorm:"column:password_hash"`
-	DisplayName  string         `gorm:"column:display_name"`
-	Roles        []byte `gorm:"column:roles"`
-	Status       string         `gorm:"column:status"`
-	MFASecret    *string        `gorm:"column:mfa_secret"`
-	LastLoginAt  *time.Time     `gorm:"column:last_login_at"`
-	CreatedAt    time.Time      `gorm:"column:created_at"`
-	UpdatedAt    time.Time      `gorm:"column:updated_at"`
+	ID           int64      `gorm:"column:id;primaryKey"`
+	Username     string     `gorm:"column:username"`
+	PasswordHash string     `gorm:"column:password_hash"`
+	DisplayName  string     `gorm:"column:display_name"`
+	Roles        []byte     `gorm:"column:roles"`
+	Status       string     `gorm:"column:status"`
+	MFASecret    *string    `gorm:"column:mfa_secret"`
+	LastLoginAt  *time.Time `gorm:"column:last_login_at"`
+	// PermissionsVersion 每请求与 token 比对：角色/状态/密码变更后 +1，旧 token 立即失效。
+	PermissionsVersion int64 `gorm:"column:permissions_version"`
+	// MustChangePassword 新建管理员首次登录必须改密（1 = 待改密）。
+	MustChangePassword int8      `gorm:"column:must_change_password"`
+	CreatedAt          time.Time `gorm:"column:created_at"`
+	UpdatedAt          time.Time `gorm:"column:updated_at"`
 }
 
 // TableName GORM 表名（≈ @Table）。
@@ -95,10 +99,10 @@ func (SensitiveWord) TableName() string { return "ugb_sensitive_word" }
 
 // CSConfig 结构体：客服配置。
 type CSConfig struct {
-	ID        int8           `gorm:"column:id;primaryKey"`
-	HoursJSON []byte `gorm:"column:hours_json"`
-	AIEnabled int8           `gorm:"column:ai_enabled"`
-	UpdatedAt time.Time      `gorm:"column:updated_at"`
+	ID        int8      `gorm:"column:id;primaryKey"`
+	HoursJSON []byte    `gorm:"column:hours_json"`
+	AIEnabled int8      `gorm:"column:ai_enabled"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
 // TableName GORM 表名（≈ @Table）。

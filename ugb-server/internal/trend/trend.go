@@ -873,8 +873,8 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 	if len([]rune(content)) == 0 || len([]rune(content)) > 2000 {
 		return TrendItem{}, errTrendText
 	}
-	if sensitive.ContainsDefault(content) {
-		return TrendItem{}, errTrendSensitive
+	if err := CheckContent(content); err != nil {
+		return TrendItem{}, err
 	}
 	quota, err := s.Quota(ctx, userID)
 	if err != nil {
@@ -1147,6 +1147,12 @@ func (s *Service) CommentWithMedia(ctx context.Context, userID, trendID int64, c
 	content = strings.TrimSpace(content)
 	if (content == "" && media == nil) || len([]rune(content)) > 200 || strings.Contains(content, commentMediaPrefix) {
 		return CommentItem{}, errComment
+	}
+	// 评论同样要过统一内容检查：不然敏感词会从评论区绕过发布审核。
+	if err := CheckContent(content); err != nil {
+		return CommentItem{}, &serviceError{
+			status: http.StatusBadRequest, errorCode: "SENSITIVE_CONTENT", message: "评论包含敏感词",
+		}
 	}
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {

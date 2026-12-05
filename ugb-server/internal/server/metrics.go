@@ -67,6 +67,14 @@ type Metrics struct {
 	// redis_error 期间限流器是 fail open 的，等于没有限流。
 	rateLimit *prometheus.CounterVec
 
+	// 上传/提交审核失败只写日志时媒体会永久停在 AUDITING（不会有人再看到它）。
+	// 对账扫描把「仍卡住的条数」暴露出来，告警看它是否长期大于 0：
+	// Alert: min_over_time(ugb_media_auditing_stuck[1h]) > 0
+	mediaAuditingStuck prometheus.Gauge
+	// 审核结论写库/落对象失败会让人工裁决或回调静默丢失：
+	// Alert: increase(ugb_media_audit_apply_errors_total[10m]) > 0
+	mediaAuditApplyErrors prometheus.Counter
+
 	// JSON 汇总，只含业务请求（不含 probeRoutes）。
 	businessRequests   atomic.Int64
 	errors5xx          atomic.Int64
@@ -83,6 +91,12 @@ type Metrics struct {
 // NewMetrics 构造器：只含 HTTP 指标与 Go 运行时指标，不含连接池指标。
 func NewMetrics() *Metrics {
 	return newMetrics(nil, nil)
+}
+
+// NewMetricsWithPools 构造器：除 HTTP/运行时指标外，再注册 MySQL/Redis 连接池指标。
+// main 需要先拿到 *Metrics 再注入后台对账与 admin 域，所以不能只靠 Options 的隐式创建。
+func NewMetricsWithPools(db *sql.DB, redisClient redis.UniversalClient) *Metrics {
+	return newMetrics(db, redisClient)
 }
 
 // newMetrics：db 与 redisClient 可为 nil，为 nil 时不注册对应的连接池指标。
@@ -117,10 +131,19 @@ func newMetrics(db *sql.DB, redisClient redis.UniversalClient) *Metrics {
 			Name: "ugb_http_rate_limit_total",
 			Help: "IP rate limiter decisions by path prefix and outcome (allowed, limited, redis_error).",
 		}, []string{"scope", "outcome"}),
+		mediaAuditingStuck: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "ugb_media_auditing_stuck",
+			Help: "Media rows still AUDITING after the reconcile grace period.",
+		}),
+		mediaAuditApplyErrors: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "ugb_media_audit_apply_errors_total",
+			Help: "Media audit verdicts that failed to apply to media rows.",
+		}),
 		latencies: make([]int64, 2048),
 		cap:       2048,
 	}
-	registry.MustRegister(m.requests, m.duration, m.inFlight, m.panics, m.rateLimit)
+	registry.MustRegister(m.requests, m.duration, m.inFlight, m.panics, m.rateLimit,
+		m.mediaAuditingStuck, m.mediaAuditApplyErrors)
 	if db != nil {
 		registry.MustRegister(mysqlPoolCollectors(db)...)
 	}
@@ -246,6 +269,25 @@ func (m *Metrics) observeRateLimit(scope, outcome string) {
 	if outcome == rateLimitRedisError {
 		m.rateLimitRedisErrs.Add(1)
 	}
+}
+
+// SetMediaAuditingStuck：对账扫描发现仍卡在 AUDITING 的媒体条数。
+func (m *Metrics) SetMediaAuditingStuck(n int) {
+	if m == nil {
+		return
+	}
+	if n < 0 {
+		n = 0
+	}
+	m.mediaAuditingStuck.Set(float64(n))
+}
+
+// ObserveMediaAuditApplyError：审核结论没能写进媒体表（放行/隔离失败）时累加。
+func (m *Metrics) ObserveMediaAuditApplyError() {
+	if m == nil {
+		return
+	}
+	m.mediaAuditApplyErrors.Inc()
 }
 
 // methodLabel：method 只认标准方法。任意方法名会进标签，不设白名单等于把标签基数交给调用方。

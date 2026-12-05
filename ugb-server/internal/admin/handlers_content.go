@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
@@ -20,6 +22,9 @@ import (
 // 搜: 管理台 后台 运营 审核 封禁 调账 AppendAudit CurrentAdmin need mfa MFA_NOT_SETUP ADMIN_MFA_ENCRYPTION_KEY 审计 INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
 // API: （本文件无直接路由字符串）
 // ERR: INTERNAL_ERROR INVALID_REQUEST NOT_FOUND
+// errMediaAbsent：媒体行不存在（关联头像/照片指向已删除的媒体）。
+var errMediaAbsent = errors.New("media row missing")
+
 // listContentAvatars：列出内容头像。
 func (h handler) listContentAvatars(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
@@ -39,7 +44,11 @@ func (h handler) listContentAvatars(c *gin.Context) {
 	if uid, ok := queryUserID(c); ok {
 		q = q.Where("a.user_id = ?", uid)
 	}
-	_ = q.Order("a.updated_at DESC").Limit(limit).Find(&rows).Error
+	// 查询失败必须回 5xx：吞错后返回空列表，运营会以为「没有待处理头像」。
+	if err := q.Order("a.updated_at DESC").Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	for i := range rows {
 		if rows[i].Path != "" {
 			rows[i].URL = upload.PublicURL(rows[i].Path)
@@ -49,18 +58,37 @@ func (h handler) listContentAvatars(c *gin.Context) {
 }
 
 // rejectContentAvatar：驳回内容头像。
+// 删除头像关联与封禁媒体必须同一事务：只删关联不封媒体会留下仍可公开访问的图，
+// 只封媒体不删关联会让客户端继续显示被驳回的头像。
 func (h handler) rejectContentAvatar(c *gin.Context) {
 	uid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
-	var av ugb.UserAvatar
-	if err := h.svc.db.WithContext(ctx).Where("user_id = ?", uid).Take(&av).Error; err != nil {
+	actor := CurrentAdmin(c)
+	err := h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var av ugb.UserAvatar
+		if err := tx.Where("user_id = ?", uid).Take(&av).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&ugb.UserAvatar{}, uid).Error; err != nil {
+			return err
+		}
+		res := tx.Model(&ugb.Media{}).Where("id = ?", av.MediaID).Update("status", "BLOCKED")
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errMediaAbsent
+		}
+		return AppendAudit(ctx, tx, actor, "AVATAR_REJECT", fmt.Sprintf("user:%d", uid), "", clientIP(c))
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "无自定义头像")
 		return
 	}
-	_ = h.svc.db.WithContext(ctx).Delete(&ugb.UserAvatar{}, uid).Error
-	_ = h.svc.db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", av.MediaID).Update("status", "BLOCKED").Error
-	actor := CurrentAdmin(c)
-	_ = AppendAudit(ctx, h.svc.db, actor, "AVATAR_REJECT", fmt.Sprintf("user:%d", uid), "", clientIP(c))
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
@@ -85,7 +113,10 @@ func (h handler) listContentPhotos(c *gin.Context) {
 	if uid, ok := queryUserID(c); ok {
 		q = q.Where("p.user_id = ?", uid)
 	}
-	_ = q.Order("p.id DESC").Limit(limit).Find(&rows).Error
+	if err := q.Order("p.id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	for i := range rows {
 		if rows[i].Path != "" {
 			rows[i].URL = upload.PublicURL(rows[i].Path)
@@ -95,16 +126,35 @@ func (h handler) listContentPhotos(c *gin.Context) {
 }
 
 // rejectContentPhoto：驳回内容照片。
+// 与头像同理：删照片关联和封禁媒体在同一事务，失败回 5xx 让人工可重试。
 func (h handler) rejectContentPhoto(c *gin.Context) {
 	pid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
-	var ph ugb.UserPhoto
-	if err := h.svc.db.WithContext(ctx).Take(&ph, pid).Error; err != nil {
+	err := h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ph ugb.UserPhoto
+		if err := tx.Take(&ph, pid).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&ugb.UserPhoto{}, pid).Error; err != nil {
+			return err
+		}
+		res := tx.Model(&ugb.Media{}).Where("id = ?", ph.MediaID).Update("status", "BLOCKED")
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errMediaAbsent
+		}
+		return nil
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "照片不存在")
 		return
 	}
-	_ = h.svc.db.WithContext(ctx).Delete(&ugb.UserPhoto{}, pid).Error
-	_ = h.svc.db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", ph.MediaID).Update("status", "BLOCKED").Error
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
@@ -116,7 +166,10 @@ func (h handler) listContentMedia(c *gin.Context) {
 		q = q.Where("owner_user_id = ?", uid)
 	}
 	var rows []ugb.Media
-	_ = q.Limit(limit).Find(&rows).Error
+	if err := q.Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	items := make([]gin.H, 0, len(rows))
 	for _, m := range rows {
 		items = append(items, gin.H{
@@ -137,21 +190,35 @@ func (h handler) listContentMedia(c *gin.Context) {
 }
 
 // quarantineContentMedia：隔离内容媒体。
+// 改状态与建待审记录同一事务：只隔离不建记录会让该媒体从审核队列里消失；
+// 只建记录不隔离则隔离形同虚设。
 func (h handler) quarantineContentMedia(c *gin.Context) {
 	mid, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 	ctx := c.Request.Context()
-	var m ugb.Media
-	if err := h.svc.db.WithContext(ctx).Take(&m, mid).Error; err != nil {
+	now := time.Now().UTC()
+	err := h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var m ugb.Media
+		if err := tx.Take(&m, mid).Error; err != nil {
+			return err
+		}
+		res := tx.Model(&m).Update("status", "QUARANTINE")
+		if res.Error != nil {
+			return res.Error
+		}
+		audit := MediaAudit{
+			MediaID: &mid, UserID: m.OwnerUserID, Biz: "media", URL: m.Path,
+			Status: "PENDING", CreatedAt: now, UpdatedAt: now,
+		}
+		return tx.Create(&audit).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "媒体不存在")
 		return
 	}
-	_ = h.svc.db.WithContext(ctx).Model(&m).Update("status", "QUARANTINE").Error
-	now := time.Now().UTC()
-	audit := MediaAudit{
-		MediaID: &mid, UserID: m.OwnerUserID, Biz: "media", URL: m.Path,
-		Status: "PENDING", CreatedAt: now, UpdatedAt: now,
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
 	}
-	_ = h.svc.db.WithContext(ctx).Create(&audit).Error
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
@@ -159,7 +226,10 @@ func (h handler) quarantineContentMedia(c *gin.Context) {
 func (h handler) listContentComments(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.TrendComment
-	_ = h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
@@ -178,7 +248,10 @@ func (h handler) deleteContentComment(c *gin.Context) {
 func (h handler) listContentTopics(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
 	var rows []ugb.Topic
-	_ = h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error
+	if err := h.svc.db.WithContext(c.Request.Context()).Order("id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
@@ -256,7 +329,8 @@ func (h handler) listContentBackgrounds(c *gin.Context) {
 	}
 	err := q.Order("b.user_id DESC").Limit(limit).Find(&rows).Error
 	if err != nil {
-		response.Data(c, http.StatusOK, gin.H{"items": []any{}})
+		// 查询失败不能伪装成「没有背景」：运营会据此误判线上无背景图。
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
 	for i := range rows {

@@ -11,7 +11,9 @@ import "embed"
 // ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 113
+	LatestVersion uint = 115
+	// Schema 115: 新建管理员强制首登改密（must_change_password）.
+	// Schema 114: 管理员 permissions_version（权限立即生效）.
 	// Schema 113: ugb_recharge_order.wx_transaction_id 唯一索引（支付交易号 DB 兜底去重）.
 	// Schema 112: vip block_share + ugb_vip_auto_reply (禁分享 / 离线自动回复).
 	// Schema 111: ugb_office_download_ip (官网下载按唯一 IP 计数).
@@ -44,7 +46,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 113
+	MaxRuntimeVersion   uint = 115
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.

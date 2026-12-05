@@ -82,11 +82,24 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 	}
 
 	var row MediaAudit
+	// 按 object_key 查最新一条，不论状态：同一个审核任务重复回调时，
+	// 第二次不能因为行已 PASS/BLOCK 而查不到、又新建一行（运营会看到重复队列）。
 	err := db.WithContext(ctx).
-		Where("object_key = ? AND status IN ?", noticePayload.ObjectKey, []string{"PENDING", "REVIEW"}).
+		Where("object_key = ?", noticePayload.ObjectKey).
 		Order("id DESC").Limit(1).Find(&row).Error
 	if err != nil {
 		return err
+	}
+	if row.ID != 0 {
+		current := strings.ToUpper(strings.TrimSpace(row.Status))
+		if current == "PASS" || current == "BLOCK" {
+			if current != status {
+				// 同一 image 收到不同结论：保留首个结论，后续交人工排查（不再改媒体状态）。
+				slog.Warn("cos image audit conflicting callback ignored",
+					"objectKey", noticePayload.ObjectKey, "existing", current, "incoming", status)
+			}
+			return nil
+		}
 	}
 	if row.ID == 0 {
 		biz := ugbcos.BizFromObjectKey(noticePayload.ObjectKey)
@@ -115,7 +128,9 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 		if err := db.WithContext(ctx).Model(&MediaAudit{}).Where("id = ?", row.ID).Updates(updates).Error; err != nil {
 			return err
 		}
-		_ = db.WithContext(ctx).First(&row, row.ID).Error
+		if err := db.WithContext(ctx).First(&row, row.ID).Error; err != nil {
+			return err
+		}
 	}
 	return ApplyMediaAuditDecision(ctx, db, row, status, noticePayload.Label, fx)
 }

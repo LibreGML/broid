@@ -3,8 +3,10 @@ package admin
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
@@ -91,7 +93,12 @@ func (h handler) mfaDisable(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_CODE", "验证码错误")
 		return
 	}
-	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", nil).Error; err != nil {
+	// 关闭 MFA 是降权：权限版本 +1，旧 token 立即失效（不能继续用已关闭 MFA 的会话）。
+	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Updates(map[string]any{
+		"mfa_secret":          nil,
+		"permissions_version": gorm.Expr("permissions_version + 1"),
+		"updated_at":          time.Now().UTC(),
+	}).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "关闭失败")
 		return
 	}

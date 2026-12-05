@@ -42,6 +42,8 @@ type Identity struct {
 	Username    string
 	DisplayName string
 	Roles       []string
+	// PermVersion：签发 token 时的权限版本；中间件每请求与 DB 比对。
+	PermVersion int64
 }
 
 // adminJWTClaims 结构体：管理员JWT领取。
@@ -49,6 +51,8 @@ type adminJWTClaims struct {
 	Username string   `json:"username"`
 	Roles    []string `json:"roles"`
 	TokenTyp string   `json:"typ"`
+	// PermVersion：签发时的权限版本；角色/状态/密码变更后 +1，旧 token 立即失效。
+	PermVersion int64 `json:"pv"`
 	jwt.RegisteredClaims
 }
 
@@ -63,38 +67,38 @@ func parseRoles(raw []byte) []string {
 }
 
 // login：登录。
-func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSecret, mfaEncKey string) (token string, displayName string, roles []string, expiresIn int, err error) {
+func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSecret, mfaEncKey string) (token string, displayName string, roles []string, mustChange bool, expiresIn int, err error) {
 	var row AdminUser
 	err = s.db.WithContext(ctx).Where("username = ?", username).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", "", nil, 0, errInvalidCredentials
+		return "", "", nil, false, 0, errInvalidCredentials
 	}
 	if err != nil {
-		return "", "", nil, 0, err
+		return "", "", nil, false, 0, err
 	}
 	if row.Status != "ACTIVE" {
-		return "", "", nil, 0, errDisabled
+		return "", "", nil, false, 0, errDisabled
 	}
 	if bcrypt.CompareHashAndPassword([]byte(row.PasswordHash), []byte(password)) != nil {
-		return "", "", nil, 0, errInvalidCredentials
+		return "", "", nil, false, 0, errInvalidCredentials
 	}
 	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
 		secret := loadMFASecret(*row.MFASecret, mfaEncKey)
 		if strings.TrimSpace(mfaCode) == "" {
-			return "", "", nil, 0, errNeedMFA
+			return "", "", nil, false, 0, errNeedMFA
 		}
 		if !validateTOTP(secret, mfaCode) {
-			return "", "", nil, 0, errInvalidCredentials
+			return "", "", nil, false, 0, errInvalidCredentials
 		}
 	}
 	roles = parseRoles(row.Roles)
 	now := time.Now().UTC()
 	_ = s.db.WithContext(ctx).Model(&row).Update("last_login_at", now).Error
-	token, err = signAdminToken(row.ID, row.Username, roles, jwtSecret)
+	token, err = signAdminToken(row.ID, row.Username, roles, row.PermissionsVersion, jwtSecret)
 	if err != nil {
-		return "", "", nil, 0, err
+		return "", "", nil, false, 0, err
 	}
-	return token, row.DisplayName, roles, int(adminAccessTTL.Seconds()), nil
+	return token, row.DisplayName, roles, row.MustChangePassword != 0, int(adminAccessTTL.Seconds()), nil
 }
 
 var (
@@ -106,12 +110,13 @@ var (
 )
 
 // signAdminToken：签名管理员令牌。
-func signAdminToken(adminID int64, username string, roles []string, secret string) (string, error) {
+func signAdminToken(adminID int64, username string, roles []string, permVersion int64, secret string) (string, error) {
 	now := time.Now().UTC()
 	claims := adminJWTClaims{
-		Username: username,
-		Roles:    roles,
-		TokenTyp: tokenTypeAdmin,
+		Username:    username,
+		Roles:       roles,
+		TokenTyp:    tokenTypeAdmin,
+		PermVersion: permVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.FormatInt(adminID, 10),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -137,7 +142,7 @@ func parseAdminToken(raw, secret string) (Identity, error) {
 	if err != nil || id <= 0 {
 		return Identity{}, errUnauthorized
 	}
-	return Identity{ID: id, Username: claims.Username, Roles: claims.Roles}, nil
+	return Identity{ID: id, Username: claims.Username, Roles: claims.Roles, PermVersion: claims.PermVersion}, nil
 }
 
 // CurrentAdmin 从请求上下文取管理员身份。
@@ -220,9 +225,19 @@ func (g authGuard) middleware() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		// 每请求查库并比对版本：降权/停用/改密后，旧 token 不能靠 7 天有效期继续用。
+		if id.PermVersion != row.PermissionsVersion {
+			response.Error(c, http.StatusUnauthorized, "ADMIN_UNAUTHORIZED", "登录已失效，请重新登录")
+			c.Abort()
+			return
+		}
 		id.DisplayName = row.DisplayName
-		if len(id.Roles) == 0 {
-			id.Roles = parseRoles(row.Roles)
+		// 角色一律以 DB 为准：token 里的旧角色不能继续授权。
+		id.Roles = parseRoles(row.Roles)
+		if row.MustChangePassword != 0 && !passwordChangeAllowed(c.FullPath()) {
+			response.Error(c, http.StatusForbidden, "ADMIN_PASSWORD_CHANGE_REQUIRED", "首次登录需先修改密码")
+			c.Abort()
+			return
 		}
 		c.Set(adminCtxKey, id)
 		c.Next()
@@ -259,4 +274,16 @@ func requirePerm(perm string) gin.HandlerFunc {
 // 会让任何人伪造审计里的操作来源，事后无法定位真实操作者。
 func clientIP(c *gin.Context) string {
 	return c.ClientIP()
+}
+
+// passwordChangeAllowed 首登改密前只放行改密、查看本人和 MFA 设置：
+// 否则新管理员可以用初始密码先看完全部后台数据再改。
+func passwordChangeAllowed(route string) bool {
+	switch route {
+	case "/api/ugb/admin/auth/me", "/api/ugb/admin/auth/password",
+		"/api/ugb/admin/auth/mfa/setup", "/api/ugb/admin/auth/mfa/enable",
+		"/api/ugb/admin/auth/mfa/disable":
+		return true
+	}
+	return false
 }

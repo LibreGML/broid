@@ -44,7 +44,7 @@ func (h handler) login(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "请输入用户名和密码")
 		return
 	}
-	token, display, roles, exp, err := h.svc.login(c.Request.Context(), body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
+	token, display, roles, mustChange, exp, err := h.svc.login(c.Request.Context(), body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
 	if errors.Is(err, errNeedMFA) {
 		response.Data(c, http.StatusOK, gin.H{"needMfa": true})
 		return
@@ -63,6 +63,8 @@ func (h handler) login(c *gin.Context) {
 	}
 	response.Data(c, http.StatusOK, gin.H{
 		"token": token, "displayName": display, "roles": roles, "expiresIn": exp,
+		// 首登强制改密：客户端看到后必须先跳改密，不能先进仪表盘。
+		"mustChangePassword": mustChange,
 	})
 }
 
@@ -388,6 +390,10 @@ func (h handler) walletAdjust(c *gin.Context) {
 		Confirm        bool   `json:"confirm"`
 		IdempotencyKey string `json:"idempotencyKey"`
 		RequestID      string `json:"requestId"`
+		// 调账是不可逆的资金操作：confirm 只证明前端弹过窗，
+		// 服务端必须再校验一次密码或 MFA 动态码。
+		Password string `json:"password"`
+		MFACode  string `json:"mfaCode"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || !body.Confirm || body.Delta == 0 {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 confirm 且 delta 非零")
@@ -417,6 +423,17 @@ func (h handler) walletAdjust(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	if err := h.verifyReauth(ctx, actor, body.Password, body.MFACode); err != nil {
+		switch {
+		case errors.Is(err, errReauthRequired):
+			response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_REQUIRED", "调账需校验密码或 MFA 动态码")
+		case errors.Is(err, errReauthInvalid):
+			response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_FAILED", "二次校验失败")
+		default:
+			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		}
+		return
+	}
 	bizID := "OPS_ADJ_" + requestID
 	params := map[string]any{
 		"targetUserId": id,
@@ -680,9 +697,16 @@ func (h handler) decideMediaAudit(c *gin.Context) {
 	if label == "" {
 		label = row.Suggestion
 	}
-	_ = ApplyMediaAuditDecision(c.Request.Context(), h.svc.db, row, status, label, AuditSideEffects{
+	if err := ApplyMediaAuditDecision(c.Request.Context(), h.svc.db, row, status, label, AuditSideEffects{
 		Cos: h.opts.Cos, Notices: h.opts.Notices,
-	})
+	}); err != nil {
+		// 裁决已落库但媒体状态没改：回 5xx 让运营重试（重复裁决是幂等的）。
+		if h.opts.Metrics != nil {
+			h.opts.Metrics.ObserveMediaAuditApplyError()
+		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "处理失败")
+		return
+	}
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "MEDIA_AUDIT_DECIDE", fmt.Sprintf("audit:%d", auditID), status, clientIP(c))
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
@@ -1053,6 +1077,11 @@ func (h handler) createAdmin(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "用户名和密码必填")
 		return
 	}
+	// 建号口令必须过强度：初始密码会被运营在聊天里流转，弱口令等于后台共享密钥。
+	if !validAdminPassword(body.Password) {
+		response.Error(c, http.StatusBadRequest, "ADMIN_PASSWORD_WEAK", "密码至少 10 位，且需包含大小写/数字/符号中的三类")
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "创建失败")
@@ -1063,15 +1092,19 @@ func (h handler) createAdmin(c *gin.Context) {
 	row := AdminUser{
 		Username: body.Username, PasswordHash: string(hash),
 		DisplayName: body.DisplayName, Roles: rolesJSON, Status: "ACTIVE",
-		CreatedAt: now, UpdatedAt: now,
+		PermissionsVersion: 1,
+		// 初始密码只用于首次登录：登录后必须改密（中间件拦其它接口）。
+		MustChangePassword: 1,
+		CreatedAt:          now, UpdatedAt: now,
 	}
 	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
 		response.Error(c, http.StatusConflict, "CONFLICT", "用户名已存在")
 		return
 	}
 	actor := CurrentAdmin(c)
-	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "ADMIN_CREATE", body.Username, "", clientIP(c))
-	response.Data(c, http.StatusCreated, gin.H{"id": row.ID})
+	detail := fmt.Sprintf("roles=%s mustChangePassword=true", string(rolesJSON))
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "ADMIN_CREATE", body.Username, detail, clientIP(c))
+	response.Data(c, http.StatusCreated, gin.H{"id": row.ID, "mustChangePassword": true})
 }
 
 // listSensitiveWords：列出SensitiveWords。
