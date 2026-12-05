@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/yougeban/ugb-server/internal/async"
 	"github.com/yougeban/ugb-server/internal/chat"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
@@ -186,7 +187,9 @@ func (h callbackHandler) afterSend(ctx context.Context, command string, body map
 		// Skip if the inbound message itself is an auto-reply (prevent A↔B loops).
 		if receiverID > 0 && !strings.HasPrefix(strings.TrimSpace(text), "［自动回复］") {
 			slog.Info("auto-reply enqueue", "from", actor, "to", receiverID)
-			go h.autoReply.MaybeAutoReply(context.Background(), actor, receiverID)
+			// Bounded executor: a panic in the task must not take the process down, and the
+			// queue must not grow with message volume (see internal/async).
+			async.SubmitAutoReply(func(ctx context.Context) { h.autoReply.MaybeAutoReply(ctx, actor, receiverID) })
 		}
 	}
 	return nil
