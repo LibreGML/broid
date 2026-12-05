@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mall
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -126,7 +127,7 @@ class MallApplyActivity : BaseActivity<ActivityMallApplyBinding>() {
         submitting = true
         binding.submitButton.alpha = 0.6f
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.mallApply(
                     MallMerchantApplyRequest(
                         brandName = brand,

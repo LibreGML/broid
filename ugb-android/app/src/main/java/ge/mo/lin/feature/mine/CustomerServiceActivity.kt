@@ -33,6 +33,9 @@ import coil.load
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.CsMessageItem
 import ge.mo.lin.common.network.CsPersistAgentRequest
@@ -802,14 +805,30 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
         lifecycleScope.launch {
             try {
                 runCatching {
-                    val file = copyUriToCache(uri, "cs_img_${System.currentTimeMillis()}.jpg")
-                    val body = file.asRequestBody("image/jpeg".toMediaType())
-                    val part = MultipartBody.Part.createFormData("file", file.name, body)
-                    val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-                    val uploaded = api.uploadMedia(part, kind).data
-                    file.delete()
-                    val resolved = MediaUrl.resolve(uploaded.url) ?: uploaded.url.orEmpty()
-                    val url = ExternalImageUrlPolicy.httpsUrl(resolved)
+                    // #34 + #35：客服图片同样走统一上传管线（IO 压缩 ≤8MB），
+                    // 并且必须等审核通过再发出 —— 之前上传后直接 send，违禁图会直接到客服。
+                    val uploaded = MediaUploader.upload(
+                        contentResolver,
+                        cacheDir,
+                        uri,
+                        MediaUploadPlan.CHAT_IMAGE,
+                        api,
+                    )
+                    val raw = when {
+                        uploaded.auditStatus.equals("PASS", true) -> uploaded.url
+                        uploaded.auditStatus.equals("BLOCK", true) ->
+                            error(MediaAuditWait.blockMessage("chat_image", uploaded.auditReason))
+                        else -> {
+                            val audited = MediaAuditWait.await(api, uploaded.id)
+                            when (audited.status) {
+                                "PASS" -> audited.url
+                                "BLOCK" -> error(MediaAuditWait.blockMessage("chat_image", audited.reason))
+                                else -> error("审核较慢，请稍后再试")
+                            }
+                        }
+                    }
+                    val resolved = MediaUrl.resolve(raw) ?: raw.takeIf { it.isNotBlank() }
+                    val url = ExternalImageUrlPolicy.httpsUrl(resolved.orEmpty())
                         ?: error(getString(R.string.cs_bad_image))
                     sendEncoded(CsMediaContent.encodeImage(url))
                 }.onFailure {

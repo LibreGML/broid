@@ -221,7 +221,7 @@ func main() {
 				office.Register(router, office.New(mysql.GORM()))
 			},
 			func(router *gin.Engine) {
-				cs.Register(router, cs.NewService(cs.New(mysql.GORM())), authService.OptionalAuth())
+				cs.Register(router, cs.NewService(cs.New(mysql.GORM()), mysql.GORM()), authService.OptionalAuth())
 			},
 			func(router *gin.Engine) {
 				home.Register(router, home.NewService(home.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
@@ -324,7 +324,7 @@ func main() {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				}, autoReplyDeps)
-				sticker.Register(router, sticker.NewService(sticker.New(mysql.GORM())), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
+				sticker.Register(router, sticker.NewService(sticker.New(mysql.GORM()), mysql.GORM()), authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
 				})

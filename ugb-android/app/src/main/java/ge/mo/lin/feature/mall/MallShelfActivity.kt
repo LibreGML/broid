@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mall
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -281,7 +282,7 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
             buying = true
             render()
             lifecycleScope.launch {
-                runCatching {
+                runCatchingCancellable {
                     api.mallBuy(
                         MallBuyRequest(
                             requestId = requestId,
@@ -297,7 +298,10 @@ class MallShelfActivity : BaseActivity<ActivityMallShelfBinding>() {
                     onBought(result)
                 }.onFailure { err ->
                     buying = false
-                    requestId = MallUi.newRequestId()
+                    // 只有服务端明确拒绝（4xx 业务失败）才换 requestId；
+                    // 超时 / 网络错误 / 5xx 说明请求可能已到达，换掉会让重试变成第二笔订单。
+                    val rejected = err is retrofit2.HttpException && err.code() in 400..499
+                    if (rejected) requestId = MallUi.newRequestId()
                     render()
                     onBuyFailed(err)
                 }

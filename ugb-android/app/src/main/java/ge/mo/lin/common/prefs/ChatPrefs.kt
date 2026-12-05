@@ -48,6 +48,11 @@ object ChatPrefs {
         get() = DoubleTapAction.from(kv.decodeString(KEY_DOUBLE_TAP_ACTION, "reply"))
         set(value) { kv.encode(KEY_DOUBLE_TAP_ACTION, value.wire()) }
 
+    /** 会话弹窗开关必须是持久化设置，只在 UI 上弹提示等于从不生效。 */
+    var doNotDisturb: Boolean
+        get() = kv.decodeBool(KEY_DO_NOT_DISTURB, false)
+        set(value) { kv.encode(KEY_DO_NOT_DISTURB, value) }
+
     var silenceNonFollowing: Boolean
         get() = kv.decodeBool(KEY_SILENCE_NON_FOLLOWING, false)
         set(value) { kv.encode(KEY_SILENCE_NON_FOLLOWING, value) }
@@ -99,7 +104,14 @@ object ChatPrefs {
         return ChatThemePalette.DEFAULT_ID
     }
 
-    fun draftKey(peerId: String): String = "ugb_chat_draft_$peerId"
+    /**
+     * 草稿按「当前账号 + 对方」隔离：之前只带 peerId，
+     * 换号后（或同设备登另一个账号）会读到上一个账号的草稿，可能把草稿发给下一任对话对象。
+     */
+    fun draftKey(peerId: String): String {
+        val account = runCatching { ge.mo.lin.common.network.NetworkModule.sessions.userId }.getOrDefault("")
+        return "ugb_chat_draft_" + account + "_" + peerId
+    }
 
     fun getDraft(peerId: String): String =
         if (peerId.isBlank()) "" else kv.decodeString(draftKey(peerId), "").orEmpty()
@@ -142,6 +154,7 @@ object ChatPrefs {
     private const val KEY_DOUBLE_TAP_ACTION = "ugb_chat_double_tap_action"
     private const val KEY_SILENCE_NON_FOLLOWING = "ugb_chat_silence_non_following"
     private const val KEY_AUTO_SILENCED = "ugb_chat_auto_silenced_ids"
+    private const val KEY_DO_NOT_DISTURB = "ugb_chat_do_not_disturb"
     private const val KEY_THEME_ID = "ugb_chat_theme_id"
     private const val KEY_THEME_ACCENT = "ugb_chat_theme_accent_argb"
 }

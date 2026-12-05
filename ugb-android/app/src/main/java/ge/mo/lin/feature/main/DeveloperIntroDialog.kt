@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.main
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -374,7 +375,7 @@ class DeveloperIntroDialog(
             return
         }
         owner.lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 NetworkModule.api.directConversation(DirectConversationRequest(UgbDeveloper.USER_ID))
             }.onSuccess { result ->
                 val cid = result.data.conversationId.trim()

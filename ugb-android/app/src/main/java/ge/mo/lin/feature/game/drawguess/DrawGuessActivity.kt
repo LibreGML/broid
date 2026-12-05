@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.game.drawguess
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
@@ -132,7 +133,7 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
                 if (!isActive) break
                 val actionRound = game?.round ?: continue
                 poller.acting = true
-                val result = runCatching {
+                val result = runCatchingCancellable {
                     api.drawGuessStrokes(gameId, DrawGuessStrokesRequest(listOf(stroke)), round = actionRound)
                 }
                 result.onSuccess {
@@ -249,7 +250,7 @@ class DrawGuessActivity : BaseActivity<ActivityDrawguessBinding>(), SketchCanvas
         poller.acting = true
         setActionEnabled(false)
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.drawGuessJudge(gameId, DrawGuessJudgeRequest(correct), round = actionRound)
             }
                 .onSuccess { applyGame(it.data, fromPoll = false) }

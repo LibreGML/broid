@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.friend
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,7 +46,7 @@ class FriendTabViewModel : ViewModel() {
         if (users.isEmpty()) return
         val ids = users.map { it.id }.filter { it.isNotBlank() }.distinct().take(100)
         if (ids.isEmpty()) return
-        val onlineMap = runCatching {
+        val onlineMap = runCatchingCancellable {
             api.presenceBatch(ids.joinToString(",")).data.items.associate { it.id to it.online }
         }.getOrNull() ?: return
         mutableState.update { state ->
@@ -182,7 +183,7 @@ class FriendTabViewModel : ViewModel() {
         val appCtx = context.applicationContext
         viewModelScope.launch {
             mutableState.update { it.copy(locating = true, error = null) }
-            val remote = runCatching {
+            val remote = runCatchingCancellable {
                 api.updateLocation(
                     UpdateLocationRequest(
                         latitude = latitude,
@@ -254,7 +255,7 @@ class FriendTabViewModel : ViewModel() {
         }
         val snapshot = mutableState.value
         loadJob = viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.discoverUsers(
                     keyword = snapshot.keyword.ifBlank { null },
                     gender = snapshot.gender,

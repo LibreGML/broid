@@ -28,6 +28,8 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
 import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.AvatarPresetItem
 import ge.mo.lin.common.network.EditProfileRequest
@@ -429,17 +431,14 @@ class ProfileOnboardingActivity : BaseActivity<ActivityProfileOnboardingBinding>
      * 驳回则抛错，不允许用违规图完成引导。
      */
     private suspend fun uploadOnboardingAvatar(uri: Uri): String {
-        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error(getString(R.string.edit_avatar_unreadable))
-        val cache = File(cacheDir, "onboard_${System.currentTimeMillis()}.jpg")
-        cache.writeBytes(bytes)
-        val part = MultipartBody.Part.createFormData(
-            "file",
-            cache.name,
-            cache.asRequestBody("image/jpeg".toMediaType()),
+        // #34：上传走统一管线（IO 转码 + ≤8MB）；HEIC 照片会被转成 JPEG。
+        val uploaded = MediaUploader.upload(
+            contentResolver,
+            cacheDir,
+            uri,
+            MediaUploadPlan.AVATAR,
+            api,
         )
-        val kindBody = "avatar".toRequestBody("text/plain".toMediaType())
-        val uploaded = api.uploadMedia(part, kindBody).data
         if (uploaded.auditStatus.equals("PASS", true)) return uploaded.id
         if (uploaded.auditStatus.equals("BLOCK", true)) {
             throw MediaAuditWait.FailedException(

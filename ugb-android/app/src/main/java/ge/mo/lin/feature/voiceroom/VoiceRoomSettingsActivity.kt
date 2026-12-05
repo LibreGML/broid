@@ -20,6 +20,9 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
 import ge.mo.lin.common.data.PartyRoomRepository
+import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.PartyRoomSettingsRequest
@@ -259,19 +262,29 @@ class VoiceRoomSettingsActivity : BaseActivity<ActivityVoiceRoomSettingsBinding>
         hint.visibility = View.GONE
         lifecycleScope.launch {
             runCatching {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error(getString(R.string.edit_avatar_unreadable))
-                val cache = File(cacheDir, "room_media_${System.currentTimeMillis()}.jpg")
-                cache.writeBytes(bytes)
-                val part = MultipartBody.Part.createFormData(
-                    "file",
-                    cache.name,
-                    cache.asRequestBody("image/jpeg".toMediaType()),
+                // #34 + #56：封面/壁纸同样走统一上传管线，并先等审核结论。
+                val uploaded = MediaUploader.upload(
+                    contentResolver,
+                    cacheDir,
+                    uri,
+                    MediaUploadPlan.ROOM_COVER,
+                    api,
                 )
-                val kind = "room_cover".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kind).data
-                uploaded.url.ifBlank { error("empty media url") }
-            }.onSuccess { url ->
+                val raw = when {
+                    uploaded.auditStatus.equals("PASS", true) -> uploaded.url
+                    uploaded.auditStatus.equals("BLOCK", true) ->
+                        error(MediaAuditWait.blockMessage("background", uploaded.auditReason))
+                    else -> {
+                        val audited = MediaAuditWait.await(api, uploaded.id)
+                        when (audited.status) {
+                            "PASS" -> audited.url
+                            "BLOCK" -> error(MediaAuditWait.blockMessage("background", audited.reason))
+                            else -> error("素材审核较慢，请稍后再试")
+                        }
+                    }
+                }
+                ge.mo.lin.common.config.MediaUrl.resolve(raw) ?: raw.takeIf { it.isNotBlank() } ?: error("empty media url")
+            }.onSuccess { url ->            }.onSuccess { url ->
                 if (cover) {
                     uploadingCover = false
                     customCoverPath = url

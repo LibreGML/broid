@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import ge.mo.lin.common.security.FlashViewLedger
 import android.animation.ValueAnimator
 import android.content.Intent
@@ -46,7 +47,10 @@ import ge.mo.lin.common.widget.AcrylicBlurView
 import ge.mo.lin.feature.gift.GiftEffectPlayer
 import ge.mo.lin.feature.gift.GiftIcons
 import ge.mo.lin.feature.gift.GiftPanelController
+import ge.mo.lin.common.media.BuiltinStickerCache
 import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.ChatDeliveredRequest
 import ge.mo.lin.common.network.ChatMessage
@@ -60,11 +64,13 @@ import ge.mo.lin.common.realtime.TimChatClient
 import ge.mo.lin.databinding.ActivityChatBinding
 import ge.mo.lin.feature.trend.UploadProgressView
 import ge.mo.lin.feature.trend.UploadState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -575,7 +581,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         var pages = 0
         while (pages < 30 && !collected.containsKey(messageId)) {
             pages++
-            val page = runCatching {
+            val page = runCatchingCancellable {
                 api.chatMessages(conversationId, beforeId = before, limit = 50).data
             }.getOrNull() ?: break
             if (page.items.isEmpty()) break
@@ -732,7 +738,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             runCatching {
                 TimChatClient.ensureLoggedIn(this@ChatActivity)
                 if (peerId.isNotBlank()) {
-                    runCatching {
+                    runCatchingCancellable {
                         api.ensureImAccounts(
                             ge.mo.lin.common.network.ImEnsureAccountsRequest(listOf(peerId)),
                         )
@@ -780,7 +786,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     .find(message.content.substringAfter("[语音]", message.content))
                     ?.value
                     ?: return
-                val resolved = ge.mo.lin.common.config.MediaUrl.resolve(url) ?: url
+                val resolved = ge.mo.lin.common.security.OutboundUrlPolicy.httpUrl(
+                    ge.mo.lin.common.config.MediaUrl.resolve(url) ?: url,
+                ) ?: return
                 val sec = Regex("""(\d+)″""").find(message.content)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                 lifecycleScope.launch {
                     sendViaTim(
@@ -801,7 +809,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                         org.json.JSONObject(message.contentJson).optString("url")
                     }.getOrNull()?.takeIf { it.isNotBlank() }
                     ?: return
-                val resolved = ge.mo.lin.common.config.MediaUrl.resolve(url) ?: url
+                val resolved = ge.mo.lin.common.security.OutboundUrlPolicy.httpUrl(
+                    ge.mo.lin.common.config.MediaUrl.resolve(url) ?: url,
+                ) ?: return
                 lifecycleScope.launch {
                     sendViaTim(
                         ChatOutboundRequest(
@@ -1472,7 +1482,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             // 产品仅单聊：忽略服务端遗留 groupId，一律 C2C
             check(prepared.peerImUserId.isNotBlank()) { "缺少腾讯 IM 对端账号" }
             TimChatClient.sendTextC2C(prepared.peerImUserId, display, envelope)
-            runCatching {
+            runCatchingCancellable {
                 api.chatDelivered(
                     target.conversationId,
                     prepared.message.id,
@@ -2324,14 +2334,17 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         adapter.animateNext(clientId)
         appendMessage(localMessage)
 
-        val file = copyUriToCache(uri, "chat_img_${System.currentTimeMillis()}.jpg")
         try {
-            val body = file.asRequestBody("image/jpeg".toMediaType())
-            val part = MultipartBody.Part.createFormData("file", file.name, body)
-            val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-            val uploaded = api.uploadMedia(part, kind).data
+            // #34：图片统一走 MediaUploader（IO 转码 + ≤8MB），不再主线程整拷、不再把 Content-Type 写死。
+            val uploaded = MediaUploader.upload(
+                contentResolver,
+                cacheDir,
+                uri,
+                MediaUploadPlan.CHAT_IMAGE,
+                api,
+            )
             val previewUrl = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
-                ?: uploaded.url?.takeIf { it.isNotBlank() }
+                ?: uploaded.url.takeIf { it.isNotBlank() }
                 ?: preview
             updatePendingImageAudit(clientId, previewUrl, flash, "REVIEW")
 
@@ -2397,8 +2410,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     ApiErrorMapper.message(t)
                 },
             )
-        } finally {
-            file.delete()
         }
     }
 
@@ -2545,13 +2556,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         if (mime.isNotBlank() && !mime.startsWith("video/")) {
             error(getString(R.string.chat_video_invalid))
         }
-        val file = copyUriToCache(uri, "chat_vid_${System.currentTimeMillis()}.mp4")
         var thumbFile: java.io.File? = null
         try {
-            if (file.length() > 64L * 1024L * 1024L) {
-                error(getString(R.string.chat_video_too_large))
-            }
-            val sizeBytes = file.length()
             val retriever = android.media.MediaMetadataRetriever()
             val durationMs: Int
             val width: Int
@@ -2572,11 +2578,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
                 )
                 thumbFile = if (frame != null) {
+                    // 封面限制最长边 720：4K 首帧原样上传既慢又浪费审核配额。
+                    val scaled = scaleFrameWithin(frame, 720)
+                    if (scaled !== frame) frame.recycle()
                     val out = java.io.File(cacheDir, "chat_vid_thumb_${System.currentTimeMillis()}.jpg")
                     out.outputStream().use { stream ->
-                        frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
+                        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
                     }
-                    frame.recycle()
+                    scaled.recycle()
                     out
                 } else {
                     null
@@ -2584,24 +2593,25 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             } finally {
                 runCatching { retriever.release() }
             }
-            val videoBody = file.asRequestBody("video/mp4".toMediaType())
-            val videoPart = MultipartBody.Part.createFormData("file", file.name, videoBody)
-            val videoKind = "chat_video".toRequestBody("text/plain".toMediaType())
-            val uploaded = NetworkModule.mediaApi.uploadMedia(videoPart, videoKind).data
-            val videoUrl = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
-                ?: uploaded.url?.takeIf { it.isNotBlank() }
+            // #34：视频在 IO 线程流式拷贝，边拷边判 64MB；不再先整拷 1GB 再拒绝。
+            val uploadedVideo = MediaUploader.upload(
+                contentResolver,
+                cacheDir,
+                uri,
+                MediaUploadPlan.CHAT_VIDEO,
+                api,
+            )
+            val videoUrl = ge.mo.lin.common.config.MediaUrl.resolve(uploadedVideo.url)
+                ?: uploadedVideo.url.takeIf { it.isNotBlank() }
                 ?: error("视频地址为空")
             var thumbUrl = ""
             val localThumb = thumbFile
             if (localThumb != null && localThumb.exists()) {
-                val thumbBody = localThumb.asRequestBody("image/jpeg".toMediaType())
-                val thumbPart = MultipartBody.Part.createFormData("file", localThumb.name, thumbBody)
-                val thumbKind = "chat_image".toRequestBody("text/plain".toMediaType())
-                val thumbUploaded = api.uploadMedia(thumbPart, thumbKind).data
+                val thumbUploaded = MediaUploader.uploadFile(localThumb, MediaUploadPlan.CHAT_IMAGE, api)
                 thumbUrl = when {
                     thumbUploaded.auditStatus.equals("PASS", true) ->
                         ge.mo.lin.common.config.MediaUrl.resolve(thumbUploaded.url)
-                            ?: thumbUploaded.url.orEmpty()
+                            ?: thumbUploaded.url
                     thumbUploaded.auditStatus.equals("BLOCK", true) -> {
                         UgbTip.error(
                             this@ChatActivity,
@@ -2636,15 +2646,26 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     durationMs = durationMs,
                     width = width,
                     height = height,
-                    sizeBytes = sizeBytes,
+                    sizeBytes = uploadedVideo.bytes,
                     clientMsgId = newClientMsgId(),
                     targetUserId = peerId,
                 ),
             )
         } finally {
-            file.delete()
             thumbFile?.delete()
         }
+    }
+
+    private fun scaleFrameWithin(frame: android.graphics.Bitmap, maxEdge: Int): android.graphics.Bitmap {
+        val longest = maxOf(frame.width, frame.height)
+        if (longest <= maxEdge) return frame
+        val ratio = maxEdge.toDouble() / longest
+        return android.graphics.Bitmap.createScaledBitmap(
+            frame,
+            (frame.width * ratio).toInt().coerceAtLeast(1),
+            (frame.height * ratio).toInt().coerceAtLeast(1),
+            true,
+        )
     }
 
     private fun flashStatusOf(message: ChatMessage): String =
@@ -2698,15 +2719,9 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun sendDrawableSticker(@androidx.annotation.DrawableRes resId: Int) {
         lifecycleScope.launch {
             runCatching {
-                val file = copyDrawableToCache(resId, "sticker_${System.currentTimeMillis()}.jpg")
-                val body = file.asRequestBody("image/jpeg".toMediaType())
-                val part = MultipartBody.Part.createFormData("file", file.name, body)
-                val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kind).data
-                file.delete()
-                val url = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
-                    ?: uploaded.url?.takeIf { it.isNotBlank() }
-                    ?: error("表情地址为空")
+                // #35：内置表情只上传一次，之后复用同一条已审核通过的 chat_image。
+                // 否则每发一次都产生新存储 + 新审核，并因 AUDITING 被服务端拒绝（发送失败）。
+                val url = BuiltinStickerCache.url(sessions.userId, resId) ?: uploadBuiltinSticker(resId)
                 sendViaTim(
                     ChatOutboundRequest(
                         type = "IMAGE",
@@ -2721,6 +2736,37 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             }
         }
     }
+
+    /** 内置表情首次发送：上传一次 → 等审核通过 → 把地址缓存到当前账号名下。 */
+    private suspend fun uploadBuiltinSticker(@androidx.annotation.DrawableRes resId: Int): String =
+        withContext(Dispatchers.IO) {
+            val file = java.io.File(cacheDir, "builtin_" + resId + "_" + System.currentTimeMillis() + ".jpg")
+            try {
+                resources.openRawResource(resId).use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                val uploaded = MediaUploader.uploadFile(file, MediaUploadPlan.CHAT_IMAGE, api)
+                val url = when {
+                    uploaded.auditStatus.equals("PASS", true) ->
+                        ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url) ?: uploaded.url
+                    uploaded.auditStatus.equals("BLOCK", true) ->
+                        error(MediaAuditWait.blockMessage("chat_image", uploaded.auditReason))
+                    else -> {
+                        val audited = MediaAuditWait.await(api, uploaded.id)
+                        when (audited.status) {
+                            "PASS" -> ge.mo.lin.common.config.MediaUrl.resolve(audited.url) ?: audited.url
+                            "BLOCK" -> error(MediaAuditWait.blockMessage("chat_image", audited.reason))
+                            else -> error("表情审核较慢，请稍后再试")
+                        }
+                    }
+                }
+                if (url.isBlank()) error("表情地址为空")
+                BuiltinStickerCache.put(sessions.userId, resId, url)
+                url
+            } finally {
+                file.delete()
+            }
+        }
 
     private fun copyUriToCache(uri: android.net.Uri, name: String): java.io.File {
         val out = java.io.File(cacheDir, name)
@@ -2796,7 +2842,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             }
             check(prepared.peerImUserId.isNotBlank()) { "缺少腾讯 IM 对端账号" }
             val timMsgId = TimChatClient.sendTextC2C(prepared.peerImUserId, displayText, envelope)
-            runCatching {
+            runCatchingCancellable {
                 api.chatDelivered(
                     conversationId,
                     prepared.message.id,
@@ -2922,7 +2968,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         // 会员「悄悄看消息」：清服务端未读，但不向对方发已读（含 TIM）。
         // 仅当服务端明确 quietReadApplied=false 时才 markC2CRead；
         // 接口失败则不调 TIM，避免会员状态抖动时 TIM 侧泄漏已读（DB 闸门仍兜底）。
-        val quietApplied = runCatching {
+        val quietApplied = runCatchingCancellable {
             api.markConversationRead(conversationId).data.quietReadApplied
         }.getOrNull()
         if (quietApplied == false && peerImUserId.isNotBlank()) {
@@ -4039,7 +4085,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
 
     private suspend fun refreshPeerPresence() {
         if (peerId.isBlank()) return
-        val online = runCatching {
+        val online = runCatchingCancellable {
             api.presenceBatch(peerId).data.items.firstOrNull { it.id == peerId }?.online
         }.getOrNull()
         if (online != null) {
@@ -4050,15 +4096,15 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private fun collectImageAsSticker(uri: android.net.Uri) {
         lifecycleScope.launch {
             runCatching {
-                val file = copyUriToCache(uri, "fav_sticker_${System.currentTimeMillis()}.jpg")
-                val body = file.asRequestBody("image/jpeg".toMediaType())
-                val part = MultipartBody.Part.createFormData("file", file.name, body)
-                val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kind).data
-                file.delete()
-                val url = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
-                    ?: uploaded.url?.takeIf { it.isNotBlank() }
-                    ?: error("图片地址为空")
+                // #35：收藏必须先审核通过；违规图不能进「我的表情」，也不能存外部 URL。
+                val uploaded = MediaUploader.upload(
+                    contentResolver,
+                    cacheDir,
+                    uri,
+                    MediaUploadPlan.CHAT_IMAGE,
+                    api,
+                )
+                val url = auditedChatImageUrl(uploaded.id, uploaded.auditStatus, uploaded.auditReason, uploaded.url)
                 api.addChatSticker(ge.mo.lin.common.network.ChatStickerAddRequest(url))
             }.onSuccess {
                 UgbTip.show(binding.root, R.string.chat_sticker_collected)
@@ -4069,18 +4115,35 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
+    /** 图片审核结论 → 可引用地址：PASS 才返回，BLOCK/超时直接抛。 */
+    private suspend fun auditedChatImageUrl(
+        mediaId: String,
+        auditStatus: String,
+        auditReason: String,
+        uploadedUrl: String,
+    ): String {
+        val raw = when {
+            auditStatus.equals("PASS", true) -> uploadedUrl
+            auditStatus.equals("BLOCK", true) ->
+                error(MediaAuditWait.blockMessage("chat_image", auditReason))
+            else -> {
+                val audited = MediaAuditWait.await(api, mediaId)
+                when (audited.status) {
+                    "PASS" -> audited.url
+                    "BLOCK" -> error(MediaAuditWait.blockMessage("chat_image", audited.reason))
+                    else -> error("审核较慢，请稍后再试")
+                }
+            }
+        }
+        val resolved = ge.mo.lin.common.config.MediaUrl.resolve(raw) ?: raw.takeIf { it.isNotBlank() }
+        return resolved ?: error("图片地址为空")
+    }
+
     private fun collectDrawableAsSticker(@androidx.annotation.DrawableRes resId: Int) {
         lifecycleScope.launch {
             runCatching {
-                val file = copyDrawableToCache(resId, "fav_sticker_${System.currentTimeMillis()}.jpg")
-                val body = file.asRequestBody("image/jpeg".toMediaType())
-                val part = MultipartBody.Part.createFormData("file", file.name, body)
-                val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kind).data
-                file.delete()
-                val url = ge.mo.lin.common.config.MediaUrl.resolve(uploaded.url)
-                    ?: uploaded.url?.takeIf { it.isNotBlank() }
-                    ?: error("表情地址为空")
+                // 内置表情收藏复用同一条已审核媒体，不再重复上传（否则每收藏一次就多一条存储）。
+                val url = BuiltinStickerCache.url(sessions.userId, resId) ?: uploadBuiltinSticker(resId)
                 api.addChatSticker(ge.mo.lin.common.network.ChatStickerAddRequest(url))
             }.onSuccess {
                 UgbTip.show(binding.root, R.string.chat_sticker_collected)
@@ -4549,7 +4612,7 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             positiveText = getString(R.string.chat_sticker_collect),
             onPositive = {
                 lifecycleScope.launch {
-                    runCatching {
+                    runCatchingCancellable {
                         api.addChatSticker(
                             ge.mo.lin.common.network.ChatStickerAddRequest(imageUrl),
                         )

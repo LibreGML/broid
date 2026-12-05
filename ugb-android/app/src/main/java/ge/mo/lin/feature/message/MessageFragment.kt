@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.message
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -489,7 +490,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
         feedLoading?.setLoading(true)
         contactJob = viewLifecycleOwner.lifecycleScope.launch {
             val result = if (friends) {
-                runCatching {
+                runCatchingCancellable {
                     NetworkModule.api.socialFriends().data.items.map { item ->
                         FollowUserItem(
                             id = item.id.toLongOrNull() ?: 0L,

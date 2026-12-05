@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.game.mines
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
@@ -112,7 +113,7 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
         poller.acting = true
         lifecycleScope.launch {
             val rev = game?.updatedAt?.takeIf { it.isNotBlank() }
-            runCatching {
+            runCatchingCancellable {
                 api.minesFlag(gameId, GomokuMoveRequest(row, col), revision = rev)
             }
                 .onSuccess {

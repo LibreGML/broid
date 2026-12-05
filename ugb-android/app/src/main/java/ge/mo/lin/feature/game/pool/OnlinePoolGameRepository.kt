@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.game.pool
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import ge.mo.lin.common.network.ApiService
 import ge.mo.lin.common.network.PoolAimRequest
 import ge.mo.lin.common.network.PoolFrameRequest
@@ -73,7 +74,7 @@ class OnlinePoolGameRepository(
             scope.launch {
                 var attempt = 0
                 while (true) {
-                    val result = runCatching {
+                    val result = runCatchingCancellable {
                         api.poolShot(
                             id,
                             PoolShotRequest(
@@ -127,7 +128,7 @@ class OnlinePoolGameRepository(
                 if (id.isBlank()) continue
                 val stateJson = view.exportFrameJson()
                 frameUploading = true
-                runCatching {
+                runCatchingCancellable {
                     api.poolFrame(id, PoolFrameRequest(stateJson = stateJson), revision = null)
                 }.onSuccess { env ->
                     val g = env.data
@@ -149,7 +150,7 @@ class OnlinePoolGameRepository(
         val dir = view.aimDirection()
         val spin = view.spinPoint()
         val place = if (placementSyncSupported) view.placementState() else null
-        runCatching {
+        runCatchingCancellable {
             api.poolAim(
                 id,
                 PoolAimRequest(
@@ -386,7 +387,7 @@ class OnlinePoolGameRepository(
         aimDirty = false
         view.inputEnabled = false
         scope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.poolStrike(
                     id,
                     PoolStrikeRequest(

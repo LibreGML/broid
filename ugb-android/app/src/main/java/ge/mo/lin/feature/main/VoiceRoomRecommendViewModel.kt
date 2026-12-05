@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.main
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ge.mo.lin.common.data.HomeRepository
@@ -130,7 +131,7 @@ class VoiceRoomRecommendViewModel : ViewModel() {
             )
         }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 NetworkModule.api.recentRoomVisits(limit = RECENT_LIMIT).data.items
             }.onSuccess { items ->
                 if (generation != requestGeneration || !mutableState.value.recentMode) return@onSuccess

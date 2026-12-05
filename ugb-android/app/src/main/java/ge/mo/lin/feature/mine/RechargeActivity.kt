@@ -43,6 +43,8 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
     private var pendingGeneration = -1L
     private var pendingAt = 0L
     private var verificationJob: kotlinx.coroutines.Job? = null
+    private var verificationOrder = ""
+    private var verificationGeneration = -1L
     private val paymentListener: (Int) -> Unit = { code ->
         runOnUiThread { if (!isFinishing && !isDestroyed) verifyPayment(code) }
     }
@@ -59,6 +61,7 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
         applyImmersiveBars()
         pendingOrderNo = savedInstanceState?.getString("pendingOrderNo").orEmpty()
         pendingGeneration = savedInstanceState?.getLong("pendingGeneration", -1L) ?: -1L
+        pendingAt = savedInstanceState?.getLong("pendingAt", 0L) ?: 0L
         adapter = PackageAdapter { item ->
             selectedPackage = item
             adapter.setSelectedId(item.id)
@@ -148,6 +151,8 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("pendingOrderNo", pendingOrderNo)
         outState.putLong("pendingGeneration", pendingGeneration)
+        // 进程重建后重复订单保护仍然生效（之前 pendingAt 丢了，守卫形同关闭）。
+        outState.putLong("pendingAt", pendingAt)
         super.onSaveInstanceState(outState)
     }
 
@@ -159,11 +164,20 @@ class RechargeActivity : BaseActivity<ActivityRechargeBinding>() {
     private fun verifyPayment(callbackCode: Int?) {
         val order = pendingOrderNo
         if (order.isBlank()) return
-        if (pendingGeneration != NetworkModule.sessions.snapshot().generation) {
+        val generation = NetworkModule.sessions.snapshot().generation
+        if (pendingGeneration != generation) {
             pendingOrderNo = ""
             return
         }
+        // 同一订单的查单只保留一个：回到前台不再取消微信回调发起的查单。
+        if (verificationJob?.isActive == true &&
+            verificationOrder == order && verificationGeneration == generation
+        ) {
+            return
+        }
         verificationJob?.cancel()
+        verificationOrder = order
+        verificationGeneration = generation
         verificationJob = lifecycleScope.launch {
             var status: String? = null
             val delays = if (callbackCode == 0) ge.mo.lin.common.security.PAYMENT_POLL_DELAYS_MS else LongArray(0)

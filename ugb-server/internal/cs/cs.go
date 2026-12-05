@@ -3,6 +3,7 @@ package cs
 
 import (
 	"context"
+	"errors"
 	"github.com/yougeban/ugb-server/internal/securejson"
 	"net/http"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/auth"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
 )
 
 // 文件 ugb-server/internal/cs/cs.go — 本文件职责：客服（包内拆分实现）。
@@ -108,10 +110,14 @@ func reverseCsRows(rows []ugb.CsMessage) {
 }
 
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
-type Service struct{ store Store }
+type Service struct {
+	store Store
+	db    *gorm.DB
+}
 
 // NewService 构造器（类似构造方法 / Bean 工厂）。
-func NewService(store Store) *Service { return &Service{store: store} }
+// db 用于客服图片/语音的归属与审核校验；nil 只出现在单测里。
+func NewService(store Store, db *gorm.DB) *Service { return &Service{store: store, db: db} }
 
 // MessageItem 结构体：消息道具。
 type MessageItem struct {
@@ -351,6 +357,13 @@ func (s *Service) Send(ctx context.Context, userID int64, guestID, content strin
 	if verr != nil {
 		return nil, verr
 	}
+	// #35：客服图片/语音也必须等审核通过 —— 之前上传后直接 send，
+	// 违禁图能直接发给客服，客服端还可能因为仍在审核而看不到。
+	if userID > 0 {
+		if merr := s.checkInboundMedia(ctx, userID, cleaned); merr != nil {
+			return nil, merr
+		}
+	}
 	content = cleaned
 	category := classify(content)
 	now := time.Now()
@@ -398,6 +411,41 @@ func (s *Service) Send(ctx context.Context, userID int64, guestID, content strin
 		AgentMessage: toItem(*agentRow),
 		Online:       isOnlineNow(now),
 	}, nil
+}
+
+// checkInboundMedia：客服图片/语音必须是本站媒体且审核通过。
+// 之前只校验 https 域名白名单，网址对但内容违规的图片可以直接发给客服。
+func (s *Service) checkInboundMedia(ctx context.Context, userID int64, content string) *serviceError {
+	var raw string
+	kinds := []string{upload.KindChatImage}
+	switch {
+	case strings.HasPrefix(content, imagePrefix+"\n"):
+		raw = strings.TrimSpace(strings.TrimPrefix(content, imagePrefix+"\n"))
+	case strings.HasPrefix(content, "[cs:voice:"):
+		_, u, ok := parseVoiceContent(content)
+		if !ok {
+			return nil
+		}
+		raw = u
+		kinds = []string{upload.KindChatVoice}
+	default:
+		return nil
+	}
+	// db 为 nil 只出现在单测里；生产路径必须校验审核结论。
+	if s.db == nil || raw == "" {
+		return nil
+	}
+	if _, err := upload.Reference(ctx, s.db, userID, raw, kinds, false); err != nil {
+		switch {
+		case errors.Is(err, upload.ErrMediaAuditPending):
+			return &serviceError{Status: http.StatusBadRequest, Code: "MEDIA_AUDIT_PENDING", Message: "图片仍在审核中，请稍后再发送"}
+		case errors.Is(err, upload.ErrMediaAuditBlocked):
+			return &serviceError{Status: http.StatusBadRequest, Code: "MEDIA_AUDIT_BLOCKED", Message: "图片未通过审核，发送失败"}
+		default:
+			return &serviceError{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "图片地址不可用，请重新上传"}
+		}
+	}
+	return nil
 }
 
 // PersistAgent：PersistAgent（见实现）。

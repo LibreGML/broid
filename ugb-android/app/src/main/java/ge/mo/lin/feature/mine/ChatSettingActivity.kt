@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -135,7 +136,10 @@ class ChatSettingActivity : BaseActivity<ActivityChatSettingBinding>() {
         bindFriendsSinceRow()
         binding.rowVoiceCall.setOnClickListener { requestTimCall(TimCallClient.Media.Audio) }
         binding.rowVideoCall.setOnClickListener { requestTimCall(TimCallClient.Media.Video) }
+        // 回读持久化状态；先赋值再挂监听，避免初始化时误弹提示。
+        binding.switchDisturb.isChecked = ChatPrefs.doNotDisturb
         binding.switchDisturb.setOnCheckedChangeListener { _, checked ->
+            ChatPrefs.doNotDisturb = checked
             UgbTip.show(this, if (checked) R.string.chat_disturb_on else R.string.chat_disturb_off)
         }
         binding.rowBackground.setOnClickListener { showBackgroundSheet() }
@@ -345,7 +349,7 @@ class ChatSettingActivity : BaseActivity<ActivityChatSettingBinding>() {
             runCatching {
                 TimChatClient.ensureLoggedIn(this@ChatSettingActivity)
                 if (peerId.isNotBlank()) {
-                    runCatching {
+                    runCatchingCancellable {
                         api.ensureImAccounts(
                             ge.mo.lin.common.network.ImEnsureAccountsRequest(listOf(peerId)),
                         )

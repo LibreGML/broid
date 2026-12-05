@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.main
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -255,7 +256,7 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         binding.mineGiftBanner.visibility = View.GONE
         giftTickerJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
-                val items = runCatching {
+                val items = runCatchingCancellable {
                     NetworkModule.api.recentGifts(limit = 20).data.items
                 }.getOrDefault(emptyList())
                 ensureActive()
@@ -679,11 +680,10 @@ class NewMineFragment : BaseFragment<FragmentMineBinding>(), ScrollToTop {
         labelFollow.setTextColor(0xB3FFFFFF.toInt())
         labelFans.setTextColor(0xB3FFFFFF.toInt())
         labelVisitor.setTextColor(0xB3FFFFFF.toInt())
-        // IP 属地：无服务端数据时回落展示。
+        // IP 属地：没有服务端数据时不伪造「江苏」，直接隐藏这一行。
         if (ip.isNullOrBlank()) {
-            ipTv.visibility = View.VISIBLE
-            ipTv.text = getString(R.string.mine_ip_fmt, "江苏")
-            (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart = dp(6)
+            ipTv.visibility = View.GONE
+            (uidTv.layoutParams as? android.widget.LinearLayout.LayoutParams)?.marginStart = 0
         }
     }
 

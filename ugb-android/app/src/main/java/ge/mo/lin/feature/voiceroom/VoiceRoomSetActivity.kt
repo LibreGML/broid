@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.voiceroom
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -24,6 +25,9 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
 import ge.mo.lin.common.data.PartyRoomRepository
+import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.PartyCreateRequest
@@ -256,19 +260,30 @@ class VoiceRoomSetActivity : BaseActivity<ActivityVoiceRoomSetBinding>() {
         customCoverHint.visibility = View.GONE
         lifecycleScope.launch {
             runCatching {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error(getString(R.string.edit_avatar_unreadable))
-                val cache = File(cacheDir, "room_cover_${System.currentTimeMillis()}.jpg")
-                cache.writeBytes(bytes)
-                val part = MultipartBody.Part.createFormData(
-                    "file",
-                    cache.name,
-                    cache.asRequestBody("image/jpeg".toMediaType()),
+                // #34 + #56：房间封面走统一上传管线，并在建房前先等审核结论，
+                // 否则封面可能在 AUDITING 状态被带进创建请求。
+                val uploaded = MediaUploader.upload(
+                    contentResolver,
+                    cacheDir,
+                    uri,
+                    MediaUploadPlan.ROOM_COVER,
+                    api,
                 )
-                val kind = "room_cover".toRequestBody("text/plain".toMediaType())
-                val uploaded = api.uploadMedia(part, kind).data
-                uploaded.url.ifBlank { error("empty cover url") }
-            }.onSuccess { url ->
+                val raw = when {
+                    uploaded.auditStatus.equals("PASS", true) -> uploaded.url
+                    uploaded.auditStatus.equals("BLOCK", true) ->
+                        error(MediaAuditWait.blockMessage("room_cover", uploaded.auditReason))
+                    else -> {
+                        val audited = MediaAuditWait.await(api, uploaded.id)
+                        when (audited.status) {
+                            "PASS" -> audited.url
+                            "BLOCK" -> error(MediaAuditWait.blockMessage("room_cover", audited.reason))
+                            else -> error("封面审核较慢，请稍后再试")
+                        }
+                    }
+                }
+                ge.mo.lin.common.config.MediaUrl.resolve(raw) ?: raw.takeIf { it.isNotBlank() } ?: error("empty cover url")
+            }.onSuccess { url ->            }.onSuccess { url ->
                 uploadingCover = false
                 customCoverPath = url
                 customCoverImage.setBackgroundColor(Color.TRANSPARENT)
@@ -368,7 +383,7 @@ class VoiceRoomSetActivity : BaseActivity<ActivityVoiceRoomSetBinding>() {
     private fun create(title: String, categoryId: String, announcement: String, password: String?) {
         creating = true
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 repository.createRoom(
                     PartyCreateRequest(
                         title = title,

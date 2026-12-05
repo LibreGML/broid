@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.game.pool
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.app.Dialog
@@ -362,7 +363,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
             .setNegativeButton(R.string.common_cancel, null)
             .setPositiveButton(R.string.dual_game_resign) {
                 lifecycleScope.launch {
-                    runCatching {
+                    runCatchingCancellable {
                         api.poolResign(gameId, revision = remoteGame?.updatedAt?.takeIf { it.isNotBlank() })
                     }.onSuccess { applyRemote(it.data) }
                         .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }
@@ -373,7 +374,7 @@ class PoolGameActivity : BaseActivity<ActivityPoolGameBinding>() {
 
     private fun rematch() {
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.poolRematch(gameId, revision = remoteGame?.updatedAt?.takeIf { it.isNotBlank() })
             }.onSuccess { applyRemote(it.data) }
                 .onFailure { UgbTip.show(binding.root, ApiErrorMapper.message(it)) }

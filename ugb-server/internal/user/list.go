@@ -169,7 +169,7 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 		Joins("LEFT JOIN ugb_user_ext AS ext ON ext.user_id = u.id").
 		Joins("LEFT JOIN PlatformAvatar AS avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
 		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
-		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id")).
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = 'NORMAL'")).
 		Order(order).
 		Offset((query.Page - 1) * query.PageSize).
 		Limit(query.PageSize).
