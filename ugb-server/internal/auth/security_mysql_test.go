@@ -65,6 +65,15 @@ func TestMySQLSecurity(t *testing.T) {
 	if err := db.AutoMigrate(&ugb.Wallet{}); err != nil { // ugb_asset_ledger 已由上面的迁移 73 建好
 		t.Fatal(err)
 	}
+	// 迁移 84 给 ugb_asset_ledger 加了双池列（delta_welfare/delta_paid/balance_*_after），注册福利入账会写它们；
+	// 迁移 73 建的是旧表，这里按模型补列（HasColumn 判断，重复跑同一个库也安全）。
+	for _, field := range []string{"DeltaWelfare", "DeltaPaid", "BalanceWelfareAfter", "BalancePaidAfter"} {
+		if !db.Migrator().HasColumn(&ugb.AssetLedger{}, field) {
+			if err := db.Migrator().AddColumn(&ugb.AssetLedger{}, field); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	mysqltest.CreateTable(t, db, "000085_vip_dual_tier_gift.up.sql", "ugb_welfare_pool")
 	if err := db.Exec("INSERT INTO ugb_welfare_pool (id, total, issued, frozen) VALUES (1, 500000000, 0, 0) ON DUPLICATE KEY UPDATE total=VALUES(total)").Error; err != nil {
 		t.Fatal(err)
