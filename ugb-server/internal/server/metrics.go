@@ -123,14 +123,14 @@ func newMetrics(db *sql.DB, redisClient redis.UniversalClient) *Metrics {
 		cap:       2048,
 	}
 	registry.MustRegister(m.requests, m.duration, m.inFlight, m.panics, m.rateLimit)
-	// 自动回复执行器：队列深度、在途、丢弃与 panic，便于发现「发送已落库但自动回复积压」。
-	registry.MustRegister(async.AutoReplyMetrics()...)
 	if db != nil {
 		registry.MustRegister(mysqlPoolCollectors(db)...)
 	}
 	if redisClient != nil {
 		registry.MustRegister(redisPoolCollectors(redisClient)...)
 	}
+	// 自动回复执行器：队列深度、在途、丢弃与 panic，便于发现「发送已落库但自动回复积压」。
+	registry.MustRegister(async.AutoReplyMetrics()...)
 	m.exposition = promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
 	return m
 }
