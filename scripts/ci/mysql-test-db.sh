@@ -58,9 +58,9 @@ write_env() {
   local mysql_port="$1" redis_port="${2:-}"
   mkdir -p "$WORK"
   {
-    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(${MYSQL_DSN_HOST:-127.0.0.1}:$mysql_port)/$DB_NAME'"
+    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(${MYSQL_DSN_HOST:-git.zgugb.com}:$mysql_port)/$DB_NAME'"
     if [[ -n "$redis_port" ]]; then
-      printf "export UGB_AUTH_TEST_REDIS_ADDR=%s\n" "'127.0.0.1:$redis_port'"
+      printf "export UGB_AUTH_TEST_REDIS_ADDR=%s\n" "'${REDIS_DSN_HOST:-git.zgugb.com}:$redis_port'"
     fi
   } >"$ENV_FILE"
   printf "%s\n" "$ENV_FILE"
@@ -87,11 +87,11 @@ start_docker() {
   mysql_cid="$(docker run -d --rm --name "ugb-ci-mysql-$mark" \
     -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
     -e MYSQL_DATABASE="$DB_NAME" \
-    -p 127.0.0.1::3306 "$MYSQL_IMAGE")" || fail "docker run mysql 失败"
+    -p 3306 "$MYSQL_IMAGE")" || fail "docker run mysql 失败"
   trap 'docker rm -f "$mysql_cid" >/dev/null 2>&1 || true' EXIT
   mysql_port="$(docker port "$mysql_cid" 3306/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
   [[ -n "$mysql_port" ]] || fail "无法获取 MySQL 映射端口"
-  log "mysql-test-db: waiting for $MYSQL_IMAGE on 127.0.0.1:$mysql_port"
+  log "mysql-test-db: waiting for $MYSQL_IMAGE on all interfaces:$mysql_port"
   local deadline=$((SECONDS + TIMEOUT))
   while (( SECONDS < deadline )); do
     if docker exec "$mysql_cid" mysqladmin ping -uroot --silent >/dev/null 2>&1; then
@@ -112,11 +112,11 @@ start_docker() {
     log mysql-test-db: attached to $job_net as $MYSQL_DSN_HOST:3306
   fi
   redis_port=""
-  if redis_cid="$(docker run -d --rm --name "ugb-ci-redis-$mark" -p 127.0.0.1::6379 "$REDIS_IMAGE" 2>/dev/null)"; then
+  if redis_cid="$(docker run -d --rm --name "ugb-ci-redis-$mark" -p 6379 "$REDIS_IMAGE" 2>/dev/null)"; then
     trap 'docker rm -f "$mysql_cid" "$redis_cid" >/dev/null 2>&1 || true' EXIT
     redis_port="$(docker port "$redis_cid" 6379/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
     if [[ -n "$redis_port" ]] && wait_tcp "$redis_port"; then
-      log "mysql-test-db: redis on 127.0.0.1:$redis_port"
+      log "mysql-test-db: redis on ${REDIS_DSN_HOST:-git.zgugb.com}:$redis_port"
     else
       docker rm -f "$redis_cid" >/dev/null 2>&1 || true
       redis_port=""
