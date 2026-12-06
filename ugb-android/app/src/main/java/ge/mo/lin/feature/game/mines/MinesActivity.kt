@@ -18,11 +18,11 @@ import androidx.lifecycle.lifecycleScope
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
-import ge.mo.lin.common.network.CancellationSafe
 import ge.mo.lin.common.network.GomokuMoveRequest
 import ge.mo.lin.common.network.MinesGame
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.ui.UgbTip
+import ge.mo.lin.common.util.runCatchingCancellable
 import ge.mo.lin.databinding.ActivityMinesBinding
 import ge.mo.lin.feature.game.dual.DualGamePoller
 import ge.mo.lin.feature.game.dual.DualGameSession
@@ -91,7 +91,7 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
             try {
                 // The request itself throws, so it has to be inside the guard: building the call
                 // first let a network failure escape the page coroutine and crash.
-                CancellationSafe.call {
+                runCatchingCancellable {
                     if (cell.revealed && cell.adjMines > 0) {
                         api.minesChord(gameId, req, revision = rev)
                     } else {
@@ -121,7 +121,7 @@ class MinesActivity : BaseActivity<ActivityMinesBinding>(), MineBoardView.Listen
         lifecycleScope.launch {
             val rev = game?.updatedAt?.takeIf { it.isNotBlank() }
             try {
-                CancellationSafe.call {
+                runCatchingCancellable {
                     api.minesFlag(gameId, GomokuMoveRequest(row, col), revision = rev)
                 }
                     .onSuccess {
