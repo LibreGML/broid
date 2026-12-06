@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import coil.load
 import ge.mo.lin.R
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.SessionIntent
 import ge.mo.lin.common.network.TrendCommentMedia
@@ -188,7 +189,24 @@ internal class TrendCommentAttachments(private val activity: AppCompatActivity, 
                 val part=MultipartBody.Part.createFormData("file",file.name,file.asRequestBody(mime.toMediaType()))
                 val item=SessionIntent.run(origin){NetworkModule.mediaApi.uploadMedia(part,"trend".toRequestBody()).data}
                 if(!sameAccount()||version!=uploadVersion)return@launch
-                media=TrendCommentMedia("IMAGE",item.url);status("图片已添加 · 可同时输入文字")
+                // trend images are gated: the server only accepts the reference after audit PASS.
+                // Waiting here (send stays disabled) replaces the old misleading "200字" rejection.
+                val audit=when{
+                    item.auditStatus.equals("PASS",true)->MediaAuditWait.Result("PASS","",item.url)
+                    item.auditStatus.equals("BLOCK",true)->MediaAuditWait.Result("BLOCK",item.auditReason,item.url)
+                    else->{status("图片审核中，通过后可发送…");MediaAuditWait.await(NetworkModule.api,item.id)}
+                }
+                if(!sameAccount()||version!=uploadVersion)return@launch
+                when(audit.status){
+                    "PASS"->{media=TrendCommentMedia("IMAGE",audit.url.ifBlank{item.url});status("图片已添加 · 可同时输入文字")}
+                    "BLOCK"->{
+                        retryImage=null
+                        val reason=audit.reason.takeIf{it.isNotBlank()}?.let{"（$it）"}.orEmpty()
+                        status("图片未通过审核$reason · 请移除后更换")
+                        UgbTip.error(activity,"图片未通过审核$reason，请更换后重试")
+                    }
+                    else->status("图片审核较慢 · 点击重试")
+                }
             }catch(e:Throwable){if(e is CancellationException)throw e;if(sameAccount()&&version==uploadVersion){status("上传失败 · 点击重试");show(ge.mo.lin.common.network.ApiErrorMapper.message(e))}}
             finally{file?.delete();if(version==uploadVersion){busy=false;refreshControls()}}
         }

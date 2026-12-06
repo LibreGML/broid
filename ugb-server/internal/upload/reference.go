@@ -51,7 +51,18 @@ func Reference(ctx context.Context, db *gorm.DB, actor int64, raw string, kinds 
 	if !kindAllowed(media.Kind, kinds) {
 		return nil, ErrMediaReference
 	}
-	switch strings.ToUpper(media.Status) {
+	status := strings.ToUpper(media.Status)
+	if status == "AUDITING" {
+		// The audit row is decided before ugb_media is flipped; /media/:id/audit already reports that
+		// decision, so honour it here too instead of rejecting a reference the client was told passed.
+		switch latestAuditDecision(ctx, db, media.ID) {
+		case "PASS":
+			status = "NORMAL"
+		case "BLOCK":
+			status = "BLOCKED"
+		}
+	}
+	switch status {
 	case "AUDITING":
 		return nil, ErrMediaAuditPending
 	case "QUARANTINE", "BLOCKED":
@@ -130,4 +141,19 @@ func kindAllowed(kind string, kinds []string) bool {
 		}
 	}
 	return false
+}
+
+// latestAuditDecision returns PASS / BLOCK when the newest ugb_media_audit row for media is decided, else "".
+func latestAuditDecision(ctx context.Context, db *gorm.DB, mediaID int64) string {
+	var row struct{ Status string }
+	if err := db.WithContext(ctx).Table("ugb_media_audit").Select("status").
+		Where("media_id = ?", mediaID).Order("id DESC").Limit(1).Scan(&row).Error; err != nil {
+		return ""
+	}
+	switch strings.ToUpper(row.Status) {
+	case "PASS", "BLOCK":
+		return strings.ToUpper(row.Status)
+	default:
+		return ""
+	}
 }

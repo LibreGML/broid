@@ -39,6 +39,7 @@ import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.location.LocationHelper
 import ge.mo.lin.common.location.RegionSession
 import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.VideoPoster
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.MediaUploadItem
 import ge.mo.lin.common.network.NetworkModule
@@ -86,8 +87,8 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
     private val localVideoSources = linkedMapOf<String, String>()
     private val chosenVideoUris = linkedSetOf<String>()
     private val videoPosters = linkedMapOf<String, String>()
-    private val failedPosters = linkedSetOf<String>()
-    private val pendingPosters = linkedSetOf<String>()
+    /** Videos whose extracted frame was rejected by image audit; they must be removed before publishing. */
+    private val blockedPosters = linkedSetOf<String>()
     private var attachedVoiceUrl: String? = null
     private var attachedVoiceSeconds: Int = 0
     private var voiceUploading = false
@@ -157,7 +158,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             val uploadSourceUrls = savedInstanceState.getStringArrayList("upload_source_urls").orEmpty()
             val uploadSourceUris = savedInstanceState.getStringArrayList("upload_source_uris").orEmpty()
             uploadSourceUrls.forEachIndexed { index, url -> uploadSourceUris.getOrNull(index)?.let { uploadedSources[url] = it } }
-            failedPosters.addAll(savedInstanceState.getStringArrayList("retry_posters").orEmpty())
+            blockedPosters.addAll(savedInstanceState.getStringArrayList("blocked_posters").orEmpty())
             val posterVideos = savedInstanceState.getStringArrayList("poster_videos").orEmpty()
             val posterUrls = savedInstanceState.getStringArrayList("poster_urls").orEmpty()
             posterVideos.forEachIndexed { i, video -> posterUrls.getOrNull(i)?.let { videoPosters[video] = it } }
@@ -180,6 +181,8 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
                 )
             }
             uploadedImages.forEach { selectionOrder.add(uploadedSources[it.url] ?: localVideoSources[it.url] ?: it.url) }
+            // An audit still in REVIEW when the Activity was recreated must keep polling, or publish stays locked.
+            uploadedImages.filter { it.mime.startsWith("image/") && it.auditStatus.equals("REVIEW", true) }.forEach(::resumeImageAudit)
             attachedVoiceUrl = savedInstanceState.getString("voice_url")
             attachedVoiceSeconds = savedInstanceState.getInt("voice_seconds", 0)
             savedInstanceState.getStringArrayList("pending_uris").orEmpty().forEach { uploadMedia(Uri.parse(it)) }
@@ -209,11 +212,12 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         })
         binding.uploadStatus.setOnClickListener {
             failedUploads.toList().forEach { uploadMedia(Uri.parse(it)) }
-            failedPosters.toList().forEach { retryPoster(it) }
         }
         binding.uploadStatus.setOnLongClickListener {
             failedUploads.forEach { visualStates.remove(it); selectionOrder.remove(it) }
             failedUploads.clear()
+            // Audit-rejected images and videos are failures too; drop them so publish is not locked forever.
+            uploadedImages.filter { it.auditStatus.equals("BLOCK", true) || it.url in blockedPosters }.forEach(::dropUploaded)
             renderImagePreviews()
             refreshUploadState()
             true
@@ -625,8 +629,8 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
     private fun publish() {
         if (!sameDraftAccount()) return
         val content = binding.contentInput.text?.toString()?.trim().orEmpty()
-        if (failedPosters.isNotEmpty()) {
-            UgbTip.show(binding.root, "视频封面上传失败，请点击提示重试，或长按视频预览移除；视频和正文已保留")
+        if (blockedPosters.isNotEmpty()) {
+            UgbTip.error(this, "视频画面未通过审核，请移除该视频后重新选择")
             return
         }
         if (failedUploads.isNotEmpty()) {
@@ -641,7 +645,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             UgbTip.show(binding.root, "图片仍在审核中，请稍候再发布")
             return
         }
-        if (pendingUploads.isNotEmpty() || pendingPosters.isNotEmpty()) {
+        if (pendingUploads.isNotEmpty()) {
             UgbTip.show(binding.root, "媒体正在上传，请稍候")
             return
         }
@@ -805,7 +809,6 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             var cache: File? = null
             var poster: File? = null
             var uploadedPoster: MediaUploadItem? = null
-            var posterFailed = false
             try {
                 delay((startAt - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L))
                 if (NetworkModule.sessions.snapshot().generation != origin.generation) throw SessionChangedException()
@@ -851,42 +854,33 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
                     val part = MultipartBody.Part.createFormData("file", file.name, progressBody)
                     val uploaded = NetworkModule.mediaApi.uploadMedia(part, "trend".toRequestBody())
                     if (video) {
-                        try {
-                            poster = TrendVideoFrames.createPoster(applicationContext, uri)
-                            val jpeg = requireNotNull(poster)
-                            val posterPart = MultipartBody.Part.createFormData("file", jpeg.name, jpeg.asRequestBody("image/jpeg".toMediaType()))
-                            uploadedPoster = NetworkModule.mediaApi.uploadMedia(posterPart, "trend".toRequestBody()).data
-                        } catch (failure: Throwable) {
-                            if (failure is CancellationException) throw failure
-                            posterFailed = true
+                        // The poster is optional (feeds fall back to ranged frame extraction), so it can never
+                        // fail or stall an already uploaded video. Extract from the local copy: it avoids
+                        // provider/permission quirks and is bounded in time inside VideoPoster.
+                        poster = VideoPoster.writeJpeg(applicationContext, file, uri, prefix = "trend_poster_")
+                        poster?.let { jpeg ->
+                            try {
+                                val posterPart = MultipartBody.Part.createFormData("file", jpeg.name, jpeg.asRequestBody("image/jpeg".toMediaType()))
+                                uploadedPoster = NetworkModule.mediaApi.uploadMedia(posterPart, "trend".toRequestBody()).data
+                            } catch (failure: Throwable) {
+                                if (failure is CancellationException) throw failure
+                                uploadedPoster = null
+                            }
                         }
                     }
                     uploaded
                 } }
                 if (NetworkModule.sessions.snapshot().generation != origin.generation) throw SessionChangedException()
                 var item = result.data
-                uploadedSources[item.url] = uri.toString()
                 if (!video && item.mime.startsWith("image/")) {
                     item = awaitImageAudit(item, uri.toString(), "trend")
                 } else {
                     visualStates[uri.toString()] = UploadVisual(1f, UploadState.DONE)
                 }
-                uploadedPoster?.let { posterItem ->
-                    val auditedPoster = awaitImageAudit(posterItem, uri.toString() + "#poster", "trend")
-                    if (auditedPoster.auditStatus.equals("PASS", true)) {
-                        videoPosters[item.url] = auditedPoster.url.ifBlank { posterItem.url }
-                    } else {
-                        failedPosters.add(item.url)
-                        if (auditedPoster.auditStatus.equals("BLOCK", true)) {
-                            UgbTip.error(this@TrendPostActivity, MediaAuditWait.blockMessage("trend", auditedPoster.auditReason))
-                        }
-                    }
-                }
+                // Key by the final URL: a PASS swaps the preview URL for the CDN one.
+                uploadedSources[item.url] = uri.toString()
+                uploadedPoster?.let { posterItem -> applyPosterAudit(item.url, uri.toString(), posterItem) }
                 uploadedImages += item
-                if (posterFailed) {
-                    failedPosters.add(item.url)
-                    UgbTip.show(binding.root, "视频和正文已保留，封面上传失败，请点击提示重试")
-                }
                 if (video) localVideoSources[item.url] = uri.toString()
                 renderImagePreviews()
             } catch (failure: Throwable) {
@@ -936,35 +930,61 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         }
     }
 
-    private fun retryPoster(videoUrl: String) {
-        if (!sameDraftAccount()) return
-        if (videoUrl in pendingPosters || publishing) return
-        val local = localVideoSources[videoUrl] ?: return
-        pendingPosters.add(videoUrl)
-        renderImagePreviews()
-        refreshUploadState()
-        lifecycleScope.launch {
-            var poster: File? = null
-            try {
-                poster = TrendVideoFrames.createPoster(applicationContext, Uri.parse(local))
-                val file = requireNotNull(poster)
-                val part = MultipartBody.Part.createFormData("file", file.name, file.asRequestBody("image/jpeg".toMediaType()))
-                val uploaded = SessionIntent.run(draftOrigin) { NetworkModule.mediaApi.uploadMedia(part, "trend".toRequestBody()).data.url }
-                if (!sameDraftAccount()) return@launch
-                videoPosters[videoUrl] = uploaded
-                failedPosters.remove(videoUrl)
-                UgbTip.show(binding.root, "视频封面已上传")
-            } catch (failure: Throwable) {
-                if (failure is CancellationException) throw failure
-                failedPosters.add(videoUrl)
-                UgbTip.show(binding.root, "封面重试失败，视频和正文已保留，请稍后再试")
-            } finally {
-                poster?.delete()
-                pendingPosters.remove(videoUrl)
+    /**
+     * Poster audit never touches [failedUploads]/[visualStates] of other keys: a synthetic key there used to lock
+     * publish forever. PASS attaches the poster, BLOCK rejects the video (its frame is the video's content),
+     * slow audit simply publishes without a poster.
+     */
+    private suspend fun applyPosterAudit(videoUrl: String, sourceKey: String, posterItem: MediaUploadItem) {
+        val result = when {
+            posterItem.auditStatus.equals("PASS", true) -> MediaAuditWait.Result("PASS", "", posterItem.url)
+            posterItem.auditStatus.equals("BLOCK", true) -> MediaAuditWait.Result("BLOCK", posterItem.auditReason, posterItem.url)
+            else -> {
+                visualStates[sourceKey] = UploadVisual(1f, UploadState.AUDITING)
                 renderImagePreviews()
-                refreshUploadState()
+                MediaAuditWait.await(api, posterItem.id, timeoutMs = POSTER_AUDIT_TIMEOUT_MS)
             }
         }
+        when (result.status) {
+            "PASS" -> {
+                videoPosters[videoUrl] = result.url.ifBlank { posterItem.url }
+                visualStates[sourceKey] = UploadVisual(1f, UploadState.DONE)
+            }
+            "BLOCK" -> {
+                blockedPosters.add(videoUrl)
+                visualStates[sourceKey] = UploadVisual(0f, UploadState.AUDIT_FAILED)
+                UgbTip.error(this, "视频画面未通过审核" + result.reason.takeIf { it.isNotBlank() }?.let { "（$it）" }.orEmpty() + "，请移除后更换视频")
+            }
+            else -> visualStates[sourceKey] = UploadVisual(1f, UploadState.DONE)
+        }
+    }
+
+    private fun resumeImageAudit(item: MediaUploadItem) {
+        val source = uploadedSources[item.url] ?: item.url
+        lifecycleScope.launch {
+            val audited = awaitImageAudit(item, source, "trend")
+            val index = uploadedImages.indexOfFirst { it.url == item.url }
+            if (index < 0) return@launch
+            uploadedImages[index] = audited
+            if (audited.url != item.url) {
+                uploadedSources.remove(item.url)?.let { uploadedSources[audited.url] = it }
+            }
+            renderImagePreviews()
+            refreshUploadState()
+        }
+    }
+
+    private fun dropUploaded(item: MediaUploadItem) {
+        val source = uploadedSources[item.url] ?: localVideoSources[item.url] ?: item.url
+        uploadedImages.remove(item)
+        uploadedSources.remove(item.url)
+        localVideoSources.remove(item.url)
+        videoPosters.remove(item.url)
+        blockedPosters.remove(item.url)
+        failedUploads.remove(source)
+        visualStates.remove(source)
+        selectionOrder.remove(source)
+        chosenVideoUris.remove(source)
     }
 
     private fun sameDraftAccount(): Boolean {
@@ -978,14 +998,13 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
             it.mime.startsWith("image/") && it.auditStatus.equals("REVIEW", true)
         } || visualStates.values.any { it.state == UploadState.AUDITING }
         binding.publishButton.isEnabled =
-            pendingUploads.isEmpty() && pendingPosters.isEmpty() && failedUploads.isEmpty() &&
-                failedPosters.isEmpty() && !publishing && !voiceUploading && !auditing &&
+            pendingUploads.isEmpty() && failedUploads.isEmpty() &&
+                blockedPosters.isEmpty() && !publishing && !voiceUploading && !auditing &&
                 uploadedImages.none { it.mime.startsWith("image/") && it.auditStatus.equals("BLOCK", true) }
         binding.uploadStatus.text = when {
             voiceUploading -> getString(R.string.trend_voice_uploading)
             auditing -> "图片审核中，通过后可发布…"
-            pendingPosters.isNotEmpty() -> "正在重试上传视频封面…"
-            failedPosters.isNotEmpty() -> "视频封面上传失败 · 点击重试，或长按视频预览移除（正文已保留）"
+            blockedPosters.isNotEmpty() -> "视频画面未通过审核 · 点视频右上角 × 或长按此处移除后更换"
             failedUploads.isNotEmpty() -> "${failedUploads.size}个媒体上传失败 · 点击重试，长按移除失败项"
             else -> "最多9张图片（8MB/张）或1个MP4视频（64MB），可另加语音；点右上角 × 移除"
         }
@@ -1001,7 +1020,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         outState.putStringArrayList("media_selection_order", ArrayList(selectionOrder))
         outState.putStringArrayList("upload_source_urls", ArrayList(uploadedSources.keys))
         outState.putStringArrayList("upload_source_uris", ArrayList(uploadedSources.values))
-        outState.putStringArrayList("retry_posters", ArrayList(failedPosters + pendingPosters))
+        outState.putStringArrayList("blocked_posters", ArrayList(blockedPosters))
         outState.putStringArrayList("poster_videos", ArrayList(videoPosters.keys))
         outState.putStringArrayList("poster_urls", ArrayList(videoPosters.values))
         outState.putStringArrayList("video_source_urls", ArrayList(localVideoSources.keys))
@@ -1034,7 +1053,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
 
     private fun removePreview(preview: PostMediaPreview) {
         if (publishing || preview.uploading) return
-        preview.media?.let { uploadedImages.remove(it); uploadedSources.remove(it.url); localVideoSources.remove(it.url); videoPosters.remove(it.url); failedPosters.remove(it.url) }
+        preview.media?.let(::dropUploaded)
         failedUploads.remove(preview.source)
         visualStates.remove(preview.source)
         selectionOrder.remove(preview.source)
@@ -1046,7 +1065,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
     private fun renderImagePreviews() {
         val previews = uploadedImages.map { item ->
             val source = uploadedSources[item.url] ?: localVideoSources[item.url] ?: item.url
-            PostMediaPreview(item, source, item.mime == "video/mp4", item.url in pendingPosters,
+            PostMediaPreview(item, source, item.mime == "video/mp4", false,
                 visualStates[source] ?: UploadVisual(1f, UploadState.DONE), (item.url in uploadedSources || item.url in localVideoSources) && (source.startsWith("content:") || source.startsWith("file:")))
         }.toMutableList()
         (pendingUploads.keys + failedUploads).filter { it !in uploadedSources.values && it !in localVideoSources.values }.forEach { raw ->
@@ -1062,6 +1081,7 @@ class TrendPostActivity : BaseActivity<ActivityTrendPostBinding>() {
         const val EXTRA_TOPIC = "topic"
         const val EXTRA_TEXT = "text"
         const val EXTRA_IMAGE_URIS = "image_uris"
+        private const val POSTER_AUDIT_TIMEOUT_MS = 20_000L
     }
 }
 

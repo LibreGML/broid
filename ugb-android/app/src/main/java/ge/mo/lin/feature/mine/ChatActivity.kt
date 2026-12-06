@@ -2602,7 +2602,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             // MediaMetadataRetriever 抛异常，不能因此中断一条本可正常发送的视频；
             // 解码放到 IO 线程，避免大视频首帧解码卡主线程（#34 ANR）。
             val meta = withContext(Dispatchers.IO) { readVideoMetaBestEffort(uri) }
-            thumbFile = meta.thumb
+            // 封面复用 #33 的 VideoPoster：多数据源、多取帧策略、系统缩略图兜底、12 秒超时；失败返回 null 照常发送。
+            thumbFile = ge.mo.lin.common.media.VideoPoster.writeJpeg(
+                this@ChatActivity,
+                null,
+                uri,
+                prefix = "chat_vid_thumb_",
+                quality = 82,
+            )
             val durationMs = meta.durationMs
             val width = meta.width
             val height = meta.height
@@ -2671,55 +2678,26 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
-    private class VideoMeta(val durationMs: Int, val width: Int, val height: Int, val thumb: java.io.File?)
+    private class VideoMeta(val durationMs: Int, val width: Int, val height: Int)
 
-    /** 读取时长/宽高并抽首帧封面；任何一步失败都退回 0 / 无封面，绝不抛出。 */
+    /** 读取时长/宽高；任何一步失败都退回 0，绝不抛出（部分机型 HEVC/HDR 会让 retriever 抛异常）。 */
     private fun readVideoMetaBestEffort(uri: android.net.Uri): VideoMeta {
         val retriever = android.media.MediaMetadataRetriever()
         try {
             if (runCatching { retriever.setDataSource(this, uri) }.isFailure) {
-                return VideoMeta(0, 0, 0, null)
+                return VideoMeta(0, 0, 0)
             }
             fun meta(key: Int): Int =
                 runCatching { retriever.extractMetadata(key) }.getOrNull()
                     ?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-            val thumb = runCatching {
-                val frame = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    ?: return@runCatching null
-                // 封面限制最长边 720：4K 首帧原样上传既慢又浪费审核配额。
-                val scaled = scaleFrameWithin(frame, 720)
-                if (scaled !== frame) frame.recycle()
-                try {
-                    val out = java.io.File(cacheDir, "chat_vid_thumb_${System.currentTimeMillis()}.jpg")
-                    out.outputStream().use { stream ->
-                        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
-                    }
-                    out
-                } finally {
-                    scaled.recycle()
-                }
-            }.getOrNull()
             return VideoMeta(
                 durationMs = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION),
                 width = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
                 height = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
-                thumb = thumb,
             )
         } finally {
             runCatching { retriever.release() }
         }
-    }
-
-    private fun scaleFrameWithin(frame: android.graphics.Bitmap, maxEdge: Int): android.graphics.Bitmap {
-        val longest = maxOf(frame.width, frame.height)
-        if (longest <= maxEdge) return frame
-        val ratio = maxEdge.toDouble() / longest
-        return android.graphics.Bitmap.createScaledBitmap(
-            frame,
-            (frame.width * ratio).toInt().coerceAtLeast(1),
-            (frame.height * ratio).toInt().coerceAtLeast(1),
-            true,
-        )
     }
 
     private fun flashStatusOf(message: ChatMessage): String =
