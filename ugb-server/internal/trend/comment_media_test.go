@@ -74,7 +74,6 @@ func TestMySQLCommentMedia(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	// ugb_user_avatar 在 main 上缺失（PR #33 已修）；这里同源补上，否则配置 DSN 就红。
 	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}, &ugb.UserAvatar{}))
 	// Match the deployed column capacity; no production schema changes.
 	must(db.Exec("ALTER TABLE ugb_trend_comment MODIFY content VARCHAR(500) NOT NULL").Error)
