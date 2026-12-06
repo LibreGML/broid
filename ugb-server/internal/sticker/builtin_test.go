@@ -16,7 +16,8 @@ func TestBuiltinListsPlatformStickers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	service := NewService(nil)
+	// 直接构造：与 #67 的 NewService(store, db) 签名变更无关，两 PR 任意顺序合并都能编译。
+	service := &Service{}
 	service.SetBuiltinDir(dir)
 	items, err := service.Builtin(context.Background())
 	if err != nil {
@@ -37,7 +38,8 @@ func TestBuiltinListsPlatformStickers(t *testing.T) {
 
 // TestBuiltinMissingDir：目录未部署时返回空列表，不是 500。
 func TestBuiltinMissingDir(t *testing.T) {
-	service := NewService(nil)
+	// 直接构造：与 #67 的 NewService(store, db) 签名变更无关，两 PR 任意顺序合并都能编译。
+	service := &Service{}
 	service.SetBuiltinDir(filepath.Join(t.TempDir(), "absent"))
 	items, err := service.Builtin(context.Background())
 	if err != nil {
