@@ -2,6 +2,7 @@ package async
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -40,20 +41,14 @@ func TestFullQueueDropsInsteadOfBlocking(t *testing.T) {
 		close(release)
 		e.Close()
 	}()
-	// Occupy the queued slot; the worker may already have taken it, so fill until a submit is rejected.
+	// Park the only worker first; otherwise it can drain the queued slot between the
+	// "queue full" probe and the assertion below and the test flakes.
 	if !e.Submit(func(context.Context) { <-release }) {
 		t.Fatal("first submit rejected")
 	}
-	var rejected bool
-	for i := 0; i < 4; i++ {
-		if e.Submit(func(context.Context) {}) {
-			continue
-		}
-		rejected = true
-		break
-	}
-	if !rejected {
-		t.Fatal("queue never reported full")
+	waitFor(t, func() bool { return e.Stats().InFlight == 1 }, 2*time.Second)
+	if !e.Submit(func(context.Context) {}) {
+		t.Fatal("queue slot should accept one task while the worker is busy")
 	}
 	start := time.Now()
 	if e.Submit(func(context.Context) {}) {
@@ -62,8 +57,30 @@ func TestFullQueueDropsInsteadOfBlocking(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {
 		t.Fatalf("submit blocked for %s", elapsed)
 	}
-	if got := e.Stats().Dropped; got < 1 {
-		t.Fatalf("dropped = %d, want >= 1", got)
+	if got := e.Stats().Dropped; got != 1 {
+		t.Fatalf("dropped = %d, want 1", got)
+	}
+}
+
+func TestSubmitConcurrentWithCloseDoesNotPanic(t *testing.T) {
+	for round := 0; round < 50; round++ {
+		e := New("test-close-race", 2, 4, time.Second)
+		var wg sync.WaitGroup
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for j := 0; j < 100; j++ {
+					e.Submit(func(context.Context) {})
+				}
+			}()
+		}
+		e.Close()
+		wg.Wait()
+		e.Close() // idempotent
+		if e.Submit(func(context.Context) {}) {
+			t.Fatal("submit accepted after Close")
+		}
 	}
 }
 

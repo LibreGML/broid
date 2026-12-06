@@ -26,6 +26,10 @@ type Executor struct {
 	cancel context.CancelFunc
 	queue  chan func(context.Context)
 	wg     sync.WaitGroup
+	// mu 保护 queue 的关闭：Submit 持读锁投递，Close 持写锁关闭，
+	// 否则停机时并发 Submit 会向已关闭的 channel 发送而 panic（带崩消息主链路）。
+	mu     sync.RWMutex
+	closed bool
 
 	submitted atomic.Uint64
 	dropped   atomic.Uint64
@@ -72,10 +76,10 @@ func (e *Executor) Submit(task func(context.Context)) bool {
 	if e == nil || task == nil {
 		return false
 	}
-	select {
-	case <-e.ctx.Done():
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.closed {
 		return false
-	default:
 	}
 	e.submitted.Add(1)
 	select {
@@ -94,8 +98,15 @@ func (e *Executor) Close() {
 	if e == nil {
 		return
 	}
-	e.cancel()
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return
+	}
+	e.closed = true
 	close(e.queue)
+	e.mu.Unlock()
+	e.cancel()
 	done := make(chan struct{})
 	go func() {
 		e.wg.Wait()

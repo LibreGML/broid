@@ -39,6 +39,20 @@ func (d AutoReplyDeps) ready() bool {
 	return d.DB != nil && d.IM != nil && d.Presence != nil && d.Social != nil && d.Chat != nil
 }
 
+// releaseCooldown：发送失败时撤销 24h 冷却键。任务可能正是因执行器超时才失败，
+// 此时 ctx 已取消，沿用它删除必然失败，对方会 24 小时收不到自动回复；
+// 所以脱离取消、单独给 2 秒预算。
+func (d AutoReplyDeps) releaseCooldown(ctx context.Context, owner, peer int64) {
+	if d.Redis == nil {
+		return
+	}
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	if err := d.Redis.Del(cleanupCtx, d.cooldownKey(owner, peer)).Err(); err != nil {
+		slog.Warn("auto-reply cooldown release failed", "owner", owner, "peer", peer, "err", err)
+	}
+}
+
 // cooldownKey：cooldownKey（见实现）。
 func (d AutoReplyDeps) cooldownKey(owner, peer int64) string {
 	prefix := strings.TrimSpace(d.Prefix)
@@ -102,9 +116,7 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 	delivery, perr := d.Chat.PersistAutoReply(ctx, receiverID, senderID, text)
 	if perr != nil || delivery.Message == nil {
 		slog.Warn("auto-reply persist failed", "from", receiverID, "to", senderID, "err", perr)
-		if d.Redis != nil {
-			_ = d.Redis.Del(ctx, d.cooldownKey(receiverID, senderID)).Err()
-		}
+		d.releaseCooldown(ctx, receiverID, senderID)
 		return
 	}
 	msg := delivery.Message
@@ -121,9 +133,7 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 		// Still try a bare ping so the peer refreshes history (message is already in MySQL).
 		if pingErr := d.IM.SendC2CTextAdmin(receiverID, senderID, text, ""); pingErr != nil {
 			slog.Warn("auto-reply ping failed", "from", receiverID, "to", senderID, "err", pingErr)
-			if d.Redis != nil {
-				_ = d.Redis.Del(ctx, d.cooldownKey(receiverID, senderID)).Err()
-			}
+			d.releaseCooldown(ctx, receiverID, senderID)
 			return
 		}
 		slog.Info("auto-reply sent", "from", receiverID, "to", senderID, "rawOnline", rawOnline, "mode", "ping", "msgId", msg.ID)
@@ -133,9 +143,7 @@ func (d AutoReplyDeps) MaybeAutoReply(ctx context.Context, senderID, receiverID 
 		slog.Warn("auto-reply send failed", "from", receiverID, "to", senderID, "err", err)
 		if pingErr := d.IM.SendC2CTextAdmin(receiverID, senderID, text, ""); pingErr != nil {
 			slog.Warn("auto-reply ping failed", "from", receiverID, "to", senderID, "err", pingErr)
-			if d.Redis != nil {
-				_ = d.Redis.Del(ctx, d.cooldownKey(receiverID, senderID)).Err()
-			}
+			d.releaseCooldown(ctx, receiverID, senderID)
 			return
 		}
 		slog.Info("auto-reply sent", "from", receiverID, "to", senderID, "rawOnline", rawOnline, "mode", "ping-fallback", "msgId", msg.ID)
