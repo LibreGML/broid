@@ -188,12 +188,32 @@ func main() {
 		logger.Warn("cos image audit disabled or missing TENCENT_SECRET_*")
 	}
 
+	metrics := server.NewMetricsWithPools(mysql.SQLDB(), redis.Client())
+	paySvc, payErr := pay.New(mysql.GORM(), pay.Config{
+		Enabled:        cfg.WechatPayEnabled,
+		AppID:          cfg.WechatPayAppID,
+		MchID:          cfg.WechatPayMchID,
+		APIKey:         cfg.WechatPayAPIKey,
+		MchSerialNo:    cfg.WechatPayMchSerialNo,
+		PubKeyID:       cfg.WechatPayPubKeyID,
+		PrivateKeyPath: cfg.WechatPayPrivateKeyPath,
+		PublicKeyPath:  cfg.WechatPayPublicKeyPath,
+		NotifyURL:      cfg.WechatPayNotifyURL,
+	})
+	if payErr != nil {
+		logger.Error("create wechat pay service", "error", payErr)
+		os.Exit(1)
+	}
+	paySvc.SetNotices(noticePublisher)
+	paySvc.SetVIP(vipService)
+
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.NewWithOptions(logger, mysql, redis, server.Options{
 			RedisClient: redis.Client(),
 			RedisPrefix: redis.KeyPrefix(),
 			MySQLDB:     mysql.SQLDB(),
+			Metrics:     metrics,
 		},
 			func(router *gin.Engine) {
 				risk.Register(router, authService.RequireAuth(), redis.Client(), redis.KeyPrefix(), cfg.RASPMode, logger)
@@ -369,23 +389,6 @@ func main() {
 				}, im.NewAccountValidator(mysql.GORM()))
 			},
 			func(router *gin.Engine) {
-				paySvc, payErr := pay.New(mysql.GORM(), pay.Config{
-					Enabled:        cfg.WechatPayEnabled,
-					AppID:          cfg.WechatPayAppID,
-					MchID:          cfg.WechatPayMchID,
-					APIKey:         cfg.WechatPayAPIKey,
-					MchSerialNo:    cfg.WechatPayMchSerialNo,
-					PubKeyID:       cfg.WechatPayPubKeyID,
-					PrivateKeyPath: cfg.WechatPayPrivateKeyPath,
-					PublicKeyPath:  cfg.WechatPayPublicKeyPath,
-					NotifyURL:      cfg.WechatPayNotifyURL,
-				})
-				if payErr != nil {
-					logger.Error("create wechat pay service", "error", payErr)
-					os.Exit(1)
-				}
-				paySvc.SetNotices(noticePublisher)
-				paySvc.SetVIP(vipService)
 				if regErr := pay.Register(router, paySvc, authService.RequireAuth(), func(c *gin.Context) (int64, bool) {
 					identity := auth.CurrentUser(c)
 					return identity.ID, identity.ID > 0
@@ -415,6 +418,9 @@ func main() {
 					Mall:                     mallService,
 					// 封禁/踢下线走 auth 域：同时失效 Auth 缓存，否则被封身份在 TTL 内仍可访问。
 					AuthRevoker: adminAuthRevoker{svc: authService},
+					// 后台关单先走微信 closeorder，再决定本地终态（pay 域持有 client 与订单表）。
+					OrderCloser: payOrderCloser{svc: paySvc},
+					Metrics:     metrics,
 					PingRedis: func(ctx context.Context) error {
 						return rdb.Ping(ctx).Err()
 					},
@@ -441,6 +447,13 @@ func main() {
 	defer stop()
 	// 掼蛋：服务端到点推进超时/托管，不依赖客户端轮询。
 	go guandanService.Run(ctx)
+	// 媒体审核对账：补传/补提交超时仍 AUDITING 的图；超阈转人工并告警。
+	mediaReconciler := admin.NewMediaAuditReconciler(mysql.GORM(), cosClient, mediaDir(), metrics,
+		admin.AuditSideEffects{Cos: cosClient, Notices: noticePublisher})
+	if n, cErr := mediaReconciler.StuckMediaCount(ctx); cErr == nil {
+		metrics.SetMediaAuditingStuck(int(n))
+	}
+	go mediaReconciler.Run(ctx)
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
@@ -478,4 +491,30 @@ func (a adminAuthRevoker) RevokeAllSessions(ctx context.Context, userID int64) (
 
 func (a adminAuthRevoker) RevokeSession(ctx context.Context, userID, sessionID int64) error {
 	return a.svc.RevokeSessionByID(ctx, userID, sessionID)
+}
+
+// payOrderCloser 把 pay.Service 适配为 admin.OrderCloser：管理台不直接依赖 pay 域。
+type payOrderCloser struct{ svc *pay.Service }
+
+func (p payOrderCloser) CloseOrder(ctx context.Context, orderNo string) (admin.OrderCloseResult, error) {
+	res, err := p.svc.CloseOrder(ctx, orderNo)
+	out := admin.OrderCloseResult{
+		WechatResult:  res.WechatResult,
+		LocalStatus:   res.LocalStatus,
+		AlreadyClosed: res.AlreadyClosed,
+	}
+	if errors.Is(err, pay.ErrOrderPaid) {
+		// 微信已支付、本地未入账：交管理台对账，不能当作失败重试。
+		out.Paid = true
+		return out, nil
+	}
+	return out, err
+}
+
+// mediaDir 与 upload 包同一口径：未配置时用生产挂载点。
+func mediaDir() string {
+	if dir := strings.TrimSpace(os.Getenv("UGB_MEDIA_DIR")); dir != "" {
+		return dir
+	}
+	return "/data/ugb-media"
 }

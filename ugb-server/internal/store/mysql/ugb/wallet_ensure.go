@@ -98,14 +98,17 @@ func EnsureWalletWithLedger(ctx context.Context, db *gorm.DB, userID int64) erro
 				return err
 			}
 			if grant > 0 {
-				_ = tx.Exec(
+				// 流水失败必须让整个事务回滚：否则余额已加、流水缺失，账务对不上。
+				if err := tx.Exec(
 					`INSERT IGNORE INTO ugb_asset_ledger
 					 (user_id, currency, delta, delta_welfare, delta_paid, balance_after, balance_welfare_after, balance_paid_after, biz_type, biz_id, operation_id, created_at)
 					 VALUES (?, 'DIAMOND', ?, ?, 0, ?, ?, 0, 'REGISTER_BONUS', ?, NULL, ?)`,
 					userID, grant, grant, grant, grant,
 					fmt.Sprintf("REGISTER_BONUS_%d", userID),
 					time.Now().UTC(),
-				).Error
+				).Error; err != nil {
+					return err
+				}
 			}
 			return nil
 		}

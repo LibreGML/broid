@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -8,10 +9,15 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	ugbcos "github.com/yougeban/ugb-server/internal/cos"
 	"github.com/yougeban/ugb-server/internal/server/response"
 )
+
+// errAuditConflict：审核记录已有不同结论。重复回调不能覆盖首个结论。
+var errAuditConflict = errors.New("media audit already decided")
 
 // 文件 ugb-server/internal/admin/handlers_ims.go — 管理台 HTTP：ims（见实现） 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
@@ -89,14 +95,61 @@ func (h handler) contentAuditCallback(c *gin.Context) {
 	if status == "" {
 		status = "PASS"
 	}
+	// 回调状态必须先收敛到枚举：任意字符串落库会让媒体在 PASS/BLOCK 之外永远卡住。
+	switch status {
+	case "PASS", "REVIEW", "BLOCK":
+	default:
+		response.Error(c, http.StatusBadRequest, "INVALID_STATUS", "status 必须为 PASS/REVIEW/BLOCK")
+		return
+	}
+	ctx := c.Request.Context()
 	now := time.Now().UTC()
-	res := h.svc.db.WithContext(c.Request.Context()).Model(&MediaAudit{}).Where("id = ?", body.AuditID).
-		Updates(map[string]any{"status": status, "suggestion": body.Suggestion, "decided_at": now, "updated_at": now})
-	if res.Error != nil || res.RowsAffected == 0 {
+	var row MediaAudit
+	changed := false
+	err := h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&row, body.AuditID).Error; err != nil {
+			return err
+		}
+		current := strings.ToUpper(strings.TrimSpace(row.Status))
+		decided := current == "PASS" || current == "BLOCK"
+		if decided {
+			if current != status {
+				return errAuditConflict
+			}
+			// 同一结论重复回调：不再改行，但仍要补写媒体状态（上次可能死在 apply）。
+			return nil
+		}
+		if err := tx.Model(&MediaAudit{}).Where("id = ?", body.AuditID).
+			Updates(map[string]any{"status": status, "suggestion": body.Suggestion, "decided_at": now, "updated_at": now}).Error; err != nil {
+			return err
+		}
+		changed = true
+		row.Status = status
+		row.Suggestion = body.Suggestion
+		return nil
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "审核记录不存在")
 		return
 	}
-	response.Data(c, http.StatusOK, gin.H{"ok": true})
+	if errors.Is(err, errAuditConflict) {
+		response.Error(c, http.StatusConflict, "AUDIT_CONFLICT", "该审核已有不同结论")
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	if err := ApplyMediaAuditDecision(ctx, h.svc.db, row, status, body.Suggestion, AuditSideEffects{
+		Cos: h.opts.Cos, Notices: h.opts.Notices,
+	}); err != nil {
+		if h.opts.Metrics != nil {
+			h.opts.Metrics.ObserveMediaAuditApplyError()
+		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "处理失败")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"ok": true, "changed": changed})
 }
 
 // cosImageAuditCallback：COSImage审核回调。
@@ -133,6 +186,9 @@ func (h handler) cosImageAuditCallback(c *gin.Context) {
 		if err := applyCosAuditNotice(c.Request.Context(), h.svc.db, parsed.Notice, AuditSideEffects{
 			Cos: h.opts.Cos, Notices: h.opts.Notices,
 		}); err != nil {
+			if h.opts.Metrics != nil {
+				h.opts.Metrics.ObserveMediaAuditApplyError()
+			}
 			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "处理失败")
 			return
 		}

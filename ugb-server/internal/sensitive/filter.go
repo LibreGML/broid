@@ -25,6 +25,7 @@ import (
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // 词库为 XOR+gzip 混淆的嵌入文件（避免二进制明文被杀软误报）。
+//
 //go:embed words.bin
 var wordsBlob []byte
 
@@ -34,10 +35,10 @@ const TipBlocked = "含有敏感词"
 
 // node 结构体：node（见实现）。
 type node struct {
-	next      map[rune]*node
-	fail      *node
-	out       *node
-	wordLen   int
+	next       map[rune]*node
+	fail       *node
+	out        *node
+	wordLen    int
 	asciiShort bool
 }
 
@@ -268,10 +269,35 @@ func foldRune(r rune) rune {
 	return r
 }
 
-// isNoise：isNoise（见实现）。
+// isNoise：归一化时要丢弃的字符。
+// 攻击者用「零宽字符/格式控制符/变体选择符」把词拆开，肉眼仍是同一个词：
+// 只看空白与标点会漏掉这些不可见字符，所以按 Unicode 类别 + 显式区间兜住。
 func isNoise(r rune) bool {
 	switch r {
-	case 0, '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD':
+	case 0, '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD', '\u2060', '\u061C',
+		'\u180E', '\u200E', '\u200F':
+		return true
+	}
+	switch {
+	case r >= 0x2061 && r <= 0x2064: // invisible operators
+		return true
+	case r >= 0x2066 && r <= 0x206F: // bidi isolates + deprecated format chars
+		return true
+	case r >= 0x202A && r <= 0x202E: // bidi embedding/override
+		return true
+	case r >= 0x180B && r <= 0x180D: // Mongolian free variation selectors
+		return true
+	case r >= 0xFE00 && r <= 0xFE0F: // variation selectors
+		return true
+	case r >= 0xE0100 && r <= 0xE01EF: // variation selectors supplement
+		return true
+	case r >= 0xE0020 && r <= 0xE007F: // tag characters
+		return true
+	case r >= 0xFFF9 && r <= 0xFFFB: // interlinear annotation
+		return true
+	}
+	// Cf 覆盖上面没列到的所有「不可见格式字符」。
+	if unicode.Is(unicode.Cf, r) {
 		return true
 	}
 	if unicode.IsSpace(r) || unicode.IsControl(r) {
@@ -328,5 +354,6 @@ func mergeRanges(in [][2]int) [][2]int {
 
 // ContainsDefault：ContainsDefault（见实现）。
 func ContainsDefault(text string) bool { return Default().Contains(text) }
+
 // MaskDefault：MaskDefault（见实现）。
-func MaskDefault(text string) string   { return Default().Mask(text) }
+func MaskDefault(text string) string { return Default().Mask(text) }

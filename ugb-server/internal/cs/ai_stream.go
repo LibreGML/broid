@@ -153,9 +153,10 @@ func (h handler) aiStream(c *gin.Context) {
 	}
 
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	// FRP llama endpoint may present a non-public CA; opt-in via env (default on for current FRP).
+	// 上游默认必须校验证书：只在显式打开开关时才跳过（自签 CA 的场景由运维显式承担风险），
+	// 否则客服对话内容会被中间人完整读取。
 	insecure := strings.TrimSpace(os.Getenv("UGB_CS_AI_TLS_INSECURE"))
-	if insecure == "" || insecure == "1" || strings.EqualFold(insecure, "true") {
+	if insecure == "1" || strings.EqualFold(insecure, "true") {
 		tlsCfg.InsecureSkipVerify = true
 	}
 	client := &http.Client{

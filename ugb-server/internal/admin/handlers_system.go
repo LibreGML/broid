@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 
 	"github.com/yougeban/ugb-server/internal/server/response"
 	ugb "github.com/yougeban/ugb-server/internal/store/mysql/ugb"
@@ -33,7 +34,11 @@ func (h handler) patchSystemAdmin(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
 		return
 	}
-	values := map[string]any{"updated_at": time.Now().UTC()}
+	// 任何角色/状态变更都让权限版本 +1：旧 token 里的旧角色不能继续生效。
+	values := map[string]any{
+		"updated_at":          time.Now().UTC(),
+		"permissions_version": gorm.Expr("permissions_version + 1"),
+	}
 	if body.Status != nil {
 		values["status"] = strings.ToUpper(*body.Status)
 	}
@@ -60,8 +65,12 @@ func (h handler) resetSystemAdminPassword(c *gin.Context) {
 	var body struct {
 		Password string `json:"password"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || len(strings.TrimSpace(body.Password)) < 6 {
-		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "密码至少 6 位")
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	if !validAdminPassword(body.Password) {
+		response.Error(c, http.StatusBadRequest, "ADMIN_PASSWORD_WEAK", "密码至少 10 位，且需包含大小写/数字/符号中的三类")
 		return
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
@@ -69,8 +78,13 @@ func (h handler) resetSystemAdminPassword(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
+	// 重置密码同时让权限版本 +1：管理员被迫重新登录，旧 token 立即失效。
 	res := h.svc.db.WithContext(c.Request.Context()).Model(&AdminUser{}).Where("id = ?", aid).
-		Updates(map[string]any{"password_hash": string(hash), "updated_at": time.Now().UTC()})
+		Updates(map[string]any{
+			"password_hash":       string(hash),
+			"permissions_version": gorm.Expr("permissions_version + 1"),
+			"updated_at":          time.Now().UTC(),
+		})
 	if res.Error != nil || res.RowsAffected == 0 {
 		response.Error(c, http.StatusNotFound, "NOT_FOUND", "管理员不存在")
 		return

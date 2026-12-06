@@ -97,7 +97,13 @@ func (s gormStore) Delete(ctx context.Context, userID, stickerID int64) (bool, e
 }
 
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
-type Service struct{ store Store }
+type Service struct {
+	store Store
+	// db 用于收藏时校验「本站媒体 + 审核通过」；nil 只出现在单测里。
+	db *gorm.DB
+	// builtinDir 平台预置表情目录；空值时用 assets/stickers。
+	builtinDir string
+}
 
 // NewService 构造器（类似构造方法 / Bean 工厂）。
 func NewService(store Store) *Service { return &Service{store: store} }

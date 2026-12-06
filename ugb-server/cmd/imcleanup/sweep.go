@@ -90,8 +90,18 @@ func sweepUnknownPatterns(svc *im.Service, keepBusinessIDs []int64, purgeIDs []i
 			continue
 		}
 		toDelete := make([]map[string]string, 0)
-		for _, rawItem := range out["ResultItem"].([]any) {
-			item, _ := rawItem.(map[string]any)
+		// 远端返回结构异常时不能 panic 中断整轮清理；只在拿到列表时继续。
+		rawItems, ok := out["ResultItem"].([]any)
+		if !ok {
+			raw, _ := json.Marshal(out)
+			fmt.Fprintf(os.Stderr, "sweep unexpected ResultItem body=%s\n", string(raw))
+			continue
+		}
+		for _, rawItem := range rawItems {
+			item, ok := rawItem.(map[string]any)
+			if !ok {
+				continue
+			}
 			uid, _ := item["UserID"].(string)
 			status, _ := item["AccountStatus"].(string)
 			st := strings.ToUpper(status)
@@ -101,6 +111,12 @@ func sweepUnknownPatterns(svc *im.Service, keepBusinessIDs []int64, purgeIDs []i
 			imported++
 			if _, ok := keep[uid]; ok {
 				fmt.Printf("SWEEP_KEEP %s status=%s\n", uid, status)
+				continue
+			}
+			// 归属保护：只删本轮登记过的候选账号，远端返回的其它 UserID 一律跳过，
+			// 避免配额检查把别的项目/租户的账号带进删除列表。
+			if _, ok := seen[uid]; !ok {
+				fmt.Printf("SWEEP_SKIP %s status=%s reason=not_registered\n", uid, status)
 				continue
 			}
 			fmt.Printf("SWEEP_DELETE %s status=%s\n", uid, status)

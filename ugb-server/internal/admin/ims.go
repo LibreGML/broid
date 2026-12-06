@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -81,11 +82,24 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 	}
 
 	var row MediaAudit
+	// 按 object_key 查最新一条，不论状态：同一个审核任务重复回调时，
+	// 第二次不能因为行已 PASS/BLOCK 而查不到、又新建一行（运营会看到重复队列）。
 	err := db.WithContext(ctx).
-		Where("object_key = ? AND status IN ?", noticePayload.ObjectKey, []string{"PENDING", "REVIEW"}).
+		Where("object_key = ?", noticePayload.ObjectKey).
 		Order("id DESC").Limit(1).Find(&row).Error
 	if err != nil {
 		return err
+	}
+	if row.ID != 0 {
+		current := strings.ToUpper(strings.TrimSpace(row.Status))
+		if current == "PASS" || current == "BLOCK" {
+			if current != status {
+				// 同一 image 收到不同结论：保留首个结论，后续交人工排查（不再改媒体状态）。
+				slog.Warn("cos image audit conflicting callback ignored",
+					"objectKey", noticePayload.ObjectKey, "existing", current, "incoming", status)
+			}
+			return nil
+		}
 	}
 	if row.ID == 0 {
 		biz := ugbcos.BizFromObjectKey(noticePayload.ObjectKey)
@@ -114,7 +128,9 @@ func applyCosAuditNotice(ctx context.Context, db *gorm.DB, noticePayload ugbcos.
 		if err := db.WithContext(ctx).Model(&MediaAudit{}).Where("id = ?", row.ID).Updates(updates).Error; err != nil {
 			return err
 		}
-		_ = db.WithContext(ctx).First(&row, row.ID).Error
+		if err := db.WithContext(ctx).First(&row, row.ID).Error; err != nil {
+			return err
+		}
 	}
 	return ApplyMediaAuditDecision(ctx, db, row, status, noticePayload.Label, fx)
 }
@@ -140,12 +156,20 @@ func ApplyMediaAuditDecision(ctx context.Context, db *gorm.DB, row MediaAudit, s
 		} else if strings.TrimSpace(media.ObjectKey) != "" {
 			// Cos client may be nil in tests; still mark path-ready.
 		}
-		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).Updates(updates).Error
+		// 写库失败必须返回错误让回调回 5xx：吞掉就等于「审核通过了但媒体还是 AUDITING」。
+		if err := db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).Updates(updates).Error; err != nil {
+			return err
+		}
 	case "BLOCK":
-		_ = db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).
-			Updates(map[string]any{"status": "QUARANTINE", "updated_at": now}).Error
+		if err := db.WithContext(ctx).Model(&ugb.Media{}).Where("id = ?", mediaID).
+			Updates(map[string]any{"status": "QUARANTINE", "updated_at": now}).Error; err != nil {
+			return err
+		}
 		if fx.Cos != nil && fx.Cos.Ready() && strings.TrimSpace(media.ObjectKey) != "" {
-			_ = fx.Cos.DeleteObject(ctx, media.ObjectKey)
+			// 删对象是外部副作用：失败只记日志，重试整段回调反而会重复删。
+			if err := fx.Cos.DeleteObject(ctx, media.ObjectKey); err != nil {
+				slog.Warn("media object delete failed", "mediaId", mediaID, "objectKey", media.ObjectKey, "err", err)
+			}
 		}
 		detachMediaAttachments(ctx, db, &media)
 		scrubTrendsForMedia(ctx, db, &media)

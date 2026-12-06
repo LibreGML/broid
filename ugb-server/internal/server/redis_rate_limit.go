@@ -82,9 +82,11 @@ func (l *RedisIPRateLimit) Middleware(pathPrefix string) gin.HandlerFunc {
 // allow：允许。
 func (l *RedisIPRateLimit) allow(ctx context.Context, key string) (bool, int, error) {
 	full := l.prefix + key
+	// 过期只在窗口首次计数时设置：每次 INCR 都 EXPIRE 会把窗口无限续期，
+	// 持续访问的 IP 永远不会复位，等于永久封禁。
 	pipe := l.client.TxPipeline()
 	incr := pipe.Incr(ctx, full)
-	pipe.Expire(ctx, full, l.window)
+	pipe.ExpireNX(ctx, full, l.window)
 	if _, err := pipe.Exec(ctx); err != nil {
 		return false, 0, err
 	}

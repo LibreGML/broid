@@ -38,6 +38,8 @@ func Register(router *gin.Engine, service *Service, authMiddleware gin.HandlerFu
 	group := router.Group("/api/ugb/stickers")
 	group.Use(authMiddleware)
 	group.GET("", h.list)
+	// 内置表情：平台预置资源，免审核、只带 id/url（客户端不再先上传再收藏）。
+	group.GET("/builtin", h.builtin)
 	group.POST("", h.add)
 	group.DELETE("/:id", h.remove)
 }
@@ -106,4 +108,19 @@ func (h handler) remove(c *gin.Context) {
 		return
 	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
+}
+
+// builtin：内置表情列表。
+func (h handler) builtin(c *gin.Context) {
+	userID, ok := h.currentUser(c)
+	if !ok || userID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "AUTH_UNAUTHORIZED", "请先登录")
+		return
+	}
+	items, err := h.service.Builtin(c.Request.Context())
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items})
 }

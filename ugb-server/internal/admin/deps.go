@@ -32,7 +32,30 @@ type RegisterOptions struct {
 	// AuthRevoker 撤销用户会话并失效 Auth 缓存；nil 时退化为仅改 DB（旧行为）。
 	// 封禁/踢下线必须经由它，否则被盗/被封身份在缓存 TTL 内仍可通过鉴权。
 	AuthRevoker AuthRevoker
+	// Metrics 暴露审核落库失败/卡死指标；nil 时静默（测试与不采集指标的部署）。
+	Metrics MediaAuditMetrics
+	// OrderCloser 后台关单前先向微信关单；nil 时退化为只改本地（未启用微信支付）。
+	OrderCloser OrderCloser
 }
+
+// OrderCloseResult 支付域关单结果：WechatResult 写进审计，AlreadyClosed/Paid 决定回给运营的状态。
+type OrderCloseResult struct {
+	WechatResult  string
+	LocalStatus   string
+	AlreadyClosed bool
+	Paid          bool
+}
+
+// OrderCloser 由 pay.Service 适配；pay 域持有微信 client 与订单表，admin 只消费结果。
+type OrderCloser interface {
+	CloseOrder(ctx context.Context, orderNo string) (OrderCloseResult, error)
+}
+
+// noopMediaAuditMetrics 让未注入指标的部署不必到处判空。
+type noopMediaAuditMetrics struct{}
+
+func (noopMediaAuditMetrics) SetMediaAuditingStuck(int)    {}
+func (noopMediaAuditMetrics) ObserveMediaAuditApplyError() {}
 
 // AuthRevoker 管理台吊销会话所需的最小 auth 能力（由 auth.Service 适配实现）。
 type AuthRevoker interface {
