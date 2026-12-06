@@ -13,9 +13,9 @@
 | 字段 | 内容 |
 |---|---|
 | 阶段 | CI/运营收尾（分支 `fix/ci-ops-webadmin-2`，未部署）：官网联系表单 + 压测隔离/凭据 + 每夜 staging 只读回归 + 后台字段/回跳/重复提交 + 镜像保留 + 双副本演练 |
-| 本次 | 见 DELTA 1：官网联系表单接口（迁移 114）+ 共享轮询 + 画布降级；压测只跑清单表/隔离库、遇资金表拒绝、token 移出证据；Android Live 测试改 staging 基址 + 每夜只读回归；后台分类字段对齐、登录回跳兼容、发送中早退、弹窗失败不关；镜像清理保留回滚镜像 + 双副本演练脚本 |
-| 未完成 | 部署 schema 114（含新接口，B5 本机无生产密钥，待 main CD）；官网/后台未构建（无 node_modules、npm 离线被策略禁用）；PowerShell 未执行（无 pwsh）；Android 未编译（无 SDK）；压测/演练未在隔离环境实跑 |
-| 下一步 | 合并本 PR → Gitea CD 部署 114 → 官网提交一条联系表单验证三态 → 隔离环境跑 `backup/run-write-load/restore` 验证清单表与清理 → 配仓库变量 `UGB_STAGING_API_BASE_URL` 后观察每夜只读回归 → 隔离环境 `drill-dual-replica.sh --execute` 四场景 |
+| 本次 | 见 DELTA 1：官网联系表单接口（迁移 116）+ 共享轮询 + 画布降级；压测只跑清单表/隔离库、遇资金表拒绝、token 移出证据；Android Live 测试改 staging 基址 + 每夜只读回归；后台分类字段对齐、登录回跳兼容、发送中早退、弹窗失败不关；镜像清理保留回滚镜像 + 双副本演练脚本 |
+| 未完成 | 部署 schema 116（含新接口，B5 本机无生产密钥，待 main CD）；官网/后台未构建（无 node_modules、npm 离线被策略禁用）；PowerShell 未执行（无 pwsh）；Android 未编译（无 SDK）；压测/演练未在隔离环境实跑 |
+| 下一步 | 合并本 PR → Gitea CD 部署 116 → 官网提交一条联系表单验证三态 → 隔离环境跑 `backup/run-write-load/restore` 验证清单表与清理 → 配仓库变量 `UGB_STAGING_API_BASE_URL` 后观察每夜只读回归 → 隔离环境 `drill-dual-replica.sh --execute` 四场景 |
 | 坑 | MySQL `ON CONFLICT DO NOTHING` 的 RowsAffected 不可靠（会把重复当新写入）→ 先查 + 唯一索引 1062 兜底；GORM `Updates` 自带事务（sqlmock 需 Begin/Commit）；Admin `ctx.run` 吞异常（必须按返回值决定关弹窗）；npm 离线安装被 `EALLOWREMOTE` 阻断；当前开发机没有生产 SSH 密钥 |
 
 ---
@@ -73,8 +73,10 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-### 1. 2026-12-05 · CI/运营收尾：#62 官网 / #44 压测隔离 / #43 压测凭据 / #41 每夜 staging / #47 演练与镜像 / #57 后台字段
-- 官网：新增 `POST /api/ugb/office/contact`（迁移 **114** `ugb_office_contact` + 10 分钟指纹去重 + 10 次/分钟/IP 限流；成功/重复/失败三态反馈）；下载统计改共享轮询（仅页面可见、三入口一次）；联系表单/下载统计注释明确网关与匿名口径；HeroStage 加 WebGL 探测 + 画布错误边界降级
+> 2026-12-06 批次说明：PR #33 / #64 / #65 / #66 / #67 / #68 共用下面这一段（六个分支字节一致），任意顺序合并都不会在本文件冲突；「待合并」以 Gitea 上 PR 状态为准。
+
+### 1. 2026-12-05 · CI/运营收尾：#62 官网 / #44 压测隔离 / #43 压测凭据 / #41 每夜 staging / #47 演练与镜像 / #57 后台字段（PR #68，待合并；依赖 #33 #66）
+- 官网：新增 `POST /api/ugb/office/contact`（迁移 **116** `ugb_office_contact`（114/115 已由 #66 占用） + 10 分钟指纹去重 + 10 次/分钟/IP 限流；成功/重复/失败三态反馈）；下载统计改共享轮询（仅页面可见、三入口一次）；联系表单/下载统计注释明确网关与匿名口径；HeroStage 加 WebGL 探测 + 画布错误边界降级
 - 压测：`stress-policy.ps1` 统一清单表/资金表模式/清理条件/专用账号；备份只 dump 清单表 + CHECKSUM 基线，恢复只进隔离库、只重放清单表、遇资金表拒绝、按账号清理并按本轮 Redis 前缀（`STRESS_<stamp>`）；写压测要求隔离基址、备份失败即刻中止
 - 压测凭据：mint 只读隔离环境短信配置、号码限 `stress-accounts.txt`、token 移出证据目录（`server-handoff/stress/tokens/` 已 gitignore），证据只记 sha256 前 12 位/长度
 - Android：5 个 Live 类 + 视频 3 例 + 安全远程用例改读 `-e ugbApiBaseUrl`（拒绝生产域名、校验包基址）；新增每夜 `pipeline-android-nightly.yml`（只组装 staging + 测试 APK，用 am instrument 跑 25 个只读用例）；staging 变体加 `matchingFallbacks=debug`（AGP 9 下库模块无 staging 变体）
@@ -82,23 +84,29 @@
 - 运维：`prune_disk.sh` 保护 `.last-good-image`/最近 release/最近 3 个标签；新增 `drill-dual-replica.sh`（默认 dry-run，拒绝生产，四场景 A/B/C/D，C 未给命令则 SKIP）+ `docs/ops/dual-replica-drill.md`
 - 验证：`verify-server.sh` 通过（真实 MySQL 3307，含新增 `TestMySQLOfficeContactDedupe`）；官网/后台未构建（本机无 node_modules、npm 离线被策略禁用 remote 包）；PowerShell 未执行（无 pwsh，仅内嵌 Python 编译 + `bash -n`）；未部署（B5，待 main CD）
 
-### 2. 2026-11-26 · Prometheus 指标接入 + `/metrics` 公网收紧（ADR 0010）
-- `internal/server/metrics.go` 改用 `client_golang` v1.25.0：按接口/方法/状态码的计数、耗时直方图、in-flight、panic、限流结果、MySQL/Redis 连接池、Go 运行时；Prometheus 按默认配置即可抓
-- JSON 汇总去掉探活；`authFail`→`unauthorized`、`redisErrors`→`rateLimitRedisErrors`、删 `mysqlWait`
-- `deploy/ugb-api.conf` 加 `location = /ugb-api/metrics { deny all; }`；新增 `metrics-fetch` / `metrics-exposure-smoke`，`metrics-check` / `backup-pre-stress` / `run-ladder` 改走 SSH
-- 依赖被动升级 `golang-jwt/v5` v5.3.0→v5.3.1（`client_golang` 强制；`internal/auth`、`internal/admin` 测试通过）
-- 本机无生产密钥（B5），未自部署：合入 main 后由 Gitea CD 部署；本地 CI 门禁通过、真实 Prometheus 演练 16 项通过、nginx 预演通过；上线判据 `metrics-exposure-smoke.ps1` 退出 0
+### 2. 2026-12-05 · 支付日键/事务化 + 后台审计收口（PR #66，已部署）
+- release `20261205-174529-15812fff`：滚动部署到生产，`/ugb-api/ready` 200（mysql/redis connected），冒烟 12/12 200
+- `wallet.Spend/spendLegacy` 全链路事务化（持锁/扣减/日计数/池划转/流水同提交）；`fate` 改用 `wallet.DayKey` 与 `WELFARE_DAILY_LIMITED`
+- `cs` 上游 TLS 默认校验；限流 `ExpireNX` 只在窗口首计数；评论取最新 50 条
+- `admin` 审计 IP 走可信代理链、CSV 公式转义；`imcleanup` 归属校验；compose 加 `mem_limit`/`GOMEMLIMIT` 与 tmpfs 256m
+- `pay` 已关单收到成功回调改 `ReconcileRequiredError`（回 SUCCESS 停止重发、留对账痕迹）
 
-### 3. 2026-11-13 · 周边商家 U币 闭环 + 随心涂鸦（ADR 0009）
-- 迁移 `000109_mall_u_coin_loop`：多地址表、订单快照/幂等、`ugb_mall_merchant_payable`、申请审核字段、`ugb_official` ON
-- Go `internal/mall/{order,money,address,shelf,merchant_admin}.go`；后台 `/api/ugb/admin/mall/*`；ugb-admin 6 页
-- Android `MallShelfActivity` / `MallOrdersActivity` / `MallAddressActivity`；`feature/message/doodle/`
-- 未部署、未真机（业主本次明确不要）
+### 3. 2026-12-05 · 自动回复改走有界执行器（#38）（PR #65，待合并）
+- 新增 `internal/async`：4 worker + 512 队列 + 单任务 5s 超时 + worker 内 panic 恢复；队满丢弃并计数，`Close` 宽限超时返回
+- `im/callback.go`、`im/outbound_http.go`：两处裸 `go h.autoReply.MaybeAutoReply` 改为 `async.SubmitAutoReply`，任务继承可取消根 context
+- `server/metrics.go`：注册 `ugb_async_*`（队列深度/在途/提交/丢弃/panic/耗时）
+- 验证：`verify-server.sh` 通过（迁移一致性 113）；`internal/async` 4 条单测通过；压测与生产部署待 CD（B5 无本机 SSH）
 
-### 4. 2026-11-13 · 资料引导选填 + 礼物飘条一次性
-- 引导：签名/声线/交友卡片选填；头像/昵称/城市/性别/生日必填；服务端收尾校验对齐
-- 礼物 recent：2h 窗口 + `recordNo` 已读去重，禁止循环重播多房旧事件
+### 4. 2026-12-05 · 扫雷网络失败不崩溃 + Android 媒体上传管线（PR #64 / #67，待合并）
+- 扫雷（PR #64，#45）：揭格/联动揭格/插旗请求包进 `runCatchingCancellable`，网络失败回到提示而不是逃出页面协程；`finally` 复位 `poller.acting`，取消后棋盘不再锁死
+- `common/util/CancellationSafe.runCatchingCancellable`：取消继续抛出，其余失败交给调用方；#64 与 #67 的这份文件字节一致；`CancellationSafeTest`（JVM 3 条）+ `CancellationSafeDeviceTest`（真机 2/2）
+- 真机（23113RKC6C · Android 16）：断网 8s 后棋盘与「认输」可用、点击格子不崩溃、恢复网络正常；单台设备进不了 PLAYING 局面，揭格失败路径由单测覆盖
+- 媒体管线（PR #67，#34 #35 #36 #42 #53 #54 #56）：`MediaUploader` 统一上传（IO 线程、大小预检、HEIC→JPEG）；内置表情缓存、客服图片/收藏表情先等审核；30 处 `launch` 内 `runCatching` 改可取消版本；私聊视频元数据/封面改为尽力而为（读不到或封面上传失败照样发视频）
+- 服务端（PR #67）：`sticker.Add` 只收本站已审核媒体；`cs` 图片/语音走 `upload.Reference`；HEIC 返回 `MEDIA_HEIC_UNSUPPORTED`；Discover 头像只取 `NORMAL`
+- 未做：#67 真机回归（HEIC 上传、客服违禁图、内置表情、语聊房建房）；生产部署待合入 main 后 CD
 
-### 5. 2026-11-13 · 登录底视频/字标与取消默认手机号
-- `login_bg_video.mp4` centerCrop；透明底 `ic_login_logo.png`；去掉 DEBUG 预填手机号
-
+### 5. 2026-12-04 · 动态评论图片审核提示 + 视频封面卡死修复（PR #33，待合并 · 工单 #30 #31 #32）
+- Go `trend/comment_media.go`：评论附件审核中、驳回、无效分别返回 `MEDIA_AUDIT_PENDING` / `MEDIA_AUDIT_BLOCKED` / `MEDIA_INVALID`，不再回落成「200 字」；发布动态的媒体错误改为 `MEDIA_INVALID`（原来报「2000 字」）；`upload.Reference` 在审核行已有结论时以它为准，与 `/media/:id/audit` 一致
+- Android：评论图等审核通过后才能发送；新增 `common/media/VideoPoster`（多数据源、多取帧策略、系统缩略图兜底、12 秒超时）；视频封面改为可选，删除 `#poster` 假 key 和 `retryPoster`；Activity 重建后继续轮询审核；长按可清除被驳回的媒体；私聊视频抽帧失败或审核超时不再中断发送
+- 验证：`go test ./...` 全部通过；MySQL 集成测试新增审核用例（旧代码上能复现「200 字」报错）；`compileDebugKotlin` 通过；trend 单测 28/28 通过
+- 未做：真机截图（本机没有 adb 设备）；生产部署（本机没有生产密钥，合入 main 后由 CD 部署）
