@@ -754,11 +754,6 @@ func (s *Service) send(ctx context.Context, userID int64, request SendRequest, r
 		if retryDuplicate {
 			return s.send(ctx, userID, operationParameters, false)
 		}
-		// 锁冲突且重试后仍失败：同一个 RequestID 的并发请求落在别的 actor 上，
-		// 语义是「请求标识已用于其它操作」而不是「稍后重试」。幂等键冲突优先。
-		if !errors.Is(settleErr, errDuplicateRecord) {
-			return SendResult{}, ErrRequestConflict
-		}
 		return SendResult{}, &Error{Status: http.StatusConflict, Code: "GIFT_RETRY_CONFLICT", Message: "赠礼处理中，请稍后重试"}
 	}
 	if settleErr != nil {
