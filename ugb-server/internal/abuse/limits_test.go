@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"net/http/httptest"
-	"os"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 )
@@ -16,13 +16,8 @@ import (
 // Exercise the actual middleware on isolated Redis, including normal send
 // bursts, per-resource reads, header contracts and its supported rollback flag.
 func TestRealRedisNormalTrafficAndRetryContract(t *testing.T) {
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		t.Skip("isolated Redis not configured")
-	}
-	if !strings.HasPrefix(addr, "127.0.0.1:") || !strings.HasSuffix(addr, ":26379") {
-		t.Fatal("refusing non-isolated Redis")
-	}
+	// 与其它集成测试同一规则：本地未配置可跳过，CI 必须提供；地址须为回环或一次性 CI 容器。
+	addr := mysqltest.RedisAddr(t)
 	c := redis.NewClient(&redis.Options{Addr: addr})
 	defer c.Close()
 	ctx := context.Background()
@@ -131,13 +126,8 @@ func TestBudgetClassification(t *testing.T) {
 }
 
 func TestRealRedisTokenBucketAndUploadLeases(t *testing.T) {
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		t.Skip("isolated Redis not configured")
-	}
-	if !strings.HasPrefix(addr, "127.0.0.1:") || !strings.HasSuffix(addr, ":26379") {
-		t.Fatal("refusing non-isolated Redis endpoint")
-	}
+	// 与其它集成测试同一规则：本地未配置可跳过，CI 必须提供；地址须为回环或一次性 CI 容器。
+	addr := mysqltest.RedisAddr(t)
 	client := redis.NewClient(&redis.Options{Addr: addr})
 	defer client.Close()
 	ctx := context.Background()
@@ -189,13 +179,8 @@ func TestRealRedisTokenBucketAndUploadLeases(t *testing.T) {
 }
 
 func TestRealRedisConfirmedCooldownModes(t *testing.T) {
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		t.Skip("isolated Redis not configured")
-	}
-	if !strings.HasPrefix(addr, "127.0.0.1:") || !strings.HasSuffix(addr, ":26379") {
-		t.Fatal("refusing non-isolated Redis")
-	}
+	// 与其它集成测试同一规则：本地未配置可跳过，CI 必须提供；地址须为回环或一次性 CI 容器。
+	addr := mysqltest.RedisAddr(t)
 	c := redis.NewClient(&redis.Options{Addr: addr})
 	defer c.Close()
 	ctx := context.Background()

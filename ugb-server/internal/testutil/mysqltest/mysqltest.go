@@ -10,6 +10,7 @@ package mysqltest
 import (
 	"context"
 	"database/sql"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -82,7 +83,24 @@ func RedisAddr(t *testing.T) string {
 		}
 		t.Skipf("未配置 %s；本地允许跳过（CI 以 %s=1 强制真实执行）", redisEnv, requiredEnv)
 	}
+	// 部分用例会 FlushDB / 批量删键：只接受本机回环或 scripts/ci/mysql-test-db.sh 起的
+	// 一次性容器（ugb-ci-redis-*），绝不对任意地址动手，误配到生产 Redis 也只会直接失败。
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatalf("解析 %s=%q 失败: %v", redisEnv, addr, err)
+	}
+	if !isolatedRedisHost(host) {
+		t.Fatalf("拒绝非隔离 Redis %q：只允许 127.0.0.1/localhost/::1 或 ugb-ci-redis-* 容器", addr)
+	}
 	return addr
+}
+
+func isolatedRedisHost(host string) bool {
+	switch host {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	}
+	return strings.HasPrefix(host, "ugb-ci-redis-")
 }
 
 // CreateTable 从嵌入式迁移文件里取出某张表的 CREATE TABLE 语句并执行。

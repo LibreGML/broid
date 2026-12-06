@@ -64,9 +64,7 @@ func TestMySQLCommentMedia(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}))
-	// 评论媒体校验会读 ugb_user_avatar；原夹具漏建，导致本用例在 main 上一直是坏的（#39）。
-	must(db.Exec("CREATE TABLE IF NOT EXISTS `ugb_user_avatar` (user_id BIGINT PRIMARY KEY, media_id BIGINT UNSIGNED NOT NULL, updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))").Error)
+	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}, &ugb.UserAvatar{}))
 	// Match the deployed column capacity; no production schema changes.
 	must(db.Exec("ALTER TABLE ugb_trend_comment MODIFY content VARCHAR(500) NOT NULL").Error)
 	must(db.Exec("CREATE TABLE `User` (id BIGINT PRIMARY KEY,nickname VARCHAR(100),avatarId BIGINT NULL)").Error)

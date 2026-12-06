@@ -58,19 +58,22 @@ write_env() {
   local mysql_port="$1" redis_port="${2:-}"
   mkdir -p "$WORK"
   {
-    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(${MYSQL_DSN_HOST:-git.zgugb.com}:$mysql_port)/$DB_NAME'"
+    printf "export UGB_AUTH_TEST_MYSQL_DSN=%s\n" "'root:@tcp(${MYSQL_DSN_HOST:-127.0.0.1}:$mysql_port)/$DB_NAME'"
     if [[ -n "$redis_port" ]]; then
-      printf "export UGB_AUTH_TEST_REDIS_ADDR=%s\n" "'${REDIS_DSN_HOST:-git.zgugb.com}:$redis_port'"
+      printf "export UGB_AUTH_TEST_REDIS_ADDR=%s\n" "'${REDIS_ADDR_HOST:-127.0.0.1}:$redis_port'"
     fi
   } >"$ENV_FILE"
   printf "%s\n" "$ENV_FILE"
 }
 
-# 扫描端口直到能建 TCP 连接。
+# 从「当前进程」（也就是之后跑 go test 的那个容器）探测 TCP 可达。
+# 用法：wait_tcp PORT 或 wait_tcp HOST PORT。
 wait_tcp() {
-  local port="$1" deadline=$((SECONDS + TIMEOUT))
+  local host="127.0.0.1" port="$1"
+  if [[ $# -ge 2 ]]; then host="$1"; port="$2"; fi
+  local deadline=$((SECONDS + TIMEOUT))
   while (( SECONDS < deadline )); do
-    if timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" 2>/dev/null; then
+    if timeout 2 bash -c "exec 3<>/dev/tcp/$host/$port" 2>/dev/null; then
       return 0
     fi
     sleep 2
@@ -81,47 +84,73 @@ wait_tcp() {
 start_docker() {
   # 不能用 local：EXIT trap 在函数返回后才执行，那时局部变量已销毁，
   # set -u 下拿到就是 unbound variable（CI 已实测踩到）。这里用全局并先置空。
-  mark=""; mysql_cid=""; redis_cid=""; mysql_port=""; redis_port=""
+  mark=""; mysql_cid=""; redis_cid=""; mysql_port=""; redis_port=""; mysql_host=""; redis_host=""
   mark="$(date +%s)-$$-$RANDOM"
-  # 随机宿主端口：映射容器内固定端口，避免并发 job 抢端口。
-  mysql_cid="$(docker run -d --rm --name "ugb-ci-mysql-$mark" \
+
+  # 在 Gitea Act Runner 里，本进程跑在 job 容器中，容器内的 127.0.0.1 是 job 容器自己，
+  # 访问不到 `-p 127.0.0.1::3306` 发布在宿主机回环上的端口。所以先识别 job 网络，
+  # 让 MySQL/Redis 直接加入该网络、按容器名访问；本地 docker（无 job 网络）才走端口发布。
+  local job_net="" net_args=() mysql_pub=() redis_pub=()
+  job_net=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' "$(hostname)" 2>/dev/null | grep -m1 GITEA-ACTIONS || true)
+  if [[ -n "$job_net" ]]; then
+    net_args=(--network "$job_net")
+    log "mysql-test-db: job network $job_net"
+  else
+    mysql_pub=(-p 127.0.0.1::3306)
+    redis_pub=(-p 127.0.0.1::6379)
+  fi
+
+  # 失败时清理已起的容器；成功返回前必须撤掉这个 trap（见文件末尾 trap - EXIT）。
+  # 本脚本作为子进程被 verify-server.sh 调用，若成功路径也触发 EXIT trap，
+  # 容器会在 go test 开始前就被删掉——测试只能看到 dial 失败（#68 CI 首次红的根因）。
+  trap 'docker rm -f "$mysql_cid" "$redis_cid" >/dev/null 2>&1 || true' EXIT
+
+  mysql_cid="$(docker run -d --rm --name "ugb-ci-mysql-$mark" "${net_args[@]}" "${mysql_pub[@]}" \
     -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
     -e MYSQL_DATABASE="$DB_NAME" \
-    -p 3306 "$MYSQL_IMAGE")" || fail "docker run mysql 失败"
-  trap 'docker rm -f "$mysql_cid" >/dev/null 2>&1 || true' EXIT
-  mysql_port="$(docker port "$mysql_cid" 3306/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
-  [[ -n "$mysql_port" ]] || fail "无法获取 MySQL 映射端口"
-  log "mysql-test-db: waiting for $MYSQL_IMAGE on all interfaces:$mysql_port"
-  local deadline=$((SECONDS + TIMEOUT))
+    "$MYSQL_IMAGE")" || fail "docker run mysql 失败"
+  if [[ -n "$job_net" ]]; then
+    mysql_host="ugb-ci-mysql-$mark"; mysql_port=3306
+  else
+    mysql_host="127.0.0.1"
+    mysql_port="$(docker port "$mysql_cid" 3306/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
+    [[ -n "$mysql_port" ]] || fail "无法获取 MySQL 映射端口"
+  fi
+  log "mysql-test-db: waiting for $MYSQL_IMAGE on $mysql_host:$mysql_port"
+
+  # 就绪判定走 TCP 查询而不是 socket ping：mysql 镜像初始化阶段会先起一个
+  # --skip-networking 的临时实例，socket ping 会提前成功，随后实例重启，测试连上即断。
+  local deadline=$((SECONDS + TIMEOUT)) ready=0
   while (( SECONDS < deadline )); do
-    if docker exec "$mysql_cid" mysqladmin ping -uroot --silent >/dev/null 2>&1; then
-      break
+    if docker exec "$mysql_cid" mysql --protocol=tcp -h127.0.0.1 -uroot -e "SELECT 1" >/dev/null 2>&1; then
+      ready=1; break
     fi
     sleep 2
   done
-  docker exec "$mysql_cid" mysqladmin ping -uroot --silent >/dev/null 2>&1 \
-    || fail "MySQL 实例在 ${TIMEOUT}s 内未就绪"
-  docker exec "$mysql_cid" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS $DB_NAME" >/dev/null
-  log "mysql-test-db: database $DB_NAME ready"
+  (( ready )) || { docker logs --tail 50 "$mysql_cid" >&2 2>&1 || true; fail "MySQL 实例在 ${TIMEOUT}s 内未就绪"; }
+  docker exec "$mysql_cid" mysql --protocol=tcp -h127.0.0.1 -uroot -e "CREATE DATABASE IF NOT EXISTS $DB_NAME" >/dev/null
+  # 再从测试所在容器实测一次可达，避免「容器里 ready、测试进程连不上」。
+  wait_tcp "$mysql_host" "$mysql_port" || fail "MySQL 在容器内就绪，但从当前进程连不上 $mysql_host:$mysql_port"
+  MYSQL_DSN_HOST="$mysql_host"
+  log "mysql-test-db: database $DB_NAME ready at $mysql_host:$mysql_port"
 
-  MYSQL_DSN_HOST="127.0.0.1"
-  job_net=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' "$(hostname)" 2>/dev/null | grep -m1 GITEA-ACTIONS || true)
-  if [[ -n $job_net ]] && docker network connect $job_net $mysql_cid >/dev/null 2>&1; then
-    MYSQL_DSN_HOST=ugb-ci-mysql-$mark
-    mysql_port=3306
-    log mysql-test-db: attached to $job_net as $MYSQL_DSN_HOST:3306
-  fi
-  redis_port=""
-  if redis_cid="$(docker run -d --rm --name "ugb-ci-redis-$mark" -p 6379 "$REDIS_IMAGE" 2>/dev/null)"; then
-    trap 'docker rm -f "$mysql_cid" "$redis_cid" >/dev/null 2>&1 || true' EXIT
-    redis_port="$(docker port "$redis_cid" 6379/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
-    if [[ -n "$redis_port" ]] && wait_tcp "$redis_port"; then
-      log "mysql-test-db: redis on ${REDIS_DSN_HOST:-git.zgugb.com}:$redis_port"
+  if redis_cid="$(docker run -d --rm --name "ugb-ci-redis-$mark" "${net_args[@]}" "${redis_pub[@]}" "$REDIS_IMAGE" 2>/dev/null)"; then
+    if [[ -n "$job_net" ]]; then
+      redis_host="ugb-ci-redis-$mark"; redis_port=6379
+    else
+      redis_host="127.0.0.1"
+      redis_port="$(docker port "$redis_cid" 6379/tcp | sed -n "s/.*:\([0-9]*\)$/\1/p")"
+    fi
+    if [[ -n "$redis_port" ]] && wait_tcp "$redis_host" "$redis_port"; then
+      log "mysql-test-db: redis on $redis_host:$redis_port"
     else
       docker rm -f "$redis_cid" >/dev/null 2>&1 || true
-      redis_port=""
+      redis_cid=""; redis_host=""; redis_port=""
       log "mysql-test-db: WARN Redis 未就绪；鉴权重放用例在 CI 会失败"
     fi
+  else
+    redis_cid=""
+    log "mysql-test-db: WARN docker run redis 失败（镜像 $REDIS_IMAGE）"
   fi
 
   {
@@ -130,7 +159,10 @@ start_docker() {
     printf "redis_cid=%s\n" "${redis_cid:-}"
     printf "mysql_port=%s\n" "$mysql_port"
   } >"$STATE_FILE"
+  REDIS_ADDR_HOST="$redis_host"
   write_env "$mysql_port" "$redis_port"
+  # 成功：容器的生命周期交给 `stop`（verify-server.sh 的 EXIT trap 调用），这里不能再删。
+  trap - EXIT
 }
 
 start_native() {
