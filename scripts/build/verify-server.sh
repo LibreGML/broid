@@ -65,6 +65,8 @@ if [[ -n "$MYSQL_ENV_FILE" && -f "$MYSQL_ENV_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$MYSQL_ENV_FILE"
   trap 'bash "$ROOT/scripts/ci/mysql-test-db.sh" stop >/dev/null 2>&1 || true' EXIT
+  # 起实例的过程日志（job 网络、就绪地址、Redis 状态）一并打印，CI 失败时可直接定位。
+  cat "$MYSQL_START_ERR" >&2 || true
   echo "mysql integration: ready ($UGB_AUTH_TEST_MYSQL_DSN)"
 elif [[ "${UGB_REQUIRE_MYSQL_TESTS:-0}" == "1" ]]; then
   cat "$MYSQL_START_ERR" >&2 || true

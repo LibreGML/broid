@@ -91,6 +91,11 @@ func TestMySQLReviewedMigrationRunner(t *testing.T) {
 		if migErr := adminDB.AutoMigrate(&legacy.PartyRoom{}, &legacy.PartyCategory{}); migErr != nil {
 			t.Fatal(migErr)
 		}
+		// 81/86/89/90/93 会 JOIN/SELECT 遗留的 Nest `User` 表（只用 id/phone/city）；
+		// 生产库一直有这张表，空库没有就会在 81 报 1146。只建迁移实际用到的列。
+		if exErr := adminDB.Exec("CREATE TABLE IF NOT EXISTS `User` (id BIGINT PRIMARY KEY, phone VARCHAR(32) NULL, city VARCHAR(64) NULL)").Error; exErr != nil {
+			t.Fatal(exErr)
+		}
 		if conn, dbErr := adminDB.DB(); dbErr == nil {
 			_ = conn.Close()
 		}

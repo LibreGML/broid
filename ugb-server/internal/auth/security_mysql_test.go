@@ -60,6 +60,15 @@ func TestMySQLSecurity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 新手机号注册会在同一事务里建钱包、发注册福利（wallet_ensure）：需要钱包、
+	// 资产流水与福利池三张表；福利池按迁移 85 建表并播种单行，与 gift 用例同一做法。
+	if err := db.AutoMigrate(&ugb.Wallet{}); err != nil { // ugb_asset_ledger 已由上面的迁移 73 建好
+		t.Fatal(err)
+	}
+	mysqltest.CreateTable(t, db, "000085_vip_dual_tier_gift.up.sql", "ugb_welfare_pool")
+	if err := db.Exec("INSERT INTO ugb_welfare_pool (id, total, issued, frozen) VALUES (1, 500000000, 0, 0) ON DUPLICATE KEY UPDATE total=VALUES(total)").Error; err != nil {
+		t.Fatal(err)
+	}
 	client := redisclient.NewClient(&redisclient.Options{Addr: mysqltest.RedisAddr(t)})
 	defer client.Close()
 	ctx := context.Background()
