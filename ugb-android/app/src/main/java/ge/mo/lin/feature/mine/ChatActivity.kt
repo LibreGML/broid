@@ -2598,41 +2598,14 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
         var thumbFile: java.io.File? = null
         try {
-            val retriever = android.media.MediaMetadataRetriever()
-            val durationMs: Int
-            val width: Int
-            val height: Int
-            try {
-                retriever.setDataSource(this@ChatActivity, uri)
-                durationMs = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                width = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                height = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
-                )?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                val frame = retriever.getFrameAtTime(
-                    0L,
-                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                )
-                thumbFile = if (frame != null) {
-                    // 封面限制最长边 720：4K 首帧原样上传既慢又浪费审核配额。
-                    val scaled = scaleFrameWithin(frame, 720)
-                    if (scaled !== frame) frame.recycle()
-                    val out = java.io.File(cacheDir, "chat_vid_thumb_${System.currentTimeMillis()}.jpg")
-                    out.outputStream().use { stream ->
-                        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
-                    }
-                    scaled.recycle()
-                    out
-                } else {
-                    null
-                }
-            } finally {
-                runCatching { retriever.release() }
-            }
+            // 元数据与首帧封面都是尽力而为（#32）：部分机型的 HEVC/HDR 视频会让
+            // MediaMetadataRetriever 抛异常，不能因此中断一条本可正常发送的视频；
+            // 解码放到 IO 线程，避免大视频首帧解码卡主线程（#34 ANR）。
+            val meta = withContext(Dispatchers.IO) { readVideoMetaBestEffort(uri) }
+            thumbFile = meta.thumb
+            val durationMs = meta.durationMs
+            val width = meta.width
+            val height = meta.height
             // #34：视频在 IO 线程流式拷贝，边拷边判 64MB；不再先整拷 1GB 再拒绝。
             val uploadedVideo = MediaUploader.upload(
                 contentResolver,
@@ -2647,8 +2620,12 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             var thumbUrl = ""
             val localThumb = thumbFile
             if (localThumb != null && localThumb.exists()) {
-                val thumbUploaded = MediaUploader.uploadFile(localThumb, MediaUploadPlan.CHAT_IMAGE, api)
+                // 封面是可选字段：上传失败（网络/格式）不拦视频发送，只有审核明确驳回才拦。
+                val thumbUploaded = runCatchingCancellable {
+                    MediaUploader.uploadFile(localThumb, MediaUploadPlan.CHAT_IMAGE, api)
+                }.getOrNull()
                 thumbUrl = when {
+                    thumbUploaded == null -> ""
                     thumbUploaded.auditStatus.equals("PASS", true) ->
                         ge.mo.lin.common.config.MediaUrl.resolve(thumbUploaded.url)
                             ?: thumbUploaded.url
@@ -2669,10 +2646,8 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                                 UgbTip.error(this@ChatActivity, msg)
                                 error(msg)
                             }
-                            else -> {
-                                UgbTip.error(this@ChatActivity, "封面审核较慢，请稍后重试")
-                                error("封面审核较慢，请稍后重试")
-                            }
+                            // 审核较慢：不带封面直接发，接收端会用视频首帧兜底（与 #33 一致）。
+                            else -> ""
                         }
                     }
                 }
@@ -2693,6 +2668,45 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             )
         } finally {
             thumbFile?.delete()
+        }
+    }
+
+    private class VideoMeta(val durationMs: Int, val width: Int, val height: Int, val thumb: java.io.File?)
+
+    /** 读取时长/宽高并抽首帧封面；任何一步失败都退回 0 / 无封面，绝不抛出。 */
+    private fun readVideoMetaBestEffort(uri: android.net.Uri): VideoMeta {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            if (runCatching { retriever.setDataSource(this, uri) }.isFailure) {
+                return VideoMeta(0, 0, 0, null)
+            }
+            fun meta(key: Int): Int =
+                runCatching { retriever.extractMetadata(key) }.getOrNull()
+                    ?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+            val thumb = runCatching {
+                val frame = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: return@runCatching null
+                // 封面限制最长边 720：4K 首帧原样上传既慢又浪费审核配额。
+                val scaled = scaleFrameWithin(frame, 720)
+                if (scaled !== frame) frame.recycle()
+                try {
+                    val out = java.io.File(cacheDir, "chat_vid_thumb_${System.currentTimeMillis()}.jpg")
+                    out.outputStream().use { stream ->
+                        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, stream)
+                    }
+                    out
+                } finally {
+                    scaled.recycle()
+                }
+            }.getOrNull()
+            return VideoMeta(
+                durationMs = meta(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION),
+                width = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
+                height = meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
+                thumb = thumb,
+            )
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 

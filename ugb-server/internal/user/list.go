@@ -169,7 +169,9 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 		Joins("LEFT JOIN ugb_user_ext AS ext ON ext.user_id = u.id").
 		Joins("LEFT JOIN PlatformAvatar AS avatar ON avatar.id = u.avatarId AND avatar.enabled = ? AND avatar.deletedAt IS NULL", true).
 		Joins("LEFT JOIN ugb_user_avatar AS ua ON ua.user_id = u.id").
-		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = 'NORMAL'")).
+		// 生成地址时绑定归属与用途：关联行可被篡改/复用，media 必须属于本人、
+		// 是 avatar 且已审核放行，否则退回平台头像，绝不回显别人的图。
+		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.owner_user_id = u.id AND media.kind = ? AND media.status = ?", "avatar", "NORMAL")).
 		Order(order).
 		Offset((query.Page - 1) * query.PageSize).
 		Limit(query.PageSize).
@@ -215,7 +217,7 @@ func (s *Service) ListUsers(ctx context.Context, viewerID int64, query ListUsers
 			ID: strconv.FormatInt(row.ID, 10), PublicID: row.PublicID, Nickname: row.Nickname,
 			AvatarURL: avatarURL, Bio: row.Bio, City: row.City, Gender: row.Gender, Age: age,
 			Zodiac: sign, Interests: parseList(row.InterestsJSON),
-			Online:     vip.AppearsOnline(ctx, s.db, row.ID, rawOnline),
+			Online:    vip.AppearsOnline(ctx, s.db, row.ID, rawOnline),
 			Following: following,
 		})
 	}
