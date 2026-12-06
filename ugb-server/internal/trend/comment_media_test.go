@@ -11,7 +11,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -149,7 +148,9 @@ func TestMySQLCommentMedia(t *testing.T) {
 	must(db.Exec("INSERT INTO ugb_media_audit (media_id,status) VALUES (8,'PASS')").Error)
 	decided, err := svc.CommentWithMedia(ctx, 10, 1, "", 0, &CommentMedia{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/decided.png"})
 	must(err)
-	must(db.Exec("DELETE FROM ugb_trend_comment WHERE id = ?", mustID(t, decided.ID)).Error)
+	if res := db.Exec("DELETE FROM ugb_trend_comment WHERE id = ?", decided.ID); res.Error != nil || res.RowsAffected != 1 {
+		t.Fatalf("cleanup decided comment %q: err=%v rows=%d", decided.ID, res.Error, res.RowsAffected)
+	}
 	must(db.Exec("UPDATE ugb_trend SET comments_count = 2 WHERE id = 1").Error)
 	for _, m := range []*CommentMedia{
 		{Type: "IMAGE", URL: "/api/ugb/media/file/trend/2026/10/20/peer.png"},
@@ -230,13 +231,4 @@ func TestMySQLCommentMedia(t *testing.T) {
 		t.Fatal("delete counter")
 	}
 
-}
-
-func mustID(t *testing.T, raw string) int64 {
-	t.Helper()
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
 }
