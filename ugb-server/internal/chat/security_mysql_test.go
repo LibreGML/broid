@@ -67,6 +67,10 @@ func TestMySQLChatAuthorization(t *testing.T) {
 	if e = db.AutoMigrate(&legacy.Conversation{}, &legacy.ConversationMember{}, &legacy.MessageRecord{}); e != nil {
 		t.Fatal(e)
 	}
+	// 发消息前会检查管理台禁言（mutedUntil），所以夹具里补最小 User 表。
+	if e = db.Exec("CREATE TABLE IF NOT EXISTS `User` (id BIGINT PRIMARY KEY, mutedUntil DATETIME NULL)").Error; e != nil {
+		t.Fatal(e)
+	}
 	// 出站与静读会读会员档位；按 migrations 建表，避免手写 DDL 与生产 schema 漂移（#39）。
 	if data, err := migrations.Embedded.ReadFile("000055_create_ugb_vip_membership.up.sql"); err != nil {
 		t.Fatal(err)

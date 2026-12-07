@@ -2207,10 +2207,15 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         voiceFile = null
         voiceStartedAt = 0L
         if (file == null || !file.exists()) return
-        val sec = ((System.currentTimeMillis() - started) / 1000L).coerceAtLeast(1)
-        if (sec < 1) {
-            file.delete()
-            return
+        // 松手太快（<800ms）就不该上传：原来 coerceAtLeast(1) 会把 200ms 的空录音
+        // 变成「1 秒」发给对方，点开只有静音。
+        val sec = when (val plan = ChatVoiceClip.plan(started, System.currentTimeMillis())) {
+            ChatVoiceClip.Plan.TooShort -> {
+                file.delete()
+                UgbTip.show(binding.root, R.string.chat_voice_too_short)
+                return
+            }
+            is ChatVoiceClip.Plan.Send -> plan.seconds
         }
         if (ChatPrefs.confirmVoiceSend) {
             UgbDialog.Builder(this)

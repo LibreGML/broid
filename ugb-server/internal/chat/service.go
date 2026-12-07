@@ -4,6 +4,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -71,6 +72,8 @@ type Store interface {
 	SoftDeleteMessage(ctx context.Context, conversationID, messageID int64) (*legacy.MessageRecord, error)
 	SoftDeleteMessages(ctx context.Context, conversationID int64, messageIDs []int64) ([]legacy.MessageRecord, error)
 	UpdateMessageContentJSON(ctx context.Context, messageID int64, contentJSON string) error
+	// MutedUntil：管理台禁言到期时间；发消息前必须检查，否则禁言只是写了个字段。
+	MutedUntil(ctx context.Context, userID int64) (*time.Time, error)
 }
 
 // Error 失败响应：{error:{code,message,details,requestId}}。
@@ -91,15 +94,15 @@ func New(db *gorm.DB) Store { return gormStore{db: db} }
 
 // ConversationRow 结构体：ConversationRow（见实现）。
 type ConversationRow struct {
-	ConversationID  int64      `gorm:"column:conversationId"`
-	Type            string     `gorm:"column:type"`
-	Title           *string    `gorm:"column:title"`
-	UnreadCount     int        `gorm:"column:unreadCount"`
-	Pinned          bool       `gorm:"column:pinned"`
-	Muted           bool       `gorm:"column:muted"`
-	LastMessageAt   *time.Time `gorm:"column:lastMessageAt"`
-	LastMsgContent  *string    `gorm:"column:lastMsgContent"`
-	LastMsgType     *string    `gorm:"column:lastMsgType"`
+	ConversationID        int64      `gorm:"column:conversationId"`
+	Type                  string     `gorm:"column:type"`
+	Title                 *string    `gorm:"column:title"`
+	UnreadCount           int        `gorm:"column:unreadCount"`
+	Pinned                bool       `gorm:"column:pinned"`
+	Muted                 bool       `gorm:"column:muted"`
+	LastMessageAt         *time.Time `gorm:"column:lastMessageAt"`
+	LastMsgContent        *string    `gorm:"column:lastMsgContent"`
+	LastMsgType           *string    `gorm:"column:lastMsgType"`
 	OtherUserID           *int64     `gorm:"column:otherUserId"`
 	OtherNickname         *string    `gorm:"column:otherNickname"`
 	OtherAvatarPath       *string    `gorm:"column:otherAvatarPath"`
@@ -439,6 +442,25 @@ func (s gormStore) TouchConversation(ctx context.Context, conversationID int64, 
 }
 
 // UpdateMessageContentJSON：更新消息内容JSON。
+// MutedUntil：读管理台写入的禁言到期时间。
+func (s gormStore) MutedUntil(ctx context.Context, userID int64) (*time.Time, error) {
+	var row struct {
+		MutedUntil *time.Time
+	}
+	err := s.db.WithContext(ctx).
+		Table("`User`").
+		Select("mutedUntil").
+		Where("id = ?", userID).
+		Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return row.MutedUntil, nil
+}
+
 func (s gormStore) UpdateMessageContentJSON(ctx context.Context, messageID int64, contentJSON string) error {
 	return s.db.WithContext(ctx).Model(&legacy.MessageRecord{}).
 		Where("id = ?", messageID).
@@ -772,6 +794,12 @@ func (s *Service) SendText(ctx context.Context, conversationID, senderID int64, 
 	}
 	if !ok {
 		return MessageItem{}, chatMissing()
+	}
+	// 管理台禁言写了 mutedUntil 就必须在这里生效，否则被处理的人照样能发消息。
+	if muted, err := s.store.MutedUntil(ctx, senderID); err != nil {
+		return MessageItem{}, err
+	} else if muted != nil && muted.After(time.Now().UTC()) {
+		return MessageItem{}, chatMuted(*muted)
 	}
 
 	now := time.Now().UTC()
