@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.message
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -23,6 +24,7 @@ import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseFragment
 import ge.mo.lin.common.data.NoticeRepository
 import ge.mo.lin.common.network.ConversationItem
+import ge.mo.lin.common.network.FollowListMapper
 import ge.mo.lin.common.network.FollowUserItem
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.prefs.NoticeReadStore
@@ -63,7 +65,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
     private var entryBadgeAtMs = 0L
     private val friendAdapter = FriendListAdapter(
         onClick = { userId ->
-            ge.mo.lin.feature.mine.UserProfileActivity.start(requireContext(), userId.toString())
+            ge.mo.lin.feature.mine.UserProfileActivity.start(requireContext(), userId)
         },
     )
     private val adapter = ConversationAdapter(
@@ -136,7 +138,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
         binding.feedRefresh.setOnRefreshListener {
             pullMode = listMode
             pullBeforeIds = if (listMode == ListMode.CHAT) adapter.currentList.map { it.conversationId }.toSet()
-                else friendAdapter.currentList.map { it.id.toString() }.toSet()
+                else friendAdapter.currentList.map { it.id }.toSet()
             when (listMode) {
                 ListMode.CHAT -> viewModel.load(force = true)
                 ListMode.FRIENDS -> loadContactList(true)
@@ -489,17 +491,16 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
         feedLoading?.setLoading(true)
         contactJob = viewLifecycleOwner.lifecycleScope.launch {
             val result = if (friends) {
-                runCatching {
-                    NetworkModule.api.socialFriends().data.items.map { item ->
-                        FollowUserItem(
-                            id = item.id.toLongOrNull() ?: 0L,
-                            nickname = item.nickname,
-                            avatarUrl = item.avatarUrl,
-                            bio = item.friendsSince.takeIf { it.isNotBlank() }?.let { since ->
+                runCatchingCancellable {
+                    NetworkModule.api.socialFriends().data.items.mapNotNull { item ->
+                        // 好友=双向关注（isFollowing=true 由映射补齐）；字符串 ID 原样保留。
+                        FollowListMapper.fromFriend(
+                            item,
+                            item.friendsSince.takeIf { it.isNotBlank() }?.let { since ->
                                 "好友 · ${formatFriendsSince(since)}"
-                            } ?: item.bio,
+                            },
                         )
-                    }.filter { it.id > 0L }
+                    }
                 }
             } else {
                 runCatching { NetworkModule.api.myFollowing() }
@@ -521,7 +522,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
                         binding.conversationList.requestLayout()
                         binding.scrollView.requestLayout()
                         if (generation == contactGeneration && listMode == mode && view != null) {
-                            finishMessageFeed(list.map { it.id.toString() }, true, mode)
+                            finishMessageFeed(list.map { it.id }, true, mode)
                         }
                     }
                     binding.friendsHeaderTitle.setText(
@@ -540,7 +541,7 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
                 }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException || generation != contactGeneration || listMode != mode || view == null) return@onFailure
-                    finishMessageFeed(friendAdapter.currentList.map { user -> user.id.toString() }, false, mode)
+                    finishMessageFeed(friendAdapter.currentList.map { user -> user.id }, false, mode)
                     val empty = friendAdapter.currentList.isEmpty()
                     binding.friendsEmpty.visibility = if (empty) View.VISIBLE else View.GONE
                     binding.conversationList.visibility = if (empty) View.GONE else View.VISIBLE
@@ -642,14 +643,17 @@ class MessageFragment : BaseFragment<FragmentMessageTabBinding>(), ScrollToTop {
         }
     }
 
+    /** /following 结果 TTL 缓存：一次刷新可能触发多轮回调，避免每次都打全量关注列表。 */
+    private val followingIdsCache = ge.mo.lin.common.data.FollowingIdsCache()
+
     private fun maybeSilenceNonFollowing(items: List<ConversationItem>) {
         if (!ge.mo.lin.common.prefs.ChatPrefs.silenceNonFollowing) return
         viewLifecycleOwner.lifecycleScope.launch {
-            val followingIds = runCatching {
+            val followingIds = followingIdsCache.cached() ?: runCatching {
                 ge.mo.lin.common.network.NetworkModule.api.myFollowing()
-                    .map { it.id.toString() }
+                    .map { it.id }
                     .toSet()
-            }.getOrElse { return@launch }
+            }.getOrElse { return@launch }.also { followingIdsCache.store(it) }
             val repo = ge.mo.lin.common.data.ConversationRepository()
             val already = ge.mo.lin.common.prefs.ChatPrefs.autoSilencedIds()
             items.forEach { item ->
@@ -887,7 +891,7 @@ internal fun parseRfc3339(value: String): Date? {
 
 
 private class FriendListAdapter(
-    private val onClick: (Long) -> Unit,
+    private val onClick: (String) -> Unit,
 ) : ListAdapter<ge.mo.lin.common.network.FollowUserItem, FriendListAdapter.Holder>(DIFF) {
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {

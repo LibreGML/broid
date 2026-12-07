@@ -49,6 +49,8 @@ class UgbTrendCardAdapter(
         val deleteBtn: TextView = view.findViewById(R.id.trendDelete)
         val likeChip: TextView = view.findViewById(R.id.trendLikeChip)
         val commentChip: TextView = view.findViewById(R.id.trendCommentChip)
+        /** 绑定代次：异步图片回调只允许写回本次绑定的 holder。 */
+        val epoch = ge.mo.lin.common.util.RequestEpoch()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -58,6 +60,7 @@ class UgbTrendCardAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = getItem(position)
+        val token = holder.epoch.next()
         val allUrls = parseTrendImages(item.mediaJson)
         val density = holder.itemView.resources.displayMetrics.density
         val radiusPx = 14f * density
@@ -83,7 +86,7 @@ class UgbTrendCardAdapter(
                 holder.moreBadge.visibility = View.GONE
                 showPortraitHero(
                     holder, allUrls[0], item.content, relative, city,
-                    detectLandscape = true, density = density,
+                    token = token, detectLandscape = true, density = density,
                 )
             }
             else -> {
@@ -127,6 +130,7 @@ class UgbTrendCardAdapter(
         content: String,
         relative: String,
         city: String,
+        token: Int,
         detectLandscape: Boolean = false,
         density: Float = 1f,
     ) {
@@ -149,13 +153,16 @@ class UgbTrendCardAdapter(
             resolved,
             quality = ProgressiveFeedImages.Quality.FEED,
             onLoaded = {
-                if (!detectLandscape) return@bind
+                // holder 已复用 / 已解绑：这次加载完成不能再写回别人的卡片。
+                if (!holder.epoch.isCurrent(token) || !detectLandscape) return@bind
                 val d = holder.hero.drawable ?: return@bind
                 val iw = d.intrinsicWidth.coerceAtLeast(1)
                 val ih = d.intrinsicHeight.coerceAtLeast(1)
                 if (iw >= ih) {
                     holder.itemView.post {
-                        showLandscapeHero(holder, resolved, content, relative, city, density)
+                        if (holder.epoch.isCurrent(token)) {
+                            showLandscapeHero(holder, resolved, content, relative, city, density)
+                        }
                     }
                 }
             },
@@ -241,27 +248,14 @@ class UgbTrendCardAdapter(
         }
 
         fun formatTrendTime(raw: String?): String {
-            if (raw.isNullOrBlank()) return ""
-            val instant = runCatching {
-                java.time.Instant.parse(raw)
-            }.recoverCatching {
-                java.time.LocalDateTime.parse(raw.take(19), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
-                    .atZone(java.time.ZoneId.systemDefault()).toInstant()
-            }.recoverCatching {
-                java.time.LocalDateTime.parse(raw.take(19), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-                    .atZone(java.time.ZoneId.systemDefault()).toInstant()
-            }.getOrNull() ?: return ""
-            val minutes = java.time.Duration.between(instant, java.time.Instant.now()).toMinutes()
-            return when {
-                minutes < 1 -> "刚刚"
-                minutes < 60 -> "${minutes}分钟前"
-                minutes < 60 * 24 -> "${minutes / 60}小时前"
-                minutes < 60 * 24 * 7 -> "${minutes / (60 * 24)}天前"
-                else -> {
-                    val z = instant.atZone(java.time.ZoneId.systemDefault())
-                    "%d-%02d-%02d".format(z.year, z.monthValue, z.dayOfMonth)
-                }
-            }
+            // 裸串按本地时区解释（动态接口返回的就是本地时间），java.time 在 minSdk 24 会崩，改用 SimpleDateFormat。
+            val zone = java.util.TimeZone.getDefault()
+            val ms = ge.mo.lin.common.util.UgbDateParse.parseEpochMs(raw, zone) ?: return ""
+            return ge.mo.lin.common.util.UgbDateParse.relativeLabel(
+                ms,
+                System.currentTimeMillis(),
+                zone,
+            )
         }
     }
 }

@@ -195,7 +195,8 @@ class PartyRoomAdapter(
         )
 
         fun applyRandomGradient(view: View, roomId: String) {
-            val pair = PASTEL_PAIRS[roomId.hashCode().absoluteValue % PASTEL_PAIRS.size]
+            // Int.MIN_VALUE 的 absoluteValue 仍是负数，取模会越界崩溃；用掩码保证非负。
+            val pair = PASTEL_PAIRS[(roomId.hashCode() and Int.MAX_VALUE) % PASTEL_PAIRS.size]
             val radius = 14f * view.resources.displayMetrics.density
             view.background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,

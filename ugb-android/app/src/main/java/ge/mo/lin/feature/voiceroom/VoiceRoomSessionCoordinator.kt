@@ -224,6 +224,15 @@ object VoiceRoomSessionModule {
         exitScope.launch { coordinator?.exit(closeIfRejected) }
     }
 
+    /** 只退指定房间：页面从未进过房时绝不能退出别人（悬浮条）的会话。 */
+    fun exitAsyncFor(roomId: String, closeIfRejected: Boolean = false) {
+        exitScope.launch {
+            val instance = coordinator ?: return@launch
+            if (instance.activeRoomId != roomId) return@launch
+            instance.exit(closeIfRejected)
+        }
+    }
+
     /** Fetches a fresh UserSig from ugb-server; never generates or caches credentials locally. */
     private suspend fun requestCredentials(): RealtimeCredential {
         val credential = NetworkModule.api.imCredential()

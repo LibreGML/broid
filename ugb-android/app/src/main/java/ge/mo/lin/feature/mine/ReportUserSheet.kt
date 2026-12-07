@@ -36,7 +36,8 @@ object ReportUserSheet {
                 UgbTip.show(activity, R.string.voice_room_report_pick_reason)
                 return@setOnClickListener
             }
-            UgbTip.show(activity, R.string.chat_report_done)
+            // 举报提交接口还没接：不能提示「已提交」，否则用户以为已经举报成功。
+            UgbTip.show(activity, PendingFeatures.REPORT)
             sheet.dismiss()
         }
         sheet.setContentView(panel)

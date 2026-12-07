@@ -335,10 +335,33 @@ fun loadAssetPng(imageView: ImageView, assetPath: String?) {
         return
     }
     val ctx = imageView.context
+    // 按目标尺寸预解码并缓存：原先每次 bind 都主线程 decodeStream 全尺寸 PNG，
+    // 滑动面板时同几张 512² 反复解码、反复占几十 MB 堆。
+    val density = ctx.resources.displayMetrics.density
+    val targetW = imageView.layoutParams?.width?.takeIf { it > 0 } ?: (48 * density).toInt()
+    val targetH = imageView.layoutParams?.height?.takeIf { it > 0 } ?: (48 * density).toInt()
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    val readable = runCatching {
+        ctx.assets.open(assetPath).use { stream: InputStream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        bounds.outWidth > 0 && bounds.outHeight > 0
+    }.getOrDefault(false)
+    val sample = if (readable) {
+        GiftAssetDecode.sampleSize(bounds.outWidth, bounds.outHeight, targetW, targetH)
+    } else {
+        1
+    }
+    GiftAssetDecode.cached(assetPath, sample)?.let { cached ->
+        imageView.setImageBitmap(cached)
+        return
+    }
     runCatching {
         ctx.assets.open(assetPath).use { stream: InputStream ->
-            val bmp = BitmapFactory.decodeStream(stream)
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = BitmapFactory.decodeStream(stream, null, options)
             if (bmp != null) {
+                GiftAssetDecode.store(assetPath, sample, bmp)
                 imageView.setImageBitmap(bmp)
             } else {
                 imageView.setImageResource(R.drawable.gift_icon_holder)

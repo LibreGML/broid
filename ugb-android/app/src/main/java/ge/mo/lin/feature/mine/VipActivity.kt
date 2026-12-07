@@ -49,7 +49,8 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
     private lateinit var planAdapter: PlanAdapter
     private var selectedPlan: VipPlan? = null
     private var vipActive = false
-    private var agreed = true
+    // 真金购买协议默认不勾选：默认勾选等于代替用户同意消费条款。
+    private var agreed = false
 
     override fun inflateBinding(inflater: LayoutInflater) = ActivityVipBinding.inflate(inflater)
 
@@ -91,6 +92,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         binding.walletChip.setOnClickListener {
             startActivity(Intent(this, WalletActivity::class.java))
         }
+        binding.agreeCheck.setImageResource(R.drawable.ic_check_off_gold)
         binding.agreeCheck.setOnClickListener { toggleAgree() }
         bindAgreeText()
         binding.buyButton.protectSensitiveTouch()

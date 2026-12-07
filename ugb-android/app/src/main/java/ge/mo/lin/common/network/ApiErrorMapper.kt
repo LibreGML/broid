@@ -18,6 +18,8 @@ object ApiErrorMapper {
     fun reason(throwable: Throwable): String? = parsed(throwable).reason
 
     private fun parsed(throwable: Throwable): Parsed {
+        // 协程取消不是失败：返回空串，UgbTip 会直接忽略，避免弹出 "was cancelled"。
+        if (throwable is kotlinx.coroutines.CancellationException) return Parsed("", null)
         cache[throwable]?.let { return it }
         val result = when (throwable) {
             // Decoder errors can embed complete token responses; transport

@@ -1,0 +1,6 @@
+# #42 存量豁免：这些文件超出 1500 行上限，拆分前先登记在这里。
+# 只允许删除本清单里的行，禁止新增（新文件超限应直接按职责拆分）。
+ugb-android/app/src/main/java/ge/mo/lin/feature/mine/ChatActivity.kt
+ugb-android/app/src/main/java/ge/mo/lin/feature/game/pool/PoolGameView.kt
+ugb-android/app/src/main/java/ge/mo/lin/common/network/ApiService.kt
+ugb-server/internal/user/service.go

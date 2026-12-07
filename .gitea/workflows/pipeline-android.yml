@@ -10,6 +10,8 @@ on:
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
       - 'scripts/ci/setup-gradle-mirrors.sh'
+      - 'scripts/ci/check-file-size.sh'
+      - 'scripts/ci/file-size-allowlist.txt'
       - 'scripts/deploy/lib/**'
       - '.gitea/workflows/pipeline-android.yml'
   pull_request:
@@ -20,6 +22,8 @@ on:
       - 'scripts/deploy/deploy-android-apk.sh'
       - 'scripts/ci/setup-android-sdk.sh'
       - 'scripts/ci/setup-gradle-mirrors.sh'
+      - 'scripts/ci/check-file-size.sh'
+      - 'scripts/ci/file-size-allowlist.txt'
       - 'scripts/deploy/lib/**'
       - '.gitea/workflows/pipeline-android.yml'
   workflow_dispatch:
@@ -60,6 +64,11 @@ jobs:
           # 结束时清掉 remote，避免 .git/config 留下仓库地址/凭据痕迹。
           git remote remove origin
           git log -1 --oneline
+
+      - name: 文件规模门禁（#42）
+        run: |
+          set -euo pipefail
+          bash scripts/ci/check-file-size.sh
 
       # 缓存走 runner 内置 cache server（act_runner config.yaml cache.enabled）。
       # action 从本 Gitea 的 actions/cache 镜像拉取，不依赖 github.com。

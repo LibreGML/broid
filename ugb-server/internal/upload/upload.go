@@ -187,7 +187,7 @@ func (h *handler) upload(c *gin.Context) {
 		}
 	}
 	if !ok {
-		response.Error(c, http.StatusUnsupportedMediaType, "MEDIA_TYPE_UNSUPPORTED", "动态支持 jpg/png/webp 图片或 MP4 视频，语音请使用音频文件")
+		response.Error(c, http.StatusUnsupportedMediaType, "MEDIA_TYPE_UNSUPPORTED", "支持 jpg/png/webp 图片或 MP4 视频；HEIC 请先在相册里另存为 JPG；语音请使用音频文件")
 		return
 	}
 
@@ -198,6 +198,11 @@ func (h *handler) upload(c *gin.Context) {
 		return
 	}
 	if sniffed := sniffMedia(data); sniffed != "" {
+		if sniffed == "image/heic" {
+			// 明确告知而不是「文件内容与声明类型不符」：客户端转码后就不会再出现。
+			response.Error(c, http.StatusUnsupportedMediaType, "MEDIA_HEIC_UNSUPPORTED", "暂不支持 HEIC/HEIF 原图，请更新 App 或改用 JPG/PNG 格式")
+			return
+		}
 		mapped, ok := allowedMime[sniffed]
 		if !ok {
 			response.Error(c, http.StatusUnsupportedMediaType, "MEDIA_TYPE_UNSUPPORTED", "文件内容与声明类型不符")
@@ -502,6 +507,11 @@ func sniffMedia(data []byte) string {
 	case data[0] == 0xFF && (data[1]&0xE0) == 0xE0:
 		return "audio/mpeg"
 	case len(data) > 8 && string(data[4:8]) == "ftyp":
+		if heifBrand(data) {
+			// HEIC/HEIF 先于 MP4 判断：不然手机照片会被当成 audio/mp4，
+			// 最终报「图片文件格式不正确」，用户完全不知道要怎么办。
+			return "image/heic"
+		}
 		if hasMP4VideoTrack(data) {
 			return "video/mp4"
 		}
@@ -514,6 +524,33 @@ func sniffMedia(data []byte) string {
 		return "audio/wav"
 	default:
 		return ""
+	}
+}
+
+// heifBrand 识别 HEIC/HEIF：ftyp 的 major brand 或 compatible brands。
+// 三星/小米的「高效格式」、iPhone 传来的照片都是这套品牌，客户端没转码时会走到这里。
+func heifBrand(data []byte) bool {
+	if len(data) < 12 || string(data[4:8]) != "ftyp" {
+		return false
+	}
+	if isHeifBrand(string(data[8:12])) {
+		return true
+	}
+	for box := data[12:]; len(box) >= 4; box = box[4:] {
+		if isHeifBrand(string(box[:4])) {
+			return true
+		}
+	}
+	return false
+}
+
+// isHeifBrand：HEIC/HEIF 常见 major/compatible brand。
+func isHeifBrand(brand string) bool {
+	switch strings.ToLower(brand) {
+	case "heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1":
+		return true
+	default:
+		return false
 	}
 }
 

@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -129,7 +130,7 @@ class FlashImageActivity : BaseActivity<ActivityFlashImageBinding>() {
     private suspend fun burnOnce() {
         if (burned) return
         burned = true
-        runCatching {
+        runCatchingCancellable {
             api.burnFlashImage(conversationId, messageId)
         }.onSuccess {
             FlashViewLedger.markBurned(conversationId, messageId)

@@ -35,15 +35,12 @@ import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.prefs.ChatThemePalette
 import ge.mo.lin.common.prefs.ChatThemeUi
 import ge.mo.lin.common.ui.UgbTip
+import ge.mo.lin.common.util.UgbDateParse
 import ge.mo.lin.databinding.ActivityChatHistorySearchBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -374,10 +371,6 @@ class ChatHistorySearchActivity : BaseActivity<ActivityChatHistorySearchBinding>
             "IMAGE", "AUDIO", "VOICE", "SOUND", "VIDEO", "FILE",
         )
 
-        private val TIME_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-        private val TIME_MD_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日 HH:mm")
-        private val TIME_YMD_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-
         fun searchableText(msg: ChatMessage): String {
             val content = msg.content.trim()
             if (content.isNotBlank() &&
@@ -422,21 +415,17 @@ class ChatHistorySearchActivity : BaseActivity<ActivityChatHistorySearchBinding>
         }
 
         fun highlightQuery(text: String, query: String, accent: Int): CharSequence {
-            val q = query.trim()
-            if (q.isEmpty() || text.isEmpty()) return text
+            // 区间来自原文的大小写不敏感匹配：不能拿小写串下标去套原串（ã/İ 折叠会错位）。
+            val ranges = HighlightRanges.findAll(text, query)
+            if (ranges.isEmpty()) return text
             val spanned = SpannableString(text)
-            val lower = text.lowercase(Locale.getDefault())
-            val needle = q.lowercase(Locale.getDefault())
-            var start = 0
             val bg = ColorUtils.setAlphaComponent(accent, 0x33)
-            while (true) {
-                val index = lower.indexOf(needle, start)
-                if (index < 0) break
-                val end = index + needle.length
-                spanned.setSpan(BackgroundColorSpan(bg), index, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                spanned.setSpan(ForegroundColorSpan(accent), index, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                spanned.setSpan(StyleSpan(Typeface.BOLD), index, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                start = end
+            for (range in ranges) {
+                val start = range.first
+                val end = range.last + 1
+                spanned.setSpan(BackgroundColorSpan(bg), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                spanned.setSpan(ForegroundColorSpan(accent), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                spanned.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             return spanned
         }
@@ -444,38 +433,21 @@ class ChatHistorySearchActivity : BaseActivity<ActivityChatHistorySearchBinding>
         fun formatSearchTime(view: View, raw: String?): String {
             val value = raw?.trim().orEmpty()
             if (value.isBlank()) return ""
-            val zone = ZoneId.systemDefault()
-            val instant = parseInstant(value) ?: return value.take(16).replace('T', ' ')
-            val date = instant.atZone(zone).toLocalDate()
-            val time = instant.atZone(zone)
-            val today = LocalDate.now(zone)
+            val zone = java.util.TimeZone.getDefault()
+            val ms = UgbDateParse.parseEpochMs(value) ?: return value.take(16).replace('T', ' ')
             val ctx = view.context
-            return when (date) {
-                today -> ctx.getString(R.string.chat_search_time_today, time.format(TIME_HM))
-                today.minusDays(1) -> ctx.getString(R.string.chat_search_time_yesterday, time.format(TIME_HM))
-                else -> {
-                    if (date.year == today.year) time.format(TIME_MD_HM) else time.format(TIME_YMD_HM)
-                }
+            val hm = UgbDateParse.format(ms, "HH:mm", zone)
+            val (year, month, day) = UgbDateParse.dateParts(ms, zone)
+            val (todayYear, todayMonth, todayDay) =
+                UgbDateParse.dateParts(System.currentTimeMillis(), zone)
+            return when {
+                year == todayYear && month == todayMonth && day == todayDay ->
+                    ctx.getString(R.string.chat_search_time_today, hm)
+                UgbDateParse.isYesterday(ms, System.currentTimeMillis(), zone) ->
+                    ctx.getString(R.string.chat_search_time_yesterday, hm)
+                year == todayYear -> UgbDateParse.format(ms, "M月d日 HH:mm", zone)
+                else -> UgbDateParse.format(ms, "yyyy-MM-dd HH:mm", zone)
             }
-        }
-
-        private fun parseInstant(raw: String): Instant? {
-            runCatching { return Instant.parse(raw) }
-            // 兼容 "2026-11-12 08:32:00" / "2026-11-12T08:32:00"
-            val normalized = raw.trim().replace(' ', 'T')
-            val withZone = when {
-                normalized.endsWith("Z") -> normalized
-                normalized.contains('+') || normalized.count { it == '-' } > 2 -> normalized
-                else -> normalized + "Z"
-            }
-            return runCatching { Instant.parse(withZone) }.getOrNull()
-                ?: runCatching {
-                    val local = java.time.LocalDateTime.parse(
-                        normalized.take(19),
-                        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"),
-                    )
-                    local.atZone(ZoneId.systemDefault()).toInstant()
-                }.getOrNull()
         }
     }
 }

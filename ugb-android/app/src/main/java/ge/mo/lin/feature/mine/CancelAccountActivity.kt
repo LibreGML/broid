@@ -29,8 +29,8 @@ class CancelAccountActivity : BaseActivity<ActivityCancelAccountBinding>() {
                 .setMessage(R.string.cancel_account_confirm)
                 .setNegativeButton(R.string.back)
                 .setPositiveButton(R.string.cancel_account_confirm_ok) {
-                    UgbTip.show(this, R.string.cancel_account_submitted)
-                    finish()
+                    // 注销接口未接：不能提示「已提交」，也不能关页让用户以为已受理。
+                    UgbTip.show(this, PendingFeatures.CANCEL_ACCOUNT)
                 }
                 .show()
         }

@@ -54,7 +54,10 @@ class ChatMarkdownTableView @JvmOverloads constructor(
     var boundTableWidthPx: Int = 0
         private set
     private var spoilerOwnerMessage: ChatMessage? = null
-    private var spoilerRowIndex: Int = -1
+    private var spoilerRowIndex = -1
+
+    /** 同一条消息里的第几张表：两张表共用 "td0_0" 会让揭开状态串台。 */
+    private var tableIndex = 0
 
     init {
         orientation = VERTICAL
@@ -128,9 +131,11 @@ class ChatMarkdownTableView @JvmOverloads constructor(
         theme: ChatThemePalette = ChatThemePalette.current(),
         maxViewportWidthPx: Int = 0,
         message: ChatMessage? = null,
+        tableIndex: Int = 0,
     ) {
         removeAllViews()
         spoilerOwnerMessage = message
+        this.tableIndex = tableIndex
         if (data.headers.isEmpty() || data.rows.isEmpty()) return
         val cols = data.headers.size.coerceIn(2, 6)
         val headers = data.headers.take(cols)
@@ -297,8 +302,12 @@ class ChatMarkdownTableView @JvmOverloads constructor(
             val colW = colWidths.getOrElse(index) { (68f * density).toInt() }
             val tv = ChatMessageTextView(context).apply {
                 val owner = spoilerOwnerMessage
-                spoilerOwnerMessage = owner
-                val scope = if (header) "th$index" else "td${rowIndex}_$index"
+                // scope 必须带表序号：同一消息的两张表不能共用同一个持久化 key
+                val scope = if (header) {
+                    ChatTableSpoilerScope.header(tableIndex, index)
+                } else {
+                    ChatTableSpoilerScope.cell(tableIndex, rowIndex, index)
+                }
                 text = if (owner != null) {
                     cell.withSpoilerPersistState(owner, scope)
                 } else {
@@ -348,6 +357,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
             theme: ChatThemePalette = ChatThemePalette.current(),
             maxWidthPx: Int,
             message: ChatMessage? = null,
+            tableIndex: Int = 0,
         ): HorizontalScrollView {
             val table = ChatMarkdownTableView(context)
             table.bind(
@@ -356,6 +366,7 @@ class ChatMarkdownTableView @JvmOverloads constructor(
                 theme = theme,
                 maxViewportWidthPx = maxWidthPx.coerceAtLeast(1),
                 message = message,
+                tableIndex = tableIndex,
             )
             val tableWidth = table.boundTableWidthPx.coerceAtLeast(1)
             val density = context.resources.displayMetrics.density

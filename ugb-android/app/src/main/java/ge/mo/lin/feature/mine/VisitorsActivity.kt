@@ -46,6 +46,8 @@ class VisitorsActivity : BaseActivity<ActivityVisitorsBinding>() {
     )
 
     private var tabSeenMe = true
+    /** 切 Tab 代次：旧 Tab 的响应迟到时不能覆盖新 Tab 的列表。 */
+    private val listEpoch = ge.mo.lin.common.util.RequestEpoch()
     private val api by lazy { NetworkModule.api }
     private val adapter = VisitorAdapter(
         onPrimary = { row -> onPrimaryAction(row) },
@@ -187,9 +189,11 @@ class VisitorsActivity : BaseActivity<ActivityVisitorsBinding>() {
         binding.visitorList.visibility = View.GONE
         binding.vipPromoBanner.visibility = View.GONE
         val direction = if (tabSeenMe) "inbound" else "outbound"
+        val token = listEpoch.next()
         lifecycleScope.launch {
             runCatching { api.socialVisitors(direction = direction).data }
                 .onSuccess { page ->
+                    if (!listEpoch.isCurrent(token)) return@onSuccess
                     binding.loading.visibility = View.GONE
                     val items = page.items
                     if (tabSeenMe && !page.fullAccess) {
@@ -215,6 +219,7 @@ class VisitorsActivity : BaseActivity<ActivityVisitorsBinding>() {
                     fadeReveal?.onDataChanged()
                 }
                 .onFailure {
+                    if (!listEpoch.isCurrent(token)) return@onFailure
                     binding.loading.visibility = View.GONE
                     binding.visitorList.visibility = View.GONE
                     binding.emptyHint.visibility = View.VISIBLE

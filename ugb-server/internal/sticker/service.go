@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
 )
 
 // 文件 ugb-server/internal/sticker/service.go — 业务服务（Service）：核心逻辑与事务；对 Handler 返回 (T, error)。
@@ -106,7 +107,8 @@ type Service struct {
 }
 
 // NewService 构造器（类似构造方法 / Bean 工厂）。
-func NewService(store Store) *Service { return &Service{store: store} }
+// db 用于收藏时校验「本站媒体 + 审核通过」；nil 只出现在单测里。
+func NewService(store Store, db *gorm.DB) *Service { return &Service{store: store, db: db} }
 
 // Item 虚拟道具目录。
 type Item struct {
@@ -134,7 +136,7 @@ func (s *Service) List(ctx context.Context, userID int64) ([]Item, error) {
 
 // Add：添加。
 func (s *Service) Add(ctx context.Context, userID int64, rawURL string) (Item, error) {
-	mediaURL, err := normalizeStickerURL(rawURL)
+	mediaURL, err := normalizeStickerURL(ctx, s.db, userID, rawURL)
 	if err != nil {
 		return Item{}, err
 	}
@@ -162,21 +164,33 @@ func (s *Service) Delete(ctx context.Context, userID, stickerID int64) error {
 	return nil
 }
 
-// normalizeStickerURL：normalize表情URL。
-func normalizeStickerURL(raw string) (string, error) {
+// normalizeStickerURL：收藏表情只接受本站媒体，并且必须审核通过。
+// 之前只校验 http(s) 格式，任意外部地址（含内网探测）都能存成表情，
+// 也没有归属校验，别人的图片也能被收藏。
+func normalizeStickerURL(ctx context.Context, db *gorm.DB, userID int64, raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "图片地址缺失"}
 	}
-	if strings.HasPrefix(raw, "/api/") {
-		return raw, nil
-	}
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "图片地址不合法"}
-	}
 	if len(raw) > 512 {
 		return "", &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "图片地址过长"}
+	}
+	if _, ok := upload.ReferencePath(raw); !ok {
+		return "", &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "表情只能收藏本站图片，外部地址不可用"}
+	}
+	// db 为 nil 只出现在单测里：生产必须校验归属与审核状态。
+	if db == nil {
+		return raw, nil
+	}
+	if _, err := upload.Reference(ctx, db, userID, raw, []string{upload.KindChatImage}, false); err != nil {
+		switch {
+		case errors.Is(err, upload.ErrMediaAuditPending):
+			return "", &Error{Status: http.StatusBadRequest, Code: "MEDIA_AUDIT_PENDING", Message: "图片仍在审核中，请稍后再收藏"}
+		case errors.Is(err, upload.ErrMediaAuditBlocked):
+			return "", &Error{Status: http.StatusBadRequest, Code: "MEDIA_AUDIT_BLOCKED", Message: "图片未通过审核，不能收藏"}
+		default:
+			return "", &Error{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Message: "图片地址不可用，请重新上传"}
+		}
 	}
 	return raw, nil
 }

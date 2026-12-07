@@ -2,7 +2,7 @@ package ge.mo.lin.feature.game.guandan
 
 import ge.mo.lin.common.network.GuandanCard
 import ge.mo.lin.common.network.GuandanPlay
-import java.time.Instant
+import ge.mo.lin.common.util.UgbDateParse
 
 /** 掼蛋文案与格式化（纯函数，便于单测）。 */
 object GuandanText {
@@ -39,11 +39,8 @@ object GuandanText {
     }
 
     /** 服务端 RFC3339 截止时间 → 剩余秒数（≥0）；解析失败返回 0。 */
-    fun secondsLeft(deadlineAt: String?, nowMs: Long = System.currentTimeMillis()): Int {
-        if (deadlineAt.isNullOrBlank()) return 0
-        val ms = runCatching { Instant.parse(deadlineAt).toEpochMilli() }.getOrNull() ?: return 0
-        return ((ms - nowMs) / 1000L).toInt().coerceAtLeast(0)
-    }
+    fun secondsLeft(deadlineAt: String?, nowMs: Long = System.currentTimeMillis()): Int =
+        UgbDateParse.secondsFrom(UgbDateParse.parseEpochMs(deadlineAt), nowMs)
 
     /** 级牌名：2..A。 */
     fun level(level: Int): String = rank(level)

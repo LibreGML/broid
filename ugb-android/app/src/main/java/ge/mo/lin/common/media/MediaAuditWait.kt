@@ -7,10 +7,6 @@ import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.ApiService
 import ge.mo.lin.common.ui.UgbTip
 import kotlinx.coroutines.delay
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
 /** 上传可审图片并短轮询至 PASS；资料编辑 / 我的页背景等共用。 */
@@ -63,7 +59,12 @@ object MediaAuditWait {
     /**
      * 读 URI → 上传 → 轮询审结；通过返回 mediaId，驳回/超时抛 [FailedException]。
      * 资料编辑与「我的」页切换主页背景必须走此路径。
+     *
+     * 读盘、转码、拷贝全部交给 [MediaUploader]（内部 Dispatchers.IO）：
+     * 之前这里直接 readBytes()，在 lifecycleScope（Main）里读大图会卡 UI 甚至 ANR。
+     * cacheDir / filePrefix 保留是为了调用方不用改签名；临时文件由上传器自己管理。
      */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun uploadAndAwait(
         contentResolver: ContentResolver,
         cacheDir: File,
@@ -73,17 +74,13 @@ object MediaAuditWait {
         filePrefix: String = "audit",
         unreadableMessage: String = "无法读取图片",
     ): String {
-        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error(unreadableMessage)
-        val cache = File(cacheDir, "${filePrefix}_${System.currentTimeMillis()}.jpg")
-        cache.writeBytes(bytes)
-        val part = MultipartBody.Part.createFormData(
-            "file",
-            cache.name,
-            cache.asRequestBody("image/jpeg".toMediaType()),
-        )
-        val kindBody = kind.toRequestBody("text/plain".toMediaType())
-        val uploaded = api.uploadMedia(part, kindBody).data
+        val spec = MediaUploadPlan.forKind(kind)
+            ?: throw FailedException("不支持的上传类型：$kind")
+        val uploaded = try {
+            MediaUploader.upload(contentResolver, cacheDir, uri, spec, api)
+        } catch (error: MediaUploader.FailedException) {
+            throw FailedException(error.message ?: unreadableMessage)
+        }
         if (uploaded.auditStatus.equals("PASS", true)) return uploaded.id
         if (uploaded.auditStatus.equals("BLOCK", true)) {
             throw FailedException(blockMessage(kind, uploaded.auditReason))

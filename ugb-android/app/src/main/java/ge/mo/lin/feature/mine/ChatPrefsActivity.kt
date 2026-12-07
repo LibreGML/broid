@@ -372,14 +372,18 @@ class ChatPrefsActivity : BaseActivity<ActivityChatPrefsBinding>() {
     }
 
     private fun unmuteAutoSilenced() {
-        val ids = ChatPrefs.takeAutoSilencedIds()
+        // 不能先整批消费再解静音：中途失败的那些会话记录已被清空，会永久停在静音。
+        val ids = ChatPrefs.autoSilencedIds()
         if (ids.isEmpty()) return
         lifecycleScope.launch {
             val repo = ConversationRepository()
-            ids.forEach { id ->
-                runCatching { repo.setMuted(id, false) }
+            val restored = ids.filter { id ->
+                runCatching { repo.setMuted(id, false) }.isSuccess
             }
-            UgbTip.show(binding.root, R.string.chat_prefs_silence_restored)
+            ChatPrefs.setAutoSilencedIds(AutoSilenceRestore.remaining(ids, restored))
+            if (restored.isNotEmpty()) {
+                UgbTip.show(binding.root, R.string.chat_prefs_silence_restored)
+            }
         }
     }
 

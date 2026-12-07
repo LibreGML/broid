@@ -60,6 +60,9 @@ class DiscoverCardStackView @JvmOverloads constructor(
     private var downY = 0f
     private var lastX = 0f
     private var activePointerId = MotionEvent.INVALID_POINTER_ID
+    /** 动画期间到达的 submit/rebuild 排队，动画结束只推进一次。 */
+    private val deferred = ge.mo.lin.common.ui.DeferredRebuild()
+    private var pendingSubmit: Pair<List<DiscoverUserItem>, Boolean>? = null
 
     init {
         clipChildren = false
@@ -68,6 +71,15 @@ class DiscoverCardStackView @JvmOverloads constructor(
     }
 
     fun submit(list: List<DiscoverUserItem>, resetCursor: Boolean = true) {
+        if (!deferred.request()) {
+            // 飞卡动画中：排队，等动画结束再重建，不能抽走正在飞的卡片。
+            pendingSubmit = list to resetCursor
+            return
+        }
+        applySubmit(list, resetCursor)
+    }
+
+    private fun applySubmit(list: List<DiscoverUserItem>, resetCursor: Boolean) {
         users.clear()
         users.addAll(list)
         if (users.isEmpty()) {
@@ -100,6 +112,12 @@ class DiscoverCardStackView @JvmOverloads constructor(
     private fun visibleDepth(): Int = minOf(VISIBLE_DEPTH, users.size)
 
     private fun rebuild(keepTopTransform: Boolean = false) {
+        // 动画中 deferred.request 返回 false：等动画结束后统一重建一次。
+        if (!deferred.request()) return
+        applyRebuild(keepTopTransform)
+    }
+
+    private fun applyRebuild(keepTopTransform: Boolean = false) {
         val topTx = if (keepTopTransform && childCount > 0) getChildAt(childCount - 1).translationX else 0f
         val topTy = if (keepTopTransform && childCount > 0) getChildAt(childCount - 1).translationY else 0f
         val topRot = if (keepTopTransform && childCount > 0) getChildAt(childCount - 1).rotation else 0f
@@ -380,6 +398,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
 
     private fun snapBack(card: View) {
         animating = true
+        deferred.beginAnimation()
         AnimatorSet().apply {
             playTogether(
                 ObjectAnimator.ofFloat(card, View.TRANSLATION_X, 0f),
@@ -391,11 +410,11 @@ class DiscoverCardStackView @JvmOverloads constructor(
             interpolator = OvershootInterpolator(1.6f)
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    animating = false
                     for (i in 0 until childCount - 1) {
                         val depth = childCount - 1 - i
                         layoutStacked(getChildAt(i), depth, animate = true)
                     }
+                    settleAnimation()
                 }
             })
             start()
@@ -404,6 +423,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
 
     private fun flyOut(card: View, dir: Float) {
         animating = true
+        deferred.beginAnimation()
         val targetX = dir * width * 1.35f
         AnimatorSet().apply {
             playTogether(
@@ -430,6 +450,8 @@ class DiscoverCardStackView @JvmOverloads constructor(
     private fun promoteNext() {
         if (users.isEmpty()) {
             animating = false
+            deferred.cancel()
+            pendingSubmit = null
             removeAllViews()
             return
         }
@@ -467,14 +489,29 @@ class DiscoverCardStackView @JvmOverloads constructor(
             bounce.interpolator = OvershootInterpolator(1.8f)
             bounce.addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    animating = false
+                    settleAnimation()
                     maybePrefetch()
                 }
             })
             bounce.start()
         } else {
+            // 没有顶卡属于异常兜底：清掉排队状态后立即重建，避免空卡堆。
             animating = false
+            deferred.cancel()
             rebuild()
+        }
+    }
+
+    /** 动画收尾：先放掉排队标记，再只应用一次排队中的 submit/rebuild。 */
+    private fun settleAnimation() {
+        animating = false
+        if (!deferred.endAnimation()) return
+        val pending = pendingSubmit
+        pendingSubmit = null
+        if (pending != null) {
+            applySubmit(pending.first, pending.second)
+        } else {
+            applyRebuild()
         }
     }
 

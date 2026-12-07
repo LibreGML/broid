@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.game.littlego
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -104,7 +105,7 @@ class LittleGoActivity : BaseActivity<ActivityLittlegoBinding>(), LittleGoBoardV
         }
         poller.acting = true
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.littleGoMove(
                     gameId,
                     GomokuMoveRequest(row, col),

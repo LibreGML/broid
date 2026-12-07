@@ -1,5 +1,6 @@
 package ge.mo.lin.feature.mine
 
+import ge.mo.lin.common.util.runCatchingCancellable
 import ge.mo.lin.common.security.protectSensitiveTouch
 import android.os.Bundle
 import android.text.Editable
@@ -68,7 +69,7 @@ class ChangePasswordActivity : BaseActivity<ActivityChangePasswordBinding>() {
     private fun submit(old: String, neu: String) {
         binding.submitButton.isEnabled = false
         lifecycleScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 api.changePassword(ChangePasswordRequest(oldPassword = old, newPassword = neu))
             }.onSuccess {
                 UgbTip.show(this@ChangePasswordActivity, R.string.change_password_submitted)

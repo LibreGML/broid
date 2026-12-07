@@ -33,6 +33,9 @@ import coil.load
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
+import ge.mo.lin.common.media.MediaAuditWait
+import ge.mo.lin.common.media.MediaUploadPlan
+import ge.mo.lin.common.media.MediaUploader
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.CsMessageItem
 import ge.mo.lin.common.network.CsPersistAgentRequest
@@ -89,6 +92,9 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     private var voiceLevelPulse: Runnable? = null
     private var playingVoiceId: String? = null
     private var voicePlayer: MediaPlayer? = null
+
+    /** 重叠点击时后一次请求胜出：旧请求返回后自删文件、不再建第二个播放器。 */
+    private val playbackToken = ge.mo.lin.common.media.VoicePlaybackToken()
     private var aiStreamJob: Job? = null
     private var cursorVisible = true
     private var streamWaitTick = 0
@@ -802,14 +808,30 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
         lifecycleScope.launch {
             try {
                 runCatching {
-                    val file = copyUriToCache(uri, "cs_img_${System.currentTimeMillis()}.jpg")
-                    val body = file.asRequestBody("image/jpeg".toMediaType())
-                    val part = MultipartBody.Part.createFormData("file", file.name, body)
-                    val kind = "chat_image".toRequestBody("text/plain".toMediaType())
-                    val uploaded = api.uploadMedia(part, kind).data
-                    file.delete()
-                    val resolved = MediaUrl.resolve(uploaded.url) ?: uploaded.url.orEmpty()
-                    val url = ExternalImageUrlPolicy.httpsUrl(resolved)
+                    // #34 + #35：客服图片同样走统一上传管线（IO 压缩 ≤8MB），
+                    // 并且必须等审核通过再发出 —— 之前上传后直接 send，违禁图会直接到客服。
+                    val uploaded = MediaUploader.upload(
+                        contentResolver,
+                        cacheDir,
+                        uri,
+                        MediaUploadPlan.CHAT_IMAGE,
+                        api,
+                    )
+                    val raw = when {
+                        uploaded.auditStatus.equals("PASS", true) -> uploaded.url
+                        uploaded.auditStatus.equals("BLOCK", true) ->
+                            error(MediaAuditWait.blockMessage("chat_image", uploaded.auditReason))
+                        else -> {
+                            val audited = MediaAuditWait.await(api, uploaded.id)
+                            when (audited.status) {
+                                "PASS" -> audited.url
+                                "BLOCK" -> error(MediaAuditWait.blockMessage("chat_image", audited.reason))
+                                else -> error("审核较慢，请稍后再试")
+                            }
+                        }
+                    }
+                    val resolved = MediaUrl.resolve(raw) ?: raw.takeIf { it.isNotBlank() }
+                    val url = ExternalImageUrlPolicy.httpsUrl(resolved.orEmpty())
                         ?: error(getString(R.string.cs_bad_image))
                     sendEncoded(CsMediaContent.encodeImage(url))
                 }.onFailure {
@@ -1054,16 +1076,19 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
         stopVoicePlayback()
         playingVoiceId = msg.id
         adapter.notifyDataSetChanged()
+        val token = playbackToken.next()
         lifecycleScope.launch {
             runCatching {
                 val file = ge.mo.lin.common.media.PrivateAudioDownload.fetch(
                     applicationContext,
                     payload.url,
                 )
-                if (playingVoiceId != msg.id) {
+                if (!playbackToken.isCurrent(token) || playingVoiceId != msg.id) {
                     file.delete()
                     return@launch
                 }
+                // 上一次的播放器必须在这里释放：只靠 playVoice 开头的 stop 会漏掉并发的旧请求
+                releaseVoicePlayer()
                 voicePlayer = MediaPlayer().apply {
                     setDataSource(file.absolutePath)
                     setOnPreparedListener { start() }
@@ -1089,10 +1114,16 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     }
 
     private fun stopVoicePlayback() {
+        playbackToken.invalidate()
+        releaseVoicePlayer()
+        playingVoiceId = null
+    }
+
+    /** 只释放播放器：不动作废在途请求（新请求自己在 fetch 返回后调用）。 */
+    private fun releaseVoicePlayer() {
         runCatching { voicePlayer?.stop() }
         runCatching { voicePlayer?.release() }
         voicePlayer = null
-        playingVoiceId = null
     }
 
     private fun hideKeyboard() {

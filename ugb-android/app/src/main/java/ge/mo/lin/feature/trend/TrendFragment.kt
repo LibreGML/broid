@@ -30,6 +30,9 @@ import ge.mo.lin.feature.friend.CityPickerSheet
 import ge.mo.lin.databinding.FragmentTrendTabBinding
 import ge.mo.lin.feature.main.ScrollToTop
 import kotlinx.coroutines.launch
+import ge.mo.lin.common.util.runCatchingCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
 import kotlinx.serialization.json.Json
 import ge.mo.lin.common.ui.UgbTip
 
@@ -369,7 +372,7 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
             try {
                 val items = when (tab) {
                     TAB_FOLLOW -> {
-                        val following = api.myFollowing().map { it.id.toString() }.toSet()
+                        val following = api.myFollowing().map { it.id }.toSet()
                         if (following.isEmpty()) {
                             emptyList()
                         } else {
@@ -416,6 +419,8 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         }
     }
 
+    private val likeJobs = HashMap<String, Job>()
+
     private fun toggleLike(item: TrendItem) {
         // 乐观更新：先改心形/数字，失败再回滚；配合 Diff payload 只刷赞区，避免整卡重绑闪图。
         val wasLiked = item.liked
@@ -423,14 +428,23 @@ class TrendFragment : BaseFragment<FragmentTrendTabBinding>(), ScrollToTop {
         val optimisticLiked = !wasLiked
         val optimisticCount = (wasCount + if (optimisticLiked) 1 else -1).coerceAtLeast(0)
         applyLikeState(item.id, optimisticLiked, optimisticCount)
-        lifecycleScope.launch {
-            runCatching {
-                if (wasLiked) api.unlikeTrend(item.id) else api.likeTrend(item.id)
-            }.onSuccess { result ->
-                applyLikeState(item.id, result.data.liked, result.data.likesCount)
-            }.onFailure {
-                applyLikeState(item.id, wasLiked, wasCount)
-                UgbTip.show(binding.root, ApiErrorMapper.message(it))
+        // 连点时后一个请求可能先返回：同一条动态只保留最后一次请求，状态才与服务端一致。
+        likeJobs.remove(item.id)?.cancel()
+        // viewLifecycleOwner：视图销毁后协程随 view 取消，onFailure 不会再碰已置空的 binding。
+        likeJobs[item.id] = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                runCatchingCancellable {
+                    if (wasLiked) api.unlikeTrend(item.id) else api.likeTrend(item.id)
+                }.onSuccess { result ->
+                    applyLikeState(item.id, result.data.liked, result.data.likesCount)
+                }.onFailure {
+                    // 取消已在上面的工具里重新抛出；这里再兜一层，避免视图已销毁时崩溃。
+                    ensureActive()
+                    applyLikeState(item.id, wasLiked, wasCount)
+                    UgbTip.show(binding.root, ApiErrorMapper.message(it))
+                }
+            } finally {
+                likeJobs.remove(item.id)
             }
         }
     }

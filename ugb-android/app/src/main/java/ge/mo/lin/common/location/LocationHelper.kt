@@ -19,6 +19,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One-shot GPS / network location via system LocationManager (no GMS). */
 object LocationHelper {
@@ -102,11 +103,27 @@ object LocationHelper {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.CHINA)
         val addresses = if (Build.VERSION.SDK_INT >= 33) {
-            suspendCancellableCoroutine { cont ->
-                geocoder.getFromLocation(latitude, longitude, 1) { list ->
-                    if (cont.isActive) cont.resume(list)
+            // API 33+ 回调有三路（成功 / onError / 超时）：GeocodeCompletion 保证只结束一次，
+            // 否则 Geocoder 出错时协程永不恢复，调用方会一直停在「正在定位」。
+            withTimeoutOrNull(REVERSE_GEOCODE_TIMEOUT_MS) {
+                val completion = GeocodeCompletion()
+                suspendCancellableCoroutine { cont ->
+                    val listener = object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<Address>) {
+                            if (completion.complete() && cont.isActive) cont.resume(addresses)
+                        }
+
+                        override fun onError(errorMessage: String?) {
+                            // 失败也要恢复：调用方据此回落到服务端城市名。
+                            if (completion.complete() && cont.isActive) cont.resume(emptyList())
+                        }
+                    }
+                    runCatching { geocoder.getFromLocation(latitude, longitude, 1, listener) }
+                        .onFailure {
+                            if (completion.complete() && cont.isActive) cont.resume(emptyList())
+                        }
                 }
-            }
+            } ?: emptyList()
         } else {
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -117,6 +134,9 @@ object LocationHelper {
         }
         return cityFromAddress(addresses.firstOrNull())
     }
+
+    /** 地理编码超时：语义定位失败时不要无限等待，回落到服务端城市名。 */
+    private const val REVERSE_GEOCODE_TIMEOUT_MS = 3_000L
 
     private fun cityFromAddress(addr: Address?): String? {
         if (addr == null) return null
