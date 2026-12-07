@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/yougeban/ugb-server/internal/async"
 	"github.com/yougeban/ugb-server/internal/chat"
 	"github.com/yougeban/ugb-server/internal/securejson"
 	"github.com/yougeban/ugb-server/internal/server/response"
@@ -147,7 +148,8 @@ func (h outboundHandler) outbound(c *gin.Context) {
 		!strings.HasPrefix(strings.TrimSpace(req.Text), vip.AutoReplyPrefix) {
 		fromID, toID := userID, prepared.PeerUserID
 		slog.Info("auto-reply enqueue", "from", fromID, "to", toID, "via", "outbound")
-		go h.autoReply.MaybeAutoReply(context.Background(), fromID, toID)
+		// Same bounded executor as the callback path: no unbounded goroutines per message.
+		async.SubmitAutoReply(func(ctx context.Context) { h.autoReply.MaybeAutoReply(ctx, fromID, toID) })
 	}
 	response.Data(c, http.StatusOK, gin.H{
 		"message":      prepared.Message,
