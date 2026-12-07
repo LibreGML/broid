@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 周边商家 U币 闭环 + 私聊随心涂鸦（分支 `feat/mall-loop-doodle`，未部署）；Prometheus 指标接入（PR 待合并，合入 main 后由 Gitea CD 部署） |
-| 本次 | UGB 商城/商家原生货架、U币 下单（商家仅充值池 + 应付台账）、地址簿、我的订单、申请状态；后台审核/店铺/商品/订单退款/结算；私聊「你画我猜」→「随心涂鸦」；已 rebase 最新 main（引导选填 + 礼物飘条一次性）；**Prometheus 指标**：`/metrics` 改用 `client_golang`（接口/方法/状态码 + 耗时直方图 + panic + 限流结果 + 连接池 + Go 运行时），nginx 收紧公网 `/metrics`，相关脚本改走 SSH |
-| 未完成 | 业主未要求：部署 schema 109 + 真机验收截图；应付口径（fenPerU/佣金）待业主拍板；双号对打跟杆；Nest java；§BLOCKED；Prometheus 指标与 nginx 收紧待 PR 合并后部署 |
-| 下一步 | 合并本 PR → 业主确认口径后部署 109 → 后台通过一个入驻申请 → 真机走完下单/退款/结算；按 `fix/metrics-public-access` → `feat/prometheus-metrics-endpoint` → `docs/prometheus-metrics-handoff` 的顺序合并 → Gitea CD 自动部署 → `metrics-exposure-smoke.ps1` 退出 0 |
-| 坑 | 人气 Lv≥10 起显；Sheet 禁透明壳下另垫填色；底栏 scrub 松手前禁切 Fragment；`client_golang` 强制把 `golang-jwt/v5` 升到 v5.3.1；当前开发机没有生产 SSH 密钥 |
+| 阶段 | CI/运营收尾（分支 `fix/ci-ops-webadmin-2`，未部署）：官网联系表单 + 压测隔离/凭据 + 每夜 staging 只读回归 + 后台字段/回跳/重复提交 + 镜像保留 + 双副本演练 |
+| 本次 | 见 DELTA 1：官网联系表单接口（迁移 116）+ 共享轮询 + 画布降级；压测只跑清单表/隔离库、遇资金表拒绝、token 移出证据；Android Live 测试改 staging 基址 + 每夜只读回归；后台分类字段对齐、登录回跳兼容、发送中早退、弹窗失败不关；镜像清理保留回滚镜像 + 双副本演练脚本 |
+| 未完成 | 部署 schema 116（含新接口，B5 本机无生产密钥，待 main CD）；官网/后台未构建（无 node_modules、npm 离线被策略禁用）；PowerShell 未执行（无 pwsh）；Android 未编译（无 SDK）；压测/演练未在隔离环境实跑 |
+| 下一步 | 合并本 PR → Gitea CD 部署 116 → 官网提交一条联系表单验证三态 → 隔离环境跑 `backup/run-write-load/restore` 验证清单表与清理 → 配仓库变量 `UGB_STAGING_API_BASE_URL` 后观察每夜只读回归 → 隔离环境 `drill-dual-replica.sh --execute` 四场景 |
+| 坑 | MySQL `ON CONFLICT DO NOTHING` 的 RowsAffected 不可靠（会把重复当新写入）→ 先查 + 唯一索引 1062 兜底；GORM `Updates` 自带事务（sqlmock 需 Begin/Commit）；Admin `ctx.run` 吞异常（必须按返回值决定关弹窗）；npm 离线安装被 `EALLOWREMOTE` 阻断；当前开发机没有生产 SSH 密钥 |
 
 ---
 

@@ -9,6 +9,7 @@ on:
       - 'scripts/deploy/deploy-server.sh'
       - 'scripts/deploy/lib/**'
       - 'scripts/ci/install-go.sh'
+      - 'scripts/ci/mysql-test-db.sh'
       - 'scripts/ci/ensure-packages.sh'
       - '.gitea/workflows/pipeline-server.yml'
   pull_request:
@@ -18,6 +19,7 @@ on:
       - 'scripts/deploy/deploy-server.sh'
       - 'scripts/deploy/lib/**'
       - 'scripts/ci/install-go.sh'
+      - 'scripts/ci/mysql-test-db.sh'
       - 'scripts/ci/ensure-packages.sh'
       - '.gitea/workflows/pipeline-server.yml'
   workflow_dispatch:
@@ -29,7 +31,9 @@ concurrency:
 jobs:
   ci:
     name: ci-server
-    runs-on: ugb-linux
+    # PR 构建不接触生产凭据：pr-runner 是未安装生产 SSH 密钥/部署目录的 runner（#46）。
+    # 若该标签尚未注册，PR 会排队等待，见 docs/ops/gitea-actions.md §Runner 标签。
+    runs-on: ${{ vars.UGB_PR_RUNNER || 'ugb-linux' }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -40,15 +44,22 @@ jobs:
           SHA="${GITHUB_SHA}"
           TOKEN="${GITHUB_TOKEN:-}"
           BASE="${SERVER_URL%/}"
-          if [[ -n "$TOKEN" ]]; then
-            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
-          else
-            AUTH_URL="$BASE"
-          fi
           git init
-          git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 2 origin "$SHA"
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            # token 只经 GIT_CONFIG_* 环境变量交给 git：不拼进 remote URL、不写 .git/config，
+            # 也不出现在进程参数里；PR 流水线因此不接触也不需要生产凭据（#46）。
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
           git checkout --force FETCH_HEAD
+          # 结束时清掉 remote，避免 .git/config 留下仓库地址/凭据痕迹。
+          git remote remove origin
           git log -1 --oneline
 
       # Go 工具链 + 模块/构建缓存（runner 内置 cache server）。
@@ -77,11 +88,17 @@ jobs:
           export PATH="/usr/local/go/bin:$PATH"
           go version
 
-      - name: Verify server
+      - name: Verify server (must run real MySQL integration tests)
+        env:
+          # CI 必须真跑 15 个 MySQL 集成测试：缺实例/缺 Redis 直接失败，不再静默 skip（#39）。
+          UGB_REQUIRE_MYSQL_TESTS: "1"
+          # runner 走内网镜像源；本地开发可覆盖成 mysql:8.0。
+          UGB_MYSQL_IMAGE: hub.shell.ac.cn/library/mysql:8.0
+          UGB_REDIS_IMAGE: hub.shell.ac.cn/library/redis:7-alpine
         run: |
           set -euo pipefail
           export PATH="/usr/local/go/bin:$PATH"
-          chmod +x scripts/build/verify-server.sh
+          chmod +x scripts/build/verify-server.sh scripts/ci/mysql-test-db.sh
           bash scripts/build/verify-server.sh
 
       - name: Docker image gate
@@ -130,15 +147,22 @@ jobs:
           SHA="${GITHUB_SHA}"
           TOKEN="${GITHUB_TOKEN:-}"
           BASE="${SERVER_URL%/}"
-          if [[ -n "$TOKEN" ]]; then
-            AUTH_URL=$(echo "$BASE" | sed -E "s#^https?://#http://oauth2:${TOKEN}@#")
-          else
-            AUTH_URL="$BASE"
-          fi
           git init
-          git remote add origin "${AUTH_URL}/${REPO}.git"
-          git fetch --depth 2 origin "$SHA"
+          git remote add origin "${BASE}/${REPO}.git"
+          if [[ -n "$TOKEN" ]]; then
+            # token 只经 GIT_CONFIG_* 环境变量交给 git：不拼进 remote URL、不写 .git/config，
+            # 也不出现在进程参数里；PR 流水线因此不接触也不需要生产凭据（#46）。
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0=http.extraHeader
+            export GIT_CONFIG_VALUE_0="Authorization: token ${TOKEN}"
+            git fetch --depth 2 origin "$SHA"
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          else
+            git fetch --depth 2 origin "$SHA"
+          fi
           git checkout --force FETCH_HEAD
+          # 结束时清掉 remote，避免 .git/config 留下仓库地址/凭据痕迹。
+          git remote remove origin
           git log -1 --oneline
 
       - name: Change summary

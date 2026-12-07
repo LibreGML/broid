@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.TrendPublishRequest
 import kotlinx.coroutines.runBlocking
@@ -22,6 +23,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class TrendCommentPolishLiveTest {
     @Test fun controlledCaptionVoiceAndDelete() = runBlocking {
+        LiveTestEnv.requireStagingBase()
         val instrument=InstrumentationRegistry.getInstrumentation();val context=instrument.targetContext
         val phase=requireNotNull(InstrumentationRegistry.getArguments().getString("commentPolishPhase"))
         val file=File(context.cacheDir,"comment-polish-fixture.json");val api=NetworkModule.api

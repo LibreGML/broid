@@ -35,13 +35,19 @@ func Prepare(ctx context.Context, db *gorm.DB, activate bool) error {
 }
 
 // AssetsEnabled：AssetsEnabled（见实现）。
+// AssetsEnabled：资产门禁是否开启。
+//
+// 用 LOCK IN SHARE MODE 而不是 FOR SHARE：两者语义相同（共享锁），
+// 但 MySQL 5.7/8.0 与 MariaDB 都认前者，而 MariaDB 没有 FOR SHARE。
+// CI 用 mysql:8.0、本地是 MariaDB；集成测试要在两处都能真跑，
+// 否则门禁又会退回「本地跳过」。(#39)
 func AssetsEnabled(tx *gorm.DB) (bool, error) {
 	var barrier int64
-	if err := tx.Raw(`SELECT user_id FROM ugb_user_domain_lock WHERE user_id=0 AND domain='ASSET_PROTOCOL_BARRIER' FOR SHARE`).Scan(&barrier).Error; err != nil {
+	if err := tx.Raw(`SELECT user_id FROM ugb_user_domain_lock WHERE user_id=0 AND domain='ASSET_PROTOCOL_BARRIER' LOCK IN SHARE MODE`).Scan(&barrier).Error; err != nil {
 		return false, err
 	}
 	var rows []struct{ Domain string }
-	if err := tx.Raw(`SELECT domain FROM ugb_user_domain_lock WHERE user_id=0 AND domain='ASSETS_V3_ACTIVE' FOR SHARE`).Scan(&rows).Error; err != nil {
+	if err := tx.Raw(`SELECT domain FROM ugb_user_domain_lock WHERE user_id=0 AND domain='ASSETS_V3_ACTIVE' LOCK IN SHARE MODE`).Scan(&rows).Error; err != nil {
 		return false, err
 	}
 	if len(rows) > 1 {

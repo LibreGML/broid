@@ -3,6 +3,7 @@ package ge.mo.lin.ui
 import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.TrendCommentRequest
 import ge.mo.lin.common.network.TrendPublishRequest
@@ -17,6 +18,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class TrendCommentIdentityLiveTest {
     @Test fun avatarTombstoneAndVoice() = runBlocking {
+        LiveTestEnv.requireStagingBase()
         val instrument=InstrumentationRegistry.getInstrumentation()
         val file=File(instrument.targetContext.cacheDir,"comment-identity-fixture.json")
         val api=NetworkModule.api

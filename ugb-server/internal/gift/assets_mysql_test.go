@@ -2,14 +2,13 @@ package gift
 
 import (
 	"context"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
 
-	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/securityops"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -42,15 +41,7 @@ func securityFoundation(t *testing.T, db *gorm.DB, activate ...bool) {
 
 // 银币兑换已废除；保留 foundation 探针确认 assets 门禁仍可用。
 func TestMySQLAssetsGateStillBoots(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	db, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated database unavailable")
@@ -58,6 +49,8 @@ func TestMySQLAssetsGateStillBoots(t *testing.T) {
 	adminSQL, _ := db.DB()
 	defer adminSQL.Close()
 	const fixture = "ugb_auth_test_assets_u_20261023"
+	// 固定名夹具在上次失败后会残留，先清理再建，避免重跑被 1007 卡住。
+	_ = db.Exec("DROP DATABASE IF EXISTS " + fixture)
 	if err := db.Exec("CREATE DATABASE " + fixture).Error; err != nil {
 		t.Fatal("cannot create owned fixture", err)
 	}

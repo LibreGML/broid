@@ -92,20 +92,40 @@ for f in "${payload[@]}"; do
   ugb_scp "$STAGE/$f" "${UGB_SSH_TARGET}:$REMOTE/$f"
 done
 
-# Respect remote .deploy.lock — retry a few times before failing.
-rc=1
-for attempt in 1 2 3 4 5; do
+# 远程命令用退出码区分阶段：3=预检失败（校验和/发布包不完整）、1=部署失败、255=SSH/网络。
+# 只有「确认已开始并失败」的部署才回滚（#47 MAJ-03）：锁繁忙、网络失败、预检失败
+# 都可能发生在健康版本上，自动回滚会把它们降级。分开退出码，不猜。
+REMOTE_CMD="cd '$REMOTE' || exit 3
+sha256sum -c SHA256SUMS >/dev/null || exit 3
+bash ./ugb_deploy.sh --release '$RELEASE'"
+
+rc=0
+attempts=0
+while :; do
+  attempts=$((attempts + 1))
   set +e
-  out="$(ugb_ssh "cd '$REMOTE' && sha256sum -c SHA256SUMS && bash ./ugb_deploy.sh --release '$RELEASE'" 2>&1)"
+  out="$(ugb_ssh "$REMOTE_CMD" 2>&1)"
   rc=$?
   set -e
   echo "$out"
   if [[ $rc -eq 0 ]]; then
     break
   fi
+  if [[ $rc -eq 255 ]]; then
+    echo "SSH/网络失败（exit=255）：未确认部署开始，不自动回滚" >&2
+    exit 5
+  fi
+  if [[ $rc -eq 3 ]]; then
+    echo "远程预检失败（校验和/发布包不完整）：未执行部署，不自动回滚" >&2
+    exit 3
+  fi
   if echo "$out" | grep -qiE 'deploy\.lock|Another UGB deployment is running|lock.*busy|already running'; then
-    echo "Remote deploy lock busy (attempt $attempt/5); sleeping..." >&2
-    sleep $((attempt * 20))
+    if [[ $attempts -ge 5 ]]; then
+      echo "远程部署锁持续繁忙：未执行切换，不回滚健康版本（exit=4）" >&2
+      exit 4
+    fi
+    echo "Remote deploy lock busy (attempt $attempts/5); sleeping..." >&2
+    sleep $((attempts * 20))
     continue
   fi
   break
@@ -114,7 +134,7 @@ done
 if [[ $rc -ne 0 ]]; then
   echo "Remote deployment failed (exit=$rc)" >&2
   if [[ "$ROLLBACK_ON_FAIL" -eq 1 ]]; then
-    echo "Attempting rollback..." >&2
+    echo "Attempting rollback of the failed deploy..." >&2
     ugb_ssh "bash /opt/200gb-ssd/ugb-server/deploy/ugb_deploy.sh --rollback" || true
   fi
   exit $rc

@@ -2,34 +2,24 @@ package matchmaking_test
 
 import (
 	"context"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
-	driver "github.com/go-sql-driver/mysql"
-	gormmysql "gorm.io/driver/mysql"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
-
 	"github.com/yougeban/ugb-server/internal/guandan"
 	"github.com/yougeban/ugb-server/internal/matchmaking"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
+	gormmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func isolatedDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	admin, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated database unavailable")

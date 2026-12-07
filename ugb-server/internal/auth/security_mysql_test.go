@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,10 +13,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	driver "github.com/go-sql-driver/mysql"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/migrations"
 	"golang.org/x/crypto/bcrypt"
 	gormmysql "gorm.io/driver/mysql"
@@ -28,17 +27,7 @@ import (
 // Opt-in real InnoDB/Redis tests. The database-name guard runs BEFORE opening
 // the connection; production/shared schemas can never be fixture targets.
 func TestMySQLSecurity(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL DSN not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil {
-		t.Fatal("invalid isolated test DSN")
-	}
-	if !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated test database")
-	}
+	cfg := mysqltest.Config(t)
 	cfg.MultiStatements = true
 	cfg.ParseTime = true
 	cfg.Timeout = 5 * time.Second
@@ -71,11 +60,25 @@ func TestMySQLSecurity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	addr := os.Getenv("UGB_AUTH_TEST_REDIS_ADDR")
-	if addr == "" {
-		t.Fatal("isolated Redis address required")
+	// 新手机号注册会在同一事务里建钱包、发注册福利（wallet_ensure）：需要钱包、
+	// 资产流水与福利池三张表；福利池按迁移 85 建表并播种单行，与 gift 用例同一做法。
+	if err := db.AutoMigrate(&ugb.Wallet{}); err != nil { // ugb_asset_ledger 已由上面的迁移 73 建好
+		t.Fatal(err)
 	}
-	client := redisclient.NewClient(&redisclient.Options{Addr: addr})
+	// 迁移 84 给 ugb_asset_ledger 加了双池列（delta_welfare/delta_paid/balance_*_after），注册福利入账会写它们；
+	// 迁移 73 建的是旧表，这里按模型补列（HasColumn 判断，重复跑同一个库也安全）。
+	for _, field := range []string{"DeltaWelfare", "DeltaPaid", "BalanceWelfareAfter", "BalancePaidAfter"} {
+		if !db.Migrator().HasColumn(&ugb.AssetLedger{}, field) {
+			if err := db.Migrator().AddColumn(&ugb.AssetLedger{}, field); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	mysqltest.CreateTable(t, db, "000085_vip_dual_tier_gift.up.sql", "ugb_welfare_pool")
+	if err := db.Exec("INSERT INTO ugb_welfare_pool (id, total, issued, frozen) VALUES (1, 500000000, 0, 0) ON DUPLICATE KEY UPDATE total=VALUES(total)").Error; err != nil {
+		t.Fatal(err)
+	}
+	client := redisclient.NewClient(&redisclient.Options{Addr: mysqltest.RedisAddr(t)})
 	defer client.Close()
 	ctx := context.Background()
 	if err := client.Ping(ctx).Err(); err != nil {

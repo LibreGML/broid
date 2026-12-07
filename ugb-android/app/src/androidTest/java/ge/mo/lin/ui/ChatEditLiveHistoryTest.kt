@@ -3,6 +3,7 @@ package ge.mo.lin.ui
 import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -15,6 +16,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class ChatEditLiveHistoryTest {
     @Test fun existingControlledMessageKeepsIdentityAfterEditing() = runBlocking {
+        LiveTestEnv.requireStagingBase()
         val args = InstrumentationRegistry.getArguments()
         val peerName = requireNotNull(args.getString("editTestPeerName")) { "explicit controlled peer required" }
         val phase = requireNotNull(args.getString("editTestPhase"))

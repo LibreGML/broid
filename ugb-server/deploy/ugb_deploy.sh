@@ -200,12 +200,36 @@ roll_to_image(){
     wait_ready
     return 0
   fi
+  # 上一次失败可能把某个副本留在 drain（新容器起不来）。回滚时绝不能先把
+  # 坏副本 render 回 upstream，否则 LB 会把流量打到它上面（#47 MAJ-33）。
+  local api_state="up" api2_state="up"
+  container_ready ugb-api || api_state="down"
+  container_ready ugb-api-2 || api2_state="down"
+  if [[ "$api_state" == "down" && "$api2_state" == "down" ]]; then
+    log 'Both replicas unhealthy — cold compose_up'
+    render_lb_conf down up || true
+    compose_up "$image"
+    wait_ready
+    return 0
+  fi
+  if [[ "$api_state" == "down" || "$api2_state" == "down" ]]; then
+    # 用目标镜像把坏掉的一侧重建好（另一侧继续独扛），再恢复双上游即完成回滚。
+    if [[ "$api_state" == "down" ]]; then
+      roll_replica "$image" api ugb-api ugb-api-2 down up || return 1
+    else
+      roll_replica "$image" api2 ugb-api-2 ugb-api up down || return 1
+    fi
+    render_lb_conf up up || return 1
+    lb_reload || return 1
+    wait_ready || return 1
+    log "Rolling deploy finished for $image (repaired drained replica)"
+    return 0
+  fi
+
   # Ensure canonical dual upstream before starting.
   render_lb_conf up up
   lb_reload
   wait_ready
-  container_ready ugb-api || { log 'ugb-api not ready before roll'; return 1; }
-  container_ready ugb-api-2 || { log 'ugb-api-2 not ready before roll'; return 1; }
 
   # Drain api → upgrade → reattach (api2 serves 100%).
   roll_replica "$image" api ugb-api ugb-api-2 down up || return 1
@@ -311,16 +335,11 @@ fi
 if [[ "$bootstrap" != 1 ]]; then
   protocol_compatible "$old_image" || { log 'Running image violates authentication rollback floor'; exit 1; }
   old_max=$(label "$old_image" max)
-  # An additive migration must leave the rollback image able to start.
-  # Recovery: if a prior attempt already applied `target` in MySQL while the
-  # running image max still lags, allow a catch-up publish (target == max).
+  # 目标 schema 不能超过回滚镜像能读的上限：否则一旦失败，回滚镜像起不来。
+  # 不再用 target==max 的 catch-up 例外绕过——那正是 #47 MAJ-32 指出的缺口。
   if (( target > old_max )); then
-    if (( target == max )); then
-      log "WARN: target $target > running max $old_max — catch-up deploy (DB may already be at target)"
-    else
-      log 'Publish a compatible rollback baseline before advancing schema'
-      exit 1
-    fi
+    log "目标 schema $target 超过回滚镜像上限 $old_max — 先发布兼容的回滚基线"
+    exit 1
   fi
   if [[ ! -f "$RUN/.schema-version" ]]; then atomic "$RUN/.schema-version" "$(label "$old_image" target)"; fi
 else

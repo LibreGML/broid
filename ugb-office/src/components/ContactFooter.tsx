@@ -1,11 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { brand, contactCopy, sectionCopy } from "../data/site";
+import { submitContact } from "../lib/downloadStats";
 import { DownloadButton } from "./DownloadButton";
 import "./ContactFooter.css";
 
+type SubmitState =
+  | { kind: "idle" }
+  | { kind: "submitting" }
+  | { kind: "ok"; text: string }
+  | { kind: "duplicate"; text: string }
+  | { kind: "error"; text: string };
+
 export function ContactFooter() {
-  const [sent, setSent] = useState(false);
+  // 表单真的提交到服务端（#62.1）；不能一点就显示「已提交」而什么都没发出去。
+  const [submitState, setSubmitState] = useState<SubmitState>({ kind: "idle" });
+  const formRef = useRef<HTMLFormElement>(null);
   const [typed, setTyped] = useState("");
   const [wordIdx, setWordIdx] = useState(0);
   const [on, setOn] = useState(true);
@@ -45,9 +55,28 @@ export function ContactFooter() {
     };
   }, [wordIdx, WORDS]);
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSent(true);
+    // 提交中不再接收第二次提交：连点只发一条。
+    if (submitState.kind === "submitting") return;
+    const data = new FormData(e.currentTarget);
+    setSubmitState({ kind: "submitting" });
+    const result = await submitContact({
+      name: String(data.get("name") ?? ""),
+      email: String(data.get("email") ?? ""),
+      subject: String(data.get("subject") ?? ""),
+      message: String(data.get("message") ?? ""),
+    });
+    if (result.status === "ok") {
+      // 成功后清空输入，避免用户以为还要再点一次。
+      formRef.current?.reset();
+      setSubmitState({ kind: "ok", text: "已提交，我们会尽快回复到你的邮箱。" });
+    } else if (result.status === "duplicate") {
+      setSubmitState({ kind: "duplicate", text: "这份内容刚刚已提交过，请勿重复提交。" });
+    } else {
+      // 失败保留已填内容，用户可以直接重试或改发邮件。
+      setSubmitState({ kind: "error", text: result.message });
+    }
   };
 
   return (
@@ -69,7 +98,7 @@ export function ContactFooter() {
             <p className="footer-side-note">合作 / 反馈直接发邮件，或填右侧表单。</p>
           </div>
 
-          <form className="footer-form" onSubmit={onSubmit}>
+          <form className="footer-form" ref={formRef} onSubmit={onSubmit}>
             <label>
               称呼
               <input name="name" required placeholder="怎么称呼你" />
@@ -96,9 +125,23 @@ export function ContactFooter() {
                 placeholder="一句话说清楚"
               />
             </label>
-            <button className="footer-submit" type="submit">
-              {sent ? "已提交" : "发送"}
+            <button
+              className="footer-submit"
+              type="submit"
+              disabled={submitState.kind === "submitting"}
+            >
+              {submitState.kind === "submitting" ? "发送中…" : "发送"}
             </button>
+            {submitState.kind === "ok" ||
+            submitState.kind === "duplicate" ||
+            submitState.kind === "error" ? (
+              <p
+                className={`footer-form-feedback footer-form-feedback-${submitState.kind}`}
+                role="status"
+              >
+                {submitState.text}
+              </p>
+            ) : null}
           </form>
         </div>
       </div>

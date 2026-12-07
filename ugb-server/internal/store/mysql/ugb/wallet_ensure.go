@@ -40,18 +40,20 @@ func EnsureWallet(ctx context.Context, db *gorm.DB, userID int64) error {
 	if userID <= 0 {
 		return fmt.Errorf("ugb: invalid wallet user id")
 	}
+	// 只保证行存在，不修改既有余额：用 INSERT IGNORE 而不是
+	// ON DUPLICATE KEY UPDATE 的自更新。两者结果等价，但后者在并发
+	// 下会去锁/改已存在的行（MariaDB 直接报 1020，MySQL 8 走死锁重试），
+	// 送礼/充值并发建钱包时会误伤正常请求。
 	if walletDualColumns(ctx, db) {
 		return db.WithContext(ctx).Exec(
-			`INSERT INTO ugb_wallet (user_id, balance_diamond, balance_welfare, balance_paid, balance_silver, total_charged, created_at, updated_at)
-			 VALUES (?, 0, 0, 0, 0, 0, NOW(3), NOW(3))
-			 ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)`,
+			`INSERT IGNORE INTO ugb_wallet (user_id, balance_diamond, balance_welfare, balance_paid, balance_silver, total_charged, created_at, updated_at)
+			 VALUES (?, 0, 0, 0, 0, 0, NOW(3), NOW(3))`,
 			userID,
 		).Error
 	}
 	return db.WithContext(ctx).Exec(
-		`INSERT INTO ugb_wallet (user_id, balance_diamond, balance_silver, total_charged, created_at, updated_at)
-		 VALUES (?, 0, 0, 0, NOW(3), NOW(3))
-		 ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)`,
+		`INSERT IGNORE INTO ugb_wallet (user_id, balance_diamond, balance_silver, total_charged, created_at, updated_at)
+		 VALUES (?, 0, 0, 0, NOW(3), NOW(3))`,
 		userID,
 	).Error
 }

@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ge.mo.lin.LiveTestEnv
 import ge.mo.lin.common.network.NetworkModule
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -24,6 +25,8 @@ import java.security.MessageDigest
 @RunWith(AndroidJUnit4::class)
 class ViewerImageActionsLiveTest {
     @Test fun realImageAlbumAndReadOnlySharing()=runBlocking {
+        // 基址只来自 staging 参数；缺参数/生产域名直接失败（#41）。
+        LiveTestEnv.requireStagingBase()
         val instrument=InstrumentationRegistry.getInstrumentation();val context=instrument.targetContext
         val phase=requireNotNull(InstrumentationRegistry.getArguments().getString("viewerImagePhase"))
         val fixture=File(context.cacheDir,"viewer-image-fixture.json")

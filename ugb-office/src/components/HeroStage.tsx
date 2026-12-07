@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { brand, heroChips, heroCopy } from "../data/site";
+import { hasWebGL } from "../lib/webgl";
+import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { DownloadButton } from "./DownloadButton";
 import "./HeroStage.css";
 
@@ -10,6 +12,9 @@ const HeroParticleOrb = lazy(() =>
 
 export function HeroStage() {
   const [idx, setIdx] = useState(0);
+  // 能力探测只做一次：WebGL 不可用/被策略禁用时直接走 CSS 降级，
+  // 不加载 three 也不挂空画布，避免白屏（#62.4）。
+  const [webgl] = useState(() => hasWebGL());
 
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -24,9 +29,16 @@ export function HeroStage() {
     <section className="hero-stage">
       <div className="shell hero-layout">
         <div className="hero-orb-slot">
-          <Suspense fallback={<div className="hero-orb-fallback" />}>
-            <HeroParticleOrb />
-          </Suspense>
+          {webgl ? (
+            // 画布初始化/上下文丢失都落回同一个降级层，而不是整页白屏。
+            <CanvasErrorBoundary fallback={<div className="hero-orb-fallback" aria-hidden />}>
+              <Suspense fallback={<div className="hero-orb-fallback" aria-hidden />}>
+                <HeroParticleOrb />
+              </Suspense>
+            </CanvasErrorBoundary>
+          ) : (
+            <div className="hero-orb-fallback" aria-hidden />
+          )}
         </div>
 
         <div className="hero-inner">

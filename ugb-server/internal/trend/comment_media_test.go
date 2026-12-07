@@ -4,17 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	driver "github.com/go-sql-driver/mysql"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	"github.com/yougeban/ugb-server/internal/upload"
 	gmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"os"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
 
 func TestCommentMediaValidationAndLegacyText(t *testing.T) {
@@ -41,16 +40,7 @@ func TestCommentMediaValidationAndLegacyText(t *testing.T) {
 }
 
 func TestMySQLCommentMedia(t *testing.T) {
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated DSN")
-	}
-	cfg.ParseTime = true
-	cfg.Timeout = 5 * time.Second
+	cfg := mysqltest.Config(t)
 	admin, err := sql.Open("mysql", cfg.FormatDSN())
 	if err != nil {
 		t.Fatal("isolated connection")

@@ -142,6 +142,31 @@
   transform: translateY(-1px);
 }
 
+.footer-submit:disabled {
+  cursor: progress;
+  opacity: 0.7;
+  transform: none;
+}
+
+/* 提交结果就地反馈：成功/重复/失败三种状态区分，读屏也能读到 */
+.footer-form-feedback {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.footer-form-feedback-ok {
+  color: #8ce0b0;
+}
+
+.footer-form-feedback-duplicate {
+  color: #f3c86a;
+}
+
+.footer-form-feedback-error {
+  color: #ff9d9d;
+}
+
 .footer-bottom {
   display: flex;
   flex-wrap: wrap;

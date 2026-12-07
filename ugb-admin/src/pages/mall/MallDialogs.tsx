@@ -34,11 +34,15 @@ function FormDialogButton<V extends object>({
   const [form] = Form.useForm<V>()
 
   const onOk = async () => {
-    const values = await form.validateFields()
+    // 校验没过直接返回：弹窗保持打开、已填内容保留。
+    const values = await form.validateFields().catch(() => null)
+    if (!values) return
     setSaving(true)
     try {
-      await ctx.run(() => submit(values), successText ?? '已保存')
-      setOpen(false)
+      // ctx.run 失败时只弹提示、不抛错；必须看返回值决定关不关，
+      // 否则接口失败弹窗也关闭，用户刚填的一整屏内容就丢了（#57）。
+      const ok = await ctx.run(() => submit(values), successText ?? '已保存')
+      if (ok) setOpen(false)
     } finally {
       setSaving(false)
     }

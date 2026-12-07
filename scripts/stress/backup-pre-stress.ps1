@@ -1,16 +1,31 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  压测前快照闸门：ready/metrics、release/schema、远程 ugb_* mysqldump。
+  压测前快照闸门：ready/metrics、release/schema、隔离库 + 清单表的 ugb_* mysqldump 与校验和基线。
+.DESCRIPTION
+  #44.7/#44.9：只 dump 压测会写到的清单表（stress-policy.ps1），不再把整库 ugb_*
+  一起 dump；同时记录每张表的 CHECKSUM 作为基线，测后据此核对差异。
+  生产库只读：dump 走 --single-transaction + 清单表，恢复/清理一律进隔离库。
 #>
 param(
   [string]$Stamp = (Get-Date -Format 'yyyyMMdd-HHmmss'),
   [string]$Remote = 'root@124.220.198.219',
-  [string]$SshKey = ''
+  [string]$SshKey = '',
+  [string]$IsolatedDb = 'ugb_stress_restore'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SshKey) { $SshKey = Join-Path $env:USERPROFILE '.ssh\id_ed25519_1panel' }
+. (Join-Path $PSScriptRoot 'stress-policy.ps1')
+
+$IsolatedDb = Assert-StressIsolatedDb -Name $IsolatedDb
+$tables = @($StressPolicy.Tables)
+foreach ($t in $tables) {
+  if (Test-StressMoneyTable -Name $t) {
+    throw "拒绝把资金表 $t 放进压测表清单（#44.6）"
+  }
+}
+if ($tables.Count -lt 1) { throw '压测表清单为空' }
 
 $outDir = Join-Path $root "server-handoff\stress\$Stamp"
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
@@ -36,8 +51,9 @@ $remoteMeta | Set-Content -LiteralPath (Join-Path $outDir 'runtime-meta.txt') -E
 # Upload a Python helper to avoid PowerShell quote mangling of remote heredocs.
 $pyLocal = Join-Path $outDir '_dump_ugb.py'
 @'
-import gzip, os, re, subprocess, sys
+import gzip, json, os, re, subprocess, sys
 stamp = sys.argv[1]
+tables = [t.strip() for t in sys.argv[2].split(",") if t.strip()]
 out = f"/tmp/ugb-stress-{stamp}.sql.gz"
 env = {}
 for line in open("/opt/200gb-ssd/ugb-server/.env", encoding="utf-8"):
@@ -56,13 +72,15 @@ host, port = hostport.split(":")
 mysql_ctr = os.environ.get("UGB_MYSQL_CONTAINER", "1Panel-mysql-hSHU")
 def dcmd(bin_name, *args):
     return ["docker", "exec", "-i", mysql_ctr, bin_name, "-N", "-h", "127.0.0.1", "-P", "3306", "-u", user, f"-p{pwd}", *args]
-tables = subprocess.check_output(
+existing = set(subprocess.check_output(
     dcmd("mysql", db, "-e", "SHOW TABLES LIKE 'ugb_%'"),
     text=True,
-).split()
-if not tables:
-    sys.exit("No ugb_* tables")
-cmd = ["docker", "exec", "-i", mysql_ctr, "mysqldump", "-h", "127.0.0.1", "-P", "3306", "-u", user, f"-p{pwd}", "--single-transaction", "--quick", db] + tables
+).split())
+missing = [t for t in tables if t not in existing]
+if missing:
+    sys.exit("Missing stress tables in production db: " + ",".join(missing))
+# 只读：--single-transaction 一致性快照，只 dump 清单表，不写生产库。
+cmd = ["docker", "exec", "-i", mysql_ctr, "mysqldump", "-h", "127.0.0.1", "-P", "3306", "-u", user, f"-p{pwd}", "--single-transaction", "--quick", "--skip-lock-tables", db] + tables
 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 with gzip.open(out, "wb") as gz:
     while True:
@@ -74,30 +92,55 @@ err = proc.stderr.read().decode("utf-8", "replace")
 if proc.wait() != 0:
     sys.stderr.write(err)
     sys.exit(proc.returncode)
+# 基线：每张清单表的 CHECKSUM，供测后核对「看起来被改了但不在预期内」的表。
+rows = subprocess.check_output(
+    dcmd("mysql", db, "-e", "CHECKSUM TABLE " + ", ".join("`" + t + "`" for t in tables)),
+    text=True,
+)
+checksums = {}
+for line in rows.splitlines():
+    parts = line.split("\t")
+    if len(parts) == 2:
+        checksums[parts[0].split(".")[-1].strip("`")] = parts[1].strip()
 print(out)
+print(json.dumps(checksums, ensure_ascii=False))
 '@ | Set-Content -LiteralPath $pyLocal -Encoding UTF8
 
 $remotePy = "/tmp/ugb-stress-dump-$Stamp.py"
 & scp -i $SshKey $pyLocal "${Remote}:$remotePy"
 if ($LASTEXITCODE -ne 0) { throw 'Upload dump helper failed' }
-$dumpPath = & ssh -i $SshKey $Remote "python3 '$remotePy' '$Stamp'"
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($dumpPath)) {
-  throw 'Remote ugb_* dump failed — BLOCKED before stress'
+$tableList = ($tables -join ',')
+$out = & ssh -i $SshKey $Remote "python3 '$remotePy' '$Stamp' '$tableList'"
+if ($LASTEXITCODE -ne 0 -or $out.Count -lt 1 -or [string]::IsNullOrWhiteSpace($out[0])) {
+  throw 'Remote stress-table dump failed — BLOCKED before stress'
 }
-$dumpPath = $dumpPath.Trim()
+$dumpPath = ([string]$out[0]).Trim()
 & scp -i $SshKey "${Remote}:$dumpPath" (Join-Path $outDir 'ugb-tables.sql.gz')
 if ($LASTEXITCODE -ne 0) { throw 'SCP dump failed' }
+# 只读生产：dump 完立刻清掉远端的临时文件（含临时 python）。
 & ssh -i $SshKey $Remote "rm -f '$dumpPath' '$remotePy'"
+if ($LASTEXITCODE -ne 0) { throw 'Remote cleanup failed' }
 
-@(
-  "stamp=$Stamp"
-  "ready=$readyUrl"
-  "dump=ugb-tables.sql.gz"
-  "isolation_header=X-Ugb-Stress: 1"
-  "biz_prefix=STRESS_"
-  "notes=Do not stress real boss / welfare special / real pay orders"
-) | Set-Content -LiteralPath (Join-Path $outDir 'manifest.json') -Encoding UTF8
+$checksums = '{}'
+if ($out.Count -ge 2 -and -not [string]::IsNullOrWhiteSpace([string]$out[1])) {
+  $checksums = ([string]$out[1]).Trim()
+}
+$checksums | Set-Content -LiteralPath (Join-Path $outDir 'checksums-before.json') -Encoding UTF8
+
+# manifest 用 JSON：恢复/清理要按登记字段取值（表清单、隔离库、账号、窗口）。
+[pscustomobject]@{
+  stamp            = $Stamp
+  ready            = $readyUrl
+  dump             = 'ugb-tables.sql.gz'
+  isolated_db      = $IsolatedDb
+  tables           = $tableList
+  checksums        = 'checksums-before.json'
+  isolation_header = 'X-Ugb-Stress: 1'
+  biz_prefix       = 'STRESS_'
+  accounts         = (@(Get-StressAccountPhones) -join ',')
+  notes            = 'Do not stress real boss / welfare special / real pay orders'
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outDir 'manifest.json') -Encoding UTF8
 Remove-Item -LiteralPath $pyLocal -Force -ErrorAction SilentlyContinue
 
-Write-Host "Backup ready: $outDir"
+Write-Host "Backup ready: $outDir (tables=$($tables.Count), isolated_db=$IsolatedDb)"
 exit 0

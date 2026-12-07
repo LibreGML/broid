@@ -1,4 +1,4 @@
-﻿import { PlusOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import { Button, Drawer, Form, Input, InputNumber, Modal, Select, Switch } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { api } from '../api/admin'
@@ -159,7 +159,8 @@ export function CreateTopicButton({ ctx }: { ctx: ResourceCtx }) {
       label="新建话题"
       title="新建话题"
       submit={(v: { name: string; enabled: boolean }) =>
-        api.createTopic({ name: v.name, status: v.enabled === false ? 0 : 1 })
+        // 服务端 Status 是 *string：发 0/1 会让整个 body 绑定失败并回「name 必填」。
+        api.createTopic({ name: v.name, status: v.enabled === false ? 'INACTIVE' : 'ACTIVE' })
       }
     >
       <Form.Item name="name" label="话题名" rules={[{ required: true, message: '请输入话题名' }]}>

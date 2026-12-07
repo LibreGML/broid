@@ -1,4 +1,4 @@
-﻿import { Button } from 'antd'
+import { Button } from 'antd'
 import { api } from '../api/admin'
 import type { Row } from '../api/http'
 import {
@@ -834,7 +834,8 @@ export const RESOURCES: ResourceDef[] = [
           type="text"
           onClick={() =>
             void ctx.run(
-              () => api.patchItem(str(r, 'id'), { status: on ? 0 : 1 }),
+              // patchItem 的 Status 是 *string：发 0/1 会 400「参数错误」。
+              () => api.patchItem(str(r, 'id'), { status: on ? 'INACTIVE' : 'ACTIVE' }),
               on ? '已停用' : '已启用',
             )
           }

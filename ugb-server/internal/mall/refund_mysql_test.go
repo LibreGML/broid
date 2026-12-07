@@ -2,13 +2,12 @@ package mall
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	driver "github.com/go-sql-driver/mysql"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/testutil/mysqltest"
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 	"github.com/yougeban/ugb-server/migrations"
 	gormmysql "gorm.io/driver/mysql"
@@ -19,15 +18,7 @@ import (
 // newRefundFixture 起一个隔离库：AutoMigrate 业务表 + 手跑 000073（ugb_asset_ledger 唯一键）。
 func newRefundFixture(t *testing.T) *gorm.DB {
 	t.Helper()
-	raw := os.Getenv("UGB_AUTH_TEST_MYSQL_DSN")
-	if raw == "" {
-		t.Skip("isolated MySQL not configured")
-	}
-	cfg, err := driver.ParseDSN(raw)
-	if err != nil || !strings.HasPrefix(cfg.DBName, "ugb_auth_test_") {
-		t.Fatal("refusing non-isolated database")
-	}
-	cfg.ParseTime = true
+	cfg := mysqltest.Config(t)
 	admin, err := gorm.Open(gormmysql.Open(cfg.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal("isolated MySQL unavailable")
