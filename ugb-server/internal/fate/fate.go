@@ -417,14 +417,14 @@ func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
 
 // Quota 结构体：Quota（见实现）。
 type Quota struct {
-	Remaining          int    `json:"remaining"`
-	Used               int    `json:"used"`
-	DailyLimit         int    `json:"dailyLimit"`
-	VipBonus           int    `json:"vipBonus"`
-	Date               string `json:"date"`
-	ResetAt            string `json:"resetAt"`
-	UnlimitedUnlocked  bool   `json:"unlimitedUnlocked"`
-	UnlockCost         int64  `json:"unlockCost"`
+	Remaining         int    `json:"remaining"`
+	Used              int    `json:"used"`
+	DailyLimit        int    `json:"dailyLimit"`
+	VipBonus          int    `json:"vipBonus"`
+	Date              string `json:"date"`
+	ResetAt           string `json:"resetAt"`
+	UnlimitedUnlocked bool   `json:"unlimitedUnlocked"`
+	UnlockCost        int64  `json:"unlockCost"`
 }
 
 // UnlockRequest 结构体：解锁Request。
@@ -661,10 +661,14 @@ func (s *Service) UnlockUnlimited(ctx context.Context, userID int64, req UnlockR
 			}
 			var bal int64
 			if gs, ok := store.(gormStore); ok {
-				// biz_id=dayKey enforces at most one paid unlock ledger per Shanghai day.
-				spend, err := walletpkg.Spend(ctx, gs.db, userID, unlockCost, dayKey, "FATE_UNLOCK_UNLIMITED", dayKey, &operationID)
+				// biz_id=dayKey 仍是「每天一次付费解锁」的唯一键；日限额必须用钱包的 DayKey
+				// 契约（2006-01-02），否则福利日限额统计永远查不到缘分这天的支出。
+				spend, err := walletpkg.Spend(ctx, gs.db, userID, unlockCost, walletpkg.DayKey(s.now()), "FATE_UNLOCK_UNLIMITED", dayKey, &operationID)
 				if errors.Is(err, walletpkg.ErrInsufficient) {
 					return UnlockResult{}, &Error{Status: http.StatusPaymentRequired, Code: "DIAMOND_INSUFFICIENT", Message: "U币不足，请先充值"}
+				}
+				if errors.Is(err, walletpkg.ErrWelfareDailyLimited) {
+					return UnlockResult{}, &Error{Status: http.StatusTooManyRequests, Code: "WELFARE_DAILY_LIMITED", Message: "福利 U币 今日额度已用完，请明天再试"}
 				}
 				if err != nil {
 					if isDuplicateKey(err) {

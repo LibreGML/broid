@@ -14,6 +14,9 @@ import (
 // 路由：/api/ugb/admin、/api/ugb/integrations/cos/image-audit/callback/:secret。
 // 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
 func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
+	if opts.Metrics == nil {
+		opts.Metrics = noopMediaAuditMetrics{}
+	}
 	guard := authGuard{svc: svc, secret: opts.JWTSecret, enabled: opts.Enabled}
 	h := &handler{svc: svc, opts: opts}
 
@@ -28,6 +31,7 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.Use(guard.middleware())
 
 	authed.GET("/auth/me", h.me)
+	authed.POST("/auth/password", h.changePassword)
 	authed.POST("/auth/mfa/setup", h.mfaSetup)
 	authed.POST("/auth/mfa/enable", h.mfaEnable)
 	authed.POST("/auth/mfa/disable", requireSuperAdmin(), h.mfaDisable)

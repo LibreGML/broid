@@ -178,6 +178,13 @@ func (h handler) notify(c *gin.Context) {
 		amount = *content.Amount.Total
 	}
 	if err := h.service.MarkPaid(c.Request.Context(), orderNo, txID, amount); err != nil {
+		// 已关单却收到成功回调：钱已收到，账需要人工补。回成功让微信停止重发，
+		// 具体补单信息已在 MarkPaid 里记日志。
+		var reconcile *ReconcileRequiredError
+		if errors.As(err, &reconcile) {
+			c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "已受理，待对账"})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "入账失败"})
 		return
 	}

@@ -74,7 +74,7 @@ func TestMySQLCommentMedia(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}))
+	must(db.AutoMigrate(&ugb.Trend{}, &ugb.TrendComment{}, &ugb.Media{}, &ugb.UserAvatar{}))
 	// Match the deployed column capacity; no production schema changes.
 	must(db.Exec("ALTER TABLE ugb_trend_comment MODIFY content VARCHAR(500) NOT NULL").Error)
 	must(db.Exec("CREATE TABLE `User` (id BIGINT PRIMARY KEY,nickname VARCHAR(100),avatarId BIGINT NULL)").Error)

@@ -13,7 +13,12 @@ services:
     networks: [onepanel]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    tmpfs: ["/tmp"]
+    # multipart 溢出件落在 tmpfs：不限大小会吃满宿主 RAM，256m 足够单次上传的临时文件。
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    # 容器内存上限 + GOMEMLIMIT：并发大文件上传时 OOM 只杀本容器，不拖垮同机 MySQL。
+    mem_limit: 2g
+    environment:
+      GOMEMLIMIT: 1400MiB
     ulimits:
       nofile: { soft: 65535, hard: 65535 }
       nproc: { soft: 65535, hard: 65535 }
@@ -39,7 +44,12 @@ services:
     networks: [onepanel]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    tmpfs: ["/tmp"]
+    # multipart 溢出件落在 tmpfs：不限大小会吃满宿主 RAM，256m 足够单次上传的临时文件。
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    # 容器内存上限 + GOMEMLIMIT：并发大文件上传时 OOM 只杀本容器，不拖垮同机 MySQL。
+    mem_limit: 2g
+    environment:
+      GOMEMLIMIT: 1400MiB
     ulimits:
       nofile: { soft: 65535, hard: 65535 }
       nproc: { soft: 65535, hard: 65535 }

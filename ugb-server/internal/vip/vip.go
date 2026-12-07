@@ -625,6 +625,9 @@ func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64
 		}
 	}
 	if active && curTier == tierPurple {
+		// 钱已经收了但权益已被更高钻级覆盖：不能静默 return，必须留下可对账的痕迹，
+		// 否则用户会看到「付了钱、会员天数没变」。
+		slog.Warn("cash vip paid but covered by active purple", "userId", userID, "orderNo", orderNo, "planId", planID)
 		return nil
 	}
 	if active && tierRank(plan.Tier) < tierRank(curTier) {

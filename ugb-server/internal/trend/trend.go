@@ -512,7 +512,7 @@ func (s gormStore) Comments(ctx context.Context, trendID int64, limit int) ([]Co
 		Joins("LEFT JOIN ugb_media AS media ON media.id = ua.media_id AND media.status = ?", "NORMAL").
 		Joins("LEFT JOIN `User` ru ON ru.id = c.reply_to_user_id").
 		Where("c.trend_id = ? AND (c.status = ? OR (c.status = ? AND c.parent_id IS NULL AND EXISTS (SELECT 1 FROM ugb_trend_comment child WHERE child.parent_id=c.id AND child.status='NORMAL')))", trendID, "NORMAL", "DELETED").
-		Order("c.id ASC").
+		Order("c.id DESC").
 		Limit(limit).
 		Find(&rows).Error
 	return rows, err
@@ -547,7 +547,6 @@ func (s gormStore) BumpCounters(ctx context.Context, trendID int64, likes, comme
 			"comments_count": gorm.Expr("comments_count + ?", comments),
 		}).Error
 }
-
 
 // ---------- wire types ----------
 // TrendItem 结构体：动态道具。
@@ -612,13 +611,13 @@ func (s *Service) gormDB() *gorm.DB {
 
 // Quota 结构体：Quota（见实现）。
 type Quota struct {
-	Limit         int   `json:"limit"`
-	Used          int64 `json:"used"`
-	Remaining     int64 `json:"remaining"`
-	VipActive     bool  `json:"vipActive"`
-	CanPublish    bool  `json:"canPublish"`
-	NeedsCleanup  bool  `json:"needsCleanup"`
-	Unlimited     bool  `json:"unlimited"`
+	Limit        int   `json:"limit"`
+	Used         int64 `json:"used"`
+	Remaining    int64 `json:"remaining"`
+	VipActive    bool  `json:"vipActive"`
+	CanPublish   bool  `json:"canPublish"`
+	NeedsCleanup bool  `json:"needsCleanup"`
+	Unlimited    bool  `json:"unlimited"`
 }
 
 // Quota：Quota（见实现）。
@@ -874,8 +873,8 @@ func (s *Service) Publish(ctx context.Context, userID int64, content, mediaJSON,
 	if len([]rune(content)) == 0 || len([]rune(content)) > 2000 {
 		return TrendItem{}, errTrendText
 	}
-	if sensitive.ContainsDefault(content) {
-		return TrendItem{}, errTrendSensitive
+	if err := CheckContent(content); err != nil {
+		return TrendItem{}, err
 	}
 	quota, err := s.Quota(ctx, userID)
 	if err != nil {
@@ -1099,13 +1098,15 @@ func (s *Service) Comments(ctx context.Context, trendID int64) ([]CommentItem, e
 	if trend == nil {
 		return nil, errTrendAbsent
 	}
+	// 取最新 50 条而不是最旧 50 条：按 id 升序 LIMIT 50 会让热门动态永远停在最早那批，
+	// 新评论对所有人不可见；这里按 id 降序取出后再还原成对话顺序。
 	rows, err := s.store.Comments(ctx, trendID, 50)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]CommentItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toCommentItem(row))
+	for i := len(rows) - 1; i >= 0; i-- {
+		items = append(items, toCommentItem(rows[i]))
 	}
 	return items, nil
 }
@@ -1146,6 +1147,12 @@ func (s *Service) CommentWithMedia(ctx context.Context, userID, trendID int64, c
 	content = strings.TrimSpace(content)
 	if (content == "" && media == nil) || len([]rune(content)) > 200 || strings.Contains(content, commentMediaPrefix) {
 		return CommentItem{}, errComment
+	}
+	// 评论同样要过统一内容检查：不然敏感词会从评论区绕过发布审核。
+	if err := CheckContent(content); err != nil {
+		return CommentItem{}, &serviceError{
+			status: http.StatusBadRequest, errorCode: "SENSITIVE_CONTENT", message: "评论包含敏感词",
+		}
 	}
 	trend, err := s.store.TrendByID(ctx, trendID)
 	if err != nil {

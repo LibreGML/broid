@@ -34,6 +34,19 @@ import (
 // 搜: 支付 充值 回调 到账 未到账 微信 notify MarkPaid requestId 幂等 订单 微信回调验签 amountFen transactionID 重复通知 预支付 prepay validateNotify wechatPayUserMessage AppPayParams Config CreateVipWechatAppOrder CreateWechatAppOrder New ParsePackageID...
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
+// ReconcileRequiredError：订单已关单却收到成功回调，需要人工或对账任务补单。
+// 回调层必须把它当作「已受理」返回成功，否则微信会持续重发直到放弃，钱和账都丢了。
+type ReconcileRequiredError struct {
+	OrderNo       string
+	TransactionID string
+	AmountFen     int64
+}
+
+// Error 实现 Go 的 error 接口（类似 Throwable#getMessage）。
+func (e *ReconcileRequiredError) Error() string {
+	return "payment settled after order closed: " + e.OrderNo
+}
+
 // Config holds WeChat Pay APP credentials (公钥模式).
 // Config 结构体：配置。
 type Config struct {
@@ -288,6 +301,12 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 				return errors.New("inconsistent payment replay")
 			}
 			return nil
+		}
+		if order.Status == ugb.RechargeStatusClosed {
+			// 已关单却收到成功通知：用户实际付了钱。不能静默丢弃，也不能当作重复回调，
+			// 必须留下可对账的痕迹（订单号 + 微信交易号 + 金额），由人工或对账任务补单。
+			slog.Error("payment settled after order closed", "orderNo", orderNo, "transactionId", transactionID, "amountFen", amountFen)
+			return &ReconcileRequiredError{OrderNo: orderNo, TransactionID: transactionID, AmountFen: amountFen}
 		}
 		if order.Status != ugb.RechargeStatusCreated {
 			return fmt.Errorf("order status %s", order.Status)
