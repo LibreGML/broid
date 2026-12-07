@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">游个伴</string>
     <string name="foundation_ready">游个伴基础工程已就绪</string>
     <string name="login_by_phone_or_register">手机登录/注册</string>
@@ -1047,6 +1047,7 @@
     <string name="drawguess_guess_turn">%1$s 正在画，输入答案</string>
     <string name="chat_voice_play_fail">语音播放失败</string>
     <string name="chat_voice_no_url">语音上传失败，请重试</string>
+    <string name="chat_voice_too_short">录音太短，请重试</string>
     <string name="chat_disturb_on">已开启免打扰</string>
     <string name="chat_disturb_off">已关闭免打扰</string>
     <string name="chat_clear_confirm">清空后本会话历史将永久删除，无法恢复。确定清空？</string>

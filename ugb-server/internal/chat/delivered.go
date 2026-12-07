@@ -17,11 +17,31 @@ import (
 // API: （本文件无直接路由字符串）
 // ERR: （本文件无直接 response.Error/Failure 码）
 // chatInvalid：chatInvalid（见实现）。
-func chatInvalid() *Error  { return &Error{400, "VALIDATION_FAILED", "参数不合法"} }
+func chatInvalid() *Error { return &Error{400, "VALIDATION_FAILED", "参数不合法"} }
+
 // chatMissing：chatMissing（见实现）。
-func chatMissing() *Error  { return &Error{404, "NOT_FOUND", "消息不存在"} }
+func chatMissing() *Error { return &Error{404, "NOT_FOUND", "消息不存在"} }
+
 // chatConflict：chatConflict（见实现）。
 func chatConflict() *Error { return &Error{409, "MESSAGE_STATE_CONFLICT", "消息状态冲突"} }
+
+// chatMuted：被管理台禁言时不能发消息，并告知到期时间。
+func chatMuted(until time.Time) *Error {
+	return &Error{
+		Status:  403,
+		Code:    "USER_MUTED",
+		Message: "你已被禁言，解除时间 " + until.In(shanghaiLocation()).Format("2006-01-02 15:04"),
+	}
+}
+
+// shanghaiLocation：禁言时间按上海时区展示，避免运维与用户看到的时刻不一致。
+func shanghaiLocation() *time.Location {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return time.FixedZone("CST", 8*3600)
+	}
+	return loc
+}
 
 // FindMessageForUpdate：Find消息For更新。
 func (s gormStore) FindMessageForUpdate(ctx context.Context, id int64) (*legacy.MessageRecord, error) {
@@ -35,6 +55,7 @@ func (s gormStore) FindMessageForUpdate(ctx context.Context, id int64) (*legacy.
 	}
 	return &msg, nil
 }
+
 // ConversationMemberRole：Conversation成员角色。
 func (s gormStore) ConversationMemberRole(ctx context.Context, conv, user int64) (string, error) {
 	var member legacy.ConversationMember
@@ -67,6 +88,7 @@ func (s *Service) ConfirmProviderDelivery(ctx context.Context, actor, conv, id i
 		return confirmDelivery(ctx, tx, actor, conv, id, client, external, at, true)
 	})
 }
+
 // confirmDelivery：confirmDelivery（见实现）。
 func confirmDelivery(ctx context.Context, tx Store, actor, conv, id int64, client, external string, at time.Time, trusted bool) error {
 	ok, _, _, e := tx.ConversationMembership(ctx, conv, actor)
