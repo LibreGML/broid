@@ -587,8 +587,15 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         }
         userError.visibility = if (state.error == null) View.GONE else View.VISIBLE
         userError.text = state.error?.let { getString(R.string.mine_profile_retry, it) }.orEmpty()
+        // 空态只由「已初始化 + 无结果」决定，不再看 loading。
+        //
+        // 原来带上 !state.loading：每次点搜索 loadPage 都会把 loading 置 true，
+        // showEmpty 瞬间变 false，于是「空态」先翻成「筛选面板 + 结果区」，结果回来
+        // 又翻回空态 —— 无结果的关键词反复搜索就是点一次闪一次。
+        // 现在搜索中沿用上一次布局（上次是空态就还是空态），结果回来再一次性切换，
+        // 与微信/QQ 的搜索行为一致：同一条件重复搜索界面不动。
         val showEmpty =
-            state.initialized && !state.loading && state.users.isEmpty() && state.error == null
+            state.initialized && state.users.isEmpty() && state.error == null
         userEmpty.visibility = if (showEmpty) View.VISIBLE else View.GONE
         // 空态紧贴搜索栏下方；隐藏筛选与结果区，避免把空态挤出可视区
         filterPanel.visibility = if (showEmpty) View.GONE else View.VISIBLE
