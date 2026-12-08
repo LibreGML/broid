@@ -3,7 +3,7 @@
 > **用途**: 按**关键词 / 文件名 / 域**一秒跳到真实路径；补齐 INDEX §F 的细粒度  
 > **权威任务路由仍是**: `docs/00-INDEX.md`（本文件**不是**第二份全局导航，是 §F 精度层）  
 > **最后更新**: 2026-11-16  
-> **状态**: 最新 · 对照 tip + schema **112** + Gitea Actions  
+> **状态**: 最新 · 对照 tip + schema **116** + Gitea Actions  
 > **可信度**: 高
 
 ---
@@ -52,7 +52,7 @@
 | 压测脚本 | `scripts/stress/` |
 | HTTP 接口表（Android） | `ugb-android/app/src/main/java/ge/mo/lin/common/network/ApiService.kt` |
 | API Base | `.../common/config/ApiConfig.kt`（及 BuildConfig） |
-| 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **112**） |
+| 迁移版本号 | `ugb-server/migrations/embed.go` → `LatestVersion`（现网 **116**） |
 | Ready | `https://minip.jsxzygb.com/ugb-api/ready` · `scripts/diagnose/ready-check.ps1` |
 | **Metrics / Prometheus** | `docs/ops/prometheus-metrics.md` · `ugb-server/internal/server/metrics.go` · `scripts/diagnose/metrics-fetch.ps1`（公网 403，经 SSH 取数） |
 | **私聊 / IM** | `docs/specs/chat-im.md` · `feature/mine/ChatActivity.kt` · `common/realtime/` |
@@ -387,7 +387,7 @@ Test/
 |---|---|
 | API 运行根 | `/opt/200gb-ssd/ugb-server/`（`.env` · `certs/wechat/` · `releases/` · compose） |
 | 当前 release 文件 | `/opt/200gb-ssd/ugb-server/.current-release` |
-| schema 文件 | `/opt/200gb-ssd/ugb-server/.schema-version`（现网 **112**） |
+| schema 文件 | `/opt/200gb-ssd/ugb-server/.schema-version`（现网 **116**） |
 | 本机媒体 | `/opt/200gb-ssd/docker-volumes/ugb_ugb-media/_data/` |
 | MySQL data | `/opt/200gb-cvm/1panel/apps/mysql/mysql/data/`（库 `yougeban`） |
 | Redis data | `/opt/200gb-cvm/1panel/apps/redis/redis/data/`（App DB `1`） |

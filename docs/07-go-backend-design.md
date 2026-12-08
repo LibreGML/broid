@@ -4,7 +4,7 @@
 > **适用对象**: 任何 `ugb-server` 改动；生产发布前  
 > **最后更新**: 2026-11-16  
 > **状态**: 最新  
-> **可信度**: 高（Go **1.27.4** · schema **112** ← `embed.go`）  
+> **可信度**: 高（Go **1.27.4** · schema **116** ← `embed.go`）  
 > **配对**: 动库必加读 `docs/08`；自部署 `docs/workflow/server-autodeploy.md`；CI/CD `docs/ops/gitea-actions.md`；安全总表 `docs/conventions/ai-manual.md` §3
 
 开篇三句：后端架构、同构策略与部署红线。行为变更 = **本会话自部署**（§7.5），零请示；合入 `main` 后 `pipeline-server` 再跑同构 bash CD。总章程 `docs/workflow/ai-full-automation.md`。读完应能按模块落代码并走部署闭环。
@@ -105,9 +105,9 @@ Client(ugb-android)
 | 项 | 值 |
 |---|---|
 | 表 | `ugb_schema_migrations` |
-| 当前版本 | **112**（`migrations/embed.go` → `LatestVersion`；以源码为准） |
+| 当前版本 | **116**（`migrations/embed.go` → `LatestVersion`；以源码为准） |
 | 迁移来源下限 | `MinMigrationVersion=73` |
-| 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=112` |
+| 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=116` |
 | 文件 | `migrations/NNNNNN_*.up.sql`（embed；部署脚本校验 Latest） |
 | 纪律 | 新表优先 `ugb_*`；历史表变更走迁移；`verify-server` 校验 embed 与最高 sql 一致 |
 
@@ -146,7 +146,7 @@ IM：`TENCENT_IM_*`
 | 公网 | `https://minip.jsxzygb.com/ugb-api/` |
 | 网络 | Docker `1panel-network` |
 | 卷 | `ugb-media`；证书 `./certs/wechat` |
-| schema | 生产 `.schema-version` 应对齐 `LatestVersion`（现网 **112**）；**迁移必须向前兼容**（滚动中新旧镜像短暂并存） |
+| schema | 生产 `.schema-version` 应对齐 `LatestVersion`（现网 **116**）；**迁移必须向前兼容**（滚动中新旧镜像短暂并存） |
 
 ### 7.2 红线
 

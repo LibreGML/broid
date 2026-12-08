@@ -2,9 +2,10 @@
 
 > **用途**: 按意图跳到正确文档/脚本/源码/生产目录；全仓**禁止**另起第二份全局导航  
 > **适用对象**: 任何 AI / 运维 / 接手开发  
-> **最后更新**: 2026-11-26  
-> **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **Gitea Actions CI/CD** + **生产机路径** + **FILE-LOCATOR**）  
-> **可信度**: 高（对照 tip `ab8f599` · schema **112** · Go **1.27.4** · 现网 Actions 绿）
+> **最后更新**: 2026-12-08  
+> **状态**: 最新 · **最终版**（含 `ugb-ios` + `ugb-office` + **Gitea Actions CI/CD** + **生产机路径** + **FILE-LOCATOR** + **测试体系**）  
+> **可信度**: 高（对照 tip `5a1657b` · schema **116** · Go **1.27.4** · 现网 Actions 绿）  
+> **测试**: 718 服务端用例 · 431 Android 用例（见 `docs/specs/testing-strategy.md`）
 
 **读完应知道**：规则在哪、进度在哪、质量杠在哪、当前任务打开哪一篇、源码落在哪一棵树、**推 main 后哪条 pipeline 会跑**、生产机 App 目录在哪。  
 **找不到具体文件时**：立刻打开 [`docs/FILE-LOCATOR.md`](./FILE-LOCATOR.md)（关键词 / Activity / internal / workflows / iOS / **生产机**）。
@@ -117,7 +118,7 @@
 | XML / 属性防幻觉 | `docs/reference-index.md` | `res/` · `reference/` |
 | 启动 / 动效 | `docs/14-ui-motion.md` | Splash · ChatSand |
 | 新 API | `docs/07` + `docs/13a` + **自部署** | `ugb-server/internal/*` → 部署 |
-| 动库 | `docs/08` + **自部署** | `ugb-server/migrations/` → 部署（`LatestVersion` ← `migrations/embed.go`，现网 **112**） |
+| 动库 | `docs/08` + **自部署** | `ugb-server/migrations/` → 部署（`LatestVersion` ← `migrations/embed.go`，现网 **116**） |
 | **在线状态 / presence** | `docs/specs/presence-online.md` | `common/presence/` · `internal/presence` |
 
 **字段权威**：`ApiService.kt` 与对应 Go handler；specs 只写行为与约束。
@@ -287,6 +288,7 @@
 | `web-admin-console.md` | Web 管理端 |
 | `presence-online.md` | 在线状态 / presence |
 | `high-concurrency.md` | 高并发门槛 / 压测隔离 |
+| `testing-strategy.md` | **测试体系：四层测试、八类覆盖维度、断言标准、CI 矩阵** |
 
 ### C4 · adr/（全文件）
 
@@ -464,7 +466,7 @@
 | 玩法包 | `internal/{gomoku,littlego,mines,drawguess,fight,minigame,fate,cards,guandan,matchmaking}` |
 | **internal 全表** | `docs/FILE-LOCATOR.md` §4.1 |
 | 存储 | `internal/store/mysql` · `internal/store/redis` · `internal/store/mysql/ugb` |
-| 迁移 | `migrations/` · **`LatestVersion` ← `migrations/embed.go`（现网 **112**）** |
+| 迁移 | `migrations/` · **`LatestVersion` ← `migrations/embed.go`（现网 **116**）** |
 | 部署 | `deploy/{deploy.ps1,docker-compose.yml,lb.conf,nginx-main.conf,ugb-api.conf,ugb_deploy.sh,Dockerfile.ugb}` |
 | 环境模板 | `.env.example`（生产密钥只在机上 `.env`，见 §F6） |
 | CI/CD | §B4a · `scripts/build/verify-server.sh` · `scripts/deploy/deploy-server.sh` |
@@ -535,7 +537,7 @@
 | 角色 | 宿主机路径 | 公网 / 说明 |
 |---|---|---|
 | API 运行根 | `/opt/200gb-ssd/ugb-server/` | compose · `.env` · `certs/wechat/` · `releases/<id>/` |
-| 当前 release | `.../ugb-server/.current-release` | 例：`20261115-171940-*` · schema **112** |
+| 当前 release | `.../ugb-server/.current-release` | 例：`20261115-171940-*` · schema **116** |
 | 本机媒体 | `/opt/200gb-ssd/docker-volumes/ugb_ugb-media/_data/` | 挂载容器 `/data/ugb-media` |
 | MySQL 数据 | `/opt/200gb-cvm/1panel/apps/mysql/mysql/data/` | 库 **`yougeban`**（`ugb_*` 表） |
 | Redis 数据 | `/opt/200gb-cvm/1panel/apps/redis/redis/data/` | App 用 DB **1** |

@@ -81,7 +81,7 @@
 | Ready | `GET https://minip.jsxzygb.com/ugb-api/ready` |
 | Metrics | `scripts\diagnose\metrics-check.ps1`（经 SSH；公网 `/ugb-api/metrics` 为 403）· 接入 `docs/ops/prometheus-metrics.md` |
 | 万级/写压测 | `scripts\stress\run-conn-ladder.ps1` · `run-write-load.ps1` |
-| LatestVersion | `ugb-server/migrations/embed.go`（现网 **112**；以 `embed.go` + 生产 `.schema-version` 为准） |
+| LatestVersion | `ugb-server/migrations/embed.go`（现网 **116**；以 `embed.go` + 生产 `.schema-version` 为准） |
 | 官网 / APK | `deploy-office.sh` · `deploy-android-apk.sh` · `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk` |
 
 ## 5. NEVER

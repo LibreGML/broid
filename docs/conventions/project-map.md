@@ -74,7 +74,7 @@ tools/（本机压测二进制，gitignore）
 | 入口 | `ugb-server/cmd/server` |
 | 业务 | `internal/{auth,user,party,chat,im,trend,gift,wallet,vip,mall,pay,notice,home,admin,cs,presence,office,...}` |
 | 玩法 | `internal/{gomoku,littlego,mines,drawguess,fight,minigame,pool,fate,guandan,matchmaking}`（旧 `cards` 冻结） |
-| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（现网 **112**） |
+| 迁移 | `migrations/` · `LatestVersion` ← `embed.go`（现网 **116**） |
 | 配置上限 | MySQL MaxOpen ≤24；Redis pool ≤128（生产常用 16 / 64） |
 | 部署 | `ugb-server/deploy/`（含 `nginx-main.conf` · `lb.conf` keepalive 2048） |
 | 现网形态 | `ugb-api` + `ugb-api-2` + lb `ugb-server` · 运行根 `/opt/200gb-ssd/ugb-server/` |
