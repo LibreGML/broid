@@ -29,15 +29,18 @@ func (SecurityOperation) TableName() string { return "ugb_security_operation" }
 type AssetLedger struct {
 	ID                  int64     `gorm:"column:id;primaryKey" json:"id"`
 	UserID              int64     `gorm:"column:user_id" json:"userId"`
-	Currency            string    `gorm:"column:currency" json:"currency"`
+	// size 标签不可省：GORM 对无 size 的 string 会推断 longtext，
+	// 而 uq_asset_ledger_business 要在这个列上建唯一键 —— MySQL 8 严格模式下
+	// TEXT 参与索引会直接报 1170，导致 AutoMigrate 出来的表无法补索引。
+	Currency            string    `gorm:"column:currency;size:16" json:"currency"`
 	Delta               int64     `gorm:"column:delta" json:"delta"`
 	DeltaWelfare        int64     `gorm:"column:delta_welfare" json:"deltaWelfare"`
 	DeltaPaid           int64     `gorm:"column:delta_paid" json:"deltaPaid"`
 	BalanceAfter        int64     `gorm:"column:balance_after" json:"balanceAfter"`
 	BalanceWelfareAfter int64     `gorm:"column:balance_welfare_after" json:"balanceWelfareAfter"`
 	BalancePaidAfter    int64     `gorm:"column:balance_paid_after" json:"balancePaidAfter"`
-	BizType             string    `gorm:"column:biz_type" json:"bizType"`
-	BizID               string    `gorm:"column:biz_id" json:"bizId"`
+	BizType             string    `gorm:"column:biz_type;size:48" json:"bizType"`
+	BizID               string    `gorm:"column:biz_id;size:96" json:"bizId"`
 	OperationID         *int64    `gorm:"column:operation_id" json:"operationId"`
 	CreatedAt           time.Time `gorm:"column:created_at" json:"createdAt"`
 }

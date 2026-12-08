@@ -15,12 +15,14 @@ type Media struct {
 	ID          int64     `gorm:"column:id;primaryKey"`
 	OwnerUserID int64     `gorm:"column:owner_user_id"`
 	Kind        string    `gorm:"column:kind"`
-	Path        string    `gorm:"column:path"`
-	ObjectKey   string    `gorm:"column:object_key"`
-	PublicURL   string    `gorm:"column:public_url"`
-	Mime        string    `gorm:"column:mime"`
+	// size 标签都不可省：path 上有唯一键 ugb_media_path_key，
+	// GORM 若推断成 longtext，MySQL 8 严格模式会拒绝建索引（1170）。
+	Path        string    `gorm:"column:path;size:200"`
+	ObjectKey   string    `gorm:"column:object_key;size:512"`
+	PublicURL   string    `gorm:"column:public_url;size:1024"`
+	Mime        string    `gorm:"column:mime;size:60"`
 	Size        int       `gorm:"column:size"`
-	Status      string    `gorm:"column:status"`
+	Status      string    `gorm:"column:status;size:16"`
 	CreatedAt   time.Time `gorm:"column:created_at"`
 	UpdatedAt   time.Time `gorm:"column:updated_at"`
 }
