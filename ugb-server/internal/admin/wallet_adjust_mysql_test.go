@@ -143,15 +143,25 @@ func TestWalletAdjustConcurrentSameKeyCreditsOnce(t *testing.T) {
 	if ops[0].Status != "DONE" {
 		t.Fatalf("幂等回执状态=%s，期望 DONE", ops[0].Status)
 	}
-	// 成功的请求里恰好一个首次执行，其余是重放；否则说明有请求重复执行了 mutate。
+	// 真正的不变量是「mutate 恰好执行一次」，而不是「成功的都是重放」。
+	//
+	// 并发下会因 MariaDB 1213/1020 出现 500：那些本该走重放分支的请求直接失败了，
+	// 所以 replayed 会小于 okCount-1，但 executed（okCount - replayed）必须恒为 1。
+	// 原来的 replayed == okCount-1 把「并发失败的多少」写进了断言，CI 上会 flaky。
 	replayed := 0
 	for _, body := range bodies {
 		if decodeAdjust(t, body).Data.Replayed {
 			replayed++
 		}
 	}
-	if int64(replayed) != okCount-1 {
-		t.Fatalf("replayed=%d，期望 %d（成功请求里只能有一个是首次执行）", replayed, okCount-1)
+	executed := int64(okCount) - int64(replayed)
+	if executed != 1 {
+		t.Fatalf("同一幂等键被真正执行了 %d 次（成功 %d / 重放 %d），必须恰好 1 次",
+			executed, okCount, replayed)
+	}
+	// 若并发无失败，则成功的除首次外都应是重放（strict 模式下的完整语义）。
+	if failedCount == 0 && int64(replayed) != okCount-1 {
+		t.Fatalf("无并发失败时 replayed=%d，期望 %d", replayed, okCount-1)
 	}
 }
 
