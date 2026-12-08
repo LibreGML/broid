@@ -10,8 +10,8 @@
 |---|---|
 | 入口 | `cmd/server` |
 | Go | **1.27.4**（`go.mod`） |
-| LatestVersion | **112** ← `migrations/embed.go`（以源码为准） |
-| 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=112` |
+| LatestVersion | **116** ← `migrations/embed.go`（以源码为准） |
+| 运行守卫 | `MinRuntimeVersion=74` · `MaxRuntimeVersion=116` |
 | 验证 | `scripts/build/verify-server.sh`（CI）· `.ps1`（本机） |
 | 部署 | **本会话** `deploy-server.ps1` / `.sh`（行为变强制）；main → `pipeline-server.yml` |
 | 质量 | `docs/conventions/ai-quality-bar.md` §2.2–§4 |

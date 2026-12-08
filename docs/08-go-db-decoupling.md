@@ -5,7 +5,7 @@
 > **最后更新**: 2026-11-16  
 > **状态**: 最新  
 > **可信度**: 高  
-> **配对**: `docs/07`（schema **112** ← `migrations/embed.go`）
+> **配对**: `docs/07`（schema **116** ← `migrations/embed.go`）
 
 **重要**：原 Nest / yougeban-api **已彻底下线**。现网只有 **ugb-server（Go）** 服务 App。  
 库名仍叫 `yougeban`、部分表仍在 `internal/store/mysql/legacy` 映射，只是**历史表名**，不是「还要迁就 Nest」。  
