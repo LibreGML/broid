@@ -27,7 +27,7 @@ import ge.mo.lin.common.storage.SessionStore
 import ge.mo.lin.common.ui.UgbSheets
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.ActivityFateMatchBinding
-import ge.mo.lin.databinding.BottomSheetFateGenderBinding
+import ge.mo.lin.databinding.BottomSheetFateFilterBinding
 import ge.mo.lin.databinding.DialogFateUnlockBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -54,7 +54,12 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
     private var conversationId: String? = null
     /** null=不限；男/女 与交友发现、服务端白名单一致。 */
     private var genderFilter: String? = null
-    private var genderSheet: BottomSheetDialog? = null
+    /** 年龄筛选：0/0=不限；有效值与性别同时生效（服务端夹到 18~65）。 */
+    private var ageMin = 0
+    private var ageMax = 0
+    private var filterSheet: BottomSheetDialog? = null
+    /** 头像预览的资料请求：快速连点只认最后一次，避免旧响应覆盖当前小字。 */
+    private var previewProfileJob: Job? = null
     private var unlockDialog: Dialog? = null
     private fun hasMatchQuota(): Boolean = unlimitedUnlocked || remaining < 0 || remaining > 0
 
@@ -85,8 +90,8 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         }
         ViewCompat.requestApplyInsets(binding.root)
         binding.backButton.setOnClickListener { finish() }
-        binding.genderFilterButton.setOnClickListener { showGenderFilterMenu() }
-        renderGenderFilter()
+        binding.filterButton.setOnClickListener { showFilterSheet() }
+        renderFilter()
         binding.startButton.setOnClickListener {
             val result = matched
             val cid = conversationId
@@ -101,6 +106,7 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         binding.rematchButton.setOnClickListener {
             if (!matching && !loading) {
                 matched = null; conversationId = null; previewId = null
+                previewProfileJob?.cancel()
                 binding.heroName.text = "下一次相遇，正在路上"
                 binding.heroMeta.text = "点击头像可预览，开始匹配将真随机相遇"
                 binding.wheel.startSpin()
@@ -132,60 +138,94 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         super.onStop()
     }
 
-    private fun renderGenderFilter() {
-        binding.genderFilterButton.text = when (genderFilter) {
-            "男" -> "筛选 · 男"
-            "女" -> "筛选 · 女"
-            else -> "筛选 · 不限"
+    /** 顶栏筛选按钮文案：把生效中的性别与年龄都写出来，用户不必打开面板才知道当前条件。 */
+    private fun renderFilter() {
+        val parts = mutableListOf<String>()
+        when (genderFilter) {
+            "男" -> parts.add("男")
+            "女" -> parts.add("女")
         }
+        if (ageMin > 0 && ageMax > 0) parts.add("$ageMin-$ageMax 岁")
+        binding.filterButton.text =
+            if (parts.isEmpty()) "筛选 · 不限" else "筛选 · " + parts.joinToString(" · ")
     }
 
-    private fun showGenderFilterMenu() {
+    /** 筛选面板：性别与年龄两组独立选择，点「查看结果」才一起生效（避免每点一次都重拉数据）。 */
+    private fun showFilterSheet() {
         if (matching || loading) return
-        genderSheet?.dismiss()
+        filterSheet?.dismiss()
         val sheet = BottomSheetDialog(this, R.style.Theme_Ugb_FateSheet)
-        val sheetBinding = BottomSheetFateGenderBinding.inflate(layoutInflater)
-        fun paintChips() {
-            val options = listOf(
-                sheetBinding.optionAny to null,
-                sheetBinding.optionMale to "男",
-                sheetBinding.optionFemale to "女",
+        val sheetBinding = BottomSheetFateFilterBinding.inflate(layoutInflater)
+        var draftGender = genderFilter
+        var draftMin = ageMin
+        var draftMax = ageMax
+        fun paintChip(view: TextView, selected: Boolean) {
+            view.setBackgroundResource(
+                if (selected) R.drawable.bg_fate_filter_chip_selected else R.drawable.bg_fate_filter_chip,
             )
-            options.forEach { (view, value) ->
-                val selected = genderFilter == value
-                view.setBackgroundResource(
-                    if (selected) R.drawable.bg_fate_gender_chip_selected else R.drawable.bg_fate_gender_chip,
-                )
-                view.setTextColor(
-                    if (selected) Color.rgb(9, 45, 48) else Color.rgb(184, 245, 232),
-                )
-            }
+            view.setTextColor(
+                if (selected) Color.rgb(9, 45, 48) else Color.rgb(184, 245, 232),
+            )
         }
-        fun pick(next: String?) {
+        fun paint() {
+            paintChip(sheetBinding.optionAny, draftGender == null)
+            paintChip(sheetBinding.optionMale, draftGender == "男")
+            paintChip(sheetBinding.optionFemale, draftGender == "女")
+            paintChip(sheetBinding.ageAny, draftMin <= 0 || draftMax <= 0)
+            paintChip(sheetBinding.age18To22, draftMin == 18 && draftMax == 22)
+            paintChip(sheetBinding.age23To27, draftMin == 23 && draftMax == 27)
+            paintChip(sheetBinding.age28To32, draftMin == 28 && draftMax == 32)
+            paintChip(sheetBinding.age33To38, draftMin == 33 && draftMax == 38)
+            paintChip(sheetBinding.age39To45, draftMin == 39 && draftMax == 45)
+        }
+        fun pickAge(min: Int, max: Int) {
+            draftMin = min
+            draftMax = max
+            paint()
+        }
+        paint()
+        sheetBinding.optionAny.setOnClickListener { draftGender = null; paint() }
+        sheetBinding.optionMale.setOnClickListener { draftGender = "男"; paint() }
+        sheetBinding.optionFemale.setOnClickListener { draftGender = "女"; paint() }
+        sheetBinding.ageAny.setOnClickListener { pickAge(0, 0) }
+        sheetBinding.age18To22.setOnClickListener { pickAge(18, 22) }
+        sheetBinding.age23To27.setOnClickListener { pickAge(23, 27) }
+        sheetBinding.age28To32.setOnClickListener { pickAge(28, 32) }
+        sheetBinding.age33To38.setOnClickListener { pickAge(33, 38) }
+        sheetBinding.age39To45.setOnClickListener { pickAge(39, 45) }
+        sheetBinding.filterReset.setOnClickListener {
+            draftGender = null
+            draftMin = 0
+            draftMax = 0
+            paint()
+        }
+        sheetBinding.filterApply.setOnClickListener {
             sheet.dismiss()
-            if (next == genderFilter) return
-            genderFilter = next
+            val changed = draftGender != genderFilter || draftMin != ageMin || draftMax != ageMax
+            genderFilter = draftGender
+            ageMin = draftMin
+            ageMax = draftMax
+            renderFilter()
+            if (!changed) return@setOnClickListener
+            // 条件变化后旧的预览对象不再属于这个池子：清空再按新条件重拉。
             matched = null
             conversationId = null
             previewId = null
-            renderGenderFilter()
+            previewProfileJob?.cancel()
             loadData()
         }
-        paintChips()
-        sheetBinding.optionAny.setOnClickListener { pick(null) }
-        sheetBinding.optionMale.setOnClickListener { pick("男") }
-        sheetBinding.optionFemale.setOnClickListener { pick("女") }
         sheet.setContentView(sheetBinding.root)
-        // 雾面深色面板：导航栏用实色近似，避免预测返回透明合成露黑
-        val fateFill = 0xFF0A1528.toInt()
+        // 黑色亚克力面板：导航栏用实色近似，避免预测返回透明合成露黑
+        val fateFill = 0xFF0B0D13.toInt()
         UgbSheets.edgeToEdge(sheet, fateFill)
         UgbSheets.padContentForNavigationBar(sheetBinding.root)
         sheet.setOnDismissListener {
-            genderSheet = null
+            filterSheet = null
         }
-        genderSheet = sheet
+        filterSheet = sheet
         sheet.show()
-        applyFateBackdropBlur(sheet.window, radiusPx = 72)
+        // 提高模糊半径：黑色底 + 更强亚克力雾面
+        applyFateBackdropBlur(sheet.window, radiusPx = 96)
         UgbSheets.clearGestureReserve(sheet, fateFill)
     }
 
@@ -295,7 +335,11 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
                 if (matched == null) {
                     // 星球预览：≥20 人时服务端按年龄近邻凑满 20；不足则全显。
                     val meId = SessionStore().userId
-                    val remote = NetworkModule.api.fatePlanetPreview(gender = genderFilter).data.items
+                    val remote = NetworkModule.api.fatePlanetPreview(
+                        gender = genderFilter,
+                        minAge = ageMin.takeIf { it > 0 },
+                        maxAge = ageMax.takeIf { it > 0 },
+                    ).data.items
                         .filter { it.id.isNotBlank() && it.id != meId }
                         .distinctBy { it.id }
                         .take(PLANET_DISPLAY_CAP)
@@ -368,16 +412,73 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
                     previewId = candidate.userId
                     binding.wheel.select(index)
                     binding.heroName.text = candidate.name
-                    binding.heroMeta.text = listOfNotNull(
-                        candidate.age?.let { "$it 岁" },
-                        candidate.city?.takeIf { it.isNotBlank() },
-                        "预览中 · 开始匹配仍真随机",
-                    ).joinToString(" · ")
+                    // 小字只放这位用户的真实资料，先上屏本地已取到的字段，资料回来后整行覆盖。
+                    binding.heroMeta.text = previewMeta(candidate, null)
+                    loadPreviewProfile(candidate)
                 }
             }
             binding.wheel.addView(node)
         }
         if (candidates.isNotEmpty()) binding.wheel.startSpin()
+    }
+
+
+    /**
+     * 头像预览小字：整行只展示这位用户的真实资料（年龄 / 性别 / 城市 / 在线 / 钻级 / 签名）。
+     * profile 为 null 时只用列表已带回的字段，绝不编造，也不再出现「预览中」这类说明文案。
+     * 资料回来后再调用一次，把同一行替换成完整信息。
+     */
+    private fun previewMeta(candidate: FateCandidate, profile: ge.mo.lin.common.network.PublicProfile?): String {
+        val year = Calendar.getInstance().get(Calendar.YEAR)
+        val age = profile?.birthYear
+            ?.takeIf { it in 1900..year }
+            ?.let { year - it }
+            ?: candidate.age
+        val gender = profile?.gender?.takeIf { it.isNotBlank() }?.let {
+            if (it.startsWith("男") || it == "MALE") "男" else if (it.startsWith("女") || it == "FEMALE") "女" else it
+        }
+        val city = profile?.city?.takeIf { it.isNotBlank() } ?: candidate.city?.takeIf { it.isNotBlank() }
+        val online = profile?.let { if (it.online) "在线" else "离线" }
+        val vip = profile?.takeIf { it.vipActive }
+            ?.vipTier
+            ?.let { tier ->
+                when (tier.uppercase()) {
+                    "BLUE" -> "蓝钻"
+                    "RED" -> "红钻"
+                    "GOLD" -> "金钻"
+                    "PURPLE" -> "紫钻"
+                    else -> null
+                }
+            }
+        val bio = profile?.bio?.trim()?.takeIf { it.isNotEmpty() }?.let { "“" + it.take(18) + "”" }
+        return listOfNotNull(
+            age?.let { "$it 岁" },
+            gender,
+            city,
+            online,
+            vip,
+            bio,
+        ).joinToString(" · ").ifBlank { "真实游伴" }
+    }
+
+    /** 点开头像后拉一次真实资料：只认最后一次点击，失败则保留本地已上屏的字段。 */
+    private fun loadPreviewProfile(candidate: FateCandidate) {
+        previewProfileJob?.cancel()
+        previewProfileJob = lifecycleScope.launch {
+            try {
+                val profile = NetworkModule.api.userProfile(candidate.userId)
+                if (previewId != candidate.userId || matched != null) return@launch
+                binding.heroName.text = profile.nickname.ifBlank { candidate.name }
+                binding.heroMeta.text = previewMeta(candidate, profile)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // 拉不到就停在本地已知字段：宁可少显示，也不显示假信息。
+                if (previewId == candidate.userId && matched == null) {
+                    binding.heroMeta.text = previewMeta(candidate, null)
+                }
+            }
+        }
     }
 
     private fun startMatch() {
@@ -392,7 +493,7 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         matchJob = lifecycleScope.launch {
             try {
                 val response = NetworkModule.api.fateMatch(
-                    FateMatchRequest(peerId = "", gender = genderFilter),
+                    FateMatchRequest(peerId = "", gender = genderFilter, minAge = ageMin, maxAge = ageMax),
                 ).data
                 check(response.peerId.isNotBlank() && response.conversationId.isNotBlank()) { "匹配结果暂不可用，请稍后查看匹配记录" }
                 if (response.remaining < 0 || unlimitedUnlocked) {
@@ -416,7 +517,11 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
                 matched = winner
                 conversationId = response.conversationId
                 binding.heroName.text = "与你相遇 · ${winner.name}"
-                binding.heroMeta.text = listOfNotNull(winner.age?.let { "$it 岁" },winner.city?.takeIf { it.isNotBlank() },"缘分已确认，聊聊吧").joinToString(" · ")
+                binding.heroMeta.text = listOfNotNull(
+                    winner.age?.let { "$it 岁" },
+                    winner.city?.takeIf { it.isNotBlank() },
+                    "缘分已确认，聊聊吧",
+                ).joinToString(" · ")
                 binding.heroName.announceForAccessibility("匹配成功，${winner.name}")
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (error: Exception) {
@@ -438,8 +543,10 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
     }
 
     override fun onDestroy() {
-        genderSheet?.dismiss()
-        genderSheet = null
+        previewProfileJob?.cancel()
+        previewProfileJob = null
+        filterSheet?.dismiss()
+        filterSheet = null
         unlockDialog?.dismiss()
         unlockDialog = null
         super.onDestroy()

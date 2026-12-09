@@ -20,7 +20,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import coil.load
-import com.google.android.material.chip.Chip
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.config.MediaUrl
@@ -86,68 +85,14 @@ class VoiceRoomSetActivity : BaseActivity<ActivityVoiceRoomSetBinding>() {
         binding.categoryInput.setOnClickListener { showCategoryPicker() }
         VoiceRoomCreateGate.checkOrFinish(this) {
             binding.root.visibility = View.VISIBLE
-            bindTitleChips()
+            // 房间名只由用户输入：不再提供预设名称，也不再自动填入任何默认标题。
             bindCoverPicker()
             binding.roomTypeRow.visibility = View.GONE
             loadCategories()
         }
     }
 
-    private fun bindTitleChips() {
-        val names = resources.getStringArray(R.array.voice_room_title_presets)
-        binding.titleChipGroup.removeAllViews()
-        val density = resources.displayMetrics.density
-        val gap = (8 * density).toInt()
-        val checkedBg = android.content.res.ColorStateList(
-            arrayOf(
-                intArrayOf(android.R.attr.state_checked),
-                intArrayOf(-android.R.attr.state_checked),
-            ),
-            intArrayOf(0xFF6B6588.toInt(), 0x00000000),
-        )
-        val stroke = android.content.res.ColorStateList(
-            arrayOf(
-                intArrayOf(android.R.attr.state_checked),
-                intArrayOf(-android.R.attr.state_checked),
-            ),
-            intArrayOf(0x00000000, 0x99FFFFFF.toInt()),
-        )
-        fun applyTitle(name: String) {
-            binding.titleInput.setText(name)
-            binding.titleInput.setSelection(name.length)
-        }
-        fun selectOnly(selected: Chip) {
-            for (i in 0 until binding.titleChipGroup.childCount) {
-                val child = binding.titleChipGroup.getChildAt(i) as? Chip ?: continue
-                child.isChecked = child === selected
-            }
-            applyTitle(selected.text?.toString().orEmpty())
-        }
-        names.forEachIndexed { index, name ->
-            val chip = Chip(this).apply {
-                text = name
-                isCheckable = true
-                isClickable = true
-                setEnsureMinTouchTargetSize(false)
-                setTextColor(0xFFFFFFFF.toInt())
-                textSize = 13f
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-                chipBackgroundColor = checkedBg
-                chipStrokeWidth = 1.5f * density
-                chipStrokeColor = stroke
-                checkedIcon = null
-                isCheckedIconVisible = false
-                chipMinHeight = 36f * density
-                chipStartPadding = 4f * density
-                chipEndPadding = 4f * density
-                setOnClickListener { selectOnly(this) }
-            }
-            val lp = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            if (index > 0) lp.marginStart = gap
-            binding.titleChipGroup.addView(chip, lp)
-        }
-        (binding.titleChipGroup.getChildAt(0) as? Chip)?.let { selectOnly(it) }
-    }
+
 
     private fun bindCoverPicker() {
         binding.coverPickerRow.removeAllViews()

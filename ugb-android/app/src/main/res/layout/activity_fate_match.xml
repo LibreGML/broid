@@ -39,7 +39,7 @@
             app:tint="@color/ugb_back_tint_on_dark" />
 
         <TextView
-            android:id="@+id/genderFilterButton"
+            android:id="@+id/filterButton"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:layout_gravity="end|center_vertical"
@@ -53,7 +53,7 @@
             android:textStyle="bold"
             android:clickable="true"
             android:focusable="true"
-            android:contentDescription="性别筛选" />
+            android:contentDescription="性别与年龄筛选" />
     </FrameLayout>
 
     <!-- 标题区：固定高度，不与星球抢空间 -->

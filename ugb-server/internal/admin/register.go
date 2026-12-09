@@ -72,6 +72,9 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.GET("/vip/gift-claims", requirePerm("read"), h.listVipGiftClaims)
 	authed.GET("/vip/privacy", requirePerm("read"), h.listVipPrivacy)
 	authed.PUT("/vip/privacy", requirePerm("write"), h.patchVipPrivacy)
+	// 会员定价：四档价格/赠币/上下架由运营直接改，APP 端每次都读最新（不缓存）。
+	authed.GET("/vip/plans", requirePerm("read"), h.listVipPlans)
+	authed.PUT("/vip/plans/:id", requirePerm("write"), h.updateVipPlan)
 
 	authed.GET("/content/audits", requirePerm("read"), h.listMediaAudits)
 	authed.POST("/content/audits/enqueue", requirePerm("write"), h.enqueueContentAudit)

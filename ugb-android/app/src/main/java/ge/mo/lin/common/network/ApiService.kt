@@ -335,10 +335,13 @@ interface ApiService {
     @GET("api/ugb/fate/quota")
     suspend fun fateQuota(): ApiEnvelope<FateQuota>
 
-    /** 缘分星球预览：平台≥20 返回年龄近邻 20 人；不足则全量。 */
+    /** 缘分星球预览：平台≥20 返回年龄近邻 20 人；不足则全量。
+     *  gender 与 minAge/maxAge 可同时生效；传年龄带后只在带内取人（服务端夹到 18~65）。 */
     @GET("api/ugb/fate/planet-preview")
     suspend fun fatePlanetPreview(
         @Query("gender") gender: String? = null,
+        @Query("minAge") minAge: Int? = null,
+        @Query("maxAge") maxAge: Int? = null,
     ): ApiEnvelope<FatePlanetPreview>
 
     @POST("api/ugb/fate/match")
@@ -1305,9 +1308,10 @@ data class VipPlan(
     val willGift: Boolean = false,
     val giftHint: String = "",
 ) {
+    /** 展示价唯一口径：以「分」为准（服务端改价只改分），元只作兜底，避免显示旧价。 */
     fun yuanAmount(): Int = when {
-        priceYuan > 0 -> priceYuan
         priceFen > 0 -> priceFen / 100
+        priceYuan > 0 -> priceYuan
         else -> (priceU / 10).toInt().coerceAtLeast(0)
     }
 }
@@ -2073,8 +2077,14 @@ data class FateUnlockResult(
 )
 
 @Serializable
-/** peerId 已废弃：服务端真随机；保留字段仅为兼容旧包。 */
-data class FateMatchRequest(val peerId: String = "", val gender: String? = null)
+/** peerId 已废弃：服务端真随机；保留字段仅为兼容旧包。
+ *  gender 与 minAge/maxAge 同时生效，0 = 不限。 */
+data class FateMatchRequest(
+    val peerId: String = "",
+    val gender: String? = null,
+    val minAge: Int = 0,
+    val maxAge: Int = 0,
+)
 
 @Serializable
 data class FateMatchResult(

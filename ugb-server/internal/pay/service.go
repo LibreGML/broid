@@ -168,9 +168,13 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	if s.vip == nil {
 		return nil, errors.New("会员支付未就绪")
 	}
-	plan, ok := vip.FindPlan(strings.TrimSpace(planID))
+	// 金额以 ugb_vip_plan 当前行为准：管理端改价后，下单金额立即跟随，不接受客户端传入价格。
+	plan, ok, planErr := s.vip.FindPlanForCheckout(ctx, planID)
+	if planErr != nil {
+		return nil, planErr
+	}
 	if !ok || plan.PriceFen <= 0 {
-		return nil, errors.New("套餐不存在")
+		return nil, errors.New("套餐不存在或已下架")
 	}
 	rawID := ""
 	if len(requestIDs) > 0 {

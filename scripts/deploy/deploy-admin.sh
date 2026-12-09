@@ -34,7 +34,7 @@ set -euo pipefail
 RELEASE='$STAMP'
 SITE_INDEX='$SITE_INDEX'
 ADMIN_HOME=/opt/200gb-ssd/ugb-admin
-NEW_CONF=/tmp/ugb-admin.conf.next
+NEW_CONF=/tmp/ugb-admin.conf
 BACKUP_CONF=\${TMPDIR:-/tmp}/ugb-admin.conf.prev-\$RELEASE
 OR=\$(docker ps --format '{{.Names}}' | grep -m1 '1Panel-openresty' || true)
 restore_proxy() {

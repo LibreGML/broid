@@ -269,6 +269,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
             UgbTip.show(binding.root, R.string.vip_select_plan)
             return
         }
+        // 下单金额与面板展示同源：都以服务端给的 priceFen 为准，避免「显示新价、扣款旧价」。
         val fen = when {
             plan.priceFen > 0 -> plan.priceFen
             plan.yuanAmount() > 0 -> plan.yuanAmount() * 100
@@ -348,7 +349,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
 
     private fun fallbackPlans(): List<VipPlan> = listOf(
         VipPlan("blue_7", "BLUE", "蓝钻", "7天会员", 7, 5800, 58, 580, 580, 580, "尝鲜", true, true, "开通送 580 充值 U币"),
-        VipPlan("red_30", "RED", "红钻", "30天会员", 30, 9800, 98, 980, 980, 980, "", false, true, "开通送 980 充值 U币"),
+        VipPlan("red_30", "RED", "红钻", "30天会员", 30, 6800, 68, 680, 680, 680, "", false, true, "开通送 680 充值 U币"),
         VipPlan("gold_365", "GOLD", "金钻", "365天会员", 365, 29800, 298, 2980, 2980, 2980, "", false, true, "开通送 2980 充值 U币"),
         VipPlan("purple_life", "PURPLE", "紫钻", "终身会员", 0, 69800, 698, 6980, 6980, 6980, "永久", false, true, "开通送 6980 充值 U币"),
     )

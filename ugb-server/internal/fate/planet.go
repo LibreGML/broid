@@ -21,6 +21,35 @@ const (
 	planetAgeMax     = 65
 )
 
+// normalizeFateAgeBand 把客户端年龄筛选夹到平台合法区间（18~65）。
+// 返回 (0,0) 表示不限；min > max 时交换，避免客户端传反导致空结果。
+func normalizeFateAgeBand(minAge, maxAge int) (int, int) {
+	if minAge <= 0 && maxAge <= 0 {
+		return 0, 0
+	}
+	if minAge <= 0 {
+		minAge = planetAgeMin
+	}
+	if maxAge <= 0 {
+		maxAge = planetAgeMax
+	}
+	if minAge > maxAge {
+		minAge, maxAge = maxAge, minAge
+	}
+	if minAge < planetAgeMin {
+		minAge = planetAgeMin
+	}
+	if maxAge > planetAgeMax {
+		maxAge = planetAgeMax
+	}
+	if minAge > planetAgeMax || maxAge < planetAgeMin {
+		// 整段落在合法区间外：按边界夹紧，仍然返回合法的人，而不是空结果。
+		minAge = planetAgeMin
+		maxAge = planetAgeMax
+	}
+	return minAge, maxAge
+}
+
 // PlanetPeer is one avatar on the 缘分星球 preview wheel.
 // PlanetPeer 结构体：Planet对手。
 type PlanetPeer struct {
@@ -42,17 +71,19 @@ type PlanetPreview struct {
 
 // planetRow 结构体：planetRow（见实现）。
 type planetRow struct {
-	ID            int64   `gorm:"column:id"`
-	Nickname      string  `gorm:"column:nickname"`
-	City          *string `gorm:"column:city"`
-	Gender        *string `gorm:"column:gender"`
-	BirthYear     *int    `gorm:"column:birthYear"`
-	PlatformPath  *string `gorm:"column:platformPath"`
-	UploadPath    *string `gorm:"column:uploadPath"`
+	ID           int64   `gorm:"column:id"`
+	Nickname     string  `gorm:"column:nickname"`
+	City         *string `gorm:"column:city"`
+	Gender       *string `gorm:"column:gender"`
+	BirthYear    *int    `gorm:"column:birthYear"`
+	PlatformPath *string `gorm:"column:platformPath"`
+	UploadPath   *string `gorm:"column:uploadPath"`
 }
 
 // PlanetPreview：PlanetPreview（见实现）。
-func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string) (PlanetPreview, error) {
+// gender 与 minAge/maxAge 同时生效：传了年龄带就只在该带内取人（不再按自身年龄扩龄），
+// 没传年龄带则保持原行为（按自己年龄逐级扩龄凑满 cap）。
+func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string, minAge, maxAge int) (PlanetPreview, error) {
 	gs, ok := s.store.(gormStore)
 	if !ok {
 		return PlanetPreview{Items: []PlanetPeer{}, Limit: planetDisplayCap}, nil
@@ -63,6 +94,30 @@ func (s *Service) PlanetPreview(ctx context.Context, userID int64, gender string
 		return PlanetPreview{}, err
 	}
 	g := normalizeFateGender(gender)
+	ageLo, ageHi := normalizeFateAgeBand(minAge, maxAge)
+	if ageLo > 0 {
+		// 明确指定了年龄带：池子统计与取人都限制在带内，组合筛选才真实生效。
+		total, err := gs.countPlanetPeersBand(ctx, userID, g, year, ageLo, ageHi, false)
+		if err != nil {
+			return PlanetPreview{}, err
+		}
+		if total == 0 {
+			return PlanetPreview{Items: []PlanetPeer{}, Total: 0, Limit: planetDisplayCap, SelfAge: selfAge}, nil
+		}
+		limit := planetDisplayCap
+		if total <= planetDisplayCap {
+			limit = int(total)
+		}
+		rows, err := gs.listPlanetPeers(ctx, userID, g, year, selfAge, ageLo, ageHi, false, limit)
+		if err != nil {
+			return PlanetPreview{}, err
+		}
+		items := make([]PlanetPeer, 0, len(rows))
+		for _, row := range rows {
+			items = append(items, mapPlanetPeer(row, year))
+		}
+		return PlanetPreview{Items: items, Total: int(total), Limit: planetDisplayCap, SelfAge: selfAge}, nil
+	}
 	total, err := gs.countPlanetPool(ctx, userID, g)
 	if err != nil {
 		return PlanetPreview{}, err

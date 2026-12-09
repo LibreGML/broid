@@ -109,23 +109,23 @@ type PurchaseRequest struct {
 
 // PurchaseResult 结构体：PurchaseResult（见实现）。
 type PurchaseResult struct {
-	Status           Status `json:"status"`
-	BalanceDiamond   int64  `json:"balanceDiamond"`
-	BalanceU         int64  `json:"balanceU"`
-	BalanceWelfare   int64  `json:"balanceWelfare"`
-	BalancePaid      int64  `json:"balancePaid"`
-	WelfareDebit     int64  `json:"welfareDebit"`
-	PaidDebit        int64  `json:"paidDebit"`
-	PlanID           string `json:"planId"`
-	DaysAdded        int    `json:"daysAdded"`
-	GiftGranted      bool   `json:"giftGranted"`
-	GiftAmount       int64  `json:"giftAmount"`
-	Action           string `json:"action"` // open|renew|upgrade|switch
+	Status         Status `json:"status"`
+	BalanceDiamond int64  `json:"balanceDiamond"`
+	BalanceU       int64  `json:"balanceU"`
+	BalanceWelfare int64  `json:"balanceWelfare"`
+	BalancePaid    int64  `json:"balancePaid"`
+	WelfareDebit   int64  `json:"welfareDebit"`
+	PaidDebit      int64  `json:"paidDebit"`
+	PlanID         string `json:"planId"`
+	DaysAdded      int    `json:"daysAdded"`
+	GiftGranted    bool   `json:"giftGranted"`
+	GiftAmount     int64  `json:"giftAmount"`
+	Action         string `json:"action"` // open|renew|upgrade|switch
 }
 
 // RefundRequest 结构体：退款Request。
 type RefundRequest struct {
-	RequestID string `json:"requestId"`
+	RequestID      string `json:"requestId"`
 	OrderRequestID string `json:"orderRequestId"`
 }
 
@@ -164,8 +164,9 @@ func isDupKey(err error) bool {
 	return strings.Contains(msg, "Duplicate") || strings.Contains(msg, "1062")
 }
 
-// allPlans：allPlans（见实现）。
-func allPlans() []Plan {
+// defaultPlans 是内置兜底价：只在 ugb_vip_plan 不可用（未迁移/连接异常）时使用。
+// 正常运行一律走 PlanCatalog 读库，管理端改价后 APP 立刻看到新价，不需要发版。
+func defaultPlans() []Plan {
 	return []Plan{
 		{ID: "blue_7", Tier: tierBlue, Name: "蓝钻", Subtitle: "7天会员", Days: 7, PriceFen: 5800, PriceYuan: 58, PriceDiamond: 580, PriceU: 580, GiftU: 580, Tag: "尝鲜", Recommend: true},
 		{ID: "red_30", Tier: tierRed, Name: "红钻", Subtitle: "30天会员", Days: 30, PriceFen: 9800, PriceYuan: 98, PriceDiamond: 980, PriceU: 980, GiftU: 980},
@@ -174,17 +175,21 @@ func allPlans() []Plan {
 	}
 }
 
-// FindPlan：FindPlan（见实现）。
-func FindPlan(id string) (Plan, bool) { return findPlan(id) }
-
-// findPlan：findPlan（见实现）。
-func findPlan(id string) (Plan, bool) {
-	for _, p := range allPlans() {
+// defaultPlan 在库不可用时按 id 取内置兜底套餐（仅降级路径）。
+func defaultPlan(id string) (Plan, bool) {
+	for _, p := range defaultPlans() {
 		if p.ID == id {
 			return p, true
 		}
 	}
 	return Plan{}, false
+}
+
+// FindPlanForCheckout 是支付链路（下单/回调履约）取套餐的唯一入口：读库中在售行。
+// 保留在包级是为了让 pay 服务与回调履约共用同一份配置读取逻辑。
+// FindPlanForCheckout：读取在售套餐。
+func (s *Service) FindPlanForCheckout(ctx context.Context, planID string) (Plan, bool, error) {
+	return FindPlanForCheckout(ctx, s.db, planID)
 }
 
 // tierRank：tierRank（见实现）。
@@ -450,7 +455,12 @@ func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) 
 		return PlansResult{}, err
 	}
 	st := s.toStatus(row, nil)
-	plans := allPlans()
+	plans, pErr := PlanCatalog(ctx, s.db)
+	if pErr != nil {
+		// 读库失败也继续展示内置兜底价：会员中心不能白屏，但会记日志供运维核对。
+		slog.Error("vip plan catalog read failed", "error", pErr)
+		plans = defaultPlans()
+	}
 	for i := range plans {
 		p := &plans[i]
 		if claimed[p.Tier] {
@@ -598,9 +608,13 @@ func (s *Service) ValidateCashCheckout(ctx context.Context, tx *gorm.DB, userID 
 // FulfillCashPaid activates membership after successful cash payment (no U币 debit).
 // FulfillCashPaid：FulfillCashPaid（见实现）。
 func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64, planID, orderNo string) error {
-	plan, ok := findPlan(strings.TrimSpace(planID))
+	// 履约必须与下单读同一份配置：管理端改价/下架后，旧订单仍按当前在售行履约并留痕。
+	plan, ok, planErr := FindPlanForCheckout(ctx, tx, strings.TrimSpace(planID))
+	if planErr != nil {
+		return planErr
+	}
 	if !ok {
-		return &Error{Status: http.StatusBadRequest, Code: "PLAN_NOT_FOUND", Message: "套餐不存在"}
+		return &Error{Status: http.StatusBadRequest, Code: "PLAN_NOT_FOUND", Message: "套餐不存在或已下架"}
 	}
 	if err := ugb.EnsureWallet(ctx, tx, userID); err != nil {
 		return err
@@ -877,11 +891,14 @@ func (h handler) status(c *gin.Context) {
 }
 
 // plans：plans（见实现）。
+// 价格是运营参数：禁止 CDN / 代理 / 客户端缓存这份响应，管理端一改价，APP 下一次请求就是新价。
 func (h handler) plans(c *gin.Context) {
 	me, ok := h.uid(c)
 	if !ok {
 		return
 	}
+	c.Header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	c.Header("Pragma", "no-cache")
 	res, err := h.service.Plans(c.Request.Context(), me)
 	h.write(c, res, err)
 }

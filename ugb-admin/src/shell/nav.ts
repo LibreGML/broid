@@ -93,6 +93,7 @@ export const NAV: NavGroup[] = [
     key: 'vip',
     label: '会员中心',
     items: [
+      { path: '/vip/plans', perm: 'read', label: '会员定价', icon: CrownOutlined, keywords: 'vip plan price 改价 定价 涨价' },
       { path: '/vip/members', perm: 'read', label: '会员资格', icon: CrownOutlined, keywords: 'vip tier 开通 撤销 grant' },
       { path: '/vip/orders', perm: 'read', label: 'U币购会员单', icon: DollarOutlined, keywords: 'vip order' },
       { path: '/vip/gift-claims', perm: 'read', label: '开通赠币领取', icon: GiftOutlined, keywords: 'claim 赠币' },

@@ -12,11 +12,11 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | CI/运营收尾（分支 `fix/ci-ops-webadmin-2`，未部署）：官网联系表单 + 压测隔离/凭据 + 每夜 staging 只读回归 + 后台字段/回跳/重复提交 + 镜像保留 + 双副本演练 |
-| 本次 | 见 DELTA 1：官网联系表单接口（迁移 116）+ 共享轮询 + 画布降级；压测只跑清单表/隔离库、遇资金表拒绝、token 移出证据；Android Live 测试改 staging 基址 + 每夜只读回归；后台分类字段对齐、登录回跳兼容、发送中早退、弹窗失败不关；镜像清理保留回滚镜像 + 双副本演练脚本 |
-| 未完成 | 部署 schema 116（含新接口，B5 本机无生产密钥，待 main CD）；官网/后台未构建（无 node_modules、npm 离线被策略禁用）；PowerShell 未执行（无 pwsh）；Android 未编译（无 SDK）；压测/演练未在隔离环境实跑 |
-| 下一步 | 合并本 PR → Gitea CD 部署 116 → 官网提交一条联系表单验证三态 → 隔离环境跑 `backup/run-write-load/restore` 验证清单表与清理 → 配仓库变量 `UGB_STAGING_API_BASE_URL` 后观察每夜只读回归 → 隔离环境 `drill-dual-replica.sh --execute` 四场景 |
-| 坑 | MySQL `ON CONFLICT DO NOTHING` 的 RowsAffected 不可靠（会把重复当新写入）→ 先查 + 唯一索引 1062 兜底；GORM `Updates` 自带事务（sqlmock 需 Begin/Commit）；Admin `ctx.run` 吞异常（必须按返回值决定关弹窗）；npm 离线安装被 `EALLOWREMOTE` 阻断；当前开发机没有生产 SSH 密钥 |
+| 阶段 | 随缘匹配筛选（性别+年龄组合）+ 头像弹层真实资料 + 会员定价可配置（schema **117** 已上线） |
+| 本次 | 见 DELTA 1：`fate` 预览/匹配支持 `minAge/maxAge` 与性别组合；筛选面板改透明黑亚克力 + 新增年龄档；头像弹层小字改真实资料（`/api/users/{id}`）；VIP 四档定价落表 `ugb_vip_plan`（迁移 117）+ 管理端读写接口 + 管理端「会员定价」页；`/api/ugb/vip/plans` 改读库并禁缓存 |
+| 未完成 | 无（服务端 117 已部署、管理端静态页已发布、客户端 debug 包已装真机验证） |
+| 下一步 | 合并 main → Gitea CD 复核 117 schema 与定价接口；管理端改价走常规运营流程 |
+| 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
 
 ---
 
@@ -25,11 +25,11 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261112-150603-ca1e6311`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
-| schema | 生产 **108**（vip_privacy hide_popularity + allow_view_fans） |
+| 后端 release | `20261209-171311-31c8ce14`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
+| schema | 生产 **117**（`ugb_vip_plan`：四档会员定价可配置） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
-| 管理端 | `/ugb-admin/` static `20261106-143203` |
+| 管理端 | `/ugb-admin/` static `20261209-173148`（含「会员定价」页） |
 | 官网 | `https://minip.jsxzygb.com/` · `ugb-office` static `20261108-143931` |
 | 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261113-1735` · ~89MB · SHA256 `BCAD041A…0F2600` · 非 GitHub） |
 | 部署 | `scripts/deploy/deploy-server.ps1` · `deploy-office.ps1` · 主机见灾备（文档禁抄密钥） |
@@ -75,7 +75,16 @@
 
 > 2026-12-06 批次说明：PR #33 / #64 / #65 / #66 / #67 / #68 共用下面这一段（六个分支字节一致），任意顺序合并都不会在本文件冲突；「待合并」以 Gitea 上 PR 状态为准。
 
-### 1. 2026-12-05 · CI/运营收尾：#62 官网 / #44 压测隔离 / #43 压测凭据 / #41 每夜 staging / #47 演练与镜像 / #57 后台字段（PR #68，待合并；依赖 #33 #66）
+### 1. 2026-12-09 · 随缘匹配组合筛选 + 头像真实资料 + 会员定价可配置（已部署 117）
+- `fate`：`PlanetPreview`/`Match` 增加 `minAge/maxAge`；`normalizeFateAgeBand` 夹 18~65、反向交换、0/0 不限；传年龄带时预览只在该带取人（不再按自身年龄扩龄），匹配 SQL 按 `birthYear` 过滤，与性别条件同时生效
+- `vip`：迁移 **117** `ugb_vip_plan`（种子 = 原写死四档）；`PlanCatalog`/`FindPlanForCheckout` 读库，`Plans` 与支付下单/回调履约共用同一行；`/api/ugb/vip/plans` 加 `Cache-Control: no-store`
+- `admin`：`GET /vip/plans`、`PUT /vip/plans/:id`（`requirePerm("write")` + 审计 `VIP_PLAN_UPDATE`；`priceFen` 1~1000万、紫钻 `days=0`、非紫钻 `days>0`、`tier` 不可改）
+- Android：筛选面板 `bottom_sheet_fate_filter` 改透明黑亚克力 `#F2181B23→#F20B0D13` + blur 96；性别与年龄两组独立选择；顶栏显示「筛选 · 女 · 23-27 岁」
+- Android：头像弹层小字改真实资料（年龄/性别/城市/在线/钻级/签名，来自 `/api/users/{id}` + 列表字段），删除「预览中 · 开始匹配仍真随机」；连点只认最后一次，失败保留本地已知字段、不编造
+- Web 管理端：新增 `/vip/plans`「会员定价」页（四档价格/赠币/排序/上下架，保存提示 APP 下次进入即新价）；修 `deploy-admin.sh` 配置文件名不一致导致的发布失败
+- 验证：`go build ./...` + `go test ./internal/fate ./internal/vip ./internal/pay` 通过（新增 `TestNormalizeFateAgeBand`）；生产两次发布（兼容基线 → 117）后 `/ready` 200、双副本 healthy；真机 `192.168.0.168:40965` 截图确认组合筛选 20→8 人、头像小字「26 岁 · 女 · 上海 · 离线 · "地陪全国可接"」、改价后 APP 蓝钻 ¥58→¥61 并已恢复原价
+
+### 2. 2026-12-05 · CI/运营收尾：#62 官网 / #44 压测隔离 / #43 压测凭据 / #41 每夜 staging / #47 演练与镜像 / #57 后台字段（PR #68，待合并；依赖 #33 #66）
 - 官网：新增 `POST /api/ugb/office/contact`（迁移 **116** `ugb_office_contact`（114/115 已由 #66 占用） + 10 分钟指纹去重 + 10 次/分钟/IP 限流；成功/重复/失败三态反馈）；下载统计改共享轮询（仅页面可见、三入口一次）；联系表单/下载统计注释明确网关与匿名口径；HeroStage 加 WebGL 探测 + 画布错误边界降级
 - 压测：`stress-policy.ps1` 统一清单表/资金表模式/清理条件/专用账号；备份只 dump 清单表 + CHECKSUM 基线，恢复只进隔离库、只重放清单表、遇资金表拒绝、按账号清理并按本轮 Redis 前缀（`STRESS_<stamp>`）；写压测要求隔离基址、备份失败即刻中止
 - 压测凭据：mint 只读隔离环境短信配置、号码限 `stress-accounts.txt`、token 移出证据目录（`server-handoff/stress/tokens/` 已 gitignore），证据只记 sha256 前 12 位/长度
@@ -84,7 +93,7 @@
 - 运维：`prune_disk.sh` 保护 `.last-good-image`/最近 release/最近 3 个标签；新增 `drill-dual-replica.sh`（默认 dry-run，拒绝生产，四场景 A/B/C/D，C 未给命令则 SKIP）+ `docs/ops/dual-replica-drill.md`
 - 验证：`verify-server.sh` 通过（真实 MySQL 3307，含新增 `TestMySQLOfficeContactDedupe`）；官网/后台未构建（本机无 node_modules、npm 离线被策略禁用 remote 包）；PowerShell 未执行（无 pwsh，仅内嵌 Python 编译 + `bash -n`）；未部署（B5，待 main CD）
 
-### 2. 2026-12-05 · 支付日键/事务化 + 后台审计收口（PR #66，已部署）
+### 3. 2026-12-05 · 支付日键/事务化 + 后台审计收口（PR #66，已部署）
 - release `20261205-174529-15812fff`：滚动部署到生产，`/ugb-api/ready` 200（mysql/redis connected），冒烟 12/12 200
 - `wallet.Spend/spendLegacy` 全链路事务化（持锁/扣减/日计数/池划转/流水同提交）；`fate` 改用 `wallet.DayKey` 与 `WELFARE_DAILY_LIMITED`
 - `cs` 上游 TLS 默认校验；限流 `ExpireNX` 只在窗口首计数；评论取最新 50 条

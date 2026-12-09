@@ -8,9 +8,9 @@ import (
 
 func TestDailyLimitForTier(t *testing.T) {
 	cases := []struct {
-		tier        string
-		wantLimit   int
-		wantBonus   int
+		tier      string
+		wantLimit int
+		wantBonus int
 	}{
 		{"", 10, 0},
 		{"NONE", 10, 0},
@@ -143,5 +143,27 @@ func TestIsDuplicateKey(t *testing.T) {
 	}
 	if isDuplicateKey(errors.New("other")) || isDuplicateKey(nil) {
 		t.Fatal("false positive")
+	}
+}
+func TestNormalizeFateAgeBand(t *testing.T) {
+	cases := []struct {
+		inMin, inMax     int
+		wantMin, wantMax int
+	}{
+		{0, 0, 0, 0},     // 不限
+		{-1, -1, 0, 0},   // 负数视为不限
+		{18, 22, 18, 22}, // 合法带原样保留
+		{23, 27, 23, 27},
+		{30, 25, 25, 30},  // 传反了要交换，避免空结果
+		{10, 100, 18, 65}, // 夹到平台合法区间
+		{66, 80, 18, 65},  // 整段越界：夹紧而不是给空
+		{0, 22, 18, 22},   // 只给上限
+		{28, 0, 28, 65},   // 只给下限
+	}
+	for _, tc := range cases {
+		gotMin, gotMax := normalizeFateAgeBand(tc.inMin, tc.inMax)
+		if gotMin != tc.wantMin || gotMax != tc.wantMax {
+			t.Fatalf("normalizeFateAgeBand(%d,%d)=%d,%d want %d,%d", tc.inMin, tc.inMax, gotMin, gotMax, tc.wantMin, tc.wantMax)
+		}
 	}
 }

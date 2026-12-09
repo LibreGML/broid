@@ -17,6 +17,8 @@ import type {
   SystemHealth,
   UserDetail,
   UserRow,
+  VipPlanConfig,
+  VipPlanUpdate,
   WelfarePool,
 } from './types'
 
@@ -99,6 +101,10 @@ export const api = {
     download(`/finance/ledgers/export${qs({ userId, limit: 5000 })}`, 'ugb-asset-ledgers.csv'),
 
   // ---------- 会员 ----------
+  // 会员套餐定价：tier 不可改；PUT 只发要改的字段，返回保存后的整行
+  vipPlans: () => apiGet<{ items: VipPlanConfig[] }>('/vip/plans'),
+  updateVipPlan: (id: string, body: VipPlanUpdate) =>
+    apiPut<VipPlanConfig>(`/vip/plans/${encodeURIComponent(id)}`, body),
   grantVip: (body: { userId: number; tier: string; days?: number; source?: string }) =>
     apiPost('/vip/members/grant', body),
   revokeVip: (userId: number) => apiPost('/vip/members/revoke', { userId }),

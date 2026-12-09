@@ -13,6 +13,7 @@ const DashboardPage = lazyPage(() => import('../pages/DashboardPage'))
 const UsersPage = lazyPage(() => import('../pages/users/UsersPage'))
 const FinanceDashboardPage = lazyPage(() => import('../pages/finance/FinanceDashboardPage'))
 const WelfarePoolPage = lazyPage(() => import('../pages/finance/WelfarePoolPage'))
+const VipPlansPage = lazyPage(() => import('../pages/vip/VipPlansPage'))
 const CsInboxPage = lazyPage(() => import('../pages/cs/CsInboxPage'))
 const CsConfigPage = lazyPage(() => import('../pages/cs/CsConfigPage'))
 const SystemHealthPage = lazyPage(() => import('../pages/system/SystemHealthPage'))
@@ -76,6 +77,7 @@ export function AppRoutes() {
         <Route path="users" element={guarded('/users', <UsersPage />)} />
         <Route path="finance/dashboard" element={guarded('/finance/dashboard', <FinanceDashboardPage />)} />
         <Route path="finance/welfare-pool" element={guarded('/finance/welfare-pool', <WelfarePoolPage />)} />
+        <Route path="vip/plans" element={guarded('/vip/plans', <VipPlansPage />)} />
         <Route path="cs/inbox" element={guarded('/cs/inbox', <CsInboxPage />)} />
         <Route path="cs/config" element={guarded('/cs/config', <CsConfigPage />)} />
         <Route path="system/health" element={guarded('/system/health', <SystemHealthPage />)} />

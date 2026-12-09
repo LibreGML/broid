@@ -1412,12 +1412,7 @@
     <string name="notice_empty">暂无公告</string>
     <string name="voice_create_intro">创建属于你的语音房</string>
     <string name="voice_room_name">房间名称</string>
-    <string name="voice_room_name_hint">给房间起个好听的名字</string>
-    <string-array name="voice_room_title_presets">
-        <item>夜聊小屋</item>
-        <item>温柔陪聊</item>
-        <item>闲聊小窝</item>
-    </string-array>
+    <string name="voice_room_name_hint">输入你想要的房间名称</string>
     <string name="voice_room_category">房间分类</string>
     <string name="voice_room_announcement">房间公告</string>
     <string name="voice_room_announcement_hint">写点欢迎语吧</string>

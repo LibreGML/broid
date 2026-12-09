@@ -65,7 +65,8 @@ type Store interface {
 	UserExists(ctx context.Context, userID int64) (bool, error)
 	// PickRandomPeer returns one ACTIVE user id ≠ self (true random; ignores client picks).
 	// gender: empty=any; 男/女 also accept legacy MALE/FEMALE rows.
-	PickRandomPeer(ctx context.Context, userID int64, gender string) (int64, error)
+	// minAge/maxAge: 0/0 = 不限；有效时按 birthYear 换算出的年龄带过滤，与性别可同时生效。
+	PickRandomPeer(ctx context.Context, userID int64, gender string, minAge, maxAge int) (int64, error)
 	GetDaily(ctx context.Context, userID int64, dayKey string) (*ugb.FateDaily, error)
 	UpsertDailyLimit(ctx context.Context, userID int64, dayKey string, limit int) error
 	Consume(ctx context.Context, userID int64, dayKey string, limit int) (used int, ok bool, err error)
@@ -139,26 +140,25 @@ func (s gormStore) UserExists(ctx context.Context, userID int64) (bool, error) {
 }
 
 // PickRandomPeer：PickRandom对手。
-func (s gormStore) PickRandomPeer(ctx context.Context, userID int64, gender string) (int64, error) {
+func (s gormStore) PickRandomPeer(ctx context.Context, userID int64, gender string, minAge, maxAge int) (int64, error) {
 	var peerID int64
 	// MySQL RAND()：服务端真随机，不接受客户端指定对象。
 	g := normalizeFateGender(gender)
-	var err error
-	if g == "" {
-		err = s.db.WithContext(ctx).Raw(`
-			SELECT u.id FROM User u
-			WHERE u.status = 'ACTIVE' AND u.id <> ?
-			ORDER BY RAND()
-			LIMIT 1`, userID).Scan(&peerID).Error
-	} else {
-		legacy := fateGenderLegacy(g)
-		err = s.db.WithContext(ctx).Raw(`
-			SELECT u.id FROM User u
-			WHERE u.status = 'ACTIVE' AND u.id <> ?
-			  AND (u.gender = ? OR u.gender = ?)
-			ORDER BY RAND()
-			LIMIT 1`, userID, g, legacy).Scan(&peerID).Error
+	lo, hi := normalizeFateAgeBand(minAge, maxAge)
+	year := time.Now().Year()
+	args := []any{userID}
+	where := "u.status = 'ACTIVE' AND u.id <> ?"
+	if g != "" {
+		where += " AND (u.gender = ? OR u.gender = ?)"
+		args = append(args, g, fateGenderLegacy(g))
 	}
+	if lo > 0 {
+		// 年龄带与性别同时生效：birthYear 缺省/越界的历史行不进结果。
+		where += " AND u.birthYear IS NOT NULL AND u.birthYear > 1900 AND u.birthYear <= ? AND u.birthYear >= ?"
+		args = append(args, year-lo, year-hi)
+	}
+	err := s.db.WithContext(ctx).Raw(
+		"SELECT u.id FROM User u WHERE "+where+" ORDER BY RAND() LIMIT 1", args...).Scan(&peerID).Error
 	if err != nil {
 		return 0, err
 	}
@@ -442,9 +442,12 @@ type UnlockResult struct {
 }
 
 // MatchRequest 结构体：匹配Request。
+// gender 与 minAge/maxAge 可同时生效；peerId 保留兼容旧包，服务端一律忽略（真随机）。
 type MatchRequest struct {
 	PeerID string `json:"peerId"`
 	Gender string `json:"gender"`
+	MinAge int    `json:"minAge,omitempty"`
+	MaxAge int    `json:"maxAge,omitempty"`
 }
 
 // MatchResult 结构体：匹配Result。
@@ -731,8 +734,8 @@ func isDuplicateKey(err error) bool {
 
 // Match 服务端真随机选人；peerIDRaw 保留入参兼容旧客户端，一律忽略。gender 可选：男/女。
 // Match：匹配。
-func (s *Service) Match(ctx context.Context, userID int64, _ string, gender string) (MatchResult, error) {
-	peerID, err := s.store.PickRandomPeer(ctx, userID, gender)
+func (s *Service) Match(ctx context.Context, userID int64, _ string, gender string, minAge, maxAge int) (MatchResult, error) {
+	peerID, err := s.store.PickRandomPeer(ctx, userID, gender, minAge, maxAge)
 	if err != nil {
 		var domain *Error
 		if errors.As(err, &domain) {
@@ -939,7 +942,9 @@ func (h handler) planetPreview(c *gin.Context) {
 	if !ok {
 		return
 	}
-	out, err := h.service.PlanetPreview(c.Request.Context(), uid, c.Query("gender"))
+	minAge, _ := strconv.Atoi(c.Query("minAge"))
+	maxAge, _ := strconv.Atoi(c.Query("maxAge"))
+	out, err := h.service.PlanetPreview(c.Request.Context(), uid, c.Query("gender"), minAge, maxAge)
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		slog.Error("fate planet preview failed", "error", err)
@@ -984,7 +989,7 @@ func (h handler) match(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "VALIDATION_FAILED", "请求体不合法")
 		return
 	}
-	out, err := h.service.Match(c.Request.Context(), uid, body.PeerID, body.Gender)
+	out, err := h.service.Match(c.Request.Context(), uid, body.PeerID, body.Gender, body.MinAge, body.MaxAge)
 	if err != nil {
 		var domain *Error
 		if errors.As(err, &domain) {
