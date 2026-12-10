@@ -89,22 +89,29 @@ func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSec
 		return "", "", nil, false, 0, errDisabled
 	}
 	if isMFAConfirmed(row.MFASecret) {
-		secret := loadMFASecret(*row.MFASecret, mfaEncKey)
 		if strings.TrimSpace(mfaCode) == "" {
 			return "", "", nil, false, 0, errNeedMFA
 		}
-		if !validateTOTP(secret, mfaCode) {
+		// 一次性按时间步：同一个码对同一账号只能成功一次，与登录/二次校验/
+		// 资金操作无关，也不看幂等键（#74）。改造前按 scope 记，换一个幂等键
+		// 就能把同一个码再用一次；登录用过的码也能直接拿去调账。
+		gate := s.credentialGateFor(mfaEncKey)
+		step, ok, gateErr := gate.CheckTOTPStep(ctx, row.Username, mfaCode)
+		if gateErr != nil {
+			// 闸门不可用必须 fail closed：放行等于在这段时间里关掉一次性校验。
+			return "", "", nil, false, 0, errAuthUnavailable
+		}
+		if !ok {
 			return "", "", nil, false, 0, errInvalidCredentials
 		}
-		// 码本身合法，但必须防重放：同一个 6 位码只能成功用一次。
-		// 没有这一步，30 秒窗口内拿到的码是可重放的「一次性」密码（#74）。
-		// 占位失败按凭据错误处理，从而同样计入失败次数。
-		if !s.guardOrNew().guardTOTP(ctx, row.Username, mfaCode, "login") {
+		consumed, consumeErr := gate.ConsumeTOTPStep(ctx, row.Username, step)
+		if consumeErr != nil {
+			return "", "", nil, false, 0, errAuthUnavailable
+		}
+		if !consumed {
+			// 并发请求里另一个已经拿到这个时间步：本次按重放拒绝。
 			return "", "", nil, false, 0, errInvalidCredentials
 		}
-		// 登录真正成功后才登记这个码（见 guardTOTP 的粒度说明）：
-		// 登录成功后紧接着二次校验同一个码必须被拒，那才是重放。
-		s.guardOrNew().consumeTOTP(ctx, row.Username, mfaCode, "login")
 	}
 	roles = parseRoles(row.Roles)
 	now := time.Now().UTC()

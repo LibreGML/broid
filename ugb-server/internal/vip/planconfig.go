@@ -3,6 +3,7 @@ package vip
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -42,21 +43,30 @@ func rowToPlan(r ugb.VipPlanConfig) Plan {
 	}
 }
 
+// ErrPlanUnavailable 表示套餐配置读不到（库未接线/未迁移/连接异常）。
+// 上层必须映射成 503 让 APP 提示稍后重试：回落写死的旧价（#73）
+// 会让「展示价 ≠ 下单价」，运营下架/改价全部失效。
+var ErrPlanUnavailable = errors.New("vip plan catalog unavailable")
+
 // PlanCatalog 读取当前在售套餐（enabled=1，按 sort/id 排序）。
 //
 // 这里不再向上回落写死的旧价（#73）：运营「全部下架」就是要停售，
 // 回落内置四档会让 APP 继续展示旧价、支付继续按旧价下单，
 // 结果既是「展示价 ≠ 下单价」，也是一次绕过了运营意图的销售。
-// 现在只有 db 为空（本地/测试未接线）才用内置价；读库失败返回错误，
-// 由上层决定是提示「稍后重试」还是降级，绝不静默展示写死的价格。
+// 无库（配置缺失）与读库失败都返回错误，由 handler 映射 503；
+// 无在售行是合法运营状态，返回空列表让 APP 显示「暂无可售套餐」。
+// defaultPlans() 只留给单测与迁移种子，不在任何运行路径上使用。
 func PlanCatalog(ctx context.Context, db *gorm.DB) ([]Plan, error) {
 	if db == nil {
-		return defaultPlans(), nil
+		// 运行路径没有库就是配置缺失：内置价只给单测/迁移种子，
+		// 在这里回落等于让 APP 按旧价展示、支付按旧价下单。
+		slog.Error("vip plan catalog has no db")
+		return nil, fmt.Errorf("%w: 数据库未接线", ErrPlanUnavailable)
 	}
 	var rows []ugb.VipPlanConfig
 	if err := db.WithContext(ctx).Where("enabled = ?", true).Order("sort ASC, id ASC").Find(&rows).Error; err != nil {
 		slog.Error("vip plan catalog read failed", "error", err)
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", ErrPlanUnavailable, err)
 	}
 	// 全部下架是合法运营状态：返回空列表，APP 显示「暂无可售套餐」。
 	if len(rows) == 0 {
@@ -77,8 +87,9 @@ func FindPlanForCheckout(ctx context.Context, db *gorm.DB, id string) (Plan, boo
 		return Plan{}, false, nil
 	}
 	if db == nil {
-		p, ok := defaultPlan(id)
-		return p, ok, nil
+		// 下单取价同样不回落（#73）：库缺失必须由上层回 503，
+		// 否则用户会按写死的旧价下单、履约按旧档发放权益。
+		return Plan{}, false, fmt.Errorf("%w: 数据库未接线", ErrPlanUnavailable)
 	}
 	var row ugb.VipPlanConfig
 	err := db.WithContext(ctx).Where("id = ? AND enabled = ?", id, true).Take(&row).Error

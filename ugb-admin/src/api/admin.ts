@@ -14,6 +14,7 @@ import type {
   CsThread,
   DashboardStats,
   LoginResult,
+  RefundStateFilter,
   SystemHealth,
   UserDetail,
   UserRow,
@@ -28,6 +29,22 @@ export type ListParams = {
   userId?: string
   shopId?: string
   status?: string
+  /** 财务订单退款状态筛选（#72）：服务端按 refundState 过滤，'' 不传 */
+  refundState?: RefundStateFilter
+}
+
+/**
+ * 资金写接口的二次校验字段：服务端 moneyGate 只认这两种之一
+ * （已绑 MFA → mfaCode；未绑 → password）。前端不做任何比对。
+ */
+export type MoneyReauth = { password?: string; mfaCode?: string }
+
+/** 只把用户真正填了的那一种放进请求体，避免把空串当成「已提交」 */
+function reauthBody(reauth: MoneyReauth = {}): MoneyReauth {
+  const body: MoneyReauth = {}
+  if (reauth.password) body.password = reauth.password
+  if (reauth.mfaCode) body.mfaCode = reauth.mfaCode
+  return body
 }
 
 /**
@@ -105,16 +122,59 @@ export const api = {
   createMallProduct: (body: Row) => apiPost<{ id: number }>('/mall/products', body),
   patchMallProduct: (id: string, body: Row) => apiPatch(`/mall/products/${id}`, body),
   shipMallOrder: (id: string) => apiPost(`/mall/orders/${id}/ship`),
-  refundMallOrder: (id: string, reason: string) =>
-    apiPost(`/mall/orders/${id}/refund`, { reason, confirm: true }),
-  settleMallPayables: (shopId: number, settleRef: string) =>
-    apiPost<{ count: number; totalFen: number }>('/mall/payables/settle', { shopId, settleRef }),
+  // 退款/结算是资金操作：服务端 moneyGate 要求二次校验（#73），只传用户填了的那一种
+  refundMallOrder: (id: string, reason: string, reauth: MoneyReauth = {}) =>
+    apiPost(`/mall/orders/${id}/refund`, { reason, confirm: true, ...reauthBody(reauth) }),
+  settleMallPayables: (shopId: number, settleRef: string, reauth: MoneyReauth = {}) =>
+    apiPost<{ count: number; totalFen: number }>('/mall/payables/settle', {
+      shopId,
+      settleRef,
+      ...reauthBody(reauth),
+    }),
 
   // ---------- 资金 ----------
   welfarePool: () => apiGet<WelfarePool>('/finance/welfare-pool'),
-  patchWelfarePool: (frozen: number) => apiPatch('/finance/welfare-pool', { frozen }),
-  closeOrder: (orderNo: string) =>
-    apiPost(`/finance/orders/${encodeURIComponent(orderNo)}/close`),
+  patchWelfarePool: (frozen: number, reauth: MoneyReauth = {}) =>
+    apiPatch('/finance/welfare-pool', { frozen, ...reauthBody(reauth) }),
+  closeOrder: (orderNo: string, reauth: MoneyReauth = {}) =>
+    apiPost(`/finance/orders/${encodeURIComponent(orderNo)}/close`, reauthBody(reauth)),
+
+  /**
+   * 财务订单列表（#72）。单独走一次查询而不是通用 `list()`，
+   * 因为「待退款」是服务端过滤参数 `refundState=REFUND_REQUIRED`，
+   * 必须随筛选变化重新请求，不能在客户端窗口里假过滤。
+   * 依赖后端：列表行返回 `refundState`（REFUND_REQUIRED / REFUNDED）。
+   */
+  financeOrders: (
+    params: {
+      refundState?: RefundStateFilter
+      status?: string
+      userId?: string
+      q?: string
+      limit?: number
+    } = {},
+  ) =>
+    apiList<Row>(
+      `/finance/orders${qs({
+        limit: params.limit ?? 200,
+        refundState: params.refundState,
+        status: params.status,
+        userId: params.userId,
+        q: params.q,
+      })}`,
+    ),
+
+  /**
+   * 标记「已退款」（#72）：退款流水号必填，用于与微信/银行回单对账。
+   * ⚠️ 依赖后端新增接口 POST /finance/orders/:orderNo/refund-mark（body: refundNo）。
+   * 若服务端最终把路径定成别的写法（如 /refund 或 /mark-refunded），只改这一处。
+   */
+  markOrderRefunded: (orderNo: string, refundNo: string, reauth: MoneyReauth = {}) =>
+    apiPost(`/finance/orders/${encodeURIComponent(orderNo)}/refund-mark`, {
+      refundNo,
+      confirm: true,
+      ...reauthBody(reauth),
+    }),
   exportLedgers: (userId?: string) =>
     download(`/finance/ledgers/export${qs({ userId, limit: 5000 })}`, 'ugb-asset-ledgers.csv'),
 

@@ -1,18 +1,17 @@
 package admin
 
-// login_guard_mysql_test.go — 管理端登录与二次校验的暴力破解防护（#74）。
+// login_guard_mysql_test.go — #74 管理端登录与二次校验的暴力破解防护。
 //
-// 为什么单独一个文件：改造前登录没有限流也没有账号锁定，二次校验不计失败，
-// TOTP 也能重复使用。这里按 #74 的四条验收逐项锁定：
-//   - 同账号连续失败 5 次锁定 15 分钟；同 IP 每分钟超 10 次 429
-//   - 二次校验与登录共用失败计数，超限后敏感操作被拒
-//   - 同一个 TOTP 码不能成功使用两次
-//   - 不存在/停用/密码错误的响应码、文案与路径一致（不可枚举）
-//   - finance_admin 未绑定 MFA 时不能执行资金类操作
+// 覆盖：账号连续失败锁定、锁定按账号隔离、同 IP 每分钟超限、失败响应
+// 不可区分、二次校验与登录共用锁定、资金角色未绑 MFA 不得动钱。
+//
+// TOTP 时间步重放、登录码跨接口复用、并发同码、Redis fail closed 与
+// 锁定过期恢复见 totp_step_mysql_test.go（那边用真实 Redis 路径）。
 
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -34,7 +33,11 @@ func callLogin(h handler, username, password, mfaCode, ip string) (int, string) 
 	return w.Code, w.Body.String()
 }
 
-// seedGuardFixture 建一个带登录防护的管理端夹具。
+// seedGuardFixture 建一个带登录防护的管理端夹具（进程内计数）。
+//
+// 为什么这里用进程内：这一组用例验证的是「阈值、锁定、同码不可用」的业务
+// 语义，不需要跨进程；Redis 路径（原子时间步、fail closed）在
+// totp_step_mysql_test.go 里用 miniredis 单独覆盖。
 func seedGuardFixture(t *testing.T, name string, roles []string) (*gorm.DB, handler, string) {
 	t.Helper()
 	db := openMoneyFixture(t, name)
@@ -112,7 +115,8 @@ func TestLoginRateLimitsPerIP(t *testing.T) {
 
 // TestLoginResponsesAreIndistinguishable 锁定 #74 F11：三种失败不可区分。
 //
-// 用户名不存在、账号停用、密码错误必须同码同文案，\n// 否则可以先用响应差异筛出一份「存在的用户名」再做定向爆破。
+// 用户名不存在、账号停用、密码错误必须同码同文案，否则可以先用响应差异
+// 筛出一份「存在的用户名」再做定向爆破。
 func TestLoginResponsesAreIndistinguishable(t *testing.T) {
 	db, h, _ := seedGuardFixture(t, "login_enum", []string{roleSuperAdmin})
 	seedAdmin(t, db, 2, "disabled", "Passw0rd!23", []string{roleOpsAdmin}, "DISABLED")
@@ -122,7 +126,6 @@ func TestLoginResponsesAreIndistinguishable(t *testing.T) {
 		{name: "账号停用", username: "disabled", password: "Passw0rd!23", ip: "10.1.0.2"},
 		{name: "密码错误", username: "ops", password: "WrongPass1!", ip: "10.1.0.3"},
 	}
-	var first string
 	var firstCode int
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -134,13 +137,12 @@ func TestLoginResponsesAreIndistinguishable(t *testing.T) {
 				t.Fatalf("期望统一文案 ADMIN_LOGIN_FAILED body=%s", body)
 			}
 			if i == 0 {
-				first, firstCode = body, code
+				firstCode = code
 				return
 			}
 			if code != firstCode {
 				t.Fatalf("状态码与「账号不存在」不一致: %d vs %d", code, firstCode)
 			}
-			_ = first
 		})
 	}
 }
@@ -203,7 +205,7 @@ func TestReauthFailuresAreCounted(t *testing.T) {
 	for i := 0; i < adminLoginMaxFailures+2; i++ {
 		code, body := callWalletAdjust(h, adjustRequest{
 			userID: "1900", admin: actor,
-			body: `{"pool":"paid","delta":1,"confirm":true,"idempotencyKey":"reauth-lock-` + string(rune('a'+i)) + `","mfaCode":"000000"}`,
+			body: fmt.Sprintf(`{"pool":"paid","delta":1,"confirm":true,"idempotencyKey":"reauth-lock-%s","mfaCode":"000000"}`, string(rune('a'+i))),
 		})
 		if code == http.StatusTooManyRequests {
 			if !containsAll(body, "ADMIN_REAUTH_LOCKED") {

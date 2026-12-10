@@ -229,16 +229,60 @@
                         tools:itemCount="4"
                         tools:listitem="@layout/item_vip_plan" />
 
+                    <!-- 成功但空：全部下架时只显示空态，不回落到任何本地价格 -->
                     <TextView
                         android:id="@+id/planEmpty"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center"
-                        android:padding="14dp"
+                        android:includeFontPadding="false"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="22dp"
                         android:text="@string/vip_plans_empty"
                         android:textColor="#FF7A7670"
                         android:textSize="13sp"
                         android:visibility="gone" />
+
+                    <!-- 请求失败：错误文案 + 重试，复用页内深色圆角 chip 样式 -->
+                    <LinearLayout
+                        android:id="@+id/planError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="14dp"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="14dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/planErrorText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/vip_plans_load_failed"
+                            android:textColor="#FF7A7670"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/planRetry"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_vip_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:paddingHorizontal="20dp"
+                            android:paddingVertical="8dp"
+                            android:text="@string/vip_plans_retry"
+                            android:textColor="#FFD4B896"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- 权益 -->

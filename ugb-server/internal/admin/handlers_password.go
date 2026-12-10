@@ -133,13 +133,15 @@ var (
 	errReauthLocked = errors.New("admin reauth locked")
 )
 
-// verifyReauth：调账等高风险操作要求服务端二次校验，不能只信前端 confirm。
+// verifyReauth：调账/改价等高风险操作要求服务端二次校验，不能只信前端 confirm。
 // MFA 已开启时必须给动态码；未开启时给登录密码。两者都不信前端「已确认」标记。
 //
-// 与登录共用同一套失败计数与锁定（#74 F3b）：
-// 只锁登录不锁二次校验，持会话的攻击者仍可在调账接口上无限次试密码/动态码。
-// TOTP 同样防重放：同一个 6 位码不能在登录和二次校验之间、也不能在两个
-// 高风险操作之间被复用。
+// 与登录共用账号维度的失败计数与锁定（#74 F3b）：只锁登录不锁二次校验，
+// 持会话的攻击者仍可在调账接口上无限次试密码/动态码。
+// TOTP 一次性按时间步判断：登录用过的码不能再用于二次校验，两个不同的
+// 高风险操作之间也不能复用同一个码；scope（幂等键）不再参与判断，
+// 否则换一个幂等键就能把同一个码再用一次。参数仍然保留，因为调账/改价
+// 的调用点已按旧签名传参（同一次操作的客户端重试由幂等层在调用前短路）。
 func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfaCode, scope string) error {
 	if !h.opts.Enabled {
 		// 本地开发绕过（与 authGuard 的 dev-bypass 同一口径），生产不允许跳过。
@@ -149,15 +151,23 @@ func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfa
 	if err := h.svc.db.WithContext(ctx).Take(&row, actor.ID).Error; err != nil {
 		return err
 	}
-	key := reauthFailKey(row.Username)
-	if h.guardOf().isLocked(ctx, key) {
+	gate := h.credentialGate()
+	locked, lockErr := gate.Locked(ctx, row.Username)
+	if lockErr != nil {
+		// 读不到锁状态必须 fail closed：返回 nil 等于 Redis 一抖就放行。
+		return errAuthUnavailable
+	}
+	if locked {
 		return errReauthLocked
 	}
 	// fail 记录一次失败并按阈值返回锁定错误，避免每个分支各写一遍。
 	fail := func() error {
-		locked, _ := h.guardOf().noteFailure(ctx, key, "")
+		accountLocked, _, noteErr := gate.NoteFailure(ctx, row.Username, "")
 		h.auditReauthFailure(ctx, row.Username, "")
-		if locked {
+		if noteErr != nil {
+			return errAuthUnavailable
+		}
+		if accountLocked {
 			return errReauthLocked
 		}
 		return errReauthInvalid
@@ -166,16 +176,21 @@ func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfa
 		if strings.TrimSpace(mfaCode) == "" {
 			return errReauthRequired
 		}
-		secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
-		if !validateTOTP(secret, mfaCode) {
+		step, ok, checkErr := gate.CheckTOTPStep(ctx, row.Username, mfaCode)
+		if checkErr != nil {
+			return errAuthUnavailable
+		}
+		if !ok {
+			// 码错误，或这个时间步已经被用过（登录/另一次资金操作）：都按失败计。
 			return fail()
 		}
-		if !h.guardOf().guardTOTP(ctx, row.Username, mfaCode, scope) {
-			// 码正确但已被用过：按失败计，防止「一个码反复调用调账」。
+		consumed, consumeErr := gate.ConsumeTOTPStep(ctx, row.Username, step)
+		if consumeErr != nil {
+			return errAuthUnavailable
+		}
+		if !consumed {
 			return fail()
 		}
-		// 校验通过才登记，实现「同一个码只能成功通过一次」。
-		h.guardOf().consumeTOTP(ctx, row.Username, mfaCode, scope)
 		return nil
 	}
 	if strings.TrimSpace(password) == "" {
@@ -212,11 +227,6 @@ func (h handler) requireMoneyMFA(ctx context.Context, actor Identity) error {
 	}
 	return nil
 }
-
-// reauthFailKey 让二次校验的失败计数与登录的账号锁定复用同一阈值，
-// 但用独立键：登录失败与二次校验失败分开累计，
-// 否则一个客服账号误触调账锁定会把自己的正常登录也锁掉（互相误伤）。
-func reauthFailKey(username string) string { return "reauth:" + username }
 
 // auditReauthFailure 记录一次二次校验失败，供追溯暴力尝试。
 func (h handler) auditReauthFailure(ctx context.Context, username, detail string) {

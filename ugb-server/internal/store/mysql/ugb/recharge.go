@@ -33,10 +33,14 @@ type RechargeOrder struct {
 	VipTierSnapshot string `gorm:"column:vip_tier_snapshot"`
 	VipDaysSnapshot int    `gorm:"column:vip_days_snapshot"`
 	// RefundState 用于「钱已收但权益无法给」时必须补退款的情形。
-	RefundState string     `gorm:"column:refund_state"`
-	PaidAt      *time.Time `gorm:"column:paid_at"`
-	CreatedAt   time.Time  `gorm:"column:created_at"`
-	UpdatedAt   time.Time  `gorm:"column:updated_at"`
+	RefundState string `gorm:"column:refund_state"`
+	// RefundNo 是财务标记已退款时填的微信/银行退款流水号（迁移 120）。
+	// 只在状态里写「已退款」无法回查：既对不上原路退款，也发现不了
+	// 「同一流水号退了两单」这种重复退款。
+	RefundNo  *string    `gorm:"column:refund_no"`
+	PaidAt    *time.Time `gorm:"column:paid_at"`
+	CreatedAt time.Time  `gorm:"column:created_at"`
+	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
 // TableName GORM 表名（≈ @Table）。

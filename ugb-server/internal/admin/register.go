@@ -32,6 +32,17 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	// Tencent CI ReviewImage callback (path secret). Proxied under /ugb-api.
 	router.POST("/api/ugb/integrations/cos/image-audit/callback/:secret", h.cosImageAuditCallback)
 
+	// 资金写接口清单（#73/#72）：以下 7 处全部经过 moneygate.go 的唯一闸门。
+	// finance 权限由这里的 requirePerm("finance") 保证，「已绑 MFA + 服务端
+	// 二次校验（password/mfaCode）」在 handler 内由 h.moneyGate 完成：
+	//   1. POST  /users/:id/wallet-adjust        → wallet-adjust:<幂等键>
+	//   2. PUT   /vip/plans/:id                  → vip-plan:<id>:<version>（仅价格/赠币变动时）
+	//   3. POST  /finance/orders/:orderNo/close   → finance-order-close:<订单号>
+	//   4. POST  /mall/orders/:id/refund         → mall-refund:<订单 id>（在 registerMall）
+	//   5. POST  /mall/payables/settle           → mall-payables-settle:<shopId>（在 registerMall）
+	//   6. PATCH /finance/welfare-pool           → welfare-pool
+	//   7. POST  /finance/orders/:orderNo/refund-mark → finance-order-refund-mark:<订单号>
+	// 新增资金写接口必须同时挂闸门：否则就是一条没有二次校验的动钱路径。
 	authed := router.Group("/api/ugb/admin")
 	authed.Use(guard.middleware())
 
@@ -52,6 +63,7 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.POST("/users/:id/unban", requirePerm("write"), h.unbanUser)
 	authed.POST("/users/:id/mute", requirePerm("write"), h.muteUser)
 	authed.POST("/users/:id/unmute", requirePerm("write"), h.unmuteUser)
+	// 资金写 #1：调账。h.moneyGate("wallet-adjust:<幂等键>")。
 	authed.POST("/users/:id/wallet-adjust", requirePerm("finance"), h.walletAdjust)
 	authed.GET("/users/:id/sessions", requirePerm("read"), h.listUserSessions)
 	authed.POST("/users/:id/sessions/revoke-all", requirePerm("write"), h.revokeAllUserSessions)
@@ -65,8 +77,12 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.GET("/finance/ledgers", requirePerm("read"), h.financeLedgers)
 	authed.GET("/finance/ledgers/export", requirePerm("finance"), h.exportFinanceLedgers)
 	authed.GET("/finance/orders", requirePerm("read"), h.financeOrders)
+	// 资金写 #3：关单。h.moneyGate("finance-order-close:<订单号>")。
 	authed.POST("/finance/orders/:orderNo/close", requirePerm("finance"), h.closeFinanceOrder)
+	// 资金写 #7：标记现金会员单已退款。h.moneyGate("finance-order-refund-mark:<订单号>")。
+	authed.POST("/finance/orders/:orderNo/refund-mark", requirePerm("finance"), h.markOrderRefund)
 	authed.GET("/finance/welfare-pool", requirePerm("finance"), h.financeWelfarePool)
+	// 资金写 #6：福利池冻结额。h.moneyGate("welfare-pool")。
 	authed.PATCH("/finance/welfare-pool", requireSuperAdmin(), requirePerm("finance"), h.patchWelfarePool)
 	authed.GET("/finance/dashboard", requirePerm("read"), h.dashboard)
 
@@ -79,6 +95,7 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.PUT("/vip/privacy", requirePerm("write"), h.patchVipPrivacy)
 	// 会员定价：价格与赠币都是资金参数（gift_u 会按每笔购买进用户付费池），
 	// 因此改价需要 finance 权限 + 服务端二次校验，不能只凭 write（含客服/运营）就改（#73）。
+	// 资金写 #2：改价。h.moneyGate("vip-plan:<id>:<version>")，仅价格/赠币变动时。
 	// APP 端每次都读最新（不缓存）。
 	authed.GET("/vip/plans", requirePerm("read"), h.listVipPlans)
 	authed.PUT("/vip/plans/:id", requirePerm("finance"), h.updateVipPlan)

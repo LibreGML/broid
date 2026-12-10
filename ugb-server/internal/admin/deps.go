@@ -7,6 +7,7 @@ import (
 	ugbcos "github.com/yougeban/ugb-server/internal/cos"
 	"github.com/yougeban/ugb-server/internal/mall"
 	"github.com/yougeban/ugb-server/internal/notice"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
 // 文件 ugb-server/internal/admin/deps.go — 本文件职责：deps（见实现）（包内拆分实现）。
@@ -37,6 +38,9 @@ type RegisterOptions struct {
 	Metrics MediaAuditMetrics
 	// OrderCloser 后台关单前先向微信关单；nil 时退化为只改本地（未启用微信支付）。
 	OrderCloser OrderCloser
+	// RefundMarker 标记「钱已收、权益无法给」的现金会员单已退款（#72）。
+	// nil 时 markOrderRefund 回 503（支付域未启用），不 panic、不假装成功。
+	RefundMarker RefundMarker
 	// Redis 用于登录/二次校验的失败计数与 TOTP 防重放（#74）。
 	// nil 时退化为进程内计数：单副本部署仍然有效，只是不跨副本共享。
 	Redis *redis.Client
@@ -55,6 +59,14 @@ type OrderCloseResult struct {
 // OrderCloser 由 pay.Service 适配；pay 域持有微信 client 与订单表，admin 只消费结果。
 type OrderCloser interface {
 	CloseOrder(ctx context.Context, orderNo string) (OrderCloseResult, error)
+}
+
+// RefundMarker 由 pay.Service 适配（#72）：admin 只消费结果，不持有支付实现。
+// 用最小接口而不是 *pay.Service，原因与 OrderCloser 相同：
+// 测试可注入假实现，pay 包也不需要 import internal/admin（避免循环依赖）。
+type RefundMarker interface {
+	MarkRefunded(ctx context.Context, orderNo, refundNo string) error
+	ListRefundRequired(ctx context.Context, limit int) ([]ugb.RechargeOrder, error)
 }
 
 // noopMediaAuditMetrics 让未注入指标的部署不必到处判空。

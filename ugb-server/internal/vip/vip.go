@@ -164,8 +164,10 @@ func isDupKey(err error) bool {
 	return strings.Contains(msg, "Duplicate") || strings.Contains(msg, "1062")
 }
 
-// defaultPlans 是内置兜底价：只在 ugb_vip_plan 不可用（未迁移/连接异常）时使用。
-// 正常运行一律走 PlanCatalog 读库，管理端改价后 APP 立刻看到新价，不需要发版。
+// defaultPlans 是内置价：只给单测与迁移种子，运行路径禁用（#73）。
+// 运行路径一律走 PlanCatalog 读库，读不到就回 503；
+// 回落内置价会让 APP 继续展示旧价、支付继续按旧价下单。
+// 管理端改价后 APP 立刻看到新价，不需要发版。
 func defaultPlans() []Plan {
 	return []Plan{
 		{ID: "blue_7", Tier: tierBlue, Name: "蓝钻", Subtitle: "7天会员", Days: 7, PriceFen: 5800, PriceYuan: 58, PriceDiamond: 580, PriceU: 580, GiftU: 580, Tag: "尝鲜", Recommend: true},
@@ -958,6 +960,13 @@ func (h handler) write(c *gin.Context, data any, err error) {
 		var e *Error
 		if errors.As(err, &e) {
 			response.Error(c, e.Status, e.Code, e.Message)
+			return
+		}
+		if errors.Is(err, ErrPlanUnavailable) {
+			// 套餐配置读不到：回 503 让 APP 提示稍后重试。
+			// 报成 500 会让客户端以为「服务故障」，而报旧价又会让
+			// 展示价与下单价分叉，两者都不是可接受的降级（#73）。
+			response.Error(c, http.StatusServiceUnavailable, "PLAN_UNAVAILABLE", "套餐配置暂时不可用，请稍后重试")
 			return
 		}
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")

@@ -73,7 +73,15 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-1. **2026-12-10 · 资金操作二次校验界面（`20261210-145535` 后端 / `20261210-145953` 前端）**
+1. **2026-12-10 · #76/#74/#73/#72 复核重开项的修复（schema **120** 已上线 `20261210-174906`）**
+   - **#74 凭据闸门**（`credgate.go`）：TOTP 改为**时间步单调**（Lua 原子比较登记，键 `admin-auth:totp-step:{username}`，不含 scope/幂等键）——同一个码在登录、二次校验、任何资金操作之间只能成功一次；`Precheck` 把**账号锁 + IP 锁前置到 bcrypt 之前**（超限直接 429，不再比对密码）；Redis 故障一律 **fail closed → 503 `AUTH_UNAVAILABLE`**（读锁/计数/登记任一失败都拒绝，不退化为无限重试）。
+   - **#73 资金写接口单一闸门**（`moneygate.go`）：调账、改价、关单、商城退款、商户结算、福利池共 **7 处**统一走 `moneyGate`（finance + 强制 MFA + 二次校验 + 审计）；赠币上限由「价格×100」改为 **`price_fen / FenPerU`（1 元=10 U）**，堵住「1 元买千万赠币」；`PlanCatalog` DB 故障返回错误、不回落写死价。
+   - **#72 订单状态机**（`internal/pay`）：下单前收敛未付单（先关微信再关本地，旧单已支付则补单并拒绝新单 `VP_ORDER_SETTLING`）；查单任务修**饿死缺陷**（原固定 `ORDER BY id ASC LIMIT 50` 且非 SUCCESS 直接 continue、从不关单，积压 50 笔后新单永远轮不到）→ 终态全部推进 + `updated_at` 轮转 + CAS 认领；新增「待退款」出口（`refundState` 筛选 + `refund-mark` 标记已退款，必填退款流水号）。
+   - **管理端**：财务订单独立页（待退款列 + 快捷筛选 + 标记已退款弹窗）、关单/商城退款/结算/福利池 4 处确认弹窗统一复用 `ReauthField`；**删除前端硬编码口令** `WALLET_EDIT_PASSWORD = 'yinglianwansui'` 与 sessionStorage 假解锁（口令原本就在 bundle 里）。
+   - **Android**：删除 `VipActivity.fallbackPlans()` 写死价（红钻 ¥68 vs 库里 ¥98），改三态（空列表=「暂无可售套餐」/ 失败=错误态+重试 / 有数据=正常）。
+   - 验证：`verify-server: OK`（LatestVersion=120）、`verify-admin: OK`、`verify-android: OK`；生产 schema=120 且 `refund_no` 列已就位；线上 bundle 已无 `yinglianwansui`。
+
+2. **2026-12-10 · 资金操作二次校验界面（`20261210-145535` 后端 / `20261210-145953` 前端）**
    - 新增 `ReauthField`：按 `me.mfaEnabled` 二选一，绑了 MFA 给 6 位动态码输入，未绑给登录密码输入；一律交服务端判定，前端不做任何比对。
    - **删除前端硬编码口令**：`walletAdjustAuth.ts` 里曾有 `WALLET_EDIT_PASSWORD = 'yinglianwansui'` 与 sessionStorage 假解锁，密码就在 bundle 里、后端完全不知情；现全部移除。
    - 调账面板：`api.adjustWallet` 增加 `reauth` 参数（password/mfaCode）；失败后清空动态码（一次性，不能拿旧码重试）；移除「解锁并确认」假状态。
@@ -81,27 +89,27 @@
    - 后端：`vipPlanItem` 补 `version` 返回，前端才能把版本带回去做 409 冲突检测。
    - 验证：`verify-server` / `verify-admin` 均 OK；线上 bundle 已确认无硬编码口令。
 
-2. **2026-12-10 · 动态验证器绑定界面（`20261210-143024` 后端 / `20261210-143439` 前端）**
+3. **2026-12-10 · 动态验证器绑定界面（`20261210-143024` 后端 / `20261210-143439` 前端）**
    - 新增 `SecuritySheet`：浮岛「安全」按钮打开，展示二维码 + 可复制密钥 + 6 位码输入；未绑定的资金角色按钮用警示色并带呼吸点。
    - 新增依赖 `qrcode`（纯前端生成，不联网）；`/auth/me` 补 `mfaEnabled` / `moneyRole`，NavPod 据此判断显示「待绑定」还是「已绑定」。
    - 修半绑定锁死：`mfaSetup` 只写 `pending:` 前缀的待确认密钥，`mfaEnabled` / 登录 / `verifyReauth` / `requireMoneyMFA` 一律只认已确认密钥；`mfaEnable` 用动态码验过才去前缀转为已确认；`mfaDisable` 对未确认状态免动态码直接清除。
    - 验证：`verify-server` / `verify-admin` 均 OK；新增 `mfa_pending_mysql_test.go` 覆盖「只 setup 不 enable 不锁号」「enable 后才要码」「disable 清待确认」。
 
-3. **2026-12-10 · 管理端 MD3 重构 + PWA（`d3655c2`）**
+4. **2026-12-10 · 管理端 MD3 重构 + PWA（`d3655c2`）**
    - 去掉 NavDrawer/TopAppBar/DomainRail/MobileDock，改为右上角浮岛 `NavPod`：9 个业务域点击**展开/再点收起**（点大项目不跳页，子项才导航），底部账号区含安装/外观/主题/退出登录。
    - 命令面板收敛为纯搜索（620×364，最多 7 条结果），不再承担全量目录；`Ctrl/Cmd+K` 唤起，`Esc` 关闭。
    - 视觉：OKLCH 色调阶 + 零色度中性背景（不再有主题色大面积铺满）；形状阶 8/12/16/24/28/999；按压缩放 96ms、回弹 160ms；表格只圆外框、单元格保持直角（修掉表头「尖嘴椭圆」）；输入框单位内嵌为 `.field-unit` 后缀。
    - PWA：`manifest.webmanifest`（standalone、maskable 图标、3 个快捷方式）+ `sw.js`（只缓存壳与静态资源，`/ugb-api/` 永不缓存）+ `systemBars.ts`（`theme-color` 取页面底色而非 surface，iOS 用 `black-translucent`）；独立窗口下浮岛与搜索退到安全区、隐藏滚动条、禁用长按菜单。
    - 验证：`scripts/build/verify-admin.sh` OK（tsc + vite build）。
 
-4. **2026-12-10 · 语音房最小化/退出分离（`13c05d3`）**
+5. **2026-12-10 · 语音房最小化/退出分离（`13c05d3`）**
    - 新增 `VoiceRoomLeaveKind`（MINIMIZE / QUIT），`VoiceRoomLeavePolicy` 增加 `quitRequested`；ViewModel 记录退出请求，`quitRoom` 先清最小化态再 `exitAndWait`，Coordinator 新增 `exitAndWait` 确保退房事务完成。
    - `MainActivity` 只在存在 `minimizedRoom` 时渲染悬浮胶囊，移除 `lastRoomVisit` 兜底：退出后不再出现「回到房间」。
    - 语义：最小化保留会话与麦位；退出立即退房、断麦、销毁胶囊，只能从房间列表/历史重新进入。
    - 验证：`scripts/build/verify-android.sh` OK（assembleDebug + testDebugUnitTest + assembleReleaseValidation）。
 
 
-5. **2026-12-10 · 资金与鉴权加固（#72 #73 #74 #75 #76）**
+6. **2026-12-10 · 资金与鉴权加固（#72 #73 #74 #75 #76）**
    - `#75`：`walletAdjust` 先校验目标用户存在且 `ACTIVE`（不再 `INSERT IGNORE` 造孤儿钱包）、`|delta| > 10 亿` 与 `MinInt64` 一律 400（不再溢出成 500）、成功响应回带 `targetUserId/targetNickname/targetPhone`（手机号脱敏）。
    - `#73`：`PUT /vip/plans/:id` 权限 `write → finance` + 二次校验（仅动价格/赠币时）；赠币按价格 `100 倍` 封顶；`version` 乐观锁（冲突 409，展开阶段退化为 `updated_at` CAS）；审计记全字段前后对比；`PlanCatalog` 全部下架返回空列表、读库失败返回错误，不再回落写死旧价。
    - `#74`：新增 `authguard.go`（Redis 共享计数，nil 时进程内）：同账号 5 次失败锁 15 分钟、同 IP 每分钟 10 次 429；`verifyReauth` 共用失败计数与锁定；TOTP 防重放（按幂等键粒度，成功后登记）；登录三种失败同码同文案；用户名不存在也跑 bcrypt；`finance_admin/super_admin` 未绑 MFA 时资金操作 403 `ADMIN_MFA_REQUIRED`。

@@ -97,6 +97,8 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         bindAgreeText()
         binding.buyButton.protectSensitiveTouch()
         binding.buyButton.setOnClickListener { onBuyClick() }
+        // 计划请求失败后的唯一出口：重试只重拉本页数据，不本地兜底价格。
+        binding.planRetry.setOnClickListener { load() }
         renderFallbackPerks(active = false)
         load()
     }
@@ -154,22 +156,31 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         binding.agreeText.highlightColor = Color.TRANSPARENT
     }
 
+    /**
+     * 计划区严格三态：加载中 / 成功（可能为空）/ 失败可重试。
+     * 成功但空列表时只显示空态，失败时只显示错误态 —— 任何分支都不再回落到本地写死价格，
+     * 否则「展示价 ≠ 服务端下单价」，全量下架后还会继续展示旧价。
+     */
     private fun load() {
         binding.loading.visibility = View.VISIBLE
+        binding.planEmpty.visibility = View.GONE
+        binding.planError.visibility = View.GONE
         lifecycleScope.launch {
             try {
                 val statusDef = async { runCatching { api.vipStatus().data }.getOrNull() }
-                val plansDef = async { runCatching { api.vipPlans().data }.getOrNull() }
+                val plansDef = async { runCatching { api.vipPlans().data } }
                 val meDef = async { runCatching { api.currentUser() }.getOrNull() }
                 val balDef = async { runCatching { api.walletMe().data.uBalance() }.getOrNull() }
                 applyProfile(meDef.await())
                 applyBalance(balDef.await())
                 applyStatus(statusDef.await())
-                val remotePlans = plansDef.await()?.allPlans().orEmpty()
-                applyPlans(remotePlans.ifEmpty { fallbackPlans() })
+                plansDef.await().fold(
+                    onSuccess = { applyPlans(it.allPlans()) },
+                    onFailure = { showPlansError(it) },
+                )
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
-                applyPlans(fallbackPlans())
+                // 计划请求的失败已由 fold 落到错误态；能到这里是其余面板异常，只提示不覆盖计划区。
                 UgbTip.show(binding.root, ApiErrorMapper.message(t))
             } finally {
                 binding.loading.visibility = View.GONE
@@ -180,12 +191,17 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
     private fun refreshQuiet() {
         lifecycleScope.launch {
             val st = runCatching { api.vipStatus().data }.getOrNull()
-            val plans = runCatching { api.vipPlans().data }.getOrNull()
+            val plans = runCatching { api.vipPlans().data }
             val bal = runCatching { api.walletMe().data.uBalance() }.getOrNull()
             applyBalance(bal)
             applyStatus(st)
-            val list = plans?.allPlans().orEmpty()
-            if (list.isNotEmpty()) applyPlans(list)
+            plans.fold(
+                // 静默刷新拿到空列表说明服务端已全部下架：必须清空，不能留着上一次的价格。
+                onSuccess = { applyPlans(it.allPlans()) },
+                // 静默刷新失败时保留当前可见内容，避免把用户正在看的正常列表闪成错误态；
+                // 首次加载失败由 load() 走错误态 + 重试，这里不吞掉任何“首次失败”信息。
+                onFailure = { },
+            )
         }
     }
 
@@ -233,6 +249,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
 
     private fun applyPlans(plans: List<VipPlan>) {
         binding.planEmpty.visibility = if (plans.isEmpty()) View.VISIBLE else View.GONE
+        binding.planError.visibility = View.GONE
         if (plans.isEmpty()) {
             planAdapter.submitList(emptyList())
             selectedPlan = null
@@ -247,6 +264,17 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         selectedPlan = nextSelected
         planAdapter.setSelectedId(nextSelected.id)
         planAdapter.submitList(plans)
+        refreshBuyLabel()
+    }
+
+    /** 请求失败：只显示错误态 + 重试，并清掉可能残留的选中/列表，绝不展示本地兜底价。 */
+    private fun showPlansError(t: Throwable) {
+        val reason = ApiErrorMapper.message(t).ifBlank { getString(R.string.vip_plans_load_failed) }
+        binding.planEmpty.visibility = View.GONE
+        binding.planError.visibility = View.VISIBLE
+        binding.planErrorText.text = reason
+        planAdapter.submitList(emptyList())
+        selectedPlan = null
         refreshBuyLabel()
     }
 
@@ -347,13 +375,7 @@ class VipActivity : BaseActivity<ActivityVipBinding>() {
         )
     }
 
-    private fun fallbackPlans(): List<VipPlan> = listOf(
-        VipPlan("blue_7", "BLUE", "蓝钻", "7天会员", 7, 5800, 58, 580, 580, 580, "尝鲜", true, true, "开通送 580 充值 U币"),
-        VipPlan("red_30", "RED", "红钻", "30天会员", 30, 6800, 68, 680, 680, 680, "", false, true, "开通送 680 充值 U币"),
-        VipPlan("gold_365", "GOLD", "金钻", "365天会员", 365, 29800, 298, 2980, 2980, 2980, "", false, true, "开通送 2980 充值 U币"),
-        VipPlan("purple_life", "PURPLE", "紫钻", "终身会员", 0, 69800, 698, 6980, 6980, 6980, "永久", false, true, "开通送 6980 充值 U币"),
-    )
-
+    // 权益兜底只影响「显示哪些权益」，不含任何价格；套餐价格一律只认服务端。
     private fun fallbackPrivileges(active: Boolean): List<VipPrivilege> = listOf(
         VipPrivilege("badge", "尊贵标识", "♛", "资料与昵称旁点亮钻级皇冠，彰显会员身份", "身份形象", "BLUE", active),
         VipPrivilege("view_visitors", "谁看过我", "👤", "查看全部访客记录（非会员仅可见少量）", "身份形象", "BLUE", active),
