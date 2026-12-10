@@ -1306,8 +1306,8 @@
     <string name="voice_room_action_close">关闭房间</string>
     <string name="voice_room_close_confirm">关闭后所有人将退出房间，确定关闭？</string>
     <string name="voice_room_quit_confirm">确定退出房间？</string>
-    <string name="voice_room_back_owner_message">最小化可保留语聊房，稍后从首页回到房间；关闭后房间解散，所有人将退出。</string>
-    <string name="voice_room_back_guest_message">最小化将暂时离开本页；退出房间会离开当前语聊房。</string>
+    <string name="voice_room_back_owner_message">最小化：保留语聊房，稍后可从右下角「回到房间」胶囊回房。\n关闭房间：房间立即解散，所有人退出且不再提供回房入口。</string>
+    <string name="voice_room_back_guest_message">最小化：保留房间与麦位，稍后可从右下角「回到房间」胶囊回房。\n退出房间：立即退房并断开麦位，胶囊消失；想再进只能从房间列表重新进入。</string>
     <string name="voice_room_action_mute">静音</string>
     <string name="voice_room_action_unmute">解除静音</string>
     <string name="voice_room_action_kick">抱下麦</string>

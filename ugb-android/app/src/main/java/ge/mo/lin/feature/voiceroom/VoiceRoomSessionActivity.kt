@@ -226,6 +226,17 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
         finish()
     }
 
+    /**
+     * 退出房间：主动退房、断麦、销毁「回到房间」悬浮胶囊，然后关闭页面。
+     *
+     * 以前这个按钮只调 finish()，退房靠 ViewModel.onCleared 兜底；
+     * 而主壳的悬浮胶囊还会回落到服务端「最近访问」记录，
+     * 于是退出后胶囊立刻又冒出来，看起来像没退成功。
+     */
+    private fun quitRoom() {
+        viewModel.quitRoom { finish() }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshFloatChatBadge()
@@ -971,10 +982,12 @@ class VoiceRoomSessionActivity : BaseActivity<ActivityVoiceRoomSessionBinding>()
                 .show()
             return
         }
+        // 「退出房间」= 真正退房：退房、断麦、销毁悬浮胶囊，不再提供「回到房间」。
+        // 与「最小化」严格区分：最小化只收起页面、保留会话与悬浮条。
         UgbDialog.Builder(this)
             .setMessage(R.string.voice_room_back_guest_message)
             .setNegativeButton(R.string.voice_room_more_minimize) { minimizeRoom() }
-            .setPositiveButton(R.string.voice_room_more_quit) { finish() }
+            .setPositiveButton(R.string.voice_room_more_quit) { quitRoom() }
             .show()
     }
 

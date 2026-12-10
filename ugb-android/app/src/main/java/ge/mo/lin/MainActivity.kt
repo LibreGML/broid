@@ -324,9 +324,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
     }
 
     /**
-     * CUCU VoiceRoomMiniEntry：主壳全局悬浮，各 Tab 可见，可自由拖动。
-     * 优先展示 [VoiceRoomSessionCoordinator] 里「已最小化、仍在房内」的会话（房间名 + 麦克风状态，#22）；
-     * 没有最小化会话时才回落到服务端最近访问记录。
+     * 「回到房间」悬浮胶囊：主壳全局悬浮，各 Tab 可见，可自由拖动。
+     *
+     * 唯一来源是 [VoiceRoomSessionCoordinator] 里「已最小化、仍在房内」的会话。
+     * 这里刻意**不再回落到服务端「最近访问」记录**：
+     * 记录只是访问历史，不代表人还在房里；用它兜底会让「退出房间」后胶囊立刻
+     * 又冒出来，两个按钮的行为就分不开了。想再进只能从房间列表/历史记录重新进。
      */
     private fun loadGlobalMiniEntry() {
         val minimized = VoiceRoomSessionModule.coordinator(this).minimizedRoom.value
@@ -343,49 +346,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>() {
                         VoiceRoomSessionCoordinator.MicState.OFF_SEAT -> R.string.voice_room_mini_listening
                     },
                 ),
+                // 关闭胶囊 = 主动退房：退房后 minimizedRoom 变 null，胶囊随之消失
                 onClose = { VoiceRoomSessionModule.exitAsync(closeIfRejected = true) },
             )
             return
         }
-        lifecycleScope.launch {
-            runCatching { ge.mo.lin.common.network.NetworkModule.api.lastRoomVisit() }
-                .onSuccess { result ->
-                    // 请求期间用户可能刚最小化了一个房间：以全局会话为准。
-                    if (VoiceRoomSessionModule.coordinator(this@MainActivity).minimizedRoom.value != null) {
-                        return@onSuccess
-                    }
-                    val room = result.data.room
-                    if (room == null) {
-                        binding.globalLastRoomBar.root.visibility = android.view.View.GONE
-                        return@onSuccess
-                    }
-                    bindMiniEntry(
-                        roomId = room.roomId,
-                        title = room.title,
-                        coverUrl = room.coverUrl,
-                        category = null,
-                        hint = getString(R.string.home_back_to_room),
-                        onClose = {
-                            lifecycleScope.launch {
-                                // 房主 leave 会被拒，需改走 close，否则房间一直 OPEN。
-                                val leave = runCatching {
-                                    ge.mo.lin.common.network.NetworkModule.api.partyLeave(room.roomId)
-                                }
-                                if (leave.isFailure) {
-                                    runCatching {
-                                        ge.mo.lin.common.network.NetworkModule.api.partyClose(room.roomId)
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-                .onFailure {
-                    if (VoiceRoomSessionModule.coordinator(this@MainActivity).minimizedRoom.value == null) {
-                        binding.globalLastRoomBar.root.visibility = android.view.View.GONE
-                    }
-                }
-        }
+        // 没有最小化会话就没有胶囊：退出房间后胶囊必须消失，绝不回落到访问记录。
+        binding.globalLastRoomBar.root.visibility = android.view.View.GONE
     }
 
     private fun bindMiniEntry(

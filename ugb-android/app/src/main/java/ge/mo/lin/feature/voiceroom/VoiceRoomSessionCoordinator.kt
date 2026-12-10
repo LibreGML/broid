@@ -56,6 +56,7 @@ class VoiceRoomSessionCoordinator(
     private val minimizedFlow = MutableStateFlow<MinimizedRoom?>(null)
     val minimizedRoom: StateFlow<MinimizedRoom?> = minimizedFlow.asStateFlow()
 
+
     /** 收起房间页但保留会话；仅对当前已进入的房间生效。 */
     fun minimize(room: MinimizedRoom): Boolean {
         if (active?.roomId != room.roomId) return false
@@ -148,6 +149,7 @@ class VoiceRoomSessionCoordinator(
      */
     suspend fun exit(closeIfRejected: Boolean = false) {
         mutex.withLock {
+            // 退房即销毁「回到房间」胶囊：minimizedRoom 变 null，主壳订阅会立刻隐藏
             minimizedFlow.value = null
             val current = active ?: return
             active = null
@@ -231,6 +233,18 @@ object VoiceRoomSessionModule {
             if (instance.activeRoomId != roomId) return@launch
             instance.exit(closeIfRejected)
         }
+    }
+
+    /**
+     * 可等待的退房：等 leave 真正完成后再返回。
+     *
+     * 「退出房间」必须先退房再关页面。若只派发到 [exitScope] 就立刻 finish，
+     * 退房请求可能还没发出进程就被回收，人其实还在房内，服务端也没收到 leave。
+     */
+    suspend fun exitAndWait(onlyRoomId: String? = null, closeIfRejected: Boolean = false) {
+        val instance = coordinator ?: return
+        if (onlyRoomId != null && instance.activeRoomId != onlyRoomId) return
+        instance.exit(closeIfRejected)
     }
 
     /** Fetches a fresh UserSig from ugb-server; never generates or caches credentials locally. */

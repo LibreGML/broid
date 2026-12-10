@@ -32,6 +32,9 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
 
     /** 本页是否成功进过房；只有进过房，页面销毁时才应该离开房间。 */
     private var joinedOnce = false
+
+    /** 本页是否由「退出房间」触发销毁；为真时 onCleared 必须退房，绝不保留悬浮胶囊。 */
+    private var quitRequested = false
     private val repository = PartyRoomRepository()
     private val giftRepository = GiftRepository()
     private val mutableState = MutableStateFlow<VoiceRoomSessionUiState>(VoiceRoomSessionUiState.Entering)
@@ -354,6 +357,25 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
 
     fun restoreFromMinimized() = coordinator.restore(roomId)
 
+    /**
+     * 明确「退出房间」：立即退房、断麦、销毁「回到房间」悬浮胶囊。
+     *
+     * 与 [minimize] 严格区分：最小化只收起页面、保留会话与悬浮条；
+     * 退出必须真的离开，之后想再进只能从房间列表/历史记录重新进入。
+     * 这里主动退房而不是等 onCleared 兜底 —— 退房后悬浮条必须立刻消失，
+     * 而且不能让服务端「最近访问」记录把胶囊又带回来。
+     */
+    fun quitRoom(onDone: () -> Unit = {}) {
+        quitRequested = true
+        viewModelScope.launch {
+            // 先清掉最小化态：悬浮条订阅的 minimizedRoom 立刻变 null → 胶囊立即消失
+            coordinator.restore(roomId)
+            // 等 leave 真正完成再关页面，否则请求可能还没发出进程就被回收
+            runCatching { VoiceRoomSessionModule.exitAndWait(onlyRoomId = roomId) }
+            onDone()
+        }
+    }
+
     fun closeRoom() = act("房间已关闭", finishOnSuccess = true) { repository.closeRoom(roomId) }
 
     private fun act(successMessage: String, finishOnSuccess: Boolean = false, action: suspend () -> Unit) {
@@ -386,6 +408,7 @@ class VoiceRoomSessionViewModel(application: Application) : AndroidViewModel(app
             minimizedHere = coordinator.isMinimized(roomId),
             activeRoomId = coordinator.activeRoomId,
             roomId = roomId,
+            quitRequested = quitRequested,
         )
         if (shouldExit) VoiceRoomSessionModule.exitAsyncFor(roomId)
     }
