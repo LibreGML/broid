@@ -12,10 +12,10 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 管理端 MD3 重构 + PWA 可安装（服务端 schema **119** 已上线） |
+| 阶段 | 动态验证器（MFA）绑定界面已上线：资金类角色可在界面上自助绑定（schema **119**） |
 | 本次 | 见 DELTA 1：`#75` 调账校验目标用户存在 + 单笔上限 + 回带脱敏标识；`#73` 改价需 finance 权限 + 二次校验 + 赠币按价格封顶 + `version` 乐观锁 + 全字段审计 + 全部下架不再回落写死旧价；`#74` 登录 5 次锁定 15 分钟 / 同 IP 每分钟 10 次 429 / 二次校验共用计数 / TOTP 防重放 / 三种失败不可枚举 / 资金角色未绑 MFA 禁操作资金；`#72` 现金会员按下单快照履约（下架/改价/改天数不影响已付单）+ 紫钻覆盖落「已付待退款」+ 主动查单补偿丢回调（每分钟一轮）+ 现金单退款明确错误码 + 下单不再外泄内部错误原文；迁移 118（`ugb_vip_plan.version/updated_by`）、119（`ugb_recharge_order.vip_tier_snapshot/vip_days_snapshot/refund_state`） |
 | 未完成 | 无（生产已分两阶段滚动上线；4 张工单 + 跟踪单验收项均有用例覆盖） |
-| 下一步 | 管理端重新发布（`deploy-admin.sh`）并真机验收浮岛展开/收起与 PWA 安装；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
+| 下一步 | `admin` 账号在浮岛「安全」里绑定动态验证器后即可调账/改价；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
 | 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
 
 ---
@@ -73,21 +73,27 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-1. **2026-12-10 · 管理端 MD3 重构 + PWA（`d3655c2`）**
+1. **2026-12-10 · 动态验证器绑定界面（`20261210-143024` 后端 / `20261210-143439` 前端）**
+   - 新增 `SecuritySheet`：浮岛「安全」按钮打开，展示二维码 + 可复制密钥 + 6 位码输入；未绑定的资金角色按钮用警示色并带呼吸点。
+   - 新增依赖 `qrcode`（纯前端生成，不联网）；`/auth/me` 补 `mfaEnabled` / `moneyRole`，NavPod 据此判断显示「待绑定」还是「已绑定」。
+   - 修半绑定锁死：`mfaSetup` 只写 `pending:` 前缀的待确认密钥，`mfaEnabled` / 登录 / `verifyReauth` / `requireMoneyMFA` 一律只认已确认密钥；`mfaEnable` 用动态码验过才去前缀转为已确认；`mfaDisable` 对未确认状态免动态码直接清除。
+   - 验证：`verify-server` / `verify-admin` 均 OK；新增 `mfa_pending_mysql_test.go` 覆盖「只 setup 不 enable 不锁号」「enable 后才要码」「disable 清待确认」。
+
+2. **2026-12-10 · 管理端 MD3 重构 + PWA（`d3655c2`）**
    - 去掉 NavDrawer/TopAppBar/DomainRail/MobileDock，改为右上角浮岛 `NavPod`：9 个业务域点击**展开/再点收起**（点大项目不跳页，子项才导航），底部账号区含安装/外观/主题/退出登录。
    - 命令面板收敛为纯搜索（620×364，最多 7 条结果），不再承担全量目录；`Ctrl/Cmd+K` 唤起，`Esc` 关闭。
    - 视觉：OKLCH 色调阶 + 零色度中性背景（不再有主题色大面积铺满）；形状阶 8/12/16/24/28/999；按压缩放 96ms、回弹 160ms；表格只圆外框、单元格保持直角（修掉表头「尖嘴椭圆」）；输入框单位内嵌为 `.field-unit` 后缀。
    - PWA：`manifest.webmanifest`（standalone、maskable 图标、3 个快捷方式）+ `sw.js`（只缓存壳与静态资源，`/ugb-api/` 永不缓存）+ `systemBars.ts`（`theme-color` 取页面底色而非 surface，iOS 用 `black-translucent`）；独立窗口下浮岛与搜索退到安全区、隐藏滚动条、禁用长按菜单。
    - 验证：`scripts/build/verify-admin.sh` OK（tsc + vite build）。
 
-2. **2026-12-10 · 语音房最小化/退出分离（`13c05d3`）**
+3. **2026-12-10 · 语音房最小化/退出分离（`13c05d3`）**
    - 新增 `VoiceRoomLeaveKind`（MINIMIZE / QUIT），`VoiceRoomLeavePolicy` 增加 `quitRequested`；ViewModel 记录退出请求，`quitRoom` 先清最小化态再 `exitAndWait`，Coordinator 新增 `exitAndWait` 确保退房事务完成。
    - `MainActivity` 只在存在 `minimizedRoom` 时渲染悬浮胶囊，移除 `lastRoomVisit` 兜底：退出后不再出现「回到房间」。
    - 语义：最小化保留会话与麦位；退出立即退房、断麦、销毁胶囊，只能从房间列表/历史重新进入。
    - 验证：`scripts/build/verify-android.sh` OK（assembleDebug + testDebugUnitTest + assembleReleaseValidation）。
 
 
-3. **2026-12-10 · 资金与鉴权加固（#72 #73 #74 #75 #76）**
+4. **2026-12-10 · 资金与鉴权加固（#72 #73 #74 #75 #76）**
    - `#75`：`walletAdjust` 先校验目标用户存在且 `ACTIVE`（不再 `INSERT IGNORE` 造孤儿钱包）、`|delta| > 10 亿` 与 `MinInt64` 一律 400（不再溢出成 500）、成功响应回带 `targetUserId/targetNickname/targetPhone`（手机号脱敏）。
    - `#73`：`PUT /vip/plans/:id` 权限 `write → finance` + 二次校验（仅动价格/赠币时）；赠币按价格 `100 倍` 封顶；`version` 乐观锁（冲突 409，展开阶段退化为 `updated_at` CAS）；审计记全字段前后对比；`PlanCatalog` 全部下架返回空列表、读库失败返回错误，不再回落写死旧价。
    - `#74`：新增 `authguard.go`（Redis 共享计数，nil 时进程内）：同账号 5 次失败锁 15 分钟、同 IP 每分钟 10 次 429；`verifyReauth` 共用失败计数与锁定；TOTP 防重放（按幂等键粒度，成功后登记）；登录三种失败同码同文案；用户名不存在也跑 bcrypt；`finance_admin/super_admin` 未绑 MFA 时资金操作 403 `ADMIN_MFA_REQUIRED`。

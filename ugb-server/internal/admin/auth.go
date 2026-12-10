@@ -88,7 +88,7 @@ func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSec
 	if row.Status != "ACTIVE" {
 		return "", "", nil, false, 0, errDisabled
 	}
-	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
+	if isMFAConfirmed(row.MFASecret) {
 		secret := loadMFASecret(*row.MFASecret, mfaEncKey)
 		if strings.TrimSpace(mfaCode) == "" {
 			return "", "", nil, false, 0, errNeedMFA

@@ -44,6 +44,41 @@ func validateTOTP(secret, code string) bool {
 	return totp.Validate(code, secret)
 }
 
+// mfaPendingPrefix 标记「已生成但尚未用动态码确认」的密钥。
+//
+// 为什么需要它：setup 一调用就写库，而登录是「有密钥就要动态码」。
+// 用户在界面上点了绑定、没扫码就把页面关了，下次登录要码却拿不到码，
+// 账号就被自己锁在门外。加前缀后，未确认的密钥不参与任何「已绑定」判断，
+// 登录仍走密码；只有 enable 用动态码验过一遍才算真正绑定。
+const mfaPendingPrefix = "pending:"
+
+// isMFAConfirmed 判断库里存的密钥是否已确认绑定。
+// 空值、只有前缀、裸密钥（历史数据）都按「已确认」处理后者以兼容旧行为。
+func isMFAConfirmed(stored *string) bool {
+	if stored == nil {
+		return false
+	}
+	v := strings.TrimSpace(*stored)
+	if v == "" || v == strings.TrimSuffix(mfaPendingPrefix, ":") {
+		return false
+	}
+	return !strings.HasPrefix(v, mfaPendingPrefix)
+}
+
+// storePendingMFASecret 存一个待确认的密钥（带 pending 前缀）。
+func storePendingMFASecret(plain, encKey string) string {
+	stored := storeMFASecret(plain, encKey)
+	if stored == "" {
+		return ""
+	}
+	return mfaPendingPrefix + stored
+}
+
+// loadPendingMFASecret 从待确认值里取出明文：先剥前缀再解密。
+func loadPendingMFASecret(stored, encKey string) string {
+	return loadMFASecret(strings.TrimPrefix(strings.TrimSpace(stored), mfaPendingPrefix), encKey)
+}
+
 // storeMFASecret：storeMFASecret（见实现）。
 func storeMFASecret(plain, encKey string) string {
 	plain = strings.TrimSpace(plain)

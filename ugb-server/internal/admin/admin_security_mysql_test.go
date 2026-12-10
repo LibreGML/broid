@@ -340,11 +340,19 @@ func TestMFAFlowSetupEnableDisable(t *testing.T) {
 	if err := db.Take(&row, 1).Error; err != nil {
 		t.Fatalf("读取管理员失败: %v", err)
 	}
-	if row.MFASecret == nil || !strings.HasPrefix(*row.MFASecret, "enc:") {
+	// setup 只写「待确认」：值带 pending 前缀，但加密要求不变——
+	// 剥掉前缀后必须仍是 enc: 开头的密文（#74 界面化的半绑定隔离）。
+	if row.MFASecret == nil {
+		t.Fatal("MFA secret 未落库")
+	}
+	if !strings.HasPrefix(*row.MFASecret, "pending:") {
+		t.Fatalf("setup 后应为待确认状态: %v", row.MFASecret)
+	}
+	if !strings.HasPrefix(strings.TrimPrefix(*row.MFASecret, "pending:"), "enc:") {
 		t.Fatalf("MFA secret 未加密存储: %v", row.MFASecret)
 	}
 	// 落库值必须能还原出可用 secret（否则启用时永远验不过）。
-	secret := loadMFASecret(*row.MFASecret, encKey)
+	secret := loadPendingMFASecret(*row.MFASecret, encKey)
 	if secret == "" {
 		t.Fatal("无法解密 MFA secret")
 	}

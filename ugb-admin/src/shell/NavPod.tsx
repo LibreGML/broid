@@ -1,13 +1,18 @@
 import {
   DownloadOutlined,
+  LockOutlined,
   LogoutOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   SkinOutlined,
   UserOutlined,
 } from '@ant-design/icons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { visibleNav, type NavDomain } from './nav'
+import { api } from '../api/admin'
+import { SecuritySheet } from './SecuritySheet'
 import { useAuthStore, usePermissions } from '../stores/auth'
 import { canInstall, onInstallAvailable, promptInstall } from '../pwa'
 import { THEMES } from '../theme/schemes'
@@ -49,6 +54,22 @@ export function NavPod({
   const [menuOpen, setMenuOpen] = useState(false)
   // 「安装到桌面」：只有浏览器真的发起安装提示时才出现，不做假入口
   const [installable, setInstallable] = useState(canInstall)
+  const [securityOpen, setSecurityOpen] = useState(false)
+  const queryClient = useQueryClient()
+
+  // 动态验证器绑定状态：资金类角色未绑定时资金操作会 403（#74），
+  // 所以这里既要用状态判断「显示绑定入口」还是「已绑定」提示，
+  // 也要用它给资金角色一个人眼可见的未绑定警示。
+  const me = useQuery({
+    queryKey: ['admin-me'],
+    queryFn: () => api.me(),
+    staleTime: 30_000,
+    enabled: open,
+  })
+  const mfaEnabled = me.data?.mfaEnabled === true
+  const moneyRole = me.data?.moneyRole === true
+  // 未绑定的资金角色：入口按钮必须显眼，否则运营只会一直撞 403
+  const needsMfa = moneyRole && !mfaEnabled
 
   useEffect(() => onInstallAvailable(setInstallable), [])
 
@@ -176,6 +197,26 @@ export function NavPod({
                 </button>
                 <button
                   type="button"
+                  className={
+                    needsMfa
+                      ? 'pod__foot-btn pod__foot-btn--warn'
+                      : 'pod__foot-btn'
+                  }
+                  onClick={() => setSecurityOpen(true)}
+                  title={
+                    needsMfa
+                      ? '资金操作需要先绑定动态验证器'
+                      : mfaEnabled
+                        ? '动态验证器已绑定'
+                        : '绑定动态验证器'
+                  }
+                >
+                  {needsMfa ? <SafetyCertificateOutlined /> : mfaEnabled ? <UserOutlined /> : <LockOutlined />}
+                  安全
+                  {needsMfa ? <i className="pod__dot" aria-label="未绑定" /> : null}
+                </button>
+                <button
+                  type="button"
                   className="pod__foot-btn"
                   onClick={() => setMenuOpen((v) => !v)}
                   aria-expanded={menuOpen}
@@ -240,6 +281,17 @@ export function NavPod({
           )}
         </button>
       </div>
+      {/* 安全设置面板：绑定动态验证器（资金类角色必须绑定才能调账/改价） */}
+      <SecuritySheet
+        open={securityOpen}
+        onClose={() => setSecurityOpen(false)}
+        mfaEnabled={mfaEnabled}
+        moneyRole={moneyRole}
+        onBound={() => {
+          // 绑定成功后立刻刷新：入口要从「待绑定」变回「已绑定」
+          void queryClient.invalidateQueries({ queryKey: ['admin-me'] })
+        }}
+      />
     </>
   )
 }

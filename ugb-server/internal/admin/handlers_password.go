@@ -162,7 +162,7 @@ func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfa
 		}
 		return errReauthInvalid
 	}
-	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
+	if isMFAConfirmed(row.MFASecret) {
 		if strings.TrimSpace(mfaCode) == "" {
 			return errReauthRequired
 		}
@@ -207,7 +207,7 @@ func (h handler) requireMoneyMFA(ctx context.Context, actor Identity) error {
 	if err := h.svc.db.WithContext(ctx).Take(&row, actor.ID).Error; err != nil {
 		return err
 	}
-	if row.MFASecret == nil || strings.TrimSpace(*row.MFASecret) == "" {
+	if !isMFAConfirmed(row.MFASecret) {
 		return errMFARequired
 	}
 	return nil

@@ -2399,3 +2399,179 @@
   }
 }
 
+
+/* ── 安全设置（动态验证器绑定）────────────────────────────────
+   资金类角色未绑 MFA 时调账/改价会 403，绑定入口必须一眼可懂：
+   二维码 + 可复制密钥 + 6 位码输入，三步走完。 */
+.pod__foot-btn--warn {
+  /* 未绑定的资金角色：用警示色而不是主色，避免被当成普通入口划过去 */
+  color: var(--md-sys-color-error);
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 40%, var(--gm-line));
+  background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
+}
+
+.pod__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-error);
+  /* 一个很小的呼吸点：提示「这里有事没做完」，不做闪烁打扰 */
+  animation: pod-dot 2.4s var(--md-ease-standard) infinite;
+}
+
+@keyframes pod-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.sec-modal .ant-modal-content {
+  padding: var(--pad-panel);
+  border-radius: var(--md-shape-xl);
+}
+
+.sec__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 620;
+}
+
+.sec__flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+}
+
+.sec__alert.ant-alert {
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--gm-line);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, transparent);
+}
+
+.sec__steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.sec__qr-wrap {
+  display: grid;
+  place-items: center;
+  padding: var(--gap-card);
+  border-radius: var(--md-shape-lg);
+  border: 1px solid var(--gm-line);
+  /* 二维码必须是深色码点 + 亮底：玻璃底会吃掉对比度，扫不出来 */
+  background: #fff;
+}
+
+.sec__qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  border-radius: var(--md-shape-sm);
+}
+
+.sec__qr--empty {
+  display: grid;
+  place-items: center;
+  padding: var(--gap-inline);
+  color: var(--md-sys-color-error);
+  font-size: 12.5px;
+  text-align: center;
+  background: transparent;
+}
+
+.sec__secret {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  padding: 8px 10px;
+  border-radius: var(--md-shape-md);
+  border: 1px solid var(--gm-line);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, transparent);
+}
+
+.sec__secret-label {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.04em;
+}
+
+.sec__secret-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  font-family: var(--gm-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sec__input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec__input-icon {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sec__input-field.ant-input {
+  /* 动态码是 6 位数字：等宽 + 宽字距才好逐位核对 */
+  font-family: var(--gm-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 18px;
+  letter-spacing: 0.32em;
+  text-align: center;
+}
+
+.sec__error {
+  margin: 0;
+  color: var(--md-sys-color-error);
+  font-size: 12.5px;
+}
+
+.sec__hint {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.sec__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: var(--gap-card) 0;
+  text-align: center;
+}
+
+.sec__done-icon {
+  color: var(--md-sys-color-primary);
+  font-size: 40px;
+}
+
+.sec__done b {
+  font-size: 15px;
+}
+
+.sec__done p {
+  margin: 0;
+  max-width: 30em;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12.5px;
+  line-height: 1.8;
+}

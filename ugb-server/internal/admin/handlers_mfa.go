@@ -30,7 +30,9 @@ func (h handler) mfaSetup(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "生成失败")
 		return
 	}
-	stored := storeMFASecret(secret, h.opts.MFAEncryptionKey)
+	// 只写「待确认」：setup 之后就锁死登录的风险由 pending 前缀规避，
+	// 用户在界面上没扫码就关页也不会被自己锁在门外。
+	stored := storePendingMFASecret(secret, h.opts.MFAEncryptionKey)
 	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", stored).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
 		return
@@ -57,15 +59,28 @@ func (h handler) mfaEnable(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
-	if row.MFASecret == nil {
+	if row.MFASecret == nil || strings.TrimSpace(*row.MFASecret) == "" {
 		response.Error(c, http.StatusBadRequest, "MFA_NOT_SETUP", "请先 setup")
 		return
 	}
-	secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
+	// 待确认与已确认都走这里：已确认时重复提交同一个码会被防重放挡住，
+	// 那是正确的（绑定成功一次就够了）。
+	secret := loadPendingMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
+	if secret == "" {
+		secret = loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
+	}
 	if !validateTOTP(secret, body.Code) {
 		response.Error(c, http.StatusBadRequest, "INVALID_CODE", "验证码错误")
 		return
 	}
+	// 动态码验过一遍才算真正绑定：把前缀去掉，保存为已确认。
+	// 这一步是幂等的：已确认的密钥再写一次结果相同。
+	confirmed := storeMFASecret(secret, h.opts.MFAEncryptionKey)
+	if err := h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", confirmed).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
+		return
+	}
+	_ = AppendAudit(c.Request.Context(), h.svc.db, CurrentAdmin(c), "ADMIN_MFA_ENABLE", "admin:"+row.Username, "", clientIP(c))
 	response.Data(c, http.StatusOK, gin.H{"ok": true, "mfaEnabled": true})
 }
 
@@ -74,18 +89,24 @@ func (h handler) mfaDisable(c *gin.Context) {
 	var body struct {
 		Code string `json:"code"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Code) == "" {
-		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "code 必填")
-		return
-	}
+	// 解析失败不当场拒绝：未确认状态（setup 后没扫码）本来就没有码可给，
+	// 这里只是「清掉半成品」，要求动态码反而让用户卡在一个死状态里。
+	_ = c.ShouldBindJSON(&body)
 	actor := CurrentAdmin(c)
 	var row AdminUser
 	if err := h.svc.db.WithContext(c.Request.Context()).Take(&row, actor.ID).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
-	if row.MFASecret == nil {
+	// 未确认的密钥直接清掉：它不参与登录，对资金操作也不算「已绑定」。
+	if !isMFAConfirmed(row.MFASecret) {
+		_ = h.svc.db.WithContext(c.Request.Context()).Model(&row).Update("mfa_secret", nil).Error
 		response.Data(c, http.StatusOK, gin.H{"ok": true})
+		return
+	}
+	// 真正解绑是降权动作：必须给动态码。
+	if strings.TrimSpace(body.Code) == "" {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "code 必填")
 		return
 	}
 	secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)

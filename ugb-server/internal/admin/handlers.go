@@ -111,12 +111,21 @@ func (h handler) auditLoginFailure(c *gin.Context, username string, cause error)
 // me：当前用户。
 func (h handler) me(c *gin.Context) {
 	actor := CurrentAdmin(c)
-	response.Data(c, http.StatusOK, gin.H{
+	out := gin.H{
 		"adminId":     strconv.FormatInt(actor.ID, 10),
 		"username":    actor.Username,
 		"displayName": actor.DisplayName,
 		"roles":       actor.Roles,
-	})
+	}
+	// mfaEnabled：前端要靠它判断「要不要显示绑定入口」，
+	// 否则运营只能靠调资金接口撞 403 才能发现自己没绑（#74）。
+	// moneyRole 用来提示「资金角色未绑 MFA 会拦截资金操作」。
+	var row AdminUser
+	if err := h.svc.db.WithContext(c.Request.Context()).Select("id, mfa_secret").Take(&row, actor.ID).Error; err == nil {
+		out["mfaEnabled"] = isMFAConfirmed(row.MFASecret)
+	}
+	out["moneyRole"] = HasRole(actor.Roles, roleFinanceAdmin) || HasRole(actor.Roles, roleSuperAdmin)
+	response.Data(c, http.StatusOK, out)
 }
 
 // dashboard：仪表盘。
