@@ -107,6 +107,8 @@ export type VipPlanConfig = {
   recommend: boolean
   sort: number
   enabled: boolean
+  /** 乐观锁版本：改价时原样带回，服务端据此挡住并发覆盖 */
+  version?: number
   updatedAt: string
 }
 
@@ -127,4 +129,10 @@ export type VipPlanUpdate = Partial<
     | 'sort'
     | 'enabled'
   >
->
+> & {
+  /** 乐观锁版本：带上页面读到的版本，并发编辑时后提交方会被 409 挡住 */
+  version?: number
+  /** 二次校验：改价/改赠币时服务端要求（已绑 MFA 用 mfaCode，未绑定用 password） */
+  password?: string
+  mfaCode?: string
+}

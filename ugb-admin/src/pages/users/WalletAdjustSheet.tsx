@@ -1,17 +1,11 @@
-import { LockOutlined } from '@ant-design/icons'
-import { App, Button, Drawer, Input, InputNumber, Modal, Segmented } from 'antd'
+import { App, Button, Drawer, InputNumber, Modal, Segmented } from 'antd'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api/admin'
 import { ApiError } from '../../api/http'
+import { ReauthField, reauthPayload, reauthReady } from '../../components/ReauthField'
 import { useIsMobile } from '../../hooks/useIsMobile'
-import {
-  isWalletUnlocked,
-  markWalletUnlocked,
-  newIdempotencyKey,
-  poolLabel,
-  WALLET_EDIT_PASSWORD,
-  type WalletPool,
-} from './walletAdjustAuth'
+import { newIdempotencyKey, poolLabel, type WalletPool } from './walletAdjustAuth'
 
 const QUICK_DELTAS = [10, 100, 1000, -10, -100] as const
 
@@ -49,10 +43,18 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
   const mobile = useIsMobile()
   const [pool, setPool] = useState<WalletPool>('welfare')
   const [draft, setDraft] = useState(0)
-  const [pwd, setPwd] = useState('')
-  const [needUnlock, setNeedUnlock] = useState(false)
+  // 二次校验：绑了 MFA 用动态码，未绑用密码；两者都不在前端比对。
+  const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
   const [saving, setSaving] = useState(false)
   const idemRef = useRef<string | null>(null)
+  const me = useQuery({
+    queryKey: ['admin-me'],
+    queryFn: () => api.me(),
+    staleTime: 60_000,
+    enabled: open,
+  })
+  const mfaEnabled = me.data?.mfaEnabled === true
 
   const current = useMemo(() => {
     if (!target) return 0
@@ -67,8 +69,8 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
     if (!open || !target) return
     setPool(target.pool)
     setDraft(Number(target.current ?? 0))
-    setPwd('')
-    setNeedUnlock(!isWalletUnlocked())
+    setPassword('')
+    setMfaCode('')
     idemRef.current = null
     // 仅在打开/切换用户时重置；勿依赖 target 对象引用（父组件每帧可能新建）
   }, [open, target?.userId, target?.pool, target?.current]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,18 +84,6 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
   const delta = Math.trunc(Number(draft)) - current
   const validDraft = Number.isFinite(draft) && draft >= 0
 
-  const tryUnlock = () => {
-    if (pwd !== WALLET_EDIT_PASSWORD) {
-      message.error('密码错误')
-      return false
-    }
-    markWalletUnlocked()
-    setNeedUnlock(false)
-    setPwd('')
-    message.success('已解锁本会话调账')
-    return true
-  }
-
   const applyQuick = (d: number) => {
     setDraft((v) => Math.max(0, Math.trunc(Number(v)) + d))
     idemRef.current = null
@@ -101,7 +91,10 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
 
   const submit = async () => {
     if (!target || saving) return
-    if (needUnlock && !tryUnlock()) return
+    if (!reauthReady(mfaEnabled, password, mfaCode)) {
+      message.error(mfaEnabled ? '请输入验证器上的 6 位动态码' : '请输入登录密码')
+      return
+    }
     if (!validDraft) {
       message.error('请输入非负整数')
       return
@@ -117,7 +110,13 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
     const key = idemRef.current
     setSaving(true)
     try {
-      const res = await api.adjustWallet(target.userId, pool, d, key)
+      const res = await api.adjustWallet(
+        target.userId,
+        pool,
+        d,
+        key,
+        reauthPayload(mfaEnabled, password, mfaCode),
+      )
       const note = res?.replayed ? '（幂等重放）' : ''
       message.success(
         `已将${poolLabel(pool)}调整为 ${next.toLocaleString('zh-CN')}（${d > 0 ? '+' : ''}${d}）${note}`,
@@ -126,6 +125,8 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
       onSaved()
       onClose()
     } catch (e) {
+      // 动态码是一次性的：失败后必须重新输入，不能拿旧码继续重试
+      if (mfaEnabled) setMfaCode('')
       message.error(e instanceof ApiError ? e.message : '调账失败')
     } finally {
       setSaving(false)
@@ -217,23 +218,14 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
         </button>
       </div>
 
-      {/* ⑤ 授权行：仅未解锁时出现，与输入框同行 */}
-      {needUnlock ? (
-        <div className="was__unlock">
-          <span className="was__unlock-title">
-            <LockOutlined />
-            操作密码
-          </span>
-          <Input.Password
-            size="middle"
-            placeholder="输入后可确认"
-            value={pwd}
-            autoComplete="current-password"
-            onChange={(e) => setPwd(e.target.value)}
-            onPressEnter={() => void submit()}
-          />
-        </div>
-      ) : null}
+      {/* ⑤ 授权行：二次校验由服务端判定（绑 MFA 给动态码，未绑给密码） */}
+      <ReauthField
+        mfaEnabled={mfaEnabled}
+        password={password}
+        onPasswordChange={setPassword}
+        code={mfaCode}
+        onCodeChange={setMfaCode}
+      />
 
       <p className="was__note">写入资产流水与审计；不可撤销，冲正请反向再调。</p>
     </div>
@@ -248,10 +240,10 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
         type="primary"
         danger={delta < 0}
         loading={saving}
-        disabled={!target || !validDraft || (delta === 0 && !needUnlock)}
+        disabled={!target || !validDraft || delta === 0 || !reauthReady(mfaEnabled, password, mfaCode)}
         onClick={() => void submit()}
       >
-        {needUnlock ? '解锁并确认' : delta === 0 ? '无需调整' : '确认调账'}
+        {delta === 0 ? '无需调整' : '确认调账'}
       </Button>
     </div>
   )

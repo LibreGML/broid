@@ -18,6 +18,7 @@ import { api } from '../../api/admin'
 import { ApiError, type Row } from '../../api/http'
 import type { VipPlanConfig, VipPlanUpdate, VipTier } from '../../api/types'
 import { DateCell, fen, num, pick, str } from '../../components/cells'
+import { ReauthField, reauthPayload, reauthReady } from '../../components/ReauthField'
 import { Chip, PageHeader, StatCard, Surface, type ChipTone } from '../../components/ui'
 import { usePerm } from '../../stores/auth'
 
@@ -86,11 +87,29 @@ type SaveArgs = {
 export default function VipPlansPage() {
   const { message, modal } = App.useApp()
   const qc = useQueryClient()
-  const canEdit = usePerm('write')
+  // 改价是资金参数：后端 PUT /vip/plans/:id 要求 finance 权限（客服/运营的 write 不行），
+  // 前端按钮必须与后端同一口径，否则点了只会拿到 403。
+  const canEdit = usePerm('finance')
   const [editing, setEditing] = useState<VipPlanConfig | null>(null)
   const [form] = Form.useForm<PlanFormValues>()
+  // 改价/改赠币是资金参数：服务端要求二次校验（绑 MFA 用动态码，未绑用密码）。
+  // 只改文案/排序/上下架时不要求，因此这两个输入框只在动价格时才需要填。
+  const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
+  const me = useQuery({
+    queryKey: ['admin-me'],
+    queryFn: () => api.me(),
+    staleTime: 60_000,
+  })
+  const mfaEnabled = me.data?.mfaEnabled === true
   // 实时展示「分 → 元」，避免运营把 3000 分当成 3000 元
   const priceFenWatch = Form.useWatch('priceFen', form) as unknown as number | null | undefined
+  const giftUWatch = Form.useWatch('giftU', form) as unknown as number | null | undefined
+  // 只有价格/赠币变动才算「动钱」：这类提交才需要二次校验
+  const moneyChanged = Boolean(
+    editing &&
+      (Number(priceFenWatch) !== editing.priceFen || Number(giftUWatch ?? 0) !== editing.giftU),
+  )
 
   const { data, isLoading } = useQuery({
     queryKey: ['vip-plans'],
@@ -108,6 +127,8 @@ export default function VipPlansPage() {
 
   useEffect(() => {
     if (!editing) return
+    setPassword('')
+    setMfaCode('')
     form.setFieldsValue({
       name: editing.name,
       subtitle: editing.subtitle,
@@ -154,6 +175,10 @@ export default function VipPlansPage() {
 
   const submitEdit = (values: PlanFormValues) => {
     if (!editing) return
+    if (moneyChanged && !reauthReady(mfaEnabled, password, mfaCode)) {
+      message.error(mfaEnabled ? '改价格/赠币需输入验证器上的 6 位动态码' : '改价格/赠币需输入登录密码')
+      return
+    }
     save.mutate({
       id: editing.id,
       body: {
@@ -165,6 +190,9 @@ export default function VipPlansPage() {
         recommend: values.recommend ?? false,
         sort: values.sort ?? 0,
         enabled: values.enabled ?? true,
+        // 乐观锁：带上打开时读到的版本，别人先改过就会被 409 挡住。
+        version: editing.version,
+        ...(moneyChanged ? reauthPayload(mfaEnabled, password, mfaCode) : {}),
       },
       successText: '已保存 · APP 端下次进入会员中心即显示新价',
     })
@@ -420,6 +448,17 @@ export default function VipPlansPage() {
               <Switch />
             </Form.Item>
           </div>
+          {/* 二次校验：只有价格/赠币变动才必填（改文案、排序、上下架不需要） */}
+          {editing && moneyChanged ? (
+            <ReauthField
+              mfaEnabled={mfaEnabled}
+              password={password}
+              onPasswordChange={setPassword}
+              code={mfaCode}
+              onCodeChange={setMfaCode}
+              hint="改价格或赠币需要服务端二次校验；只改文案/排序/上下架不需要"
+            />
+          ) : null}
         </Form>
       </Modal>
     </div>

@@ -136,7 +136,9 @@ type vipPlanItem struct {
 	Recommend    bool   `json:"recommend"`
 	Sort         int    `json:"sort"`
 	Enabled      bool   `json:"enabled"`
-	UpdatedAt    string `json:"updatedAt"`
+	// Version 供前端改价时原样带回：并发编辑时后提交方会被 409 挡住（#73）。
+	Version   int64  `json:"version"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // toVipPlanItem：to会员Plan道具。
@@ -150,7 +152,8 @@ func toVipPlanItem(r ugb.VipPlanConfig) vipPlanItem {
 		ID: r.ID, Tier: r.Tier, Name: r.Name, Subtitle: r.Subtitle, Days: r.Days,
 		PriceFen: r.PriceFen, PriceYuan: yuan, PriceDiamond: r.PriceDiamond,
 		PriceU: r.PriceU, GiftU: r.GiftU, Tag: r.Tag, Recommend: r.Recommend,
-		Sort: r.Sort, Enabled: r.Enabled, UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339),
+		Sort: r.Sort, Enabled: r.Enabled, Version: r.Version,
+		UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 

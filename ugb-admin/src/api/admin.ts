@@ -61,14 +61,32 @@ export const api = {
   unbanUser: (id: string) => apiPost(`/users/${id}/unban`),
   muteUser: (id: string, hours: number) => apiPost(`/users/${id}/mute`, { hours }),
   unmuteUser: (id: string) => apiPost(`/users/${id}/unmute`),
-  adjustWallet: (id: string, pool: 'welfare' | 'paid', delta: number, idempotencyKey: string) =>
+  // reauth：后端对资金操作要求服务端二次校验（已绑 MFA 用动态码，未绑定用密码）。
+  // 前端不做任何比对，只负责把用户输入如实传给服务端。
+  adjustWallet: (
+    id: string,
+    pool: 'welfare' | 'paid',
+    delta: number,
+    idempotencyKey: string,
+    reauth: { password?: string; mfaCode?: string } = {},
+  ) =>
     apiPost<{
       ok: boolean
       replayed?: boolean
       balanceWelfare?: number
       balancePaid?: number
       balanceDiamond?: number
-    }>(`/users/${id}/wallet-adjust`, { pool, delta, confirm: true, idempotencyKey }),
+      targetUserId?: string
+      targetNickname?: string
+      targetPhone?: string
+    }>(`/users/${id}/wallet-adjust`, {
+      pool,
+      delta,
+      confirm: true,
+      idempotencyKey,
+      password: reauth.password || undefined,
+      mfaCode: reauth.mfaCode || undefined,
+    }),
   userSessions: (id: string) => apiList(`/users/${id}/sessions`),
   revokeSession: (id: string, sid: string) => apiPost(`/users/${id}/sessions/${sid}/revoke`),
   revokeAllSessions: (id: string) => apiPost(`/users/${id}/sessions/revoke-all`),
