@@ -1,132 +1,177 @@
 /* ==========================================================================
-   MD3 设计 token —— 形状 / 动效 / 高程 / 排版 / 状态层
-   色彩角色由 ThemeProvider 在运行时写入 --md-sys-color-*，不在此硬编码。
+   雾蓝设计 token —— 与 GMLocation 原生端同族（唯一风格基准）
+   来源：GMLocation/res/values{,-night}/colors.xml · dimens.xml · styles.xml
+   要点：雾蓝竖向渐变底、玻璃白/玻璃黑、24dp 大圆角、52dp 全圆胶囊、
+        0.5dp 描边、按压 0.94 回弹 160ms、MD3 emphasized 曲线。
    ========================================================================== */
 
 :root {
-  /* ---- Shape scale（MD3 Expressive：比 M2 更圆，导航与芯片用全圆） ---- */
+  /* ---- Shape：直接对齐 gm_radius_*（8/12/16/24/28/999） ---- */
   --md-shape-none: 0px;
   --md-shape-xs: 8px;
   --md-shape-sm: 12px;
   --md-shape-md: 16px;
-  --md-shape-lg: 20px;
+  --md-shape-lg: 24px;
   --md-shape-xl: 28px;
-  --md-shape-xxl: 36px;
+  --md-shape-xxl: 32px;
   --md-shape-full: 999px;
 
-  /* ---- Spacing（4dp 基准） ---- */
+  /* ---- Spacing：gm_space_1..8（4 基准） ---- */
+  /* ---- Spacing：8px 网格，节奏明确 ----
+     4 微调 / 8 紧密 / 12 组件内 / 16 组件间 / 20 段落 /
+     24 面板内边距 / 32 面板间 / 40 区块间 / 56 大区块 */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-5: 20px;
   --sp-6: 24px;
+  --sp-7: 28px;
   --sp-8: 32px;
   --sp-10: 40px;
+  --sp-14: 56px;
 
-  /* ---- Motion：MD3 标准缓动曲线 ---- */
+  /* ---- 语义间距：任何布局只准用这几个，禁止直接写 sp-* 拼凑 ---- */
+  --gap-page: 28px;      /* 页面区块之间（标题 → 卡片 → 面板） */
+  --gap-panel: 20px;     /* 面板与面板之间 */
+  --gap-card: 16px;      /* 网格卡片之间 */
+  --gap-inline: 12px;    /* 同行元素之间 */
+  --pad-panel: 24px;     /* 面板内边距 */
+  --pad-card: 20px;      /* 卡片内边距 */
+  --pad-section: 32px;   /* 大区块内边距 */
+
+  /* ---- Motion：M3 emphasized / standard + 按压回弹 ---- */
   --md-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --md-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --md-ease-spring: linear(
-    0, 0.0039, 0.0157, 0.0352, 0.0625 9.09%, 0.1407, 0.25, 0.3908, 0.5625,
-    0.7654 45.45%, 0.8907, 1.0157, 1.0782, 1.0938, 1.0782, 1.0469, 1.0157, 1
-  );
+  /* 松手回弹：轻微过冲，对应 gm_press_scale 的 96→160ms fast_out_slow_in */
+  --md-ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
 
+  /* 96ms 按下 / 160ms 回弹，与 GMLocation animator 一致 */
+  --md-dur-press: 96ms;
+  --md-dur-release: 160ms;
   --md-dur-short: 140ms;
   --md-dur-short2: 200ms;
-  --md-dur-medium: 320ms;
-  --md-dur-medium2: 420ms;
-  --md-dur-long: 520ms;
-  --md-dur-xlong: 720ms;
+  --md-dur-medium: 260ms;
+  --md-dur-medium2: 320ms;
+  --md-dur-long: 420ms;
+  --md-dur-xlong: 620ms;
 
-  /* ---- 状态层不透明度（悬停要肉眼可见） ---- */
-  --md-state-hover: 0.12;
-  --md-state-focus: 0.14;
+  /* ---- 状态层（玻璃底上要能看出来） ---- */
+  --md-state-hover: 0.1;
+  --md-state-focus: 0.12;
   --md-state-pressed: 0.16;
-  --md-state-drag: 0.2;
 
   /* ---- 排版 ---- */
   --md-font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei',
     system-ui, -apple-system, sans-serif;
   --md-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Cascadia Mono', monospace;
 
-  /* 壳体尺寸 —— rail 72：左右各 8 padding + 56 图标钮，居中不偏 */
-  --shell-rail: 72px;
-  --shell-drawer: 268px;
-  --shell-topbar: 68px;
+  /* 壳体尺寸 —— rail 72：左右各 8 + 56 图标钮 */
+  --shell-rail: 76px;
+  --shell-drawer: 272px;
+  --shell-topbar: 72px;
+  --shell-touch: 48px;
+  --shell-icon-btn: 40px;
 }
 
-/* ---- 高程：浅色用投影，深色用「表面着色 + 极淡投影」 ---- */
+/* ---- 浅色：雾蓝（gm_bg_top #EBF1FE → gm_bg_bottom #F6F7FC） ---- */
 :root[data-mode='light'] {
+  /* 玻璃 / 描边 / 阴影：与 gm_glass / gm_line / gm_shadow 同值 */
+  --gm-glass: rgba(255, 255, 255, 0.78);
+  --gm-glass-solid: rgba(255, 255, 255, 0.92);
+  --gm-line: rgba(11, 21, 45, 0.078);
+  --gm-line-strong: rgba(11, 21, 45, 0.12);
+  --gm-tint: rgba(30, 35, 46, 0.06);
+  --gm-highlight: rgba(255, 255, 255, 0.95);
+
   --md-elev-0: none;
-  --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px 1px rgba(0, 0, 0, 0.05);
-  --md-elev-2: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 6px 2px rgba(0, 0, 0, 0.06);
-  --md-elev-3: 0 4px 8px 3px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.08);
-  --md-elev-4: 0 10px 24px 4px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.07);
-  --md-scrim: rgba(0, 0, 0, 0.32);
+  /* 只用极淡投影托底，层次靠玻璃层与描边，与原生端 cardElevation=0 一致 */
+  --md-elev-1: 0 1px 2px rgba(11, 21, 45, 0.05);
+  --md-elev-2: 0 2px 8px rgba(11, 21, 45, 0.06);
+  --md-elev-3: 0 8px 24px rgba(11, 21, 45, 0.1);
+  --md-elev-4: 0 16px 40px rgba(11, 21, 45, 0.14);
+  --md-scrim: rgba(16, 26, 46, 0.28);
+
+  --gm-grid-line: rgba(11, 21, 45, 0.06);
+  color-scheme: light;
 }
 
+/* ---- 深色：雾蓝夜（gm_bg_top #1D222C → gm_bg_bottom #1B1C23） ---- */
 :root[data-mode='dark'] {
+  --gm-glass: rgba(43, 48, 60, 0.82);
+  --gm-glass-solid: rgba(35, 39, 48, 0.94);
+  --gm-line: rgba(255, 255, 255, 0.09);
+  --gm-line-strong: rgba(255, 255, 255, 0.14);
+  --gm-tint: rgba(255, 255, 255, 0.08);
+  --gm-highlight: rgba(255, 255, 255, 0.1);
+
   --md-elev-0: none;
-  --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --md-elev-2: 0 1px 3px rgba(0, 0, 0, 0.45);
-  --md-elev-3: 0 4px 10px rgba(0, 0, 0, 0.5);
-  --md-elev-4: 0 12px 28px rgba(0, 0, 0, 0.56);
+  --md-elev-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --md-elev-2: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --md-elev-3: 0 10px 26px rgba(0, 0, 0, 0.5);
+  --md-elev-4: 0 18px 44px rgba(0, 0, 0, 0.58);
   --md-scrim: rgba(0, 0, 0, 0.55);
+
+  --gm-grid-line: rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
 }
+
+/* 浮层不透明底：玻璃在弹层里会透出下层文字，统一用实底 */
+:root[data-mode='light'] { --gm-overlay: #fbfcff; }
+:root[data-mode='dark'] { --gm-overlay: #232730; }
 
 /*
  * 色彩角色注册为可插值 <color>。未注册时自定义属性跳变，
  * background-color: var(--token) 不会过渡——这是「换肤无动画」的根因。
  */
-@property --md-sys-color-primary { syntax: '<color>'; inherits: true; initial-value: #6750a4; }
+@property --md-sys-color-primary { syntax: '<color>'; inherits: true; initial-value: #4b67b4; }
 @property --md-sys-color-on-primary { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-primary-container { syntax: '<color>'; inherits: true; initial-value: #e9ddff; }
-@property --md-sys-color-on-primary-container { syntax: '<color>'; inherits: true; initial-value: #22005d; }
-@property --md-sys-color-inverse-primary { syntax: '<color>'; inherits: true; initial-value: #d0bcff; }
-@property --md-sys-color-secondary { syntax: '<color>'; inherits: true; initial-value: #625b71; }
+@property --md-sys-color-primary-container { syntax: '<color>'; inherits: true; initial-value: #d9e4fd; }
+@property --md-sys-color-on-primary-container { syntax: '<color>'; inherits: true; initial-value: #1e232e; }
+@property --md-sys-color-inverse-primary { syntax: '<color>'; inherits: true; initial-value: #97b1f0; }
+@property --md-sys-color-secondary { syntax: '<color>'; inherits: true; initial-value: #6b7a99; }
 @property --md-sys-color-on-secondary { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-secondary-container { syntax: '<color>'; inherits: true; initial-value: #e8def8; }
-@property --md-sys-color-on-secondary-container { syntax: '<color>'; inherits: true; initial-value: #1e192b; }
-@property --md-sys-color-tertiary { syntax: '<color>'; inherits: true; initial-value: #7e5260; }
+@property --md-sys-color-secondary-container { syntax: '<color>'; inherits: true; initial-value: #e6ecf8; }
+@property --md-sys-color-on-secondary-container { syntax: '<color>'; inherits: true; initial-value: #232b3d; }
+@property --md-sys-color-tertiary { syntax: '<color>'; inherits: true; initial-value: #2f7a72; }
 @property --md-sys-color-on-tertiary { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-tertiary-container { syntax: '<color>'; inherits: true; initial-value: #ffd9e3; }
-@property --md-sys-color-on-tertiary-container { syntax: '<color>'; inherits: true; initial-value: #31101d; }
-@property --md-sys-color-error { syntax: '<color>'; inherits: true; initial-value: #ba1a1a; }
+@property --md-sys-color-tertiary-container { syntax: '<color>'; inherits: true; initial-value: #d5efe9; }
+@property --md-sys-color-on-tertiary-container { syntax: '<color>'; inherits: true; initial-value: #0e2724; }
+@property --md-sys-color-error { syntax: '<color>'; inherits: true; initial-value: #a54743; }
 @property --md-sys-color-on-error { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-error-container { syntax: '<color>'; inherits: true; initial-value: #ffdad6; }
-@property --md-sys-color-on-error-container { syntax: '<color>'; inherits: true; initial-value: #410002; }
-@property --md-sys-color-success { syntax: '<color>'; inherits: true; initial-value: #006d3e; }
+@property --md-sys-color-error-container { syntax: '<color>'; inherits: true; initial-value: #fbdcd9; }
+@property --md-sys-color-on-error-container { syntax: '<color>'; inherits: true; initial-value: #410a08; }
+@property --md-sys-color-success { syntax: '<color>'; inherits: true; initial-value: #337250; }
 @property --md-sys-color-on-success { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-success-container { syntax: '<color>'; inherits: true; initial-value: #8ff7b4; }
-@property --md-sys-color-on-success-container { syntax: '<color>'; inherits: true; initial-value: #002110; }
-@property --md-sys-color-warning { syntax: '<color>'; inherits: true; initial-value: #7c5800; }
+@property --md-sys-color-success-container { syntax: '<color>'; inherits: true; initial-value: #d6efdd; }
+@property --md-sys-color-on-success-container { syntax: '<color>'; inherits: true; initial-value: #03210f; }
+@property --md-sys-color-warning { syntax: '<color>'; inherits: true; initial-value: #936123; }
 @property --md-sys-color-on-warning { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-warning-container { syntax: '<color>'; inherits: true; initial-value: #ffdf9a; }
+@property --md-sys-color-warning-container { syntax: '<color>'; inherits: true; initial-value: #fbe7c4; }
 @property --md-sys-color-on-warning-container { syntax: '<color>'; inherits: true; initial-value: #271900; }
-@property --md-sys-color-background { syntax: '<color>'; inherits: true; initial-value: #fef7ff; }
-@property --md-sys-color-on-background { syntax: '<color>'; inherits: true; initial-value: #1d1b20; }
-@property --md-sys-color-surface { syntax: '<color>'; inherits: true; initial-value: #fef7ff; }
-@property --md-sys-color-on-surface { syntax: '<color>'; inherits: true; initial-value: #1d1b20; }
-@property --md-sys-color-surface-dim { syntax: '<color>'; inherits: true; initial-value: #ded8e1; }
-@property --md-sys-color-surface-bright { syntax: '<color>'; inherits: true; initial-value: #fef7ff; }
+@property --md-sys-color-background { syntax: '<color>'; inherits: true; initial-value: #ebf1fe; }
+@property --md-sys-color-on-background { syntax: '<color>'; inherits: true; initial-value: #1e232e; }
+@property --md-sys-color-surface { syntax: '<color>'; inherits: true; initial-value: #f6f7fc; }
+@property --md-sys-color-on-surface { syntax: '<color>'; inherits: true; initial-value: #1e232e; }
+@property --md-sys-color-surface-dim { syntax: '<color>'; inherits: true; initial-value: #dfe5f2; }
+@property --md-sys-color-surface-bright { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
 @property --md-sys-color-surface-container-lowest { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --md-sys-color-surface-container-low { syntax: '<color>'; inherits: true; initial-value: #f7f2fa; }
-@property --md-sys-color-surface-container { syntax: '<color>'; inherits: true; initial-value: #f3edf7; }
-@property --md-sys-color-surface-container-high { syntax: '<color>'; inherits: true; initial-value: #ece6f0; }
-@property --md-sys-color-surface-container-highest { syntax: '<color>'; inherits: true; initial-value: #e6e0e9; }
-@property --md-sys-color-surface-variant { syntax: '<color>'; inherits: true; initial-value: #e7e0ec; }
-@property --md-sys-color-on-surface-variant { syntax: '<color>'; inherits: true; initial-value: #49454e; }
-@property --md-sys-color-outline { syntax: '<color>'; inherits: true; initial-value: #7a757f; }
-@property --md-sys-color-outline-variant { syntax: '<color>'; inherits: true; initial-value: #cac4cf; }
+@property --md-sys-color-surface-container-low { syntax: '<color>'; inherits: true; initial-value: #f7f9fe; }
+@property --md-sys-color-surface-container { syntax: '<color>'; inherits: true; initial-value: #eff3fc; }
+@property --md-sys-color-surface-container-high { syntax: '<color>'; inherits: true; initial-value: #e8edf8; }
+@property --md-sys-color-surface-container-highest { syntax: '<color>'; inherits: true; initial-value: #e1e8f5; }
+@property --md-sys-color-surface-variant { syntax: '<color>'; inherits: true; initial-value: #e9edf6; }
+@property --md-sys-color-on-surface-variant { syntax: '<color>'; inherits: true; initial-value: #4f5562; }
+@property --md-sys-color-outline { syntax: '<color>'; inherits: true; initial-value: #c6cdde; }
+@property --md-sys-color-outline-variant { syntax: '<color>'; inherits: true; initial-value: #dbdee5; }
 @property --md-sys-color-scrim { syntax: '<color>'; inherits: true; initial-value: #000000; }
 @property --md-sys-color-shadow { syntax: '<color>'; inherits: true; initial-value: #000000; }
-@property --md-sys-color-inverse-surface { syntax: '<color>'; inherits: true; initial-value: #322f35; }
-@property --md-sys-color-inverse-on-surface { syntax: '<color>'; inherits: true; initial-value: #f5eff7; }
+@property --md-sys-color-inverse-surface { syntax: '<color>'; inherits: true; initial-value: #2a3140; }
+@property --md-sys-color-inverse-on-surface { syntax: '<color>'; inherits: true; initial-value: #edf0f6; }
 
-/* 换肤 / 深浅切换：插值 token 本身，整页颜色一起走 520ms */
+/* 换肤 / 深浅切换：插值 token 本身，整页颜色一起走 420ms */
 html.theme-morphing {
   transition:
     --md-sys-color-primary var(--md-dur-long) var(--md-ease-standard),
@@ -188,10 +233,10 @@ html.theme-morphing {
 /*
  * 系统「减少动效」：只关无限循环装饰。管理端交互（侧栏/换肤/浮层/悬停）
  * 必须保留时长，否则 Windows「减少动画」会把整站变成硬切。
+ * 背景光斑已全部移除，目前没有常驻循环动画需要关。
  */
 @media (prefers-reduced-motion: reduce) {
-  .login::before,
-  .login::after {
+  .hero__pulse::after {
     animation: none !important;
   }
 }

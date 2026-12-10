@@ -271,7 +271,8 @@ export default function VipPlansPage() {
       title: '操作',
       width: 96,
       align: 'center',
-      fixed: 'right',
+      // 不冻结操作列：AntD 冻结列会在内侧画边界投影，
+      // 横向滚动时就是「操作」旁那条竖向阴影线。表格本就很窄，无需冻结。
       render: (_: unknown, p: VipPlanConfig) => (
         <Button size="small" type="text" disabled={!canEdit} onClick={() => setEditing(p)}>
           编辑
@@ -382,7 +383,13 @@ export default function VipPlansPage() {
               { type: 'number', min: 1, max: 10_000_000, message: '价格需在 1 ~ 10000000 分之间' },
             ]}
           >
-            <InputNumber min={1} max={10_000_000} precision={0} style={{ width: '100%' }} addonAfter="分" />
+            <InputNumber
+              min={1}
+              max={10_000_000}
+              precision={0}
+              style={{ width: '100%' }}
+              suffix={<span className="field-unit">分</span>}
+            />
           </Form.Item>
           <Form.Item
             label="开通赠 U"
@@ -390,7 +397,12 @@ export default function VipPlansPage() {
             rules={[{ type: 'number', min: 0, message: '赠 U 不能为负数' }]}
             extra="APP 会员中心展示的赠送 U 币数量；0 表示不赠"
           >
-            <InputNumber min={0} precision={0} style={{ width: '100%' }} addonAfter="U" />
+            <InputNumber
+              min={0}
+              precision={0}
+              style={{ width: '100%' }}
+              suffix={<span className="field-unit">U</span>}
+            />
           </Form.Item>
           <Form.Item
             label="排序"

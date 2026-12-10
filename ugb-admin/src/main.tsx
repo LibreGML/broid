@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { AppRoutes } from './app/router'
 import { ApiError } from './api/http'
 import { ThemeProvider } from './theme/ThemeProvider'
+import { initPwa } from './pwa'
 import './styles/base.css'
 
 const queryClient = new QueryClient({
@@ -20,6 +21,9 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+// PWA：注册离线壳 + 原生手感（禁用缩放/长按/下拉刷新）
+initPwa()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,28 +1,41 @@
 import { palette, type TonalPalette } from './tonal'
 
-export type ThemeId = 'aurora' | 'ocean' | 'verdant'
+/**
+ * 主题：与 GMLocation「雾蓝」色板同族。
+ * 六档主色取自参考截图（雾蓝/黛青/暮紫/松石/琥珀/石墨），
+ * 中性色统一带主色相、低彩度——这是「有温度但不脏」的来源。
+ */
+export type ThemeId = 'mist' | 'jing' | 'plum' | 'jade' | 'amber' | 'graphite'
 export type ThemeMode = 'light' | 'dark'
 
 export type ThemeSpec = {
   id: ThemeId
   label: string
-  /** 导航与主题选择器上的取色点 */
+  /** 选择器上的取色点 */
   swatch: string
   primaryHue: number
   primaryChroma: number
-  /** 第三色相对主色的角度偏移，MD3 默认 +60° */
+  /** 第三色相对主色的角度偏移 */
   tertiaryShift: number
 }
 
 export const THEMES: ThemeSpec[] = [
-  { id: 'aurora', label: '极光紫', swatch: '#8E6BFF', primaryHue: 292, primaryChroma: 0.17, tertiaryShift: 62 },
-  { id: 'ocean', label: '深海蓝', swatch: '#3B7DFF', primaryHue: 254, primaryChroma: 0.16, tertiaryShift: 58 },
-  { id: 'verdant', label: '青峦绿', swatch: '#1E9E78', primaryHue: 162, primaryChroma: 0.14, tertiaryShift: 64 },
+  // 雾蓝 #4B67B4 —— GMLocation 品牌主色
+  { id: 'mist', label: '雾蓝', swatch: '#4B67B4', primaryHue: 262, primaryChroma: 0.135, tertiaryShift: 88 },
+  // 黛青 #5AA0C8
+  { id: 'jing', label: '黛青', swatch: '#5AA0C8', primaryHue: 232, primaryChroma: 0.11, tertiaryShift: 74 },
+  // 暮紫 #9A86C4
+  { id: 'plum', label: '暮紫', swatch: '#9A86C4', primaryHue: 302, primaryChroma: 0.105, tertiaryShift: 62 },
+  // 松石 #63B49C
+  { id: 'jade', label: '松石', swatch: '#63B49C', primaryHue: 168, primaryChroma: 0.1, tertiaryShift: 70 },
+  // 琥珀 #C8995E
+  { id: 'amber', label: '琥珀', swatch: '#C8995E', primaryHue: 68, primaryChroma: 0.1, tertiaryShift: 96 },
+  // 石墨 #8E96A6
+  { id: 'graphite', label: '石墨', swatch: '#8E96A6', primaryHue: 258, primaryChroma: 0.025, tertiaryShift: 84 },
 ]
 
-export const DEFAULT_THEME: ThemeId = 'aurora'
+export const DEFAULT_THEME: ThemeId = 'mist'
 
-/** MD3 色彩角色全集 + UGB 追加的 success/warning 语义对 */
 export type ColorScheme = Record<string, string>
 
 type Palettes = {
@@ -34,131 +47,147 @@ type Palettes = {
   nv: TonalPalette
   ok: TonalPalette
   warn: TonalPalette
+  /** 零彩度的纯中性灰：页面底色与表面色阶专用，不掺任何主题色相 */
+  neutral: TonalPalette
 }
 
 function palettesFor(spec: ThemeSpec): Palettes {
   const h = spec.primaryHue
   return {
     p: palette(h, spec.primaryChroma),
-    s: palette(h, spec.primaryChroma * 0.34),
+    s: palette(h, spec.primaryChroma * 0.36),
     t: palette(h + spec.tertiaryShift, spec.primaryChroma * 0.8),
-    e: palette(27, 0.18),
-    // 中性色带一点主色相 —— MD3 的 surface 不是纯灰，这是整体「有温度」的来源
-    n: palette(h, 0.006),
-    nv: palette(h, 0.018),
-    ok: palette(152, 0.13),
-    warn: palette(78, 0.14),
+    // 状态色：错误保持红系色相，成功/警告保留语义色相，只降彩度贴雾蓝底
+    e: palette(25, 0.12),
+    // 中性色只留一丝色温：太大会让整页看起来像「染了一层主题色」
+    n: palette(h, 0.0035),
+    nv: palette(h, 0.009),
+    // 页面底与表面：零彩度纯灰，换主题时底色不变色，避免「忽然一层蓝/紫」
+    neutral: palette(h, 0),
+    ok: palette(152, 0.1),
+    warn: palette(72, 0.11),
   }
 }
 
+/**
+ * 浅色：背景用雾蓝双色（EBF1FE → F6F7FC）。
+ * surface 取 n(98)，container 逐级压暗 96/94/92/90，
+ * 与 gm_bg_top / gm_surface / gm_surface_variant 对齐。
+ */
 function lightScheme(q: Palettes): ColorScheme {
   return {
-    primary: q.p(40),
+    primary: q.p(44),
     onPrimary: q.p(100),
-    primaryContainer: q.p(90),
-    onPrimaryContainer: q.p(10),
-    inversePrimary: q.p(80),
+    primaryContainer: q.p(91),
+    onPrimaryContainer: q.p(20),
+    inversePrimary: q.p(78),
 
-    secondary: q.s(40),
+    secondary: q.s(45),
     onSecondary: q.s(100),
-    secondaryContainer: q.s(90),
-    onSecondaryContainer: q.s(10),
+    secondaryContainer: q.s(92),
+    onSecondaryContainer: q.s(22),
 
-    tertiary: q.t(40),
+    tertiary: q.t(42),
     onTertiary: q.t(100),
-    tertiaryContainer: q.t(90),
-    onTertiaryContainer: q.t(10),
+    tertiaryContainer: q.t(91),
+    onTertiaryContainer: q.t(18),
 
-    error: q.e(40),
+    error: q.e(48),
     onError: q.e(100),
-    errorContainer: q.e(90),
-    onErrorContainer: q.e(10),
+    errorContainer: q.e(93),
+    onErrorContainer: q.e(20),
 
-    success: q.ok(38),
+    success: q.ok(42),
     onSuccess: q.ok(100),
-    successContainer: q.ok(90),
-    onSuccessContainer: q.ok(10),
+    successContainer: q.ok(92),
+    onSuccessContainer: q.ok(18),
 
-    warning: q.warn(38),
+    warning: q.warn(45),
     onWarning: q.warn(100),
-    warningContainer: q.warn(90),
-    onWarningContainer: q.warn(10),
+    warningContainer: q.warn(93),
+    onWarningContainer: q.warn(18),
 
-    background: q.n(98),
-    onBackground: q.n(10),
-    surface: q.n(98),
-    onSurface: q.n(10),
-    surfaceDim: q.n(87),
-    surfaceBright: q.n(98),
-    surfaceContainerLowest: q.n(100),
-    surfaceContainerLow: q.n(96),
-    surfaceContainer: q.n(94),
-    surfaceContainerHigh: q.n(92),
-    surfaceContainerHighest: q.n(90),
-    surfaceVariant: q.nv(90),
-    onSurfaceVariant: q.nv(30),
+    /* 页面底与表面：零彩度纯灰，换主题时底色不跟着变色 */
+    background: q.neutral(96),
+    onBackground: q.nv(20),
+    surface: q.neutral(98),
+    onSurface: q.nv(20),
+    surfaceDim: q.neutral(88),
+    surfaceBright: q.neutral(100),
+    surfaceContainerLowest: q.neutral(100),
+    surfaceContainerLow: q.neutral(97),
+    surfaceContainer: q.neutral(94),
+    surfaceContainerHigh: q.neutral(92),
+    surfaceContainerHighest: q.neutral(90),
+    surfaceVariant: q.neutral(92),
+    onSurfaceVariant: q.nv(40),
 
-    outline: q.nv(50),
-    outlineVariant: q.nv(80),
+    outline: q.nv(66),
+    outlineVariant: q.nv(84),
     scrim: q.n(0),
     shadow: q.n(0),
-    inverseSurface: q.n(20),
-    inverseOnSurface: q.n(95),
+    inverseSurface: q.n(22),
+    inverseOnSurface: q.n(96),
   }
 }
 
+/**
+ * 深色：页面底色 = 雾蓝夜（1D222C → 1B1C23）。
+ * 层级靠「越高越亮」，最低容器 4、最高 22，与 GM 深色卡一致。
+ */
 function darkScheme(q: Palettes): ColorScheme {
   return {
-    primary: q.p(80),
-    onPrimary: q.p(20),
-    primaryContainer: q.p(30),
-    onPrimaryContainer: q.p(90),
-    inversePrimary: q.p(40),
+    primary: q.p(82),
+    onPrimary: q.p(18),
+    primaryContainer: q.p(32),
+    onPrimaryContainer: q.p(92),
+    inversePrimary: q.p(44),
 
-    secondary: q.s(80),
-    onSecondary: q.s(20),
+    secondary: q.s(82),
+    onSecondary: q.s(18),
     secondaryContainer: q.s(30),
-    onSecondaryContainer: q.s(90),
+    onSecondaryContainer: q.s(92),
 
-    tertiary: q.t(80),
-    onTertiary: q.t(20),
+    tertiary: q.t(84),
+    onTertiary: q.t(18),
     tertiaryContainer: q.t(30),
-    onTertiaryContainer: q.t(90),
+    onTertiaryContainer: q.t(92),
 
-    error: q.e(80),
-    onError: q.e(20),
+    error: q.e(82),
+    onError: q.e(16),
     errorContainer: q.e(30),
-    onErrorContainer: q.e(90),
+    onErrorContainer: q.e(92),
 
-    success: q.ok(80),
-    onSuccess: q.ok(20),
-    successContainer: q.ok(30),
-    onSuccessContainer: q.ok(90),
+    success: q.ok(82),
+    onSuccess: q.ok(16),
+    successContainer: q.ok(28),
+    onSuccessContainer: q.ok(92),
 
-    warning: q.warn(80),
-    onWarning: q.warn(20),
-    warningContainer: q.warn(30),
-    onWarningContainer: q.warn(90),
+    warning: q.warn(84),
+    onWarning: q.warn(16),
+    warningContainer: q.warn(28),
+    onWarningContainer: q.warn(92),
 
-    background: q.n(6),
-    onBackground: q.n(90),
-    surface: q.n(6),
-    onSurface: q.n(90),
-    surfaceDim: q.n(6),
-    surfaceBright: q.n(24),
-    surfaceContainerLowest: q.n(4),
-    surfaceContainerLow: q.n(10),
-    surfaceContainer: q.n(12),
-    surfaceContainerHigh: q.n(17),
-    surfaceContainerHighest: q.n(22),
-    surfaceVariant: q.nv(30),
+    /* 深色底取 12/14：太黑（tone < 8）会让面板与底色糊成一片，失去原生深灰的层次 */
+    background: q.neutral(13),
+    onBackground: q.nv(91),
+    surface: q.neutral(15),
+    onSurface: q.nv(91),
+    surfaceDim: q.neutral(13),
+    surfaceBright: q.neutral(30),
+    surfaceContainerLowest: q.neutral(11),
+    surfaceContainerLow: q.neutral(17),
+    surfaceContainer: q.neutral(19),
+    surfaceContainerHigh: q.neutral(22),
+    surfaceContainerHighest: q.neutral(26),
+    surfaceVariant: q.neutral(26),
     onSurfaceVariant: q.nv(80),
 
-    outline: q.nv(60),
-    outlineVariant: q.nv(30),
+    outline: q.nv(50),
+    outlineVariant: q.nv(26),
     scrim: q.n(0),
     shadow: q.n(0),
-    inverseSurface: q.n(90),
+    inverseSurface: q.n(91),
     inverseOnSurface: q.n(20),
   }
 }
@@ -176,13 +205,37 @@ export function schemeOf(id: ThemeId, mode: ThemeMode): ColorScheme {
   return scheme
 }
 
-/** camelCase 角色名 → `--md-sys-color-on-surface` 形式的 CSS 变量名 */
+/** camelCase 角色名 → `--md-sys-color-on-surface` */
 export function cssVarName(role: string): string {
   return `--md-sys-color-${role.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`
 }
 
+/**
+ * 写入色彩角色，同时派生出页面背景渐变与品牌渐变。
+ * 背景渐变直接对应 GMLocation 的 gm_bg_top → gm_bg_bottom。
+ */
 export function applyScheme(root: HTMLElement, scheme: ColorScheme): void {
   for (const [role, value] of Object.entries(scheme)) {
     root.style.setProperty(cssVarName(role), value)
   }
+  // 页面底：顶部主色微晕 → 底部中性，与原生 gm_bg 竖向渐变同构
+  // 页面底：纯中性单色（不掺任何主题色相）。
+  // 之前顶部用 primaryContainer，等于给整页糊了一条彩色顶带，非常突兀。
+  root.style.setProperty('--gm-bg-gradient', scheme.background)
+  // 品牌渐变：主色 → 第三色，用于 logo 与强调胶囊。
+  // 必须取「深色端」做底：深色模式的 primary 是浅色端（tone 82），
+  // 直接拿来当底会让白色 logo 字几乎看不见，所以这里统一压到 primaryContainer 的色相深度。
+  root.style.setProperty(
+    '--gm-brand-gradient',
+    `linear-gradient(135deg, ${scheme.primary} 0%, ${scheme.tertiary} 100%)`,
+  )
+  // 独立的「品牌深底」：logo 方块与强调胶囊始终用这一层，保证白字对比度
+  root.style.setProperty(
+    '--gm-brand-solid',
+    `linear-gradient(135deg, color-mix(in srgb, ${scheme.primary} 74%, #0b1220) 0%, color-mix(in srgb, ${scheme.tertiary} 62%, #0b1220) 100%)`,
+  )
+  root.style.setProperty(
+    '--gm-brand-solid-text',
+    '#ffffff',
+  )
 }

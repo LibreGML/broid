@@ -1,0 +1,56 @@
+{
+  "name": "游个伴 · 管理端",
+  "short_name": "游个伴管理",
+  "description": "游个伴运营后台：用户、资金、内容、语聊与商家治理",
+  "id": "/ugb-admin/",
+  "start_url": "/ugb-admin/dashboard",
+  "scope": "/ugb-admin/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#F2F2F2",
+  "theme_color": "#F2F2F2",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "工作台",
+      "url": "/ugb-admin/dashboard"
+    },
+    {
+      "name": "用户档案",
+      "url": "/ugb-admin/users"
+    },
+    {
+      "name": "图片审核",
+      "url": "/ugb-admin/content/audits"
+    }
+  ]
+}

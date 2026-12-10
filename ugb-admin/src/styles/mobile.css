@@ -146,22 +146,15 @@
     line-height: 28px;
   }
 
-  /* 侧栏抽屉：安全区 + 更顺滑 */
+  /* 侧栏抽屉：安全区 + 更顺滑。
+     宽度统一交给下方的 .nav--sheet 定义（288 / 82vw），
+     这里不再写 !important 宽度——两条 !important 打架只能靠层叠顺序决胜负，极易被后来者改坏。 */
   .nav {
     padding-top: var(--mobile-safe-top);
     padding-bottom: var(--mobile-safe-bottom);
-    width: min(88vw, 320px) !important;
   }
 
-  .nav--collapsed {
-    width: min(88vw, 320px) !important;
-  }
 
-  .nav__item {
-    min-height: var(--mobile-touch);
-    height: auto;
-    padding-block: 12px;
-  }
 
   /* ---- 登录：近全屏卡片 ---- */
   .login {
@@ -632,3 +625,70 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* 窄屏不再有抽屉：手机端导航由底部悬浮 Dock 承担（见 shell.css）。 */
+
+
+
+
+/* ==========================================================================
+   移动端滚动兜底
+   手机浏览器地址栏会伸缩，dvh 变化时若容器算错高度，内容区会被撑出视口而不是内部滚动。
+   这里把高度链补成「100vh/dvh 双保险」，并确保内容区始终是独立滚动容器。
+   ========================================================================== */
+
+/*
+ * 高度链：body → #root → .shell 锁死高度，内容区内部滚动。
+ * 只锁 body/#root，不锁 html——把 html 的 overflow 设成 hidden 时，
+ * 部分移动浏览器会把视口滚动也一并禁用，页面就彻底滑不动。
+ */
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.shell {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+@supports not (height: 100dvh) {
+  .shell {
+    height: 100vh;
+    max-height: 100vh;
+  }
+}
+
+.shell__main {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 内容区：唯一的滚动容器，必须可滚且不被父级裁掉 */
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  /* 避免最后一屏内容被固定底栏/安全区遮住 */
+  padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom, 0px));
+}
+
+/* 固定高度列表页：内部表格自己滚，内容区不滚 */
+.content--fixed {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+@media (max-width: 820px) {
+  .content {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .content--fixed {
+    padding-bottom: 0;
+  }
+}
+

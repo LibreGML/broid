@@ -219,3 +219,224 @@
     animation: none;
   }
 }
+
+
+/* ==========================================================================
+   原生 App 手感增强层
+   1) 滚动回弹（iOS momentum + overscroll）
+   2) 页面切换横向位移（像原生 push/pop）
+   3) 触摸按压反馈（:active 缩放，手机端）
+   4) 浮层弹出曲线（overshoot）
+   5) 禁止长按选中/文字放大/双击缩放，贴近原生
+   ========================================================================== */
+
+/* ---- 1. 滚动容器：iOS 惯性 + 回弹 ---- */
+.content,
+.rail__items,
+.dt__body,
+.cmdk__list {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* 内容区：滚到顶/底时轻微回弹，桌面端不触发 */
+.content {
+  overscroll-behavior-y: contain;
+}
+
+/* ---- 2. 页面切换：横向推进，入场略减速，比纯淡入更像原生 ---- */
+@keyframes route-push-in {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.route-view {
+  animation: route-push-in var(--md-dur-medium2) var(--md-ease-emphasized-decelerate) both;
+  will-change: transform, opacity;
+}
+
+/* 内容区域在切换时不做布局抖动 */
+.route-view > * {
+  transform: translateZ(0);
+}
+
+/* ---- 3. 触摸按压反馈：手机端给所有可点元素 0.97 回弹 ---- */
+@media (max-width: 820px) {
+  .stat,
+  .surface:active,
+  .quick:active,
+  .theme-card:active,
+  .account-menu__item:active,
+  .cmdk__item:active,
+  .dt__tool-btn.ant-btn:active,
+  .ant-btn:active,
+  .dock__item:active {
+    transform: scale(0.97);
+    transition-duration: var(--md-dur-press);
+  }
+
+  /* 手机上卡片不做悬停抬升（没有 hover），只保留按压 */
+  .stat:hover,
+  .surface:hover {
+    transform: none;
+  }
+}
+
+/* ---- 4. 浮层弹出：带轻微 overshoot，像原生 sheet / popover ---- */
+@keyframes native-pop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) scale(1.004);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.flyout__panel {
+  animation: native-pop-in var(--md-dur-medium2) var(--md-ease-standard) both;
+}
+
+/* ---- 5. 贴近原生：禁止误触放大与选中 ---- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+button,
+.dock__item,
+.rail__item,
+.quick,
+.icon-btn,
+.theme-card,
+.ant-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 可滚动区域不抢页面滚动，横向表格允许横滑 */
+.dt__body {
+  touch-action: pan-x pan-y;
+}
+
+/* ---- 6. 输入框聚焦：手机端键盘弹出时不跳动 ---- */
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
+@media (min-width: 821px) {
+  input,
+  textarea,
+  select {
+    font-size: inherit;
+  }
+}
+
+/* ---- 7. 顶栏玻璃在滚动时加深，像原生 large title ---- */
+.topbar {
+  transition:
+    background-color var(--md-dur-medium) var(--md-ease-standard),
+    box-shadow var(--md-dur-medium) var(--md-ease-standard);
+}
+
+
+
+/* ==========================================================================
+   原生滚动手感：顶栏随内容滚动浮起（iOS large title / Android scroll elevation）
+   用 scroll-driven animation，不依赖 JS；不支持的浏览器保持原样。
+   ========================================================================== */
+
+@keyframes topbar-elevate {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+    background-color: var(--gm-glass);
+  }
+  to {
+    box-shadow: 0 1px 0 0 var(--gm-line-strong), 0 6px 20px rgba(0, 0, 0, 0.06);
+    background-color: var(--gm-glass-solid);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .content {
+    /* 内容滚动时，顶栏与内容区之间淡入一道分隔，像原生 App 的滚动分层 */
+    scroll-timeline-name: --content-scroll;
+    scroll-timeline-axis: block;
+  }
+
+  .topbar {
+    animation: topbar-elevate linear both;
+    animation-timeline: --content-scroll;
+    animation-range: 0 56px;
+  }
+}
+
+/* ---- 滚动条只在悬停时出现：静止时完全隐藏，就像原生没有滚动条 ---- */
+.content::-webkit-scrollbar,
+.rail__items::-webkit-scrollbar,
+.dt__body::-webkit-scrollbar,
+.cmdk__list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.content:hover::-webkit-scrollbar,
+.rail__items:hover::-webkit-scrollbar,
+.dt__body:hover::-webkit-scrollbar,
+.cmdk__list:hover::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+/*
+ * 内容底部柔和淡出：用覆盖层实现，绝不能用 mask-image。
+ * mask 会把它作用在滚动容器上，部分移动浏览器（尤其 Android WebView / 旧 Blink）
+ * 会因此把滚动区域当成裁剪视口，导致内容完全滑不动——这正是「移动端无法下滑」的诱因之一。
+ */
+.content {
+  position: relative;
+}
+
+.content::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 22px;
+  margin-top: -22px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--md-sys-color-background) 0%, transparent),
+    var(--md-sys-color-background)
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 列表页内容吃满高度时不加淡出（会把表格底部裁掉） */
+.content--fixed::after {
+  display: none;
+}
+
+/* ---- 触底回弹：手机端内容区越界时有个轻微阻尼（CSS 无法真正回弹，靠 overscroll 行为） ---- */
+.content,
+.dt__body,
+.rail__items {
+  overscroll-behavior-y: contain;
+}
+

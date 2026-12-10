@@ -1,21 +1,54 @@
 /* ==========================================================================
    表面组件：Card / Stat / Chip / Empty / Login
-   原则：静态面板一律「容器色 + 1px 描边」，不叠阴影；阴影只给浮层。
+   风格与 GMLocation 同族：玻璃底（gm_glass）+ 0.5dp 描边（gm_line）
+   + 24dp 大圆角 + 近零投影。层次靠色阶与描边，不靠投影。
    ========================================================================== */
+
+/* ---------- 玻璃面板 ---------- */
 
 .surface {
   position: relative;
   border-radius: var(--md-shape-lg);
-  background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--gm-glass);
+  border: 1px solid var(--gm-line);
+  box-shadow: var(--md-elev-1);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  overflow: hidden;
+  transition:
+    border-color var(--md-dur-medium) var(--md-ease-standard),
+    box-shadow var(--md-dur-medium) var(--md-ease-standard),
+    background-color var(--md-dur-medium) var(--md-ease-standard);
+}
+
+/* 顶部一道极淡高光，模拟原生端玻璃卡的上沿反光 */
+.surface::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--gm-highlight) 22%,
+    var(--gm-highlight) 78%,
+    transparent
+  );
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .surface--flat {
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--gm-glass-solid);
+  box-shadow: none;
 }
 
 .surface--pad {
   padding: var(--sp-5);
+}
+
+.surface:hover {
+  border-color: var(--gm-line-strong);
 }
 
 .surface__head {
@@ -23,14 +56,27 @@
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-5);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  min-height: 58px;
+  border-bottom: 1px solid var(--gm-line);
 }
 
 .surface__head h3 {
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 15.5px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
+}
+
+/* 标题前的细竖条：原生端分组标题记号 */
+.surface__head h3::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-right: 9px;
+  border-radius: 999px;
+  vertical-align: -2px;
+  background: var(--gm-brand-gradient);
 }
 
 .surface__head-actions {
@@ -52,14 +98,18 @@
 }
 
 .grid--kpi {
-  grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(238px, 1fr));
 }
 
 .grid--half {
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
 }
 
-/* ---------- 指标卡 ---------- */
+.grid--third {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+/* ---------- 指标卡：雾蓝渐变玻璃 + 圆图标底 ---------- */
 
 .stat {
   position: relative;
@@ -68,134 +118,195 @@
   gap: var(--sp-3);
   padding: var(--sp-5);
   border-radius: var(--md-shape-lg);
-  background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--gm-glass);
+  border: 1px solid var(--gm-line);
+  box-shadow: var(--md-elev-1);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
   overflow: hidden;
+  isolation: isolate;
   transition:
-    transform var(--md-dur-medium) var(--md-ease-spring),
+    transform var(--md-dur-medium) var(--md-ease-emphasized),
     border-color var(--md-dur-medium) var(--md-ease-standard),
-    background-color var(--md-dur-medium) var(--md-ease-standard);
+    box-shadow var(--md-dur-medium) var(--md-ease-standard);
+}
+
+/* 每张卡右上角一团极淡的中性提亮：卡片之间靠明度与描边分层，不靠色相 */
+.stat::after {
+  content: '';
+  position: absolute;
+  inset: -46% -30% auto auto;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--md-sys-color-on-surface) 4.5%, transparent) 0%,
+    transparent 68%
+  );
+  opacity: 0.8;
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity var(--md-dur-medium) var(--md-ease-standard);
+}
+
+.stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gm-highlight) 30%, transparent);
+  pointer-events: none;
 }
 
 .stat:hover {
   transform: translateY(-3px);
-  border-color: var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface-container);
+  border-color: var(--gm-line-strong);
+  box-shadow: var(--md-elev-2);
+}
+
+.stat:hover::after {
+  opacity: 1;
+}
+
+.stat:active {
+  transform: translateY(-1px) scale(0.995);
 }
 
 .stat__top {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
+  min-width: 0;
 }
 
+/* 44dp 圆形图标底，对应 setting_row 的 gm_circle_icon_bg */
 .stat__icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
   flex: 0 0 auto;
-  border-radius: var(--md-shape-sm);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--md-shape-full);
   font-size: 19px;
-  background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+  box-shadow: inset 0 0 0 1px var(--gm-line);
+
 }
 
 .stat__icon--tertiary {
-  background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-tertiary-container);
 }
 .stat__icon--warning {
-  background: var(--md-sys-color-warning-container);
   color: var(--md-sys-color-on-warning-container);
+  background: var(--md-sys-color-warning-container);
 }
 .stat__icon--error {
-  background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
 }
 .stat__icon--success {
-  background: var(--md-sys-color-success-container);
   color: var(--md-sys-color-on-success-container);
+  background: var(--md-sys-color-success-container);
 }
+
+/* 卡片雾光一律中性，不再随图标色相变化 */
 
 .stat__label {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 560;
+  letter-spacing: 0.01em;
   color: var(--md-sys-color-on-surface-variant);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stat__value {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-size: 31px;
+  font-weight: 680;
+  line-height: 1.08;
+  letter-spacing: -0.032em;
   color: var(--md-sys-color-on-surface);
   font-variant-numeric: tabular-nums;
 }
 
 .stat__value small {
-  margin-left: 3px;
-  font-size: 14px;
-  font-weight: 500;
+  margin-left: 4px;
+  font-size: 13.5px;
+  font-weight: 520;
+  letter-spacing: 0;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .stat__foot {
   font-size: 12.5px;
   color: var(--md-sys-color-on-surface-variant);
+  min-width: 0;
 }
 
-/* ---------- 语义芯片 ---------- */
+/* ---------- 语义胶囊：玻璃底 + 状态点 ---------- */
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: var(--md-shape-xs);
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--md-shape-full);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  background: var(--md-sys-color-surface-container-highest);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
   color: var(--md-sys-color-on-surface-variant);
+  border: 1px solid var(--gm-line);
 }
 
 .chip::before {
   content: '';
+  flex: 0 0 auto;
   width: 6px;
   height: 6px;
   border-radius: var(--md-shape-full);
   background: currentColor;
-  flex: 0 0 auto;
 }
 
 .chip--neutral::before {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .chip--success {
-  background: var(--md-sys-color-success-container);
-  color: var(--md-sys-color-on-success-container);
+  background: color-mix(in srgb, var(--md-sys-color-success) 15%, transparent);
+  color: var(--md-sys-color-success);
+  border-color: color-mix(in srgb, var(--md-sys-color-success) 24%, transparent);
 }
 .chip--warning {
-  background: var(--md-sys-color-warning-container);
-  color: var(--md-sys-color-on-warning-container);
+  background: color-mix(in srgb, var(--md-sys-color-warning) 16%, transparent);
+  color: var(--md-sys-color-warning);
+  border-color: color-mix(in srgb, var(--md-sys-color-warning) 26%, transparent);
 }
 .chip--error {
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  background: color-mix(in srgb, var(--md-sys-color-error) 14%, transparent);
+  color: var(--md-sys-color-error);
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 26%, transparent);
 }
 .chip--info {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 13%, transparent);
+  color: var(--md-sys-color-primary);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
 }
 .chip--accent {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+  background: color-mix(in srgb, var(--md-sys-color-tertiary) 14%, transparent);
+  color: var(--md-sys-color-tertiary);
+  border-color: color-mix(in srgb, var(--md-sys-color-tertiary) 26%, transparent);
 }
 
-/* ---------- 空态 / 占位 ---------- */
+/* ---------- 空态 ---------- */
 
 .empty {
   display: flex;
@@ -211,10 +322,11 @@
 .empty__icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 68px;
+  height: 68px;
   border-radius: var(--md-shape-full);
-  background: var(--md-sys-color-surface-container-high);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  border: 1px solid var(--gm-line);
   font-size: 26px;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -231,8 +343,9 @@
   gap: var(--sp-3);
   padding: var(--sp-4);
   border-radius: var(--md-shape-md);
-  background: var(--md-sys-color-warning-container);
-  color: var(--md-sys-color-on-warning-container);
+  background: color-mix(in srgb, var(--md-sys-color-warning) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-warning) 24%, transparent);
+  color: var(--md-sys-color-on-surface);
   font-size: 13px;
 }
 
@@ -241,117 +354,99 @@
 .kv {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--sp-1) var(--sp-5);
+  gap: 0 var(--sp-5);
 }
 
 .kv__item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   padding: var(--sp-3) 0;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  border-bottom: 1px solid var(--gm-line);
   min-width: 0;
+  transition: border-color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.kv__item:hover {
+  border-bottom-color: var(--gm-line-strong);
 }
 
 .kv__k {
   font-size: 12px;
+  letter-spacing: 0.01em;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .kv__v {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 560;
   color: var(--md-sys-color-on-surface);
   word-break: break-all;
 }
 
 /* ---------- 登录页 ---------- */
 
+/* 登录页：干净中性底 + 极淡的中心提亮，不做彩色光斑 */
 .login {
   position: relative;
   display: grid;
   place-items: center;
   min-height: 100dvh;
   padding: var(--sp-6);
-  background: var(--md-sys-color-background);
+  background-color: var(--md-sys-color-background);
   overflow: hidden;
 }
 
-/* 背景光斑：两枚大半径径向渐变，低透明度，不产生边缘脏光 */
-.login::before,
-.login::after {
+/* 顶部一抹极淡的中性提亮，只给卡片一个承托，不掺任何主题色相 */
+.login::before {
   content: '';
   position: absolute;
-  width: 760px;
-  height: 760px;
-  border-radius: 50%;
-  filter: blur(40px);
+  inset: -10% -10% auto -10%;
+  height: 62%;
+  background: radial-gradient(
+    60% 100% at 50% 0%,
+    color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) 0%,
+    transparent 72%
+  );
   pointer-events: none;
 }
 
-.login::before {
-  top: -320px;
-  left: -220px;
-  background: radial-gradient(
-    circle,
-    var(--md-sys-color-primary-container) 0%,
-    transparent 68%
-  );
-  opacity: 0.55;
-  animation: login-drift 18s var(--md-ease-standard) infinite alternate;
-}
-
-.login::after {
-  right: -280px;
-  bottom: -340px;
-  background: radial-gradient(
-    circle,
-    var(--md-sys-color-tertiary-container) 0%,
-    transparent 68%
-  );
-  opacity: 0.45;
-  animation: login-drift 22s var(--md-ease-standard) infinite alternate-reverse;
-}
-
-/* 深色下光斑压到很低，否则大色块会盖过卡片成为视觉主体 */
-:root[data-mode='dark'] .login::before {
-  opacity: 0.3;
-}
-
-:root[data-mode='dark'] .login::after {
-  opacity: 0.22;
-}
-
-@keyframes login-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(50px, 40px, 0) scale(1.1);
-  }
-}
-
+/* 玻璃登录卡：24dp 圆角、细描边、上沿高光，与原生端 GlassCard 一致 */
 .login__card {
   position: relative;
   z-index: 1;
-  width: min(428px, 100%);
+  width: min(432px, 100%);
   padding: var(--sp-8);
   border-radius: var(--md-shape-xl);
-  background: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--gm-glass);
+  border: 1px solid var(--gm-line);
   box-shadow: var(--md-elev-3);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
   animation: login-in var(--md-dur-xlong) var(--md-ease-emphasized-decelerate) both;
 }
 
-/* MD3 深色模式靠「越高越亮」表达层级，最低容器色比背景还暗，卡片会糊进底色 */
+.login__card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gm-highlight) 25%, var(--gm-highlight) 75%, transparent);
+  pointer-events: none;
+}
+
+:root[data-mode='light'] .login__card {
+  background: rgba(255, 255, 255, 0.82);
+}
+
 :root[data-mode='dark'] .login__card {
-  background: var(--md-sys-color-surface-container-high);
+  background: rgba(43, 48, 60, 0.86);
 }
 
 @keyframes login-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.97);
+    transform: translateY(20px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -359,28 +454,28 @@
   }
 }
 
+/* 品牌方块：52dp、全圆角、主→三渐变，与原生端 logo 同款 */
 .login__logo {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 54px;
+  height: 54px;
   margin-bottom: var(--sp-5);
   border-radius: var(--md-shape-md);
-  background: linear-gradient(
-    140deg,
-    var(--md-sys-color-primary),
-    var(--md-sys-color-tertiary)
-  );
+  background: var(--gm-brand-gradient);
   color: var(--md-sys-color-on-primary);
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  box-shadow:
+    0 8px 22px color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .login__title {
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 27px;
+  font-weight: 680;
+  letter-spacing: -0.03em;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -394,7 +489,7 @@
 .login__foot {
   margin-top: var(--sp-5);
   padding-top: var(--sp-4);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 1px solid var(--gm-line);
   font-size: 12px;
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
@@ -415,3 +510,582 @@
   min-height: 320px;
   flex: 1 1 auto;
 }
+
+/* ---------- 页头眉标：小号大写字母 + 字距，像原生端的分组标题 ---------- */
+
+.page__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 620;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.8;
+}
+
+.page__eyebrow::before {
+  content: '';
+  width: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--gm-brand-gradient);
+}
+
+/* ---------- 指标卡增量 ---------- */
+
+.stat__delta {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--md-shape-full);
+  font-size: 11.5px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-success);
+  background: color-mix(in srgb, var(--md-sys-color-success) 14%, transparent);
+}
+
+.stat__delta--down {
+  color: var(--md-sys-color-error);
+  background: color-mix(in srgb, var(--md-sys-color-error) 13%, transparent);
+}
+
+.stat__hint {
+  font-size: 11.5px;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.75;
+}
+
+/* ---------- 细进度条 ---------- */
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.meter__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: 12.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.meter__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meter__hint {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.meter__track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--md-shape-full);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
+  box-shadow: inset 0 0 0 1px var(--gm-line);
+  overflow: hidden;
+}
+
+.meter__fill {
+  height: 100%;
+  border-radius: var(--md-shape-full);
+  background: var(--gm-brand-gradient);
+  transform-origin: left center;
+  animation: meter-grow var(--md-dur-xlong) var(--md-ease-emphasized-decelerate) both;
+  transition: width var(--md-dur-long) var(--md-ease-emphasized);
+}
+
+.meter__fill--tertiary {
+  background: linear-gradient(90deg, var(--md-sys-color-tertiary), var(--md-sys-color-primary));
+}
+.meter__fill--success {
+  background: linear-gradient(90deg, var(--md-sys-color-success), var(--md-sys-color-tertiary));
+}
+.meter__fill--warning {
+  background: linear-gradient(90deg, var(--md-sys-color-warning), var(--md-sys-color-tertiary));
+}
+.meter__fill--error {
+  background: linear-gradient(90deg, var(--md-sys-color-error), var(--md-sys-color-warning));
+}
+
+@keyframes meter-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- 健康行：状态点 + 名称 + 胶囊 ---------- */
+
+.health-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--gm-line);
+  min-width: 0;
+}
+
+.health-row:last-child {
+  border-bottom: 0;
+}
+
+.health-row__dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-on-surface-variant);
+}
+
+.health-row__dot--ok {
+  background: var(--md-sys-color-success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-success) 18%, transparent);
+}
+
+.health-row__dot--bad {
+  background: var(--md-sys-color-error);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-error) 18%, transparent);
+}
+
+.health-row__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 540;
+  color: var(--md-sys-color-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-row__hint {
+  flex: 0 0 auto;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.8;
+}
+
+
+/* ---------- 品牌头图：主色雾光玻璃 + 大标题 ---------- */
+
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+  padding: var(--sp-6);
+  border-radius: var(--md-shape-xl);
+  background: var(--gm-glass);
+  border: 1px solid var(--gm-line);
+  box-shadow: var(--md-elev-1);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 头图右上角：只保留极淡的中性提亮，不再铺主题色雾光 */
+.hero__glow {
+  position: absolute;
+  inset: -70% -12% auto auto;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) 0%,
+    transparent 66%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gm-highlight) 26%, var(--gm-highlight) 74%, transparent);
+  pointer-events: none;
+}
+
+.hero__body {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 620;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.hero__pulse {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-success);
+}
+
+.hero__pulse::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid var(--md-sys-color-success);
+  opacity: 0;
+  animation: hero-pulse 2.6s var(--md-ease-standard) infinite;
+}
+
+@keyframes hero-pulse {
+  0% { opacity: 0.6; transform: scale(0.7); }
+  70% { opacity: 0; transform: scale(1.5); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+.hero__title {
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.034em;
+  background: linear-gradient(
+    100deg,
+    var(--md-sys-color-on-surface) 18%,
+    var(--md-sys-color-primary) 92%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+
+.hero__sub {
+  margin-top: 6px;
+  max-width: 620px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.hero__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--md-shape-full);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  border: 1px solid var(--gm-line);
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.hero__chip--alert {
+  background: color-mix(in srgb, var(--md-sys-color-error) 13%, transparent);
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 26%, transparent);
+  color: var(--md-sys-color-error);
+}
+
+.hero__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+  padding-bottom: 2px;
+}
+
+/* ---------- 快捷入口：整行可点、圆图标、右侧徽标 ---------- */
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2px;
+  padding: var(--sp-2);
+}
+
+.quick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 62px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--md-shape-md);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--md-dur-short2) var(--md-ease-standard),
+    border-color var(--md-dur-short2) var(--md-ease-standard),
+    transform var(--md-dur-press) var(--md-ease-standard);
+}
+
+.quick:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+  border-color: var(--gm-line);
+}
+
+.quick:active {
+  transform: scale(0.985);
+}
+
+.quick__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--md-shape-full);
+  font-size: 18px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  box-shadow: inset 0 0 0 1px var(--gm-line);
+  transition: transform var(--md-dur-medium) var(--md-ease-spring);
+}
+
+.quick:hover .quick__icon {
+  transform: scale(1.06);
+}
+
+.quick__icon--warning {
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+.quick__icon--error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.quick__icon--tertiary {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.quick__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.quick__text b {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.quick__text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick__badge {
+  flex: 0 0 auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick__arrow {
+  flex: 0 0 auto;
+  font-size: 15px;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.45;
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-spring),
+    opacity var(--md-dur-short2) var(--md-ease-standard);
+}
+
+.quick:hover .quick__arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+/* ---------- 福利池：主数字 + 两条进度 ---------- */
+
+.pool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.pool__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--md-shape-lg);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+  border: 1px solid var(--gm-line);
+}
+
+.pool__k {
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: 0.04em;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pool__v {
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.034em;
+  background: linear-gradient(
+    100deg,
+    var(--md-sys-color-primary) 6%,
+    var(--md-sys-color-tertiary) 96%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+.pool__kv {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  font-size: 12.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pool__kv b {
+  font-weight: 640;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pool__kv--foot {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--gm-line);
+}
+
+.pool__meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+
+/* ---------- 精修：徽标保持圆形、雾光收敛、渐变克制 ---------- */
+
+/* .quick__text 是 flex 容器，徽标被 flex:0 0 auto 撑成胶囊，这里强制圆形且不参与拉伸 */
+.quick__badge {
+  flex: 0 0 22px;
+  width: 22px;
+  min-width: 22px;
+  max-width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 11.5px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-error) 14%, transparent);
+}
+
+/* 卡片雾光收敛到右上角一小团，不再漫到卡面中央发灰 */
+.stat::after {
+  inset: -54% -26% auto auto;
+  width: 186px;
+  height: 186px;
+  opacity: 0.62;
+  filter: blur(10px);
+}
+
+.stat:hover::after {
+  opacity: 0.9;
+}
+
+/* 进度条改成同色系两段渐变，避免紫→青跨度太大显得花 */
+.meter__fill {
+  background: linear-gradient(
+    90deg,
+    var(--md-sys-color-primary),
+    color-mix(in srgb, var(--md-sys-color-primary) 62%, var(--md-sys-color-tertiary))
+  );
+}
+
+.meter__fill--tertiary {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--md-sys-color-tertiary) 88%, var(--md-sys-color-primary)),
+    var(--md-sys-color-tertiary)
+  );
+}
+
+/* 快捷入口的箭头发灰，调淡一档 */
+.quick__arrow {
+  opacity: 0.32;
+}
+
+/* 玻璃面板在浅色下边缘过冷，描边略加一点主色相 */
+.surface,
+.stat,
+.hero {
+  border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 62%, var(--gm-line));
+}
+
+
+/* ---------- 品牌方块：始终深底白字，深色模式也不会褪成浅灰 ---------- */
+
+.login__logo {
+  background: var(--gm-brand-solid);
+  color: var(--gm-brand-solid-text);
+  box-shadow:
+    0 8px 22px color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* 深色模式下主色本身是浅色端，光晕要压到很低才不刺眼 */
+:root[data-mode='dark'] .login__logo {
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+

@@ -35,7 +35,14 @@ type Props = {
 
 /**
  * 调账面板：移动端底部 sheet，桌面居中 Modal。
- * 目标余额编辑 + 实时变动预览 + 快捷加减 + 会话密码解锁。
+ *
+ * 布局按「行组」排，不再一行一个控件：
+ *   ① 身份行（ID + 昵称 + 池切换）
+ *   ② 余额行（当前 → 调整后，左右并列，中间箭头）
+ *   ③ 变动行（实时变动徽章，与余额同一块）
+ *   ④ 快捷行（+10 +100 +1000 -10 -100 清零，一行排完）
+ *   ⑤ 授权行（仅未解锁时出现）
+ * 这样在任何屏幕上都不会撑出视口：总高约 320，桌面与手机都能完整显示。
  */
 export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
   const { message } = App.useApp()
@@ -127,53 +134,64 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
 
   const body = target ? (
     <div className="was">
-      <div className="was__who">
-        <div className="was__who-id">#{target.userId}</div>
-        {target.nickname ? <div className="was__who-name">{target.nickname}</div> : null}
+      {/* ① 身份行：ID / 昵称 + 池切换 */}
+      <div className="was__head">
+        <div className="was__who">
+          <span className="was__who-id">#{target.userId}</span>
+          {target.nickname ? <span className="was__who-name">{target.nickname}</span> : null}
+        </div>
+        {target.allowPoolSwitch ? (
+          <Segmented
+            size="small"
+            className="was__pool"
+            value={pool}
+            onChange={(v) => setPool(v as WalletPool)}
+            options={[
+              { label: '福利 U 币', value: 'welfare' },
+              { label: '充值 U 币', value: 'paid' },
+            ]}
+          />
+        ) : (
+          <span className="was__pool-tag">{poolLabel(pool)}</span>
+        )}
       </div>
 
-      {target.allowPoolSwitch ? (
-        <Segmented
-          block
-          className="was__pool"
-          value={pool}
-          onChange={(v) => setPool(v as WalletPool)}
-          options={[
-            { label: '福利 U 币', value: 'welfare' },
-            { label: '充值 U 币', value: 'paid' },
-          ]}
-        />
-      ) : (
-        <div className="was__pool-tag">{poolLabel(pool)}</div>
-      )}
-
-      <div className="was__card">
-        <div className="was__card-label">当前余额</div>
-        <div className="was__card-value num">{current.toLocaleString('zh-CN')}</div>
+      {/* ② 余额行：当前 → 调整后，左右并列；变动贴在下方同一块 */}
+      <div className="was__balance">
+        <div className="was__col">
+          <span className="was__col-k">当前余额</span>
+          <span className="was__col-v num">{current.toLocaleString('zh-CN')}</span>
+        </div>
+        <span className="was__arrow" aria-hidden>
+          →
+        </span>
+        <div className="was__col was__col--edit">
+          <span className="was__col-k">调整为</span>
+          <InputNumber
+            className="was__input"
+            min={0}
+            precision={0}
+            value={draft}
+            disabled={saving}
+            controls={false}
+            inputMode="numeric"
+            keyboard
+            onChange={(v) => {
+              setDraft(Number(v ?? 0))
+              idemRef.current = null
+            }}
+          />
+        </div>
       </div>
 
-      <label className="was__label">调整为</label>
-      <InputNumber
-        className="was__input"
-        min={0}
-        precision={0}
-        value={draft}
-        disabled={saving}
-        controls={false}
-        inputMode="numeric"
-        keyboard
-        onChange={(v) => {
-          setDraft(Number(v ?? 0))
-          idemRef.current = null
-        }}
-      />
-
+      {/* ③ 变动行：与余额同块，紧跟其后 */}
       <div
         className={`was__delta${delta > 0 ? ' was__delta--pos' : delta < 0 ? ' was__delta--neg' : ''}`}
       >
         {delta === 0 ? '余额不变' : `变动 ${delta > 0 ? '+' : ''}${delta.toLocaleString('zh-CN')}`}
       </div>
 
+      {/* ④ 快捷行：一行排完，不再换行零散 */}
       <div className="was__quick" role="group" aria-label="快捷调整">
         {QUICK_DELTAS.map((d) => (
           <button
@@ -199,14 +217,16 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
         </button>
       </div>
 
+      {/* ⑤ 授权行：仅未解锁时出现，与输入框同行 */}
       {needUnlock ? (
         <div className="was__unlock">
-          <div className="was__unlock-title">
-            <LockOutlined /> 调账授权
-          </div>
-          <p className="was__unlock-hint">输入操作密码后本会话内无需再输</p>
+          <span className="was__unlock-title">
+            <LockOutlined />
+            操作密码
+          </span>
           <Input.Password
-            placeholder="操作密码"
+            size="middle"
+            placeholder="输入后可确认"
             value={pwd}
             autoComplete="current-password"
             onChange={(e) => setPwd(e.target.value)}
@@ -265,7 +285,7 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
     <Modal
       open={open}
       title={title}
-      width={400}
+      width={420}
       centered
       className="was-modal"
       rootClassName="was-modal-root"

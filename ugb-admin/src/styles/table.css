@@ -15,8 +15,11 @@
   min-height: 0;
   flex: 1 1 auto;
   border-radius: var(--md-shape-lg);
-  background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--gm-glass);
+  border: 1px solid var(--gm-line);
+  box-shadow: var(--md-elev-1);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
   overflow: hidden;
 }
 
@@ -25,6 +28,10 @@
   min-height: 280px;
   max-height: min(52vh, 480px);
   border-radius: var(--md-shape-md);
+  background: var(--gm-glass-solid);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .dt--fullscreen {
@@ -35,7 +42,7 @@
   /* 不用 transform 动画：会污染 Ant sticky / fixed 表头坐标系，退出全屏后表头被裁 */
   border-radius: var(--md-shape-xl);
   box-shadow: var(--md-elev-4);
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--gm-overlay);
   animation: dt-fade var(--md-dur-medium) var(--md-ease-emphasized-decelerate) both;
 }
 
@@ -341,10 +348,12 @@
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  border-start-start-radius: 0 !important;
-  border-start-end-radius: 0 !important;
-  border-end-start-radius: 0 !important;
-  border-end-end-radius: 0 !important;
+  /* 表格四角跟随面板圆角：表头首格与末行首格必须一起圆，否则就是「方角顶着圆底」 */
+  border-start-start-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-start-end-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-end-start-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-end-end-radius: calc(var(--md-shape-lg) - 1px) !important;
+  overflow: hidden;
 }
 
 .dt .ant-table-content {
@@ -358,7 +367,9 @@
   position: relative !important;
   top: 0 !important;
   z-index: 3;
-  background: var(--md-sys-color-surface-container) !important;
+  background: color-mix(in srgb, var(--md-sys-color-surface) 62%, transparent) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .dt .ant-table-header table,
@@ -370,14 +381,14 @@
 
 /* 表头 */
 .dt .ant-table-thead > tr > th {
-  background: var(--md-sys-color-surface-container) !important;
+  background: transparent !important;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant) !important;
-  padding: 12px var(--sp-4) !important;
+  border-bottom: 1px solid var(--gm-line-strong) !important;
+  padding: 13px var(--sp-4) !important;
   transition: background-color var(--md-dur-short2) var(--md-ease-standard);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -388,7 +399,7 @@
 }
 
 .dt .ant-table-thead th.ant-table-column-has-sorters:hover {
-  background: var(--md-sys-color-surface-container-high) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
 }
 
 .dt .ant-table-column-sorter {
@@ -420,8 +431,8 @@
 
 /* 单元格 */
 .dt .ant-table-tbody > tr > td {
-  padding: 11px var(--sp-4) !important;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant) !important;
+  padding: 12px var(--sp-4) !important;
+  border-bottom: 1px solid var(--gm-line) !important;
   color: var(--md-sys-color-on-surface);
   background: transparent;
   transition: background-color var(--md-dur-short2) var(--md-ease-standard);
@@ -437,13 +448,15 @@
   padding: 8px var(--sp-4) !important;
 }
 
+/* 行悬停：主色微染状态层，比纯灰更有「在同一套色彩里」的感觉 */
 .dt .ant-table-tbody > tr:hover > td {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent) !important;
 }
 
 .dt .ant-table-tbody > tr.ant-table-row-selected > td {
-  background: var(--md-sys-color-secondary-container) !important;
-  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 520;
 }
 
 .dt .ant-table-tbody > tr:last-child > td {
@@ -494,15 +507,34 @@
   ) !important;
 }
 
+/*
+ * 固定列（fixed: left/right）的边界提示：AntD 默认在固定列内侧画一条投影，
+ * 横向滚动时它会在「操作」列旁边渲染成一条竖向阴影线，看起来像脏污。
+ * 这里把它的 ::after 伪元素彻底摘掉——既不要投影，也不要描边，
+ * 固定列与相邻列之间只靠单元格自身的 border-bottom 分格，不留任何竖线。
+ */
+.dt .ant-table-cell-fix-left::after,
+.dt .ant-table-cell-fix-right::after,
+.dt .ant-table-cell-fix-left-last::after,
+.dt .ant-table-cell-fix-right-first::after,
 .dt .ant-table-ping-left .ant-table-cell-fix-left-last::after,
 .dt .ant-table-ping-right .ant-table-cell-fix-right-first::after {
+  display: none !important;
+  content: none !important;
+  width: 0 !important;
   box-shadow: none !important;
-  border-inline-end: 1px solid var(--md-sys-color-outline-variant);
+  border: 0 !important;
+  background: none !important;
 }
 
-.dt .ant-table-ping-right .ant-table-cell-fix-right-first::after {
-  border-inline-end: 0;
-  border-inline-start: 1px solid var(--md-sys-color-outline-variant);
+/* 固定列本身也不加任何左右描边与投影 */
+.dt .ant-table-cell-fix-left,
+.dt .ant-table-cell-fix-right,
+.dt .ant-table-cell-fix-left-last,
+.dt .ant-table-cell-fix-right-first {
+  box-shadow: none !important;
+  border-inline-start: 0 !important;
+  border-inline-end: 0 !important;
 }
 
 .dt .ant-table-body {
@@ -510,6 +542,10 @@
   overflow: auto !important;
   overscroll-behavior: contain;
   min-height: 0;
+  border-end-start-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-end-end-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
 }
 
 .dt .ant-table-sticky-holder {
@@ -521,10 +557,21 @@
   background: var(--md-sys-color-surface-container);
 }
 
-/* 横向滚动边缘指示（Ant ping）更克制 */
+/*
+ * 横向滚动边缘指示（Ant ping）：一律关掉。
+ * 它在容器左右内侧画 inset 投影，窄屏横向滚动时就是一条竖向阴影带，
+ * 与「操作」列旁边那条脏竖线是同一来源；边缘分界改由单元格描边自然表达。
+ */
+.dt .ant-table-container::before,
+.dt .ant-table-container::after,
+.dt .ant-table-ping-left .ant-table-container::before,
+.dt .ant-table-ping-right .ant-table-container::after,
 .dt .ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before,
 .dt .ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after {
-  box-shadow: inset 10px 0 8px -8px color-mix(in srgb, var(--md-sys-color-on-surface) 18%, transparent);
+  box-shadow: none !important;
+  background: none !important;
+  border: 0 !important;
+  display: none !important;
 }
 
 /* 行内操作 */
@@ -681,3 +728,74 @@
   font-size: 13.5px;
   background: var(--md-sys-color-surface-container-lowest);
 }
+
+/* ==========================================================================
+   表格圆角彻底修正：表体自己也要圆
+   上一轮只圆了 .ant-table-container，但 AntD 把表体拆成 header / body / content 三层，
+   body 自己是一个满宽的黑块，四角是直角 → 看起来就是「圆角框里塞了块方角的黑表」。
+   这里给每一层都补圆 + 裁切，任何一个滚动层都不会再顶出方角。
+   ========================================================================== */
+
+.dt .ant-table-wrapper,
+.dt .ant-spin-nested-loading,
+.dt .ant-spin-container,
+.dt .ant-table,
+.dt .ant-table-container,
+.dt .ant-table-content,
+.dt .ant-table-header,
+.dt .ant-table-body,
+.dt .ant-table-summary {
+  border-radius: calc(var(--md-shape-lg) - 1px) !important;
+}
+
+/* 滚动层必须真的裁角，否则内容会盖住圆角 */
+.dt .ant-table-body,
+.dt .ant-table-content {
+  overflow: auto !important;
+  overflow-x: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+
+/* 表格外层再包一层裁切，双保险：任何子层都逃不出去 */
+.dt {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+
+/* ==========================================================================
+   表格圆角：只圆外框，单元格一律矩形
+   给「首格」加圆角会在 1.7:1 的窄格里切出尖嘴椭圆，反而更丑；
+   正确做法是只让最外层容器圆 + 裁切，格子本身保持矩形。
+   ========================================================================== */
+
+/* 外层唯一负责圆角的三层：面板 → 表格外层 → 圆角裁切 */
+.dt,
+.dt .ant-table-wrapper,
+.dt .ant-spin-nested-loading {
+  border-radius: var(--md-shape-lg) !important;
+  overflow: hidden;
+}
+
+/* 任何单元格都不给圆角（写成显式 0，防止 AntD 内部再补） */
+.dt .ant-table-thead > tr > th,
+.dt .ant-table-tbody > tr > td,
+.dt .ant-table-thead > tr:first-child > th:first-child,
+.dt .ant-table-thead > tr:first-child > th:last-child,
+.dt .ant-table-tbody > tr:last-child > td:first-child,
+.dt .ant-table-tbody > tr:last-child > td:last-child,
+.dt .ant-table-placeholder > td {
+  border-radius: 0 !important;
+}
+
+/* 表体与容器保持无缝贴合，让外层裁切生效 */
+.dt .ant-table-container,
+.dt .ant-table-content,
+.dt .ant-table-header,
+.dt .ant-table-body,
+.dt .ant-table-summary {
+  border-radius: 0 !important;
+}
+

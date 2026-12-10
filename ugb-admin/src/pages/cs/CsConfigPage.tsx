@@ -80,7 +80,7 @@ export default function CsConfigPage() {
               <Input
                 value={tz}
                 onChange={(e) => setTz(e.target.value)}
-                addonBefore="时区"
+                prefix={<span className="field-unit field-unit--lead">时区</span>}
                 style={{ width: 260 }}
               />
             </div>

@@ -22,8 +22,14 @@ body,
 html {
   /* 吸顶顶栏不得遮挡键盘焦点（WCAG 2.2 Focus Not Obscured） */
   scroll-padding-top: calc(var(--shell-topbar) + var(--sp-4));
+  -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * 页面底色：纯中性单色，不再叠任何主题色光晕。
+ * 彩色顶带会让纯色面板「浮在色雾里」，是最突兀的一块；原生 App 的底就是一块干净的中性色。
+ * 主题色只出现在功能性元素（选中项、按钮、数据）上，不铺满背景。
+ */
 body {
   margin: 0;
   font-family: var(--md-font-sans);
@@ -35,8 +41,8 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition:
-    background-color var(--md-dur-medium) var(--md-ease-standard),
-    color var(--md-dur-medium) var(--md-ease-standard);
+    background-color var(--md-dur-medium2) var(--md-ease-standard),
+    color var(--md-dur-medium2) var(--md-ease-standard);
 }
 
 /* 换肤插值走 html.theme-morphing 的 @property，不再给 * 强制 transition */
@@ -53,9 +59,14 @@ figure {
 a {
   color: var(--md-sys-color-primary);
   text-decoration: none;
+  transition: color var(--md-dur-short2) var(--md-ease-standard);
 }
 
-/* 金额 / ID / 时间戳：等宽数字，列对齐才不会跳 */
+a:hover {
+  color: color-mix(in srgb, var(--md-sys-color-primary) 78%, var(--md-sys-color-on-surface));
+}
+
+/* 金额 / ID / 时间戳：等宽数字，列对齐不跳 */
 .num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
@@ -65,43 +76,45 @@ a {
   font-family: var(--md-font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 12.5px;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
 }
 
-/* ---- MD3 排版级别 ---- */
+/* ---- 排版级别 ---- */
 .md-display-small {
-  font-size: 36px;
-  line-height: 44px;
-  font-weight: 400;
-  letter-spacing: 0;
+  font-size: 34px;
+  line-height: 42px;
+  font-weight: 640;
+  letter-spacing: -0.028em;
 }
 .md-headline-medium {
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 27px;
+  line-height: 35px;
+  font-weight: 660;
+  letter-spacing: -0.026em;
 }
 .md-headline-small {
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 23px;
+  line-height: 31px;
+  font-weight: 660;
+  letter-spacing: -0.024em;
 }
 .md-title-large {
   font-size: 20px;
   line-height: 28px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+  font-weight: 640;
+  letter-spacing: -0.02em;
 }
 .md-title-medium {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 23px;
+  font-weight: 620;
+  letter-spacing: -0.012em;
 }
 .md-title-small {
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
+  letter-spacing: -0.008em;
 }
 .md-body-large {
   font-size: 15px;
@@ -119,30 +132,30 @@ a {
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
 }
 .md-label-medium {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
+  font-weight: 560;
+  letter-spacing: 0.02em;
 }
 
 .text-variant {
   color: var(--md-sys-color-on-surface-variant);
 }
 
-/* ---- 焦点可见性：2px 实线 + offset，满足 3:1 ---- */
+/* ---- 焦点可见性：2px 实线 + offset ---- */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
   border-radius: var(--md-shape-xs);
 }
 
-/* ---- 滚动条：细、跟随主题、hover 才明显 ---- */
+/* ---- 滚动条：细、圆、跟随主题 ---- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  scrollbar-color: color-mix(in srgb, var(--md-sys-color-outline) 55%, transparent) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -155,7 +168,7 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--md-sys-color-outline-variant);
+  background: color-mix(in srgb, var(--md-sys-color-outline) 50%, transparent);
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: var(--md-shape-full);
@@ -180,7 +193,7 @@ a {
 @keyframes md-fade-rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 12px, 0);
   }
   to {
     opacity: 1;
@@ -192,15 +205,15 @@ a {
   animation: md-fade-rise var(--md-dur-long) var(--md-ease-emphasized-decelerate) both;
 }
 
-/* 列表/卡片逐项错峰，错峰上限 8 项，再多就同时出现以免等待感 */
+/* 列表/卡片逐项错峰，上限 8 项 */
 .md-stagger > * {
   animation: md-fade-rise var(--md-dur-long) var(--md-ease-emphasized-decelerate) both;
 }
 .md-stagger > *:nth-child(1) { animation-delay: 0ms; }
-.md-stagger > *:nth-child(2) { animation-delay: 40ms; }
-.md-stagger > *:nth-child(3) { animation-delay: 80ms; }
-.md-stagger > *:nth-child(4) { animation-delay: 120ms; }
-.md-stagger > *:nth-child(5) { animation-delay: 160ms; }
-.md-stagger > *:nth-child(6) { animation-delay: 200ms; }
-.md-stagger > *:nth-child(7) { animation-delay: 240ms; }
-.md-stagger > *:nth-child(n + 8) { animation-delay: 280ms; }
+.md-stagger > *:nth-child(2) { animation-delay: 36ms; }
+.md-stagger > *:nth-child(3) { animation-delay: 72ms; }
+.md-stagger > *:nth-child(4) { animation-delay: 108ms; }
+.md-stagger > *:nth-child(5) { animation-delay: 144ms; }
+.md-stagger > *:nth-child(6) { animation-delay: 180ms; }
+.md-stagger > *:nth-child(7) { animation-delay: 216ms; }
+.md-stagger > *:nth-child(n + 8) { animation-delay: 252ms; }

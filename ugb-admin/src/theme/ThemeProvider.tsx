@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { buildAntdTheme } from './antdTheme'
 import { applyScheme, schemeOf, type ThemeMode } from './schemes'
+import { applySystemBars } from '../systemBars'
 import { systemMode, useThemeStore } from './themeStore'
 
 type ViewTransition = { finished: Promise<void> }
@@ -48,8 +49,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.dataset.mode = mode
       root.style.colorScheme = mode
       applyScheme(root, scheme)
-      const meta = document.querySelector('meta[name="theme-color"]')
-      if (meta) meta.setAttribute('content', scheme.surface)
+      // 状态栏 / 导航栏跟随主体色：底色取表面色，图标方向由明暗决定
+      applySystemBars(scheme, mode)
     }
 
     if (first.current) {

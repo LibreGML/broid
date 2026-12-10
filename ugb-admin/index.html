@@ -1,17 +1,19 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="aurora" data-mode="light">
+<html lang="zh-CN" data-theme="mist" data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#FBF8FD" />
+    <meta name="theme-color" content="#EBF1FE" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>游个伴 · 管理端</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,12 +22,17 @@
       rel="stylesheet"
     />
     <script>
-      /* 首屏防闪白：在样式表生效前就把主题与明暗写到 <html> 上 */
+      /* 首屏防闪白：在样式表生效前就把主题、明暗与雾蓝底色写到 <html> / <body> 上，
+         否则首帧是浏览器默认白底，换肤后会闪一下纯白。 */
       (function () {
         try {
           var raw = localStorage.getItem('ugb-admin-theme');
           var state = raw ? (JSON.parse(raw) || {}).state || {} : {};
-          var theme = state.themeId || 'aurora';
+          var theme = state.themeId || 'mist';
+          // 旧版本的 aurora/ocean/verdant 已下线，首帧就要收敛到新主题，避免配色闪变
+          if (theme === 'aurora') theme = 'mist';
+          else if (theme === 'ocean') theme = 'jing';
+          else if (theme === 'verdant') theme = 'jade';
           var mode = state.mode || 'system';
           if (mode === 'system') {
             mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -34,7 +41,9 @@
           el.setAttribute('data-theme', theme);
           el.setAttribute('data-mode', mode);
           el.style.colorScheme = mode;
-          el.style.background = mode === 'dark' ? '#0F0E11' : '#FBF8FD';
+          el.style.background = mode === 'dark' ? '#0B0B0B' : '#F2F2F2';
+          // 状态栏交给应用主题接管（ThemeProvider 首次渲染会写入精确的表面色）。
+          // 这里只做一次中性兜底，不用硬编码的深色盖掉真实主题色。
         } catch (e) {}
       })();
     </script>

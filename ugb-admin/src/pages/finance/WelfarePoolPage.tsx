@@ -115,7 +115,7 @@ export default function WelfarePoolPage() {
               style={{ width: 220 }}
               value={frozen ?? data.frozen}
               onChange={(v) => setFrozen(Number(v ?? 0))}
-              addonBefore="冻结"
+              prefix={<span className="field-unit field-unit--lead">冻结</span>}
             />
             <Button
               type="primary"

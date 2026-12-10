@@ -1,0 +1,245 @@
+import {
+  DownloadOutlined,
+  LogoutOutlined,
+  SearchOutlined,
+  SkinOutlined,
+  UserOutlined,
+} from '@ant-design/icons'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { visibleNav, type NavDomain } from './nav'
+import { useAuthStore, usePermissions } from '../stores/auth'
+import { canInstall, onInstallAvailable, promptInstall } from '../pwa'
+import { THEMES } from '../theme/schemes'
+import { useThemeStore } from '../theme/themeStore'
+
+/**
+ * NavPod —— 导航浮岛（右上角）。
+ *
+ * 一枚悬浮在视口右上角的玻璃岛，不切割页面、不占据任何一行高度。
+ * 点开后向下浮出域列表；域是「可展开分组」，点域只展开/收起，
+ * 绝不跳页——跳转只能通过点域下的某个子页面完成。
+ */
+export function NavPod({
+  activeDomain,
+  open,
+  onOpenChange,
+  onSelectDomain,
+  onOpenPalette,
+}: {
+  activeDomain?: NavDomain
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** 只负责「展开/收起」某个域，不导航 */
+  onSelectDomain: (domain: NavDomain) => void
+  onOpenPalette: () => void
+}) {
+  const can = usePermissions()
+  const domains = visibleNav(can)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const displayName = useAuthStore((s) => s.displayName)
+  const roles = useAuthStore((s) => s.roles)
+  const logout = useAuthStore((s) => s.logout)
+  const themeId = useThemeStore((s) => s.themeId)
+  const setTheme = useThemeStore((s) => s.setTheme)
+  const mode = useThemeStore((s) => s.mode)
+  const setMode = useThemeStore((s) => s.setMode)
+  const toggleMode = useThemeStore((s) => s.toggleMode)
+  const [menuOpen, setMenuOpen] = useState(false)
+  // 「安装到桌面」：只有浏览器真的发起安装提示时才出现，不做假入口
+  const [installable, setInstallable] = useState(canInstall)
+
+  useEffect(() => onInstallAvailable(setInstallable), [])
+
+  /** 当前展开的域：默认展开当前页所在域，点域即可切换 */
+  const currentKey = activeDomain?.key ?? null
+
+  return (
+    <>
+      {open ? (
+        <button
+          type="button"
+          className="pod__scrim"
+          aria-label="关闭导航"
+          onClick={() => onOpenChange(false)}
+        />
+      ) : null}
+
+      <div className={`pod${open ? ' pod--open' : ''}`}>
+        {open ? (
+          <div className="pod__panel" role="navigation" aria-label="业务域">
+            <div className="pod__head">
+              <span className="pod__brand">
+                <b>游个伴</b>
+                <span>UGB CONSOLE</span>
+              </span>
+              <button
+                type="button"
+                className="pod__search"
+                onClick={() => {
+                  onOpenChange(false)
+                  onOpenPalette()
+                }}
+                aria-label="搜索全部页面"
+              >
+                <SearchOutlined />
+                搜索 ⌘K
+              </button>
+            </div>
+
+            <div className="pod__domains">
+              {domains.map((d) => {
+                const Icon = d.icon
+                const expanded = currentKey === d.key
+                const inThis = d.items.some((i) => i.path === location.pathname)
+                return (
+                  <div
+                    key={d.key}
+                    className={`pod__group${expanded ? ' pod__group--active' : ''}`}
+                    style={{ ['--rail-hue' as string]: String(d.hue) }}
+                  >
+                    <button
+                      type="button"
+                      className={`pod__domain${inThis ? ' pod__domain--current' : ''}`}
+                      aria-expanded={expanded}
+                      onClick={() => onSelectDomain(d)}
+                    >
+                      <span className="pod__badge">
+                        <Icon />
+                      </span>
+                      <span className="pod__label">{d.label}</span>
+                      <span className="pod__hint">{d.hint}</span>
+                      <span className={`pod__chevron${expanded ? ' pod__chevron--open' : ''}`} aria-hidden>
+                        <svg viewBox="0 0 24 24" width="14" height="14">
+                          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    </button>
+                    {expanded ? (
+                      <div className="pod__pages">
+                        {d.items.map((item) => {
+                          const active = location.pathname === item.path
+                          return (
+                            <button
+                              key={item.path}
+                              type="button"
+                              className={`pod__page${active ? ' pod__page--active' : ''}`}
+                              aria-current={active ? 'page' : undefined}
+                              onClick={() => {
+                                navigate(item.path)
+                                onOpenChange(false)
+                              }}
+                            >
+                              {item.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* 底部账户区：账号、主题、退出登录 */}
+            <div className="pod__foot">
+              <div className="pod__who">
+                <span className="pod__avatar">{(displayName ?? 'A').slice(0, 1).toUpperCase()}</span>
+                <span className="pod__who-text">
+                  <b>{displayName ?? '未命名管理员'}</b>
+                  <span>{roles.join(' · ') || '无角色'}</span>
+                </span>
+              </div>
+              <div className="pod__foot-row">
+                {installable ? (
+                  <button
+                    type="button"
+                    className="pod__foot-btn pod__foot-btn--install"
+                    onClick={() => {
+                      void promptInstall()
+                    }}
+                    title="把这个管理端装到桌面"
+                  >
+                    <DownloadOutlined />
+                    安装
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="pod__foot-btn"
+                  onClick={toggleMode}
+                  title="切换明暗"
+                >
+                  <SkinOutlined />
+                  外观
+                </button>
+                <button
+                  type="button"
+                  className="pod__foot-btn"
+                  onClick={() => setMenuOpen((v) => !v)}
+                  aria-expanded={menuOpen}
+                >
+                  <UserOutlined />
+                  主题
+                </button>
+                <button
+                  type="button"
+                  className="pod__foot-btn pod__foot-btn--danger"
+                  onClick={() => {
+                    logout()
+                    navigate('/login', { replace: true })
+                  }}
+                >
+                  <LogoutOutlined />
+                  退出
+                </button>
+              </div>
+              {menuOpen ? (
+                <div className="pod__themes">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`pod__theme${themeId === t.id ? ' pod__theme--on' : ''}`}
+                      onClick={() => setTheme(t.id)}
+                      title={t.label}
+                    >
+                      <span className="pod__theme-dot" style={{ background: t.swatch }} />
+                      {t.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="pod__theme pod__theme--wide"
+                    onClick={() => setMode(mode === 'dark' ? 'light' : mode === 'light' ? 'dark' : mode === 'system' ? 'light' : 'system')}
+                    title="明暗：浅色 → 深色 → 自动"
+                  >
+                    {mode === 'dark' ? '深色' : mode === 'light' ? '浅色' : '自动'} · 点击切换
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          className="pod__trigger"
+          onClick={() => onOpenChange(!open)}
+          aria-expanded={open}
+          aria-label={open ? '关闭导航' : '打开导航'}
+          title="导航"
+        >
+          {open ? (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <span className="pod__trigger-dot" aria-hidden />
+          )}
+        </button>
+      </div>
+    </>
+  )
+}

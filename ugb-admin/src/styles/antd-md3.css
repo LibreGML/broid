@@ -1,61 +1,85 @@
 /* ==========================================================================
-   Ant Design 5 → Material 3 外观与动效校准
-   能用 theme token 表达的在 antdTheme.ts 里；这里只处理 token 覆盖不到的
-   形状、状态层与过渡曲线。
+   Ant Design 5 → 雾蓝外观校准（与 GMLocation 原生控件同族）
+   能用 theme token 表达的在 antdTheme.ts；这里只处理 token 覆盖不到的部分：
+   形状、玻璃底、状态层、按压回弹与浮层曲线。
    ========================================================================== */
 
-/* ---------- 按钮：MD3 全圆胶囊 + 弹性按压 ---------- */
+/* ---------- 按钮：52dp 胶囊 + 0.94 按压回弹 ---------- */
 
 .ant-btn {
   border-radius: var(--md-shape-full);
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 560;
+  letter-spacing: 0.005em;
   box-shadow: none !important;
   transition:
     background-color var(--md-dur-short2) var(--md-ease-standard),
     border-color var(--md-dur-short2) var(--md-ease-standard),
     color var(--md-dur-short2) var(--md-ease-standard),
-    transform var(--md-dur-medium) var(--md-ease-spring),
-    box-shadow var(--md-dur-medium) var(--md-ease-standard) !important;
+    transform var(--md-dur-press) var(--md-ease-standard),
+    box-shadow var(--md-dur-short2) var(--md-ease-standard) !important;
 }
 
-.ant-btn:not(:disabled):hover {
-  transform: translateY(-1px);
-}
-
+/* 松手回弹：按压 96ms，抬起 160ms 带回弹（对应 gm_press_scale） */
 .ant-btn:not(:disabled):active {
-  transform: scale(0.96);
+  transform: scale(0.94);
+  transition-duration: var(--md-dur-press);
 }
 
-/* Filled button（MD3 primary action） */
+.ant-btn:not(:disabled):not(:active) {
+  transition:
+    background-color var(--md-dur-release) var(--md-ease-standard),
+    border-color var(--md-dur-release) var(--md-ease-standard),
+    color var(--md-dur-release) var(--md-ease-standard),
+    transform var(--md-dur-release) var(--md-ease-spring),
+    box-shadow var(--md-dur-release) var(--md-ease-standard) !important;
+}
+
+/* Filled button：hover 叠状态层，不换色 */
 .ant-btn-primary:not(:disabled):hover {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-primary) 8%,
+    var(--md-sys-color-on-primary) 10%,
     var(--md-sys-color-primary)
   ) !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-sys-color-primary) 30%, transparent) !important;
 }
 
-/* Tonal button —— AntD 的 default 按钮映射成 MD3 tonal */
-.ant-btn-default:not(:disabled):not(.ant-btn-dangerous) {
-  background: var(--md-sys-color-surface-container-high);
-  border-color: transparent;
+.ant-btn-primary {
+  background: var(--md-sys-color-primary);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent) !important;
+}
+
+/* Tonal button：AntD default 映射为玻璃 tonal */
+.ant-btn-default:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-primary) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  border-color: var(--gm-line);
   color: var(--md-sys-color-on-surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
-.ant-btn-default:not(:disabled):not(.ant-btn-dangerous):hover {
-  background: var(--md-sys-color-surface-container-highest);
-  border-color: transparent;
+.ant-btn-default:not(:disabled):not(.ant-btn-dangerous):not(.ant-btn-primary):hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+  border-color: var(--gm-line-strong);
   color: var(--md-sys-color-on-surface);
+  transform: translateY(-1px);
 }
 
-/* Text button：无底色，仅状态层 */
+/* Text button：无底，仅状态层 */
 .ant-btn-text:not(:disabled):hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
 
+.ant-btn-text:not(:disabled) {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.ant-btn-text:not(:disabled):hover {
+  color: var(--md-sys-color-on-surface);
+}
+
 .ant-btn-link {
-  font-weight: 500;
+  font-weight: 560;
 }
 
 .ant-btn-sm {
@@ -64,11 +88,27 @@
   padding-inline: 14px;
 }
 
+.ant-btn-lg {
+  height: 50px;
+  font-size: 15px;
+  padding-inline: 26px;
+}
+
 .ant-btn-icon-only {
   border-radius: var(--md-shape-full);
 }
 
-/* ---------- 输入类：MD3 outlined field ---------- */
+/* 危险按钮：容器底而非满色，避免大面积红铺满 */
+.ant-btn-dangerous.ant-btn-primary {
+  background: var(--md-sys-color-error);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--md-sys-color-error) 26%, transparent) !important;
+}
+
+.ant-btn-dangerous.ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-error) 10%, var(--md-sys-color-error)) !important;
+}
+
+/* ---------- 输入类：玻璃底 + 12dp 圆角 → 聚焦主色环 ---------- */
 
 .ant-input,
 .ant-input-affix-wrapper,
@@ -76,14 +116,44 @@
 .ant-input-number-affix-wrapper,
 .ant-picker,
 .ant-select .ant-select-selector {
-  border-radius: var(--md-shape-sm) !important;
+  border-radius: var(--md-shape-full) !important;
+  border-color: var(--gm-line) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
   transition:
     border-color var(--md-dur-short2) var(--md-ease-standard),
     background-color var(--md-dur-short2) var(--md-ease-standard),
     box-shadow var(--md-dur-short2) var(--md-ease-standard) !important;
 }
 
-/* Input.Search：胶囊输入 + 独立圆形搜索钮；内层 input 透明防露黑 */
+.ant-input:hover,
+.ant-input-affix-wrapper:hover,
+.ant-input-number:hover,
+.ant-picker:hover,
+.ant-select:not(.ant-select-disabled):hover .ant-select-selector {
+  border-color: var(--gm-line-strong) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent) !important;
+}
+
+/* 聚焦：主色 1px 环 + 4px 柔光，不铺底 */
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-affix-wrapper-focused,
+.ant-input-affix-wrapper:focus-within,
+.ant-input-number-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  border-color: var(--md-sys-color-primary) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent) !important;
+}
+
+/* 多行输入不能全圆，否则第一行两侧被切 */
+textarea.ant-input {
+  border-radius: var(--md-shape-lg) !important;
+  padding: 12px 16px;
+}
+
+/* Input.Search：胶囊输入 + 独立圆形按钮；内层 input 透明防露黑 */
 .ant-input-search .ant-input-wrapper,
 .ant-input-search .ant-input-group {
   display: inline-flex !important;
@@ -93,13 +163,15 @@
 
 .ant-input-search .ant-input-affix-wrapper {
   border-radius: var(--md-shape-full) !important;
-  padding-inline-start: 14px;
-  background: var(--md-sys-color-surface-container-high) !important;
-  border-color: transparent !important;
+  padding-inline-start: 16px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
+  border-color: var(--gm-line) !important;
 }
 
 .ant-input-search .ant-input-affix-wrapper .ant-input,
-.ant-input-search input.ant-input {
+.ant-input-search input.ant-input,
+.ant-input-affix-wrapper .ant-input,
+.ant-input-affix-wrapper input.ant-input {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -118,7 +190,8 @@
   padding: 0 !important;
   border-radius: var(--md-shape-full) !important;
   border: 0 !important;
-  background: var(--md-sys-color-surface-container-high) !important;
+  background: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-on-primary) !important;
   display: inline-grid !important;
   place-items: center;
 }
@@ -131,48 +204,42 @@
   color: var(--md-sys-color-on-primary) !important;
 }
 
-/* 聚焦态：主色描边；外层换色即可，勿给内层再铺底 */
-.ant-input:focus,
-.ant-input-focused,
-.ant-input-affix-wrapper-focused,
-.ant-input-affix-wrapper:focus-within,
-.ant-select-focused .ant-select-selector,
-.ant-picker-focused {
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary) !important;
-  border-color: var(--md-sys-color-primary) !important;
-}
-
-.ant-input-affix-wrapper .ant-input,
-.ant-input-affix-wrapper input.ant-input {
-  background: transparent !important;
-}
+/* ---------- 下拉 / 选择器：实底浮层，22px 圆角 ---------- */
 
 .ant-select-dropdown,
-.ant-picker-dropdown .ant-picker-panel-container {
-  border-radius: var(--md-shape-md);
-  box-shadow: var(--md-elev-3);
-  border: 1px solid var(--md-sys-color-outline-variant);
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-dropdown-menu,
+.ant-popover-inner {
+  border-radius: var(--md-shape-lg);
+  background: var(--gm-overlay) !important;
+  box-shadow: var(--md-elev-3) !important;
+  border: 1px solid var(--gm-line-strong);
   padding: var(--sp-1);
 }
 
 .ant-select-item {
-  border-radius: var(--md-shape-xs);
-  min-height: 36px;
+  border-radius: var(--md-shape-full);
+  min-height: 38px;
+  padding: 7px 12px;
   transition: background-color var(--md-dur-short) var(--md-ease-standard);
 }
 
-.ant-select-item-option-selected {
-  background: var(--md-sys-color-secondary-container) !important;
-  color: var(--md-sys-color-on-secondary-container) !important;
-  font-weight: 600;
+.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent) !important;
 }
 
-/* ---------- Segmented：MD3 分段按钮 ---------- */
+.ant-select-item-option-selected {
+  background: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+  font-weight: 620;
+}
+
+/* ---------- Segmented：胶囊分段，选中块抬升 ---------- */
 
 .ant-segmented {
   border-radius: var(--md-shape-full);
   padding: 3px;
-  background: var(--md-sys-color-surface-container-high);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
 }
 
 .ant-segmented .ant-segmented-item {
@@ -183,40 +250,39 @@
 .ant-segmented .ant-segmented-thumb,
 .ant-segmented .ant-segmented-item-selected {
   border-radius: var(--md-shape-full);
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--gm-overlay);
   box-shadow: var(--md-elev-1);
 }
 
 .ant-segmented .ant-segmented-thumb {
-  transition: transform var(--md-dur-medium) var(--md-ease-emphasized),
+  transition:
+    transform var(--md-dur-medium) var(--md-ease-emphasized),
     width var(--md-dur-medium) var(--md-ease-emphasized);
 }
 
-/* ---------- 浮层：统一圆角、MD3 高程与进出场 ---------- */
-
-.ant-dropdown-menu,
-.ant-popover-inner {
-  border-radius: var(--md-shape-md);
-  box-shadow: var(--md-elev-3) !important;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  padding: var(--sp-1);
-}
+/* ---------- 浮层菜单项 ---------- */
 
 .ant-dropdown-menu-item {
-  border-radius: var(--md-shape-xs);
-  min-height: 38px;
+  border-radius: var(--md-shape-full);
+  min-height: 40px;
   font-size: 13.5px;
   transition: background-color var(--md-dur-short) var(--md-ease-standard);
 }
 
+.ant-dropdown-menu-item:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent) !important;
+}
+
+/* ---------- Tooltip ---------- */
+
 .ant-tooltip-inner {
-  border-radius: var(--md-shape-xs);
+  border-radius: var(--md-shape-sm);
   background: var(--md-sys-color-inverse-surface);
   color: var(--md-sys-color-inverse-on-surface);
   font-size: 12.5px;
   min-height: 28px;
-  padding: 5px 10px;
-  box-shadow: var(--md-elev-2);
+  padding: 6px 11px;
+  box-shadow: var(--md-elev-3);
 }
 
 .ant-tooltip-arrow::before,
@@ -224,13 +290,14 @@
   background: var(--md-sys-color-inverse-surface);
 }
 
-/* ---------- Modal：MD3 dialog，28px 圆角 + 弹性进场 ---------- */
+/* ---------- Modal：28px 圆角实底 dialog ---------- */
 
 .ant-modal .ant-modal-content {
   border-radius: var(--md-shape-xl);
   padding: var(--sp-6);
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--gm-overlay);
   box-shadow: var(--md-elev-4);
+  border: 1px solid var(--gm-line);
 }
 
 .ant-modal .ant-modal-header {
@@ -240,8 +307,8 @@
 
 .ant-modal .ant-modal-title {
   font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 660;
+  letter-spacing: -0.022em;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -258,7 +325,7 @@
 
 .ant-modal-confirm .ant-modal-confirm-title {
   font-size: 19px !important;
-  font-weight: 650 !important;
+  font-weight: 660 !important;
 }
 
 .ant-modal-confirm .ant-modal-confirm-content {
@@ -268,9 +335,11 @@
 
 .ant-modal-mask {
   background: var(--md-scrim);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
-/* 进场：缩放 + 上浮，emphasized-decelerate；出场更快，符合 MD3 不对称原则 */
+/* 进出场：进场 emphasized-decelerate，出场更快（MD3 不对称原则） */
 .ant-zoom-enter,
 .ant-zoom-appear {
   animation-duration: var(--md-dur-long) !important;
@@ -282,10 +351,10 @@
   animation-timing-function: var(--md-ease-emphasized-accelerate) !important;
 }
 
-/* ---------- Drawer ---------- */
+/* ---------- Drawer：右侧 28px 圆角浮层 ---------- */
 
 .ant-drawer-content {
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--gm-overlay);
 }
 
 .ant-drawer-right > .ant-drawer-content-wrapper {
@@ -297,14 +366,14 @@
 
 .ant-drawer-header {
   padding: var(--sp-5) var(--sp-6);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--gm-line);
+  background: transparent;
 }
 
 .ant-drawer-title {
   font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 660;
+  letter-spacing: -0.022em;
 }
 
 .ant-drawer-body {
@@ -314,7 +383,7 @@
 
 .ant-drawer-footer {
   padding: var(--sp-4) var(--sp-6);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 1px solid var(--gm-line);
   display: flex;
   justify-content: flex-end;
   gap: var(--sp-2);
@@ -322,17 +391,19 @@
 
 .ant-drawer-mask {
   background: var(--md-scrim);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .ant-drawer-content-wrapper {
   transition: transform var(--md-dur-long) var(--md-ease-emphasized) !important;
 }
 
-/* ---------- Tabs：MD3 primary tabs，指示条圆头 ---------- */
+/* ---------- Tabs ---------- */
 
 .ant-tabs .ant-tabs-tab {
   padding: 12px var(--sp-4);
-  font-weight: 500;
+  font-weight: 520;
   transition: color var(--md-dur-short2) var(--md-ease-standard);
 }
 
@@ -342,15 +413,15 @@
 
 .ant-tabs .ant-tabs-ink-bar {
   height: 3px;
-  border-radius: var(--md-shape-full) var(--md-shape-full) 0 0;
+  border-radius: var(--md-shape-full);
   background: var(--md-sys-color-primary);
 }
 
 .ant-tabs-top > .ant-tabs-nav::before {
-  border-bottom-color: var(--md-sys-color-outline-variant);
+  border-bottom-color: var(--gm-line);
 }
 
-/* ---------- 分页 ---------- */
+/* ---------- 分页：圆形页码 ---------- */
 
 .ant-pagination .ant-pagination-item,
 .ant-pagination .ant-pagination-prev,
@@ -378,7 +449,7 @@
 .ant-pagination .ant-pagination-item-active a,
 .ant-pagination .ant-pagination-item-active:hover a {
   color: var(--md-sys-color-on-primary);
-  font-weight: 600;
+  font-weight: 620;
 }
 
 .ant-pagination .ant-pagination-options .ant-select-selector {
@@ -388,15 +459,15 @@
 /* ---------- Tag / Badge ---------- */
 
 .ant-tag {
-  border-radius: var(--md-shape-xs);
+  border-radius: var(--md-shape-full);
   font-weight: 600;
   font-size: 12px;
   border: 0;
-  padding-inline: 9px;
+  padding-inline: 10px;
   margin-inline-end: 6px;
 }
 
-/* ---------- 消息与通知 ---------- */
+/* ---------- 消息 / 通知：黑色胶囊反色提示 ---------- */
 
 .ant-message-notice-content {
   border-radius: var(--md-shape-full);
@@ -415,13 +486,14 @@
 .ant-notification-notice {
   border-radius: var(--md-shape-lg);
   box-shadow: var(--md-elev-4);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid var(--gm-line);
+  background: var(--gm-overlay);
 }
 
 /* ---------- Checkbox / Radio / Switch ---------- */
 
 .ant-checkbox .ant-checkbox-inner {
-  border-radius: 5px;
+  border-radius: 6px;
   border-width: 2px;
   transition:
     background-color var(--md-dur-short2) var(--md-ease-standard),
@@ -432,27 +504,27 @@
   transition: background-color var(--md-dur-medium) var(--md-ease-standard);
 }
 
-/* ---------- 描述列表 / 分割线 / 空态 ---------- */
+.ant-switch-handle {
+  transition: all var(--md-dur-medium) var(--md-ease-spring) !important;
+}
+
+/* ---------- 其它 ---------- */
 
 .ant-divider {
-  border-color: var(--md-sys-color-outline-variant);
+  border-color: var(--gm-line);
 }
 
 .ant-empty-description {
   color: var(--md-sys-color-on-surface-variant);
 }
 
-/* ---------- Spin ---------- */
-
 .ant-spin .ant-spin-dot-item {
   background-color: var(--md-sys-color-primary);
 }
 
-/* ---------- 表单 ---------- */
-
 .ant-form-item-label > label {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 520;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -460,17 +532,17 @@
   padding-bottom: 5px;
 }
 
-/* ---------- Alert ---------- */
-
 .ant-alert {
-  border-radius: var(--md-shape-md);
-  border: 0;
+  border-radius: var(--md-shape-lg);
+  border: 1px solid var(--gm-line);
   align-items: flex-start;
 }
 
 /* ==========================================================================
-   浮层进出场动效 —— 统一 MD3 曲线，进场带轻微上浮+缩放，出场更快
-   覆盖 AntD 的 slide-up（下拉/选择/Popover/日期）与 move（通知）motion
+   浮层进出场：统一 MD3 曲线
+   注意：绝不可给 .ant-dropdown 等浮层根节点加 transform 动画——
+   AntD 用 transform 定位，动画结束的 transform:none 会把浮层推出屏幕。
+   这里只给内层面板做透明度 + 轻微位移（在定位盒之内）。
    ========================================================================== */
 
 .ant-slide-up-enter,
@@ -497,21 +569,16 @@
   animation-timing-function: var(--md-ease-emphasized-decelerate) !important;
 }
 
-/*
- * 注意：绝不可给 .ant-dropdown / .ant-popover 等浮层根节点加 transform 动画，
- * AntD 用 transform 做定位，动画结束的 transform:none 会把浮层推到屏幕外。
- * 浮层的进出场一律交给上面 AntD 原生 motion class；只给内层面板加纯透明度淡入。
- */
-.ant-dropdown-menu,
+.ant-select-dropdown,
 .ant-popover-inner,
-.ant-picker-dropdown .ant-picker-panel-container {
+.ant-dropdown-menu {
   animation: overlay-rise var(--md-dur-medium) var(--md-ease-emphasized-decelerate);
 }
 
 @keyframes overlay-rise {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
+    transform: translateY(-6px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -519,17 +586,127 @@
   }
 }
 
-/* 行内展开 / 折叠更顺滑 */
 .ant-collapse-content {
   transition: height var(--md-dur-medium) var(--md-ease-emphasized) !important;
 }
 
-/* Switch / Checkbox 勾选动效回弹 */
-.ant-switch-handle {
-  transition: all var(--md-dur-medium) var(--md-ease-spring) !important;
-}
-
-/* 波纹（AntD wave）跟随主色 */
 .ant-wave {
   --wave-color: var(--md-sys-color-primary);
 }
+
+/* ==========================================================================
+   输入框单位：一律内嵌（suffix / prefix），禁止用 addon 拼出直角矩形
+   旧写法 addonAfter/addonBefore 会渲染成一个方角方块贴着圆角输入框，
+   视觉上是「圆角顶矩形」，这里统一改成胶囊、与输入框同高。
+   ========================================================================== */
+
+/* 内嵌单位：小胶囊，与输入字有间隔、不抢主次 */
+.field-unit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 8px;
+  border-radius: var(--md-shape-full);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 前置单位：左边距略收，避免贴住输入光标 */
+.field-unit--lead {
+  margin-inline: 0 4px;
+}
+
+/* InputNumber 带 suffix：内容区左右留白，单位不压字 */
+.ant-input-number-affix-wrapper .ant-input-number {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.ant-input-number-affix-wrapper .ant-input-number-input {
+  padding-inline: 0 !important;
+}
+
+/* ---------- 兜底：仍用 addon 的地方也应收成胶囊，不允许出现直角 ---------- */
+
+.ant-input-group-wrapper .ant-input-group {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--md-shape-full) !important;
+  overflow: visible !important;
+}
+
+.ant-input-group-wrapper .ant-input-group-addon {
+  border: 1px solid var(--gm-line) !important;
+  border-radius: var(--md-shape-full) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  font-size: 11.5px !important;
+  font-weight: 620 !important;
+  padding: 0 10px !important;
+  min-width: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.ant-input-group-wrapper .ant-input-group > .ant-input,
+.ant-input-group-wrapper .ant-input-group > .ant-input-number {
+  border-radius: var(--md-shape-full) !important;
+}
+
+/* addon 在左侧时：左侧圆角、右侧不给圆角，避免两个胶囊中间断开 */
+.ant-input-group-wrapper .ant-input-group-addon:first-child {
+  border-start-end-radius: var(--md-shape-full) !important;
+  border-end-end-radius: var(--md-shape-full) !important;
+}
+
+.ant-input-group-wrapper .ant-input-group-addon:last-child {
+  border-start-start-radius: var(--md-shape-full) !important;
+  border-end-start-radius: var(--md-shape-full) !important;
+}
+
+
+/* 表格圆角统一由 table.css 负责：只圆外框、单元格一律矩形。
+   这里删掉旧规则 —— 给首格加圆角会在窄格里切出尖嘴椭圆。 */
+
+/* ============================ 会员定价页表单 ============================ */
+
+/* 表单输入框统一圆角胶囊，与表格四角同一套形状语言 */
+.dt-desc .ant-input,
+.dt-desc .ant-input-affix-wrapper,
+.dt-desc .ant-input-number,
+.dt-desc .ant-input-number-affix-wrapper,
+.dt-desc .ant-select .ant-select-selector {
+  border-radius: var(--md-shape-full) !important;
+}
+
+/* 表单里的多行输入用中圆角（全圆会切掉第一行两侧） */
+.dt-desc textarea.ant-input {
+  border-radius: var(--md-shape-lg) !important;
+}
+
+/* 表单分组之间的间距，避免挤在一起 */
+.dt-desc .ant-form-item {
+  margin-bottom: var(--sp-5);
+}
+
+.dt-desc .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 开关行与其它行对齐，不被拉伸 */
+.dt-desc .ant-form-item-label > label {
+  height: auto !important;
+}
+
