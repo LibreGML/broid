@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
 	mysqlDriver "gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -149,15 +151,45 @@ func securityFoundationFixture(t *testing.T, db *gorm.DB) {
 }
 
 // seedWallet 直接写入双池余额（跳过业务入口，避免夹具依赖被测逻辑）。
+//
+// 同时补一条 ACTIVE 用户行：调账现在要求目标用户真实存在（#75），
+// 只有钱包没有用户的夹具在业务上本来就不合法，补上用户才算
+// 还原「一个真实用户有一条钱包」的线上形态。
 func seedWallet(t *testing.T, db *gorm.DB, userID, welfare, paid int64) {
 	t.Helper()
 	now := time.Now().UTC()
+	var users int64
+	if err := db.Model(&legacy.User{}).Where("id = ?", userID).Count(&users).Error; err != nil {
+		t.Fatalf("统计用户失败: %v", err)
+	}
+	if users == 0 {
+		phone := fmt.Sprintf("139%08d", userID%100000000)
+		if err := db.Create(&legacy.User{
+			ID: userID, Nickname: fmt.Sprintf("用户%d", userID), Phone: phone,
+			Role: "USER", Status: "ACTIVE",
+			InterestsJSON: "[]", PurposesJSON: "[]", CreatedAt: now, UpdatedAt: now,
+		}).Error; err != nil {
+			t.Fatalf("写入用户种子失败: %v", err)
+		}
+	}
 	if err := db.Create(&ugb.Wallet{
 		UserID: userID, BalanceDiamond: welfare + paid,
 		BalanceWelfare: welfare, BalancePaid: paid,
 		CreatedAt: now, UpdatedAt: now,
 	}).Error; err != nil {
 		t.Fatalf("写入钱包种子失败: %v", err)
+	}
+}
+
+// seedUser 造一个真实存在的在用用户（调账前置校验要求目标用户 ACTIVE）。
+func seedUser(t *testing.T, db *gorm.DB, userID int64, nickname, phone, status string) {
+	t.Helper()
+	now := time.Now().UTC()
+	if err := db.Create(&legacy.User{
+		ID: userID, Nickname: nickname, Phone: phone, Role: "USER", Status: status,
+		InterestsJSON: "[]", PurposesJSON: "[]", CreatedAt: now, UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("写入用户种子失败: %v", err)
 	}
 }
 
@@ -173,21 +205,105 @@ func seedAdmin(t *testing.T, db *gorm.DB, id int64, username, password string, r
 		rolesJSON = []byte(`["` + strings.Join(roles, `","`) + `"]`)
 	}
 	now := time.Now().UTC()
-	if err := db.Create(&AdminUser{
+	row := AdminUser{
 		ID: id, Username: username, PasswordHash: string(hash), DisplayName: username,
 		Roles: rolesJSON, Status: status, PermissionsVersion: 1,
 		CreatedAt: now, UpdatedAt: now,
-	}).Error; err != nil {
+	}
+	if err := db.Create(&row).Error; err != nil {
 		t.Fatalf("写入管理员种子失败: %v", err)
 	}
 }
 
+// moneyMFAEncKey 是测试用的 MFA 加密密钥（32 字节 AES-GCM key）。
+const moneyMFAEncKey = "0123456789abcdef0123456789abcdef"
+
+// bindAdminMFA 给已存在的管理员绑定一个 TOTP secret 并返回该 secret。
+//
+// 为什么资金用例必须绑 MFA：#74 要求「持有资金权限的角色未绑定 MFA
+// 不得执行资金类操作」，不绑定就会被新校验挡在 403。
+// 这些用例要测的是调账/改价本身的账务与并发，不是 MFA 拦截，
+// 所以统一先绑定，再按真实用户路径发请求。
+func bindAdminMFA(t *testing.T, db *gorm.DB, adminID int64) string {
+	t.Helper()
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "UGB", AccountName: fmt.Sprintf("admin%d", adminID)})
+	if err != nil {
+		t.Fatalf("生成 TOTP secret 失败: %v", err)
+	}
+	stored := storeMFASecret(key.Secret(), moneyMFAEncKey)
+	if err := db.Model(&AdminUser{}).Where("id = ?", adminID).Update("mfa_secret", stored).Error; err != nil {
+		t.Fatalf("绑定 MFA 失败: %v", err)
+	}
+	return key.Secret()
+}
+
+// adminMFASecret 读出 seedAdmin 自动绑定的 TOTP secret（已解密）。
+// 资金用例要发调账/改价请求，二次校验只认动态码，必须拿到 secret 现算码。
+func adminMFASecret(t *testing.T, db *gorm.DB, adminID int64) string {
+	t.Helper()
+	var row AdminUser
+	if err := db.Take(&row, adminID).Error; err != nil {
+		t.Fatalf("读取管理员失败: %v", err)
+	}
+	if row.MFASecret == nil || *row.MFASecret == "" {
+		t.Fatalf("管理员 %d 未绑定 MFA", adminID)
+	}
+	secret := loadMFASecret(*row.MFASecret, moneyMFAEncKey)
+	if secret == "" {
+		t.Fatalf("管理员 %d 的 MFA secret 无法解密", adminID)
+	}
+	return secret
+}
+
+// currentTOTP 取当前时刻的动态码（测试里不用固定码，避免跨窗口失效）。
+func currentTOTP(t *testing.T, secret string) string {
+	t.Helper()
+	code, err := totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatalf("生成动态码失败: %v", err)
+	}
+	return code
+}
+
+// adminTOTPFor 为同一个幂等键分配一个稳定的「码」。
+//
+// 为什么要按 key 分配：#74 要求一个动态码只能成功使用一次，
+// 所以一个用例连续做的多笔操作必须各用各的码；而同一 key 的
+// 客户端重试必须拿到同一个码，才能测出「幂等重放」而不是
+// 「换一个码绕过校验」。
+// 码的形态是「窗口偏移 + 计数器」：偏移取标准容差内的 -1/0/+1，
+// 计数器区分同一偏移下的不同操作，二者一起保证用例内互不重复
+// 又不依赖真实 30 秒窗口推进（否则测试要跑几分钟）。
+func adminTOTPFor(t *testing.T, secret, key string) string {
+	t.Helper()
+	h := 0
+	for _, ch := range key {
+		h = (h*31 + int(ch)) % 3
+	}
+	return totpAtOffset(t, secret, h-1)
+}
+
+// totpAtOffset 取「当前窗口 ± n 个周期」的动态码。
+//
+// 为什么要按窗口错开：#74 要求同一个动态码只能成功使用一次，
+// 而一个用例常常要连续成功多笔（扣光再超扣、幂等重放…）。
+// 真实用户换一次操作会等下一个 30 秒窗口；测试里用 ±30s/±60s
+// 生成互不相同的码，既满足「一码一次」，也都能通过标准容差校验。
+func totpAtOffset(t *testing.T, secret string, cycles int) string {
+	t.Helper()
+	code, err := totp.GenerateCode(secret, time.Now().Add(time.Duration(cycles)*30*time.Second))
+	if err != nil {
+		t.Fatalf("生成错峰动态码失败: %v", err)
+	}
+	return code
+}
+
 // adjustRequest 描述一次调账 HTTP 调用的全部入参。
 type adjustRequest struct {
-	userID   string
-	body     string
-	admin    Identity
-	withCtx  context.Context
+	userID  string
+	body    string
+	admin   Identity
+	withCtx context.Context
 }
 
 // callWalletAdjust 用给定入参同步调用调账 handler，返回状态码与响应体。
@@ -256,4 +372,14 @@ func dropAuditTable(t *testing.T, db *gorm.DB) {
 	if err := db.Exec("DROP TABLE ugb_admin_audit").Error; err != nil {
 		t.Fatalf("移除审计表失败: %v", err)
 	}
+}
+
+// containsAll 断言 body 里同时包含全部片段，用于一次性比对响应码与字段。
+func containsAll(body string, needles ...string) bool {
+	for _, needle := range needles {
+		if !strings.Contains(body, needle) {
+			return false
+		}
+	}
+	return true
 }

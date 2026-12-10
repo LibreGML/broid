@@ -206,6 +206,16 @@ func main() {
 	}
 	paySvc.SetNotices(noticePublisher)
 	paySvc.SetVIP(vipService)
+	// 主动查单（#72 F0）：回调会丢（微信重试耗尽/网关 5xx/发布切连接），
+	// 没有补偿路径时订单会永远停在 CREATED，用户付了钱却拿不到权益。
+	// 这里每分钟扫一次「超过 2 分钟仍未支付」的微信单，命中成功就复用 MarkPaid 补单，
+	// 与回调并发也不会重复履约（MarkPaid 按订单加行锁 + 状态机推进）。
+	reconcileCtx, reconcileCancel := context.WithCancel(context.Background())
+	defer reconcileCancel()
+	paySvc.StartReconcileLoop(reconcileCtx, time.Minute)
+	if cfg.WechatPayEnabled {
+		logger.Info("payment reconcile loop started", "interval", "1m")
+	}
 
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -424,6 +434,10 @@ func main() {
 					PingRedis: func(ctx context.Context) error {
 						return rdb.Ping(ctx).Err()
 					},
+					// 登录/二次校验的失败计数与 TOTP 防重放走 Redis：#74 要求
+					// 双副本共享计数，本机内存计数在负载均衡下等于各锁各的。
+					Redis:       rdb,
+					RedisPrefix: redis.KeyPrefix(),
 				})
 			},
 		).Router(),

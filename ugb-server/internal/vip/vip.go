@@ -457,9 +457,12 @@ func (s *Service) Plans(ctx context.Context, userID int64) (PlansResult, error) 
 	st := s.toStatus(row, nil)
 	plans, pErr := PlanCatalog(ctx, s.db)
 	if pErr != nil {
-		// 读库失败也继续展示内置兜底价：会员中心不能白屏，但会记日志供运维核对。
-		slog.Error("vip plan catalog read failed", "error", pErr)
-		plans = defaultPlans()
+		// 读库失败不再回落写死的旧价（#73）：
+		// 运营已改过的价格可能和旧价差很多，展示旧价会让用户按一个
+		// 根本买不到的价格下单。这里直接把错误交给上层，
+		// 由 handler 回「稍后重试」，绝不再展示写死的价格。
+		slog.Error("vip plan catalog read failed", "error", pErr, "userId", userID)
+		return PlansResult{}, pErr
 	}
 	for i := range plans {
 		p := &plans[i]
@@ -605,16 +608,88 @@ func (s *Service) ValidateCashCheckout(ctx context.Context, tx *gorm.DB, userID 
 	return nil
 }
 
+// CashSnapshot 是现金会员单「下单当时」的履约条件。
+//
+// 为什么单独一个结构：履约不能再读实时套餐行（#72）。
+// 下单到回调之间套餐可能被下架、改天数或改赠币，
+// 读实时行会让用户「付了旧价、拿到新权益」，或被直接拒单。
+// 这里只认订单里已经固化的快照。
+type CashSnapshot struct {
+	PlanID string
+	Tier   string
+	Name   string
+	Days   int
+	GiftU  int64
+	PaidU  int64
+	PriceU int64
+}
+
+// CashCoveredError 表示钱已收到，但权益被更高钻级覆盖、必须退款补偿。
+//
+// 为什么用错误类型而不是直接 return nil：调用方（MarkPaid）要能把订单
+// 落成「已付 + 待退款」，并给回调返回 SUCCESS 让微信停止重发。
+// 如果只是打日志，财务永远不知道这笔钱该退。
+type CashCoveredError struct {
+	OrderNo string
+	UserID  int64
+	PlanID  string
+}
+
+func (e *CashCoveredError) Error() string {
+	return "cash vip covered by higher tier: " + e.OrderNo
+}
+
+// resolveCashPlan 用订单快照还原履约条件，套餐行只作为兜底。
+//
+// 优先级：订单快照 > 在售套餐行 > 内置档位。
+// 只靠套餐行会出错（下架就没了、改天数就串了），
+// 只靠内置档位会在管理端改价后给错权益，因此三者按这个顺序取。
+func resolveCashPlan(ctx context.Context, tx *gorm.DB, snap CashSnapshot, orderNo string) (Plan, error) {
+	if live, ok, err := FindPlanForCheckout(ctx, tx, snap.PlanID); err != nil {
+		return Plan{}, err
+	} else if ok {
+		return live, nil
+	}
+	// 下架/缺失：按下单快照履约，钱已经收了，不能拒单（#72）。
+	slog.Warn("cash vip plan unavailable, fulfilling by order snapshot",
+		"orderNo", orderNo, "planId", snap.PlanID, "tier", snap.Tier)
+	tier := normalizeTier(snap.Tier)
+	if tier == "" || tier == tierNone {
+		return Plan{}, &Error{Status: http.StatusBadRequest, Code: "PLAN_NOT_FOUND", Message: "套餐不存在或已下架"}
+	}
+	name := snap.Name
+	if name == "" {
+		name = "会员"
+	}
+	return Plan{
+		ID: snap.PlanID, Tier: tier, Name: name, Days: snap.Days,
+		PriceU: snap.PaidU, GiftU: snap.GiftU,
+	}, nil
+}
+
 // FulfillCashPaid activates membership after successful cash payment (no U币 debit).
-// FulfillCashPaid：FulfillCashPaid（见实现）。
-func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64, planID, orderNo string) error {
-	// 履约必须与下单读同一份配置：管理端改价/下架后，旧订单仍按当前在售行履约并留痕。
-	plan, ok, planErr := FindPlanForCheckout(ctx, tx, strings.TrimSpace(planID))
+// FulfillCashPaid：按「下单快照」履约（#72）。
+//
+// 契约：钱已经收到，履约只能按订单自己的快照执行；
+// 任何「付款后拒单」都必须变成可对账的明确状态，不能静默回滚。
+func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64, snap CashSnapshot, orderNo string) error {
+	plan, planErr := resolveCashPlan(ctx, tx, snap, orderNo)
 	if planErr != nil {
 		return planErr
 	}
-	if !ok {
-		return &Error{Status: http.StatusBadRequest, Code: "PLAN_NOT_FOUND", Message: "套餐不存在或已下架"}
+	// 只有快照有效时才覆盖实时值（#72）。
+	//
+	// 为什么用 Tier 非空作为「快照有效」的判据：展开阶段的库还没有快照列，
+	// 订单里的 Tier/Days/GiftU 全是零值。此时若无条件覆盖，
+	// 会把实时钻级清空、把赠币清零——用户付了钱反而拿不到赠币，
+	// 比不下快照还糟。空快照时保持实时读取，等价于改造前的行为。
+	if strings.TrimSpace(snap.Tier) != "" {
+		plan.Tier = normalizeTier(snap.Tier)
+		if snap.Days > 0 || plan.Tier == tierPurple {
+			plan.Days = snap.Days
+		}
+		// 赠币以快照为准：之后改 gift_u 既不能多给也不能少给。
+		plan.GiftU = snap.GiftU
 	}
 	if err := ugb.EnsureWallet(ctx, tx, userID); err != nil {
 		return err
@@ -638,14 +713,16 @@ func (s *Service) FulfillCashPaid(ctx context.Context, tx *gorm.DB, userID int64
 			active = true
 		}
 	}
-	if active && curTier == tierPurple {
-		// 钱已经收了但权益已被更高钻级覆盖：不能静默 return，必须留下可对账的痕迹，
-		// 否则用户会看到「付了钱、会员天数没变」。
-		slog.Warn("cash vip paid but covered by active purple", "userId", userID, "orderNo", orderNo, "planId", planID)
-		return nil
-	}
-	if active && tierRank(plan.Tier) < tierRank(curTier) {
-		return &Error{Status: 400, Code: "DOWNGRADE_FORBIDDEN", Message: "更高钻级生效中，权益已覆盖"}
+	if active && (curTier == tierPurple || tierRank(plan.Tier) < tierRank(curTier)) {
+		// 钱已经收了，但权益被更高钻级完全覆盖（#72）。
+		// 这里绝不能再「返回 400 拒单」：那会让 MarkPaid 整体回滚、
+		// 回调返回 FAIL，用户付了钱却没有会员、也没有退款记录，
+		// 只会停在一个需要人工去挖的日志里。
+		// 正确处理是「落账为已付 + 待退款」，让财务能按队列处理。
+		slog.Warn("cash vip paid but covered by higher tier, refund required",
+			"userId", userID, "orderNo", orderNo, "planId", plan.ID,
+			"currentTier", curTier, "paidTier", plan.Tier)
+		return &CashCoveredError{OrderNo: orderNo, UserID: userID, PlanID: plan.ID}
 	}
 	tierBefore := curTier
 	var expBefore *time.Time
@@ -741,6 +818,15 @@ func (s *Service) RefundOrder(ctx context.Context, userID int64, orderRequestID,
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 				Where("user_id = ? AND request_id = ?", userID, oid).Take(&order).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
+					// 现金会员单不在 ugb_vip_order（它在 ugb_recharge_order）：
+					// 不能笼统回 404 让用户以为是「订单没了」，
+					// 而要明确「现金单不支持自助退款、走客服/财务」这条产品契约（#72 F7）。
+					var cash int64
+					if qErr := tx.Model(&ugb.RechargeOrder{}).
+						Where("user_id = ? AND (order_no = ? OR package_code = ?)", userID, oid, oid).
+						Count(&cash).Error; qErr == nil && cash > 0 {
+						return false, &Error{Status: 409, Code: "CASH_REFUND_MANUAL", Message: "现金购买的会员不支持自助退款，请联系客服处理"}
+					}
 					return false, &Error{Status: 404, Code: "ORDER_NOT_FOUND", Message: "订单不存在"}
 				}
 				return false, err

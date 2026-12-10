@@ -34,6 +34,19 @@ func adjustBody(pool string, delta int64, key, password string) string {
 	)
 }
 
+// adjustBodyMFA 是绑定了 MFA 的管理员发调账请求时用的请求体。
+//
+// 为什么不能只带密码：绑了 MFA 之后二次校验只认动态码（#74），
+// 带密码会被判成「未提供二次校验」。这里按当前窗口现算动态码，
+// 避免固定码跨 30 秒窗口后失效。
+func adjustBodyMFA(t *testing.T, secret, pool string, delta int64, key string) string {
+	t.Helper()
+	return fmt.Sprintf(
+		`{"pool":%q,"delta":%d,"confirm":true,"idempotencyKey":%q,"mfaCode":%q}`,
+		pool, delta, key, adminTOTPFor(t, secret, key),
+	)
+}
+
 // decodeAdjust 解析调账成功响应里的 data 段。
 func decodeAdjust(t *testing.T, body string) struct {
 	Data struct {
@@ -88,8 +101,9 @@ func decodeErrorCode(t *testing.T, body string) string {
 func TestWalletAdjustConcurrentSameKeyCreditsOnce(t *testing.T) {
 	db := openMoneyFixture(t, "adj_same_key")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 100, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	const goroutines = 8
 	const amount = 1000
@@ -103,7 +117,7 @@ func TestWalletAdjustConcurrentSameKeyCreditsOnce(t *testing.T) {
 			defer wg.Done()
 			codes[idx], bodies[idx] = callWalletAdjust(h, adjustRequest{
 				userID: "100",
-				body:   adjustBody("welfare", amount, "same-key-001", "Passw0rd!23"),
+				body:   adjustBodyMFA(t, mfaSecret, "welfare", amount, "same-key-001"),
 			})
 			if codes[idx] == http.StatusOK {
 				atomic.AddInt64(&okCount, 1)
@@ -174,8 +188,9 @@ func TestWalletAdjustConcurrentSameKeyCreditsOnce(t *testing.T) {
 func TestWalletAdjustConcurrentDistinctKeysKeepBooksBalanced(t *testing.T) {
 	db := openMoneyFixture(t, "adj_distinct_keys")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 200, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	const goroutines = 10
 	const each = 7
@@ -187,7 +202,7 @@ func TestWalletAdjustConcurrentDistinctKeysKeepBooksBalanced(t *testing.T) {
 			defer wg.Done()
 			code, body := callWalletAdjust(h, adjustRequest{
 				userID: "200",
-				body:   adjustBody("paid", each, fmt.Sprintf("distinct-%02d", idx), "Passw0rd!23"),
+				body:   adjustBodyMFA(t, mfaSecret, "paid", each, fmt.Sprintf("distinct-%02d", idx)),
 			})
 			if code == http.StatusOK {
 				atomic.AddInt64(&okCount, 1)
@@ -331,8 +346,9 @@ func TestWalletOpsConcurrentCreditIsExact(t *testing.T) {
 func TestWalletAdjustBoundaryAmounts(t *testing.T) {
 	db := openMoneyFixture(t, "adj_bounds")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 400, 10, 20)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	cases := []struct {
 		name     string
@@ -342,38 +358,38 @@ func TestWalletAdjustBoundaryAmounts(t *testing.T) {
 	}{
 		{
 			// delta 为 0 不是「无操作」，而是必须拒绝的非法请求：否则幂等键会被白白占用。
-			name: "delta=0 拒绝", body: adjustBody("welfare", 0, "bound-zero", "Passw0rd!23"),
+			name: "delta=0 拒绝", body: adjustBodyMFA(t, mfaSecret, "welfare", 0, "bound-zero"),
 			wantCode: http.StatusBadRequest, wantErr: "INVALID_REQUEST",
 		},
 		{
 			// 可表示范围内超预算：必须走「预算耗尽」而不是写坏 issued。
 			// 种子 issued=100、total=5e8、frozen=0，可用 499999900，这里多要 1。
-			name: "福利池调增超预算", body: adjustBody("welfare", 499999901, "bound-over-budget", "Passw0rd!23"),
+			name: "福利池调增超预算", body: adjustBodyMFA(t, mfaSecret, "welfare", 499999901, "bound-over-budget"),
 			wantCode: http.StatusConflict, wantErr: "WELFARE_POOL_EXHAUSTED",
 		},
 		{
 			// MaxInt64 会在 SQL 层溢出（1690 out of range），不是预算耗尽；
 			// 关键是它同样必须整体回滚，不能留半个事务。
-			name: "福利池调增溢出", body: adjustBody("welfare", math.MaxInt64, "bound-max-welfare", "Passw0rd!23"),
-			wantCode: http.StatusInternalServerError, wantErr: "INTERNAL_ERROR",
+			name: "福利池调增溢出", body: adjustBodyMFA(t, mfaSecret, "welfare", math.MaxInt64, "bound-max-welfare"),
+			wantCode: http.StatusBadRequest, wantErr: "INVALID_DELTA",
 		},
 		{
 			// paid 池没有预算概念，但 BIGINT 溢出必须被数据库挡住并回滚，不能留半个事务。
-			name: "paid 池调增溢出", body: adjustBody("paid", math.MaxInt64, "bound-max-paid", "Passw0rd!23"),
-			wantCode: http.StatusInternalServerError, wantErr: "INTERNAL_ERROR",
+			name: "paid 池调增溢出", body: adjustBodyMFA(t, mfaSecret, "paid", math.MaxInt64, "bound-max-paid"),
+			wantCode: http.StatusBadRequest, wantErr: "INVALID_DELTA",
 		},
 		{
 			// MinInt64 取反会溢出，扣款金额变成负数：必须拒绝，绝不能变成「反向入账」。
-			name: "MinInt64 扣款", body: adjustBody("welfare", math.MinInt64, "bound-min", "Passw0rd!23"),
-			wantCode: http.StatusInternalServerError, wantErr: "INTERNAL_ERROR",
+			name: "MinInt64 扣款", body: adjustBodyMFA(t, mfaSecret, "welfare", math.MinInt64, "bound-min"),
+			wantCode: http.StatusBadRequest, wantErr: "INVALID_DELTA",
 		},
 		{
-			name: "非法池名", body: adjustBody("diamond", 1, "bound-pool", "Passw0rd!23"),
+			name: "非法池名", body: adjustBodyMFA(t, mfaSecret, "diamond", 1, "bound-pool"),
 			wantCode: http.StatusBadRequest, wantErr: "INVALID_POOL",
 		},
 		{
 			// 幂等键只允许 [A-Za-z0-9_.:-]{1,64}：SQL 注入式字符必须被格式校验挡下。
-			name: "注入式幂等键", body: adjustBody("welfare", 1, "x' OR '1'='1", "Passw0rd!23"),
+			name: "注入式幂等键", body: adjustBodyMFA(t, mfaSecret, "welfare", 1, "x' OR '1'='1"),
 			wantCode: http.StatusBadRequest, wantErr: "INVALID_IDEMPOTENCY_KEY",
 		},
 		{
@@ -418,9 +434,10 @@ func TestWalletAdjustBoundaryAmounts(t *testing.T) {
 func TestWalletAdjustIdempotentReplayReturnsSameBalances(t *testing.T) {
 	db := openMoneyFixture(t, "adj_replay")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 500, 100, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
-	body := adjustBody("welfare", 50, "replay-key", "Passw0rd!23")
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
+	body := adjustBodyMFA(t, mfaSecret, "welfare", 50, "replay-key")
 
 	code, first := callWalletAdjust(h, adjustRequest{userID: "500", body: body})
 	if code != http.StatusOK {
@@ -459,16 +476,17 @@ func TestWalletAdjustIdempotentReplayReturnsSameBalances(t *testing.T) {
 func TestWalletAdjustSameKeyDifferentParamsRejected(t *testing.T) {
 	db := openMoneyFixture(t, "adj_conflict")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 600, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	if code, body := callWalletAdjust(h, adjustRequest{
-		userID: "600", body: adjustBody("welfare", 10, "conflict-key", "Passw0rd!23"),
+		userID: "600", body: adjustBodyMFA(t, mfaSecret, "welfare", 10, "conflict-key"),
 	}); code != http.StatusOK {
 		t.Fatalf("首次调账失败 status=%d body=%s", code, body)
 	}
 	code, body := callWalletAdjust(h, adjustRequest{
-		userID: "600", body: adjustBody("welfare", 999, "conflict-key", "Passw0rd!23"),
+		userID: "600", body: adjustBodyMFA(t, mfaSecret, "welfare", 999, "conflict-key"),
 	})
 	if code != http.StatusConflict {
 		t.Fatalf("参数不一致状态=%d 期望 409 body=%s", code, body)
@@ -492,15 +510,17 @@ func TestWalletAdjustRequiresReauth(t *testing.T) {
 	db := openMoneyFixture(t, "adj_reauth")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
 	seedWallet(t, db, 700, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	cases := []struct {
 		name    string
 		body    string
 		wantErr string
 	}{
-		{name: "缺少密码", body: adjustBody("welfare", 5, "reauth-1", ""), wantErr: "ADMIN_REAUTH_REQUIRED"},
-		{name: "密码错误", body: adjustBody("welfare", 5, "reauth-2", "wrong-pass"), wantErr: "ADMIN_REAUTH_FAILED"},
+		// 未绑定 MFA 的资金角色会被更外层挡住（#74）：
+		// 这条比「缺二次校验」更靠前，两者都必须拒绝且不动账。
+		{name: "未绑定 MFA", body: adjustBody("welfare", 5, "reauth-1", ""), wantErr: "ADMIN_MFA_REQUIRED"},
+		{name: "未绑定 MFA 且密码错误", body: adjustBody("welfare", 5, "reauth-2", "wrong-pass"), wantErr: "ADMIN_MFA_REQUIRED"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -528,14 +548,15 @@ func TestWalletAdjustRequiresReauth(t *testing.T) {
 func TestWalletAdjustCanceledContextLeavesNoResidue(t *testing.T) {
 	db := openMoneyFixture(t, "adj_cancel")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 800, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	code, body := callWalletAdjust(h, adjustRequest{
 		userID:  "800",
-		body:    adjustBody("welfare", 100, "cancel-key", "Passw0rd!23"),
+		body:    adjustBodyMFA(t, mfaSecret, "welfare", 100, "cancel-key"),
 		withCtx: ctx,
 	})
 	if code != http.StatusInternalServerError {
@@ -561,8 +582,9 @@ func TestWalletAdjustCanceledContextLeavesNoResidue(t *testing.T) {
 func TestWalletAdjustDeadlineMidTransactionRollsBack(t *testing.T) {
 	db := openMoneyFixture(t, "adj_deadline")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 900, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	// 持锁事务：只锁行不提交，最长 800ms 后释放，保证测试不会挂死。
 	holder := db.Begin()
@@ -589,7 +611,7 @@ func TestWalletAdjustDeadlineMidTransactionRollsBack(t *testing.T) {
 	start := time.Now()
 	code, body := callWalletAdjust(h, adjustRequest{
 		userID:  "900",
-		body:    adjustBody("welfare", 100, "deadline-key", "Passw0rd!23"),
+		body:    adjustBodyMFA(t, mfaSecret, "welfare", 100, "deadline-key"),
 		withCtx: ctx,
 	})
 	elapsed := time.Since(start)
@@ -619,8 +641,9 @@ func TestWalletAdjustDeadlineMidTransactionRollsBack(t *testing.T) {
 func TestWalletAdjustNilAndMalformedBodies(t *testing.T) {
 	db := openMoneyFixture(t, "adj_malformed")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	// 这些请求都在参数绑定阶段就被拒绝，走不到二次校验，无需绑定动态码。
 	seedWallet(t, db, 1000, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	cases := []struct{ name, body string }{
 		{name: "空体", body: ""},
@@ -648,7 +671,8 @@ func TestWalletAdjustNilAndMalformedBodies(t *testing.T) {
 func TestWalletAdjustRejectsInvalidUserID(t *testing.T) {
 	db := openMoneyFixture(t, "adj_bad_user")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	// 非法 ID 在目标用户校验前就返回，无需绑定动态码。
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	for _, id := range []string{"0", "-1", "abc"} {
 		code, body := callWalletAdjust(h, adjustRequest{
@@ -676,12 +700,13 @@ func TestWalletAdjustRejectsInvalidUserID(t *testing.T) {
 func TestWalletAdjustAuditFailureDoesNotRollBackMoney(t *testing.T) {
 	db := openMoneyFixture(t, "adj_audit_fail")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 1100, 0, 0)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 	dropAuditTable(t, db)
 
 	code, body := callWalletAdjust(h, adjustRequest{
-		userID: "1100", body: adjustBody("welfare", 30, "audit-fail-key", "Passw0rd!23"),
+		userID: "1100", body: adjustBodyMFA(t, mfaSecret, "welfare", 30, "audit-fail-key"),
 	})
 	if code != http.StatusOK {
 		t.Fatalf("审计缺失不应影响调账结果 status=%d body=%s", code, body)
@@ -695,7 +720,7 @@ func TestWalletAdjustAuditFailureDoesNotRollBackMoney(t *testing.T) {
 	}
 	// 审计表不存在时不能反过来影响幂等回执：重放仍应命中。
 	code, body = callWalletAdjust(h, adjustRequest{
-		userID: "1100", body: adjustBody("welfare", 30, "audit-fail-key", "Passw0rd!23"),
+		userID: "1100", body: adjustBodyMFA(t, mfaSecret, "welfare", 30, "audit-fail-key"),
 	})
 	if code != http.StatusOK || !decodeAdjust(t, body).Data.Replayed {
 		t.Fatalf("审计缺失下重放失败 status=%d body=%s", code, body)

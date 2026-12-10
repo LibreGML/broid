@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
@@ -81,7 +82,7 @@ func TestPasswordChangeClearsFlagAndBumpsVersion(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openAdminFixture(t, "password_change")
 	row := newAdminRow(t, db, "Admin@12345", true)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 	call := func(oldPwd, newPwd string) *httptest.ResponseRecorder {
 		body, _ := json.Marshal(map[string]string{"oldPassword": oldPwd, "newPassword": newPwd})
 		w := httptest.NewRecorder()
@@ -148,15 +149,15 @@ func TestPermissionVersionRevokesOldToken(t *testing.T) {
 func TestVerifyReauthPasswordAndMFA(t *testing.T) {
 	db := openAdminFixture(t, "reauth")
 	row := newAdminRow(t, db, "Admin@12345", false)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 	ctx := context.Background()
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "", ""); err != errReauthRequired {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "", "", "test-scope"); err != errReauthRequired {
 		t.Fatalf("missing password err=%v", err)
 	}
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "WrongPass1!", ""); err != errReauthInvalid {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "WrongPass1!", "", "test-scope"); err != errReauthInvalid {
 		t.Fatalf("wrong password err=%v", err)
 	}
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", ""); err != nil {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", "", "test-scope"); err != nil {
 		t.Fatalf("correct password err=%v", err)
 	}
 	// MFA 开启后必须给动态码，密码不再单独放行。
@@ -168,17 +169,17 @@ func TestVerifyReauthPasswordAndMFA(t *testing.T) {
 	if err := db.Model(&AdminUser{}).Where("id = ?", row.ID).Update("mfa_secret", stored).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", ""); err != errReauthRequired {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", "", "test-scope"); err != errReauthRequired {
 		t.Fatalf("mfa missing code err=%v", err)
 	}
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", "000000"); err != errReauthInvalid {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "Admin@12345", "000000", "test-scope"); err != errReauthInvalid {
 		t.Fatalf("mfa wrong code err=%v", err)
 	}
 	code, err := totp.GenerateCode(secret, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "", code); err != nil {
+	if err := h.verifyReauth(ctx, Identity{ID: row.ID}, "", code, "test-scope"); err != nil {
 		t.Fatalf("mfa correct code err=%v", err)
 	}
 }
@@ -188,7 +189,13 @@ func TestWalletAdjustRequiresServerReauth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openAdminFixture(t, "wallet_adjust_reauth")
 	row := newAdminRow(t, db, "Admin@12345", false)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	// 目标用户必须是真实存在的 ACTIVE 账号（#75）：
+	// 这条用例要用「错误密码」触达二次校验，而不是先被用户存在性挡掉。
+	if err := db.AutoMigrate(&legacy.User{}); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, db, 9, "二次校验用户", "13900000009", "ACTIVE")
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 	body, _ := json.Marshal(map[string]any{
 		"pool": "welfare", "delta": 100, "confirm": true,
 		"idempotencyKey": "adj-1", "password": "WrongPass1!",

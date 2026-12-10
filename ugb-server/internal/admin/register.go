@@ -18,7 +18,12 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 		opts.Metrics = noopMediaAuditMetrics{}
 	}
 	guard := authGuard{svc: svc, secret: opts.JWTSecret, enabled: opts.Enabled}
-	h := &handler{svc: svc, opts: opts}
+	// 登录与 TOTP 防重放必须共用同一个 limiter：
+	// 分两个实例的话，handler 记的失败和 service 占的码各算各的，
+	// 锁定与防重放都会失效一半。
+	limiter := newAdminAuthGuard(opts.Redis, opts.RedisPrefix)
+	svc.guard = limiter
+	h := &handler{svc: svc, opts: opts, guard: limiter}
 
 	pub := router.Group("/api/ugb/admin")
 	pub.POST("/auth/login", h.login)
@@ -72,9 +77,11 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.GET("/vip/gift-claims", requirePerm("read"), h.listVipGiftClaims)
 	authed.GET("/vip/privacy", requirePerm("read"), h.listVipPrivacy)
 	authed.PUT("/vip/privacy", requirePerm("write"), h.patchVipPrivacy)
-	// 会员定价：四档价格/赠币/上下架由运营直接改，APP 端每次都读最新（不缓存）。
+	// 会员定价：价格与赠币都是资金参数（gift_u 会按每笔购买进用户付费池），
+	// 因此改价需要 finance 权限 + 服务端二次校验，不能只凭 write（含客服/运营）就改（#73）。
+	// APP 端每次都读最新（不缓存）。
 	authed.GET("/vip/plans", requirePerm("read"), h.listVipPlans)
-	authed.PUT("/vip/plans/:id", requirePerm("write"), h.updateVipPlan)
+	authed.PUT("/vip/plans/:id", requirePerm("finance"), h.updateVipPlan)
 
 	authed.GET("/content/audits", requirePerm("read"), h.listMediaAudits)
 	authed.POST("/content/audits/enqueue", requirePerm("write"), h.enqueueContentAudit)

@@ -129,11 +129,18 @@ func strconvI64(v int64) string {
 var (
 	errReauthRequired = errors.New("admin reauth required")
 	errReauthInvalid  = errors.New("admin reauth invalid")
+	// errReauthLocked 表示二次校验连续失败过多，已被锁定。
+	errReauthLocked = errors.New("admin reauth locked")
 )
 
 // verifyReauth：调账等高风险操作要求服务端二次校验，不能只信前端 confirm。
 // MFA 已开启时必须给动态码；未开启时给登录密码。两者都不信前端「已确认」标记。
-func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfaCode string) error {
+//
+// 与登录共用同一套失败计数与锁定（#74 F3b）：
+// 只锁登录不锁二次校验，持会话的攻击者仍可在调账接口上无限次试密码/动态码。
+// TOTP 同样防重放：同一个 6 位码不能在登录和二次校验之间、也不能在两个
+// 高风险操作之间被复用。
+func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfaCode, scope string) error {
 	if !h.opts.Enabled {
 		// 本地开发绕过（与 authGuard 的 dev-bypass 同一口径），生产不允许跳过。
 		return nil
@@ -142,21 +149,76 @@ func (h handler) verifyReauth(ctx context.Context, actor Identity, password, mfa
 	if err := h.svc.db.WithContext(ctx).Take(&row, actor.ID).Error; err != nil {
 		return err
 	}
+	key := reauthFailKey(row.Username)
+	if h.guardOf().isLocked(ctx, key) {
+		return errReauthLocked
+	}
+	// fail 记录一次失败并按阈值返回锁定错误，避免每个分支各写一遍。
+	fail := func() error {
+		locked, _ := h.guardOf().noteFailure(ctx, key, "")
+		h.auditReauthFailure(ctx, row.Username, "")
+		if locked {
+			return errReauthLocked
+		}
+		return errReauthInvalid
+	}
 	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
 		if strings.TrimSpace(mfaCode) == "" {
 			return errReauthRequired
 		}
 		secret := loadMFASecret(*row.MFASecret, h.opts.MFAEncryptionKey)
 		if !validateTOTP(secret, mfaCode) {
-			return errReauthInvalid
+			return fail()
 		}
+		if !h.guardOf().guardTOTP(ctx, row.Username, mfaCode, scope) {
+			// 码正确但已被用过：按失败计，防止「一个码反复调用调账」。
+			return fail()
+		}
+		// 校验通过才登记，实现「同一个码只能成功通过一次」。
+		h.guardOf().consumeTOTP(ctx, row.Username, mfaCode, scope)
 		return nil
 	}
 	if strings.TrimSpace(password) == "" {
 		return errReauthRequired
 	}
 	if bcrypt.CompareHashAndPassword([]byte(row.PasswordHash), []byte(password)) != nil {
-		return errReauthInvalid
+		return fail()
 	}
 	return nil
+}
+
+// errMFARequired 表示资金类角色尚未绑定 MFA，必须先绑定才能操作资金。
+var errMFARequired = errors.New("admin mfa not bound")
+
+// requireMoneyMFA 强制「持有资金权限的角色必须先绑定 MFA」。
+//
+// 为什么必须做：没有这一步，撞到密码就等于直接能调账、改价；
+// 而二次校验在未绑 MFA 时退化成「再输一遍密码」，同一个因素。
+// 只拦资金类角色：客服/审核不碰钱，不应被强制绑定（#74）。
+func (h handler) requireMoneyMFA(ctx context.Context, actor Identity) error {
+	if !h.opts.Enabled {
+		// 本地开发绕过，与 verifyReauth 同一口径。
+		return nil
+	}
+	if !HasRole(actor.Roles, roleFinanceAdmin) && !HasRole(actor.Roles, roleSuperAdmin) {
+		return nil
+	}
+	var row AdminUser
+	if err := h.svc.db.WithContext(ctx).Take(&row, actor.ID).Error; err != nil {
+		return err
+	}
+	if row.MFASecret == nil || strings.TrimSpace(*row.MFASecret) == "" {
+		return errMFARequired
+	}
+	return nil
+}
+
+// reauthFailKey 让二次校验的失败计数与登录的账号锁定复用同一阈值，
+// 但用独立键：登录失败与二次校验失败分开累计，
+// 否则一个客服账号误触调账锁定会把自己的正常登录也锁掉（互相误伤）。
+func reauthFailKey(username string) string { return "reauth:" + username }
+
+// auditReauthFailure 记录一次二次校验失败，供追溯暴力尝试。
+func (h handler) auditReauthFailure(ctx context.Context, username, detail string) {
+	_ = AppendAudit(ctx, h.svc.db, Identity{Username: username}, "ADMIN_REAUTH_FAILED", "admin:"+username, detail, "")
 }

@@ -174,7 +174,7 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 		return nil, planErr
 	}
 	if !ok || plan.PriceFen <= 0 {
-		return nil, errors.New("套餐不存在或已下架")
+		return nil, errPlanUnavailable
 	}
 	rawID := ""
 	if len(requestIDs) > 0 {
@@ -190,6 +190,12 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	var orderNo string
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.vip.ValidateCashCheckout(ctx, tx, userID, plan); err != nil {
+			// 钻级冲突是业务上可解释的拒绝，单独标记：
+			// 其它错误一律交给上层记日志并回统一文案（#72 F10）。
+			var vipErr *vip.Error
+			if errors.As(err, &vipErr) && (vipErr.Code == "DOWNGRADE_FORBIDDEN" || vipErr.Code == "ALREADY_PURPLE") {
+				return errVipActive
+			}
 			return err
 		}
 		var e error
@@ -202,6 +208,14 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 				AmountFen: plan.PriceFen, Diamond: plan.GiftU, BonusDiamond: 0,
 				Channel: ugb.RechargeChannelWechat, Status: ugb.RechargeStatusCreated, ClientIP: clientIP,
 			}
+			// 下单即固化钻级与天数（#72）：履约只认这两列，
+			// 之后无论套餐被下架、改天数还是改赠币，都按这一单成交时的条件给权益。
+			// 展开阶段（库还没有这些列）不写：GORM 会把结构体字段都拼进 INSERT，
+			// 缺列会直接报错，因此按能力探测决定是否带上快照。
+			if ugb.HasOrderSnapshot(ctx, tx) {
+				order.VipTierSnapshot = plan.Tier
+				order.VipDaysSnapshot = plan.Days
+			}
 			return order.OrderNo, tx.Create(&order).Error
 		})
 		return e
@@ -211,6 +225,13 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	}
 	return s.prepayForOrder(ctx, userID, orderNo, "VIP_CASH_PARAMS", requestID, parameters, plan.ID)
 }
+
+// 下单可解释的业务错误：handler 据此回稳定文案，
+// 不再把 SDK/数据库错误原文透给客户端（#72 F10）。
+var (
+	errPlanUnavailable = errors.New("vip plan unavailable")
+	errVipActive       = errors.New("vip tier already active")
+)
 
 // prepayForOrder：prepayFor订单。
 func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, paramsOp, requestID string, parameters any, logRef any) (*AppPayParams, error) {
@@ -333,6 +354,7 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 		if kind == "" {
 			kind = ugb.ProductKindRecharge
 		}
+		refundRequired := false
 		if kind == ugb.ProductKindVIP {
 			if s.vip == nil {
 				return errors.New("vip fulfiller missing")
@@ -344,8 +366,21 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 			if planID == "" {
 				planID = order.PackageCode
 			}
-			if err := s.vip.FulfillCashPaid(ctx, tx, order.UserID, planID, orderNo); err != nil {
-				return err
+			// 履约只认下单快照（#72）：套餐下架/改天数/改赠币都不影响这一单。
+			snap := vip.CashSnapshot{
+				PlanID: planID, Tier: order.VipTierSnapshot, Name: order.ProductName,
+				Days: order.VipDaysSnapshot, GiftU: order.Diamond,
+			}
+			if err := s.vip.FulfillCashPaid(ctx, tx, order.UserID, snap, orderNo); err != nil {
+				// 钱已收但权益被更高钻级覆盖：不能回滚订单（#72）。
+				// 落成「已付 + 待退款」，回调仍回 SUCCESS 让微信停止重发，
+				// 财务按 refund_state 队列处理即可，不需要再去日志里捞。
+				var covered *vip.CashCoveredError
+				if errors.As(err, &covered) {
+					refundRequired = true
+				} else {
+					return err
+				}
 			}
 		} else {
 			if order.Diamond < 0 || order.BonusDiamond < 0 || order.Diamond > math.MaxInt64-order.BonusDiamond {
@@ -363,12 +398,23 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 			}
 			creditedDiamond = credit
 		}
-		if err := tx.Model(&order).Updates(map[string]any{
+		updates := map[string]any{
 			"status":            ugb.RechargeStatusPaid,
 			"wx_transaction_id": transactionID,
 			"paid_at":           now,
 			"updated_at":        now,
-		}).Error; err != nil {
+		}
+		if refundRequired {
+			// 展开阶段没有 refund_state 列：只记日志，不写列，
+			// 避免整个入账因为一个可选列而失败（钱已收到，入账优先）。
+			if ugb.HasOrderSnapshot(ctx, tx) {
+				updates["refund_state"] = "REFUND_REQUIRED"
+			} else {
+				slog.Warn("cash vip covered but refund_state column missing; manual refund required",
+					"orderNo", orderNo, "userId", order.UserID)
+			}
+		}
+		if err := tx.Model(&order).Updates(updates).Error; err != nil {
 			return err
 		}
 		creditedUser = order.UserID

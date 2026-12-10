@@ -12,25 +12,31 @@ import "time"
 // RechargeOrder is one cash checkout attempt (U币充值 or VIP membership).
 // RechargeOrder 充值订单。
 type RechargeOrder struct {
-	ID              int64      `gorm:"column:id;primaryKey"`
-	OrderNo         string     `gorm:"column:order_no"`
-	UserID          int64      `gorm:"column:user_id"`
-	ProductKind     string     `gorm:"column:product_kind"`
-	PackageID       int64      `gorm:"column:package_id"`
-	PackageCode     string     `gorm:"column:package_code"`
-	VipPlanID       *string    `gorm:"column:vip_plan_id"`
-	ProductName     string     `gorm:"column:product_name"`
-	AmountFen       int        `gorm:"column:amount_fen"`
-	Diamond         int64      `gorm:"column:diamond"`
-	BonusDiamond    int64      `gorm:"column:bonus_diamond"`
-	Channel         string     `gorm:"column:channel"`
-	Status          string     `gorm:"column:status"`
-	WxPrepayID      *string    `gorm:"column:wx_prepay_id"`
-	WxTransactionID *string    `gorm:"column:wx_transaction_id;type:VARCHAR(64)"`
-	ClientIP        string     `gorm:"column:client_ip"`
-	PaidAt          *time.Time `gorm:"column:paid_at"`
-	CreatedAt       time.Time  `gorm:"column:created_at"`
-	UpdatedAt       time.Time  `gorm:"column:updated_at"`
+	ID              int64   `gorm:"column:id;primaryKey"`
+	OrderNo         string  `gorm:"column:order_no"`
+	UserID          int64   `gorm:"column:user_id"`
+	ProductKind     string  `gorm:"column:product_kind"`
+	PackageID       int64   `gorm:"column:package_id"`
+	PackageCode     string  `gorm:"column:package_code"`
+	VipPlanID       *string `gorm:"column:vip_plan_id"`
+	ProductName     string  `gorm:"column:product_name"`
+	AmountFen       int     `gorm:"column:amount_fen"`
+	Diamond         int64   `gorm:"column:diamond"`
+	BonusDiamond    int64   `gorm:"column:bonus_diamond"`
+	Channel         string  `gorm:"column:channel"`
+	Status          string  `gorm:"column:status"`
+	WxPrepayID      *string `gorm:"column:wx_prepay_id"`
+	WxTransactionID *string `gorm:"column:wx_transaction_id;type:VARCHAR(64)"`
+	ClientIP        string  `gorm:"column:client_ip"`
+	// 现金 VIP 的下单快照（#72）：履约按下单当时的钻级与天数执行，
+	// 不读付款时的在售配置，避免「改成新价/新天数后按新值履约」。
+	VipTierSnapshot string `gorm:"column:vip_tier_snapshot"`
+	VipDaysSnapshot int    `gorm:"column:vip_days_snapshot"`
+	// RefundState 用于「钱已收但权益无法给」时必须补退款的情形。
+	RefundState string     `gorm:"column:refund_state"`
+	PaidAt      *time.Time `gorm:"column:paid_at"`
+	CreatedAt   time.Time  `gorm:"column:created_at"`
+	UpdatedAt   time.Time  `gorm:"column:updated_at"`
 }
 
 // TableName GORM 表名（≈ @Table）。

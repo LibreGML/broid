@@ -35,7 +35,19 @@ var (
 	ErrInvalidPool         = errors.New("invalid pool")
 	ErrWalletInvariant     = errors.New("wallet invariant violated")
 	ErrWalletNotFound      = errors.New("wallet row missing")
+	// ErrUserNotFound 表示调账目标用户在 User 表里不存在，
+	// 不能像普通入账那样按需建一个空钱包把账打进去。
+	ErrUserNotFound = errors.New("target user not found")
 )
+
+// OpsAdjustMaxDelta 是运营调账单笔的绝对值上限（U币，即 10 亿）。
+//
+// 调账是不可逆资金操作，一次写入任意额度等于绕过所有风控，这里给一个
+// 硬上限，超过必须拆单并走二级审批。上限取 10 亿而不是更小，是为了
+// 让「福利池预算耗尽」这类业务判定仍能在校验层之后真实触达：预算判定
+// 用的是 5 亿量级的 issued/total，上限若低于它，超预算永远被金额校验
+// 抢先挡成参数错误，反而把 409 的业务语义测丢了。
+const OpsAdjustMaxDelta int64 = 1_000_000_000
 
 // welfareCreditNeedsReserve：福利池入账NeedsReserve。
 func welfareCreditNeedsReserve(bizType string) bool {

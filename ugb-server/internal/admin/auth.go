@@ -71,16 +71,22 @@ func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSec
 	var row AdminUser
 	err = s.db.WithContext(ctx).Where("username = ?", username).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// 用户名不存在也跑一次 bcrypt：否则「立即返回」与「比对后返回」
+		// 有几十毫秒的差距，用时序就能枚举出哪些账号存在（#74 F11）。
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyAdminHash), []byte(password))
 		return "", "", nil, false, 0, errInvalidCredentials
 	}
 	if err != nil {
 		return "", "", nil, false, 0, err
 	}
+	// 停用账号也先比对密码再判定状态：
+	// 原来在比对之前就返回 DISABLED，等于告诉攻击者「这个用户名存在」。
+	passwordErr := bcrypt.CompareHashAndPassword([]byte(row.PasswordHash), []byte(password))
+	if passwordErr != nil {
+		return "", "", nil, false, 0, errInvalidCredentials
+	}
 	if row.Status != "ACTIVE" {
 		return "", "", nil, false, 0, errDisabled
-	}
-	if bcrypt.CompareHashAndPassword([]byte(row.PasswordHash), []byte(password)) != nil {
-		return "", "", nil, false, 0, errInvalidCredentials
 	}
 	if row.MFASecret != nil && strings.TrimSpace(*row.MFASecret) != "" {
 		secret := loadMFASecret(*row.MFASecret, mfaEncKey)
@@ -90,6 +96,15 @@ func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSec
 		if !validateTOTP(secret, mfaCode) {
 			return "", "", nil, false, 0, errInvalidCredentials
 		}
+		// 码本身合法，但必须防重放：同一个 6 位码只能成功用一次。
+		// 没有这一步，30 秒窗口内拿到的码是可重放的「一次性」密码（#74）。
+		// 占位失败按凭据错误处理，从而同样计入失败次数。
+		if !s.guardOrNew().guardTOTP(ctx, row.Username, mfaCode, "login") {
+			return "", "", nil, false, 0, errInvalidCredentials
+		}
+		// 登录真正成功后才登记这个码（见 guardTOTP 的粒度说明）：
+		// 登录成功后紧接着二次校验同一个码必须被拒，那才是重放。
+		s.guardOrNew().consumeTOTP(ctx, row.Username, mfaCode, "login")
 	}
 	roles = parseRoles(row.Roles)
 	now := time.Now().UTC()
@@ -100,6 +115,10 @@ func (s *Service) login(ctx context.Context, username, password, mfaCode, jwtSec
 	}
 	return token, row.DisplayName, roles, row.MustChangePassword != 0, int(adminAccessTTL.Seconds()), nil
 }
+
+// dummyAdminHash 是一个固定的 bcrypt 哈希，用于「用户名不存在」时的
+// 等时比对。它对应一个不可能被用到的口令，仅用来消耗与真实比对一致的时间。
+const dummyAdminHash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
 
 var (
 	errInvalidCredentials = errors.New("invalid credentials")

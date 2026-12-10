@@ -43,20 +43,24 @@ func rowToPlan(r ugb.VipPlanConfig) Plan {
 }
 
 // PlanCatalog 读取当前在售套餐（enabled=1，按 sort/id 排序）。
-// db 为空或表不可用（未迁移/连接异常）时返回内置默认，保证会员中心不会白屏；
-// 但一旦库可用，返回的必然是管理端最后一次保存的价格。
+//
+// 这里不再向上回落写死的旧价（#73）：运营「全部下架」就是要停售，
+// 回落内置四档会让 APP 继续展示旧价、支付继续按旧价下单，
+// 结果既是「展示价 ≠ 下单价」，也是一次绕过了运营意图的销售。
+// 现在只有 db 为空（本地/测试未接线）才用内置价；读库失败返回错误，
+// 由上层决定是提示「稍后重试」还是降级，绝不静默展示写死的价格。
 func PlanCatalog(ctx context.Context, db *gorm.DB) ([]Plan, error) {
 	if db == nil {
 		return defaultPlans(), nil
 	}
 	var rows []ugb.VipPlanConfig
 	if err := db.WithContext(ctx).Where("enabled = ?", true).Order("sort ASC, id ASC").Find(&rows).Error; err != nil {
-		// 表未迁移 / 连接异常：回落内置价，会员中心不白屏；日志供运维核对。
-		slog.Warn("vip plan catalog unavailable, fallback to builtin", "error", err)
-		return defaultPlans(), nil
+		slog.Error("vip plan catalog read failed", "error", err)
+		return nil, err
 	}
+	// 全部下架是合法运营状态：返回空列表，APP 显示「暂无可售套餐」。
 	if len(rows) == 0 {
-		return defaultPlans(), nil
+		return []Plan{}, nil
 	}
 	out := make([]Plan, 0, len(rows))
 	for _, r := range rows {

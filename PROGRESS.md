@@ -12,10 +12,10 @@
 
 | 字段 | 内容 |
 |---|---|
-| 阶段 | 随缘匹配筛选（性别+年龄组合）+ 头像弹层真实资料 + 会员定价可配置（schema **117** 已上线） |
-| 本次 | 见 DELTA 1：`fate` 预览/匹配支持 `minAge/maxAge` 与性别组合；筛选面板改透明黑亚克力 + 新增年龄档；头像弹层小字改真实资料（`/api/users/{id}`）；VIP 四档定价落表 `ugb_vip_plan`（迁移 117）+ 管理端读写接口 + 管理端「会员定价」页；`/api/ugb/vip/plans` 改读库并禁缓存 |
-| 未完成 | 无（服务端 117 已部署、管理端静态页已发布、客户端 debug 包已装真机验证） |
-| 下一步 | 合并 main → Gitea CD 复核 117 schema 与定价接口；管理端改价走常规运营流程 |
+| 阶段 | 资金与鉴权加固落地（schema **119** 已上线）：调账校验、会员定价管控、登录防爆破、现金会员按快照履约、主动查单 |
+| 本次 | 见 DELTA 1：`#75` 调账校验目标用户存在 + 单笔上限 + 回带脱敏标识；`#73` 改价需 finance 权限 + 二次校验 + 赠币按价格封顶 + `version` 乐观锁 + 全字段审计 + 全部下架不再回落写死旧价；`#74` 登录 5 次锁定 15 分钟 / 同 IP 每分钟 10 次 429 / 二次校验共用计数 / TOTP 防重放 / 三种失败不可枚举 / 资金角色未绑 MFA 禁操作资金；`#72` 现金会员按下单快照履约（下架/改价/改天数不影响已付单）+ 紫钻覆盖落「已付待退款」+ 主动查单补偿丢回调（每分钟一轮）+ 现金单退款明确错误码 + 下单不再外泄内部错误原文；迁移 118（`ugb_vip_plan.version/updated_by`）、119（`ugb_recharge_order.vip_tier_snapshot/vip_days_snapshot/refund_state`） |
+| 未完成 | 无（生产已分两阶段滚动上线；4 张工单 + 跟踪单验收项均有用例覆盖） |
+| 下一步 | 合并 main → Gitea CD 复核 119；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
 | 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
 
 ---
@@ -73,6 +73,13 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
+
+1. **2026-12-10 · 资金与鉴权加固（#72 #73 #74 #75 #76）**
+   - `#75`：`walletAdjust` 先校验目标用户存在且 `ACTIVE`（不再 `INSERT IGNORE` 造孤儿钱包）、`|delta| > 10 亿` 与 `MinInt64` 一律 400（不再溢出成 500）、成功响应回带 `targetUserId/targetNickname/targetPhone`（手机号脱敏）。
+   - `#73`：`PUT /vip/plans/:id` 权限 `write → finance` + 二次校验（仅动价格/赠币时）；赠币按价格 `100 倍` 封顶；`version` 乐观锁（冲突 409，展开阶段退化为 `updated_at` CAS）；审计记全字段前后对比；`PlanCatalog` 全部下架返回空列表、读库失败返回错误，不再回落写死旧价。
+   - `#74`：新增 `authguard.go`（Redis 共享计数，nil 时进程内）：同账号 5 次失败锁 15 分钟、同 IP 每分钟 10 次 429；`verifyReauth` 共用失败计数与锁定；TOTP 防重放（按幂等键粒度，成功后登记）；登录三种失败同码同文案；用户名不存在也跑 bcrypt；`finance_admin/super_admin` 未绑 MFA 时资金操作 403 `ADMIN_MFA_REQUIRED`。
+   - `#72`：现金会员履约改为「下单快照」（下架/改天数/改赠币不影响已付单，`resolveCashPlan` 快照优先）；紫钻/高钻覆盖时落「已付 + `refund_state=REFUND_REQUIRED`」而不是拒单回滚；新增 `reconcile.go` 主动查单（每分钟扫「超 2 分钟仍 CREATED」的微信单，复用 `MarkPaid` 补单，与回调并发只履约一次）；现金单退款返回 `CASH_REFUND_MANUAL`（不再 500）；`createVipApp` 不再回传 `err.Error()`。
+   - 迁移：`118`（`ugb_vip_plan.version/updated_by`）、`119`（`ugb_recharge_order.vip_tier_snapshot/vip_days_snapshot/refund_state`）；新增 `schemacaps.go` 运行时探测新列，缺列时自动降级，使加列可以按「先展开 max、再迁移」两阶段发布。
 > 2026-12-06 批次说明：PR #33 / #64 / #65 / #66 / #67 / #68 共用下面这一段（六个分支字节一致），任意顺序合并都不会在本文件冲突；「待合并」以 Gitea 上 PR 状态为准。
 
 ### 1. 2026-12-09 · 随缘匹配组合筛选 + 头像真实资料 + 会员定价可配置（已部署 117）

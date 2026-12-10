@@ -8,9 +8,9 @@
 package pay
 
 import (
-	"net/http"
-
 	"errors"
+	"log/slog"
+	"net/http"
 	"github.com/gin-gonic/gin"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/auth/verifiers"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/notify"
@@ -133,11 +133,19 @@ func (h handler) createVipApp(c *gin.Context) {
 			c.JSON(409, gin.H{"code": 409, "message": "请求标识已用于其它支付"})
 			return
 		}
-		msg := err.Error()
-		if ve, ok := err.(interface{ Error() string }); ok {
-			msg = ve.Error()
+		// 不能把 err.Error() 原文回给客户端（#72 F10）：
+		// gorm / 数据库 / 微信 SDK 的错误文本会带出表名、字段甚至 SQL 片段。
+		// 这里只区分「业务上可解释」的几种情况，其余一律回统一提示。
+		if errors.Is(err, errPlanUnavailable) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "套餐不存在或已下架"})
+			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": msg})
+		if errors.Is(err, errVipActive) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "更高钻级生效中，无需重复购买"})
+			return
+		}
+		slog.Error("create wechat app vip order failed", "userId", userID, "planId", req.PlanID, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "服务器繁忙，请稍后再试"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,8 @@ import (
 type handler struct {
 	svc  *Service
 	opts RegisterOptions
+	// guard 负责登录/二次校验的失败计数、账号锁定与 TOTP 防重放（#74）。
+	guard *adminAuthGuard
 }
 
 // login：登录。
@@ -44,28 +47,65 @@ func (h handler) login(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "请输入用户名和密码")
 		return
 	}
-	token, display, roles, mustChange, exp, err := h.svc.login(c.Request.Context(), body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
+	ctx := c.Request.Context()
+	// 账号锁定期内直接拒绝，不再比密码：
+	// 否则锁定只是「返回 429」的装饰，密码仍在被无限次尝试。
+	if h.guardOf().isLocked(ctx, body.Username) {
+		response.Error(c, http.StatusTooManyRequests, "ADMIN_LOCKED", "账号已锁定，请稍后再试")
+		return
+	}
+	token, display, roles, mustChange, exp, err := h.svc.login(ctx, body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
 	if errors.Is(err, errNeedMFA) {
 		response.Data(c, http.StatusOK, gin.H{"needMfa": true})
 		return
 	}
-	if errors.Is(err, errInvalidCredentials) {
-		response.Error(c, http.StatusUnauthorized, "ADMIN_LOGIN_FAILED", "用户名或密码错误")
-		return
-	}
-	if errors.Is(err, errDisabled) {
-		response.Error(c, http.StatusForbidden, "ADMIN_DISABLED", "账号已停用")
+	if errors.Is(err, errInvalidCredentials) || errors.Is(err, errDisabled) {
+		// 不存在的用户名、已停用账号、密码错误三种情况共用一次失败计数：
+		// 分开计数会让「哪种账号不存在」从计数行为上被看出来。
+		locked, ipLimited := h.guardOf().noteFailure(ctx, body.Username, c.ClientIP())
+		h.auditLoginFailure(c, body.Username, err)
+		switch {
+		case locked:
+			response.Error(c, http.StatusTooManyRequests, "ADMIN_LOCKED", "账号已锁定，请稍后再试")
+		case ipLimited:
+			response.Error(c, http.StatusTooManyRequests, "RATE_LIMITED", "尝试过于频繁，请稍后再试")
+		default:
+			h.writeLoginRejection(c)
+		}
 		return
 	}
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
+	// 登录成功清零该账号的失败计数：正常用户偶尔输错一次不该被历史拖累。
+	h.guardOf().reset(ctx, "fail:user:"+body.Username)
 	response.Data(c, http.StatusOK, gin.H{
 		"token": token, "displayName": display, "roles": roles, "expiresIn": exp,
 		// 首登强制改密：客户端看到后必须先跳改密，不能先进仪表盘。
 		"mustChangePassword": mustChange,
 	})
+}
+
+// writeLoginRejection 统一「用户不存在 / 已停用 / 密码错误」的响应。
+//
+// 三种情况必须同码同文案同耗时，否则攻击者可以先枚举出存在的用户名，
+// 再对这个小名单做定向爆破（#74 F11）。耗时一致由 login 内部保证：
+// 用户名不存在时也跑一次 bcrypt 比对。
+func (h handler) writeLoginRejection(c *gin.Context) {
+	response.Error(c, http.StatusUnauthorized, "ADMIN_LOGIN_FAILED", "用户名或密码错误")
+}
+
+// auditLoginFailure 记录一次登录失败（含账号/IP/原因）。
+// 锁定链路必须可追溯：出事时要能回答「谁在什么时候被锁、为什么被锁」。
+// detail 只记原因码，绝不写密码或动态码。
+func (h handler) auditLoginFailure(c *gin.Context, username string, cause error) {
+	reason := "INVALID_CREDENTIALS"
+	if errors.Is(cause, errDisabled) {
+		reason = "DISABLED"
+	}
+	actor := Identity{Username: username}
+	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "ADMIN_LOGIN_FAILED", "admin:"+username, reason, clientIP(c))
 }
 
 // me：当前用户。
@@ -377,6 +417,47 @@ func (h handler) unmuteUser(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
+// validateAdjustDelta 校验运营调账单笔金额。
+// delta 是「池子增减的正负号 + 绝对值」，两侧都必须落在硬上限之内；
+// 上下限取反关系确保 delta = MinInt64 也会被挡住，而不是在下面
+// 取负时溢出成 500。
+func validateAdjustDelta(delta int64) error {
+	if delta > walletpkg.OpsAdjustMaxDelta {
+		return fmt.Errorf("单笔调增不能超过 %d U币", walletpkg.OpsAdjustMaxDelta)
+	}
+	if delta < -walletpkg.OpsAdjustMaxDelta {
+		return fmt.Errorf("单笔调减不能超过 %d U币", walletpkg.OpsAdjustMaxDelta)
+	}
+	return nil
+}
+
+// maskPhone 把手机号中间四位打码（138****8000）。
+// 号码不足 7 位时整体打码，宁可少显示也不原样回传。
+func maskPhone(phone string) string {
+	trimmed := strings.TrimSpace(phone)
+	if len(trimmed) < 7 {
+		return ""
+	}
+	return trimmed[:3] + "****" + trimmed[len(trimmed)-4:]
+}
+
+// adjustAlreadyDone 判断某个幂等键的调账是否已经成功落库。
+//
+// 为什么要在二次校验之前查：幂等语义要求「同一次操作的客户端重试」
+// 直接返回重放结果，不再动钱；而 #74 的 TOTP 防重放只允许一个码
+// 成功一次，两者叠加会把正常重试判成攻击。
+// 先把「已经成功过」的情形摘出来，才能让幂等与防重放各司其职：
+// 重试走幂等，攻击（换键用同一个码）仍然会被防重放挡住。
+func (h handler) adjustAlreadyDone(ctx context.Context, actorID int64, requestID string) bool {
+	var status string
+	err := h.svc.db.WithContext(ctx).Raw(
+		`SELECT status FROM ugb_security_operation
+		 WHERE actor_user_id = ? AND operation = ? AND request_id = ?`,
+		actorID, "WALLET_ADJUST", requestID,
+	).Scan(&status).Error
+	return err == nil && status == "DONE"
+}
+
 // walletAdjust：钱包调账。
 func (h handler) walletAdjust(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -397,6 +478,12 @@ func (h handler) walletAdjust(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || !body.Confirm || body.Delta == 0 {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 confirm 且 delta 非零")
+		return
+	}
+	// 金额上下限先于任何触库动作：则 delta 会在这里判掉，
+	// 既挡住一次写入任意额度，也避免 MinInt64 取负溢出成 500。
+	if err := validateAdjustDelta(body.Delta); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_DELTA", err.Error())
 		return
 	}
 	pool := strings.ToLower(strings.TrimSpace(body.Pool))
@@ -423,16 +510,54 @@ func (h handler) walletAdjust(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.verifyReauth(ctx, actor, body.Password, body.MFACode); err != nil {
-		switch {
-		case errors.Is(err, errReauthRequired):
-			response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_REQUIRED", "调账需校验密码或 MFA 动态码")
-		case errors.Is(err, errReauthInvalid):
-			response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_FAILED", "二次校验失败")
-		default:
-			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+	// 资金类角色必须先绑定 MFA：否则撞到密码就能直接调账（#74）。
+	if err := h.requireMoneyMFA(ctx, actor); err != nil {
+		if errors.Is(err, errMFARequired) {
+			response.Error(c, http.StatusForbidden, "ADMIN_MFA_REQUIRED", "资金类操作必须先绑定 MFA")
+			return
 		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
+	}
+	// 调账目标必须是一个真实存在的在用用户。原先直接交给 Ensure，
+	// INSERT IGNORE 会给不存在的 ID 建出一个孤儿钱包，钱进了一个
+	// 永远对不上的账户，调增还会白白占用福利池额度。
+	var target legacy.User
+	if err := h.svc.db.WithContext(ctx).Select("id, nickname, phone, status").Take(&target, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(c, http.StatusNotFound, "USER_NOT_FOUND", "目标用户不存在")
+			return
+		}
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+		return
+	}
+	if target.Status != "ACTIVE" {
+		// 已注销/已停用的账号同样不能收账；返回 404 而不是 400，
+		// 让运营侧对「查无此人」和「账号未启用」处理一致。
+		response.Error(c, http.StatusNotFound, "USER_NOT_FOUND", "目标用户不存在或已注销")
+		return
+	}
+	// 幂等已经成功过的请求，不再走二次校验：
+	// 这次请求本来就不会再动钱（下游只会返回 replayed=true），
+	// 再校验一次反而会把「同一个码 + 同一个键」的正常客户端重试
+	// 判成重放攻击，把幂等语义打成 403。
+	if !h.adjustAlreadyDone(ctx, actor.ID, requestID) {
+		// scope 用幂等键：同一次操作的客户端重试（同一个键 + 同一个码）
+		// 走幂等重放，不会被 TOTP 防重放判成攻击；
+		// 换成另一个幂等键再用同一个码，才是真正的重放，一律拒绝。
+		if err := h.verifyReauth(ctx, actor, body.Password, body.MFACode, "wallet-adjust:"+requestID); err != nil {
+			switch {
+			case errors.Is(err, errReauthRequired):
+				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_REQUIRED", "调账需校验密码或 MFA 动态码")
+			case errors.Is(err, errReauthLocked):
+				response.Error(c, http.StatusTooManyRequests, "ADMIN_REAUTH_LOCKED", "二次校验失败次数过多，请稍后再试")
+			case errors.Is(err, errReauthInvalid):
+				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_FAILED", "二次校验失败")
+			default:
+				response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
+			}
+			return
+		}
 	}
 	bizID := "OPS_ADJ_" + requestID
 	params := map[string]any{
@@ -442,11 +567,14 @@ func (h handler) walletAdjust(c *gin.Context) {
 	}
 	// adjustResult 结构体：调账Result。
 	type adjustResult struct {
-		OK             bool  `json:"ok"`
-		Replayed       bool  `json:"replayed"`
-		BalanceWelfare int64 `json:"balanceWelfare"`
-		BalancePaid    int64 `json:"balancePaid"`
-		BalanceDiamond int64 `json:"balanceDiamond"`
+		OK             bool   `json:"ok"`
+		Replayed       bool   `json:"replayed"`
+		BalanceWelfare int64  `json:"balanceWelfare"`
+		BalancePaid    int64  `json:"balancePaid"`
+		BalanceDiamond int64  `json:"balanceDiamond"`
+		TargetUserID   string `json:"targetUserId"`
+		TargetNickname string `json:"targetNickname"`
+		TargetPhone    string `json:"targetPhone"`
 	}
 	var out adjustResult
 	err = h.svc.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -521,6 +649,11 @@ func (h handler) walletAdjust(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "调账失败")
 		return
 	}
+	// 成功响应带回目标用户标识，供前端核对「钱到底打给了谁」。
+	// 手机号脱敏，避免调账回执把完整号码写进浏览器缓存和抓包。
+	out.TargetNickname = target.Nickname
+	out.TargetPhone = maskPhone(target.Phone)
+	out.TargetUserID = strconv.FormatInt(id, 10)
 	detail, _ := json.Marshal(map[string]any{
 		"pool": pool, "delta": body.Delta, "idempotencyKey": requestID, "replayed": out.Replayed,
 	})

@@ -143,9 +143,9 @@ func TestAuthGuardRejectsMalformedAndDisabledAccounts(t *testing.T) {
 // 断言的是「被拦下 + 403 + 业务码」，而不是「没崩」。
 func TestRequirePermBlocksInsufficientRoles(t *testing.T) {
 	cases := []struct {
-		role     string
-		perm     string
-		allowed  bool
+		role    string
+		perm    string
+		allowed bool
 	}{
 		// 超级管理员全通。
 		{role: roleSuperAdmin, perm: "finance", allowed: true},
@@ -242,7 +242,7 @@ func TestPatchWelfarePoolEnforcesFrozenFloor(t *testing.T) {
 		walletpkg.WelfarePoolFrozen).Error; err != nil {
 		t.Fatalf("重置福利池失败: %v", err)
 	}
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	cases := []struct {
 		name     string
@@ -317,7 +317,7 @@ func TestCloseFinanceOrderConcurrentLocalFallback(t *testing.T) {
 	db := openMoneyFixture(t, "close_order_race")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
 	newOrder(t, db, "UGB20261208999", ugb.RechargeStatusCreated)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	const goroutines = 8
 	var wg sync.WaitGroup
@@ -378,12 +378,13 @@ func TestCloseFinanceOrderConcurrentLocalFallback(t *testing.T) {
 func TestWalletAdjustUnpaidPoolCannotGoNegative(t *testing.T) {
 	db := openMoneyFixture(t, "adj_paid_floor")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 1200, 0, 5)
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	// 先扣 5（恰好扣光）。
 	code, body := callWalletAdjust(h, adjustRequest{
-		userID: "1200", body: adjustBody("paid", -5, "paid-exact", "Passw0rd!23"),
+		userID: "1200", body: adjustBodyMFA(t, mfaSecret, "paid", -5, "paid-exact"),
 	})
 	if code != http.StatusOK {
 		t.Fatalf("扣光 paid 池失败 status=%d body=%s", code, body)
@@ -393,7 +394,7 @@ func TestWalletAdjustUnpaidPoolCannotGoNegative(t *testing.T) {
 	}
 	// 再扣 1：必须明确余额不足，且不能变成负数。
 	code, body = callWalletAdjust(h, adjustRequest{
-		userID: "1200", body: adjustBody("paid", -1, "paid-over", "Passw0rd!23"),
+		userID: "1200", body: adjustBodyMFA(t, mfaSecret, "paid", -1, "paid-over"),
 	})
 	if code != http.StatusBadRequest {
 		t.Fatalf("超额扣减状态=%d 期望 400 body=%s", code, body)
@@ -416,7 +417,11 @@ func TestWalletAdjustUnpaidPoolCannotGoNegative(t *testing.T) {
 func TestWalletAdjustCreatesWalletOnFirstTouch(t *testing.T) {
 	db := openMoneyFixture(t, "adj_first_touch")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	mfaSecret := bindAdminMFA(t, db, 1)
+	// 用户必须是真实存在的 ACTIVE 账号：调账前置校验会先查 User（#75），
+	// 这里只锁定「钱包行在并发首触下只建一条」，不再顺带测「无主钱包」。
+	seedUser(t, db, 1300, "首触用户", "13900001300", "ACTIVE")
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	const goroutines = 6
 	var wg sync.WaitGroup
@@ -427,7 +432,7 @@ func TestWalletAdjustCreatesWalletOnFirstTouch(t *testing.T) {
 			defer wg.Done()
 			code, body := callWalletAdjust(h, adjustRequest{
 				userID: "1300",
-				body:   adjustBody("paid", 3, fmt.Sprintf("first-%02d", idx), "Passw0rd!23"),
+				body:   adjustBodyMFA(t, mfaSecret, "paid", 3, fmt.Sprintf("first-%02d", idx)),
 			})
 			if code == http.StatusOK {
 				atomic.AddInt64(&okCount, 1)
@@ -459,7 +464,7 @@ func TestWalletAdjustCreatesWalletOnFirstTouch(t *testing.T) {
 func TestDashboardAndLedgerQueriesSurviveEmptyDB(t *testing.T) {
 	db := openMoneyFixture(t, "empty_dashboard")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
-	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true}}
+	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {

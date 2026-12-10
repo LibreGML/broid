@@ -27,7 +27,11 @@ type VipPlanConfig struct {
 	Recommend    bool      `gorm:"column:recommend"`
 	Sort         int       `gorm:"column:sort"`
 	Enabled      bool      `gorm:"column:enabled"`
-	CreatedAt    time.Time `gorm:"column:created_at"`
+	// Version 是乐观锁列：管理端保存必须带上读到的 version，
+	// 冲突时返回 409 而不是整行覆盖别人的改价（#73）。
+	Version   int64     `gorm:"column:version"`
+	UpdatedBy string    `gorm:"column:updated_by"`
+	CreatedAt time.Time `gorm:"column:created_at"`
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 

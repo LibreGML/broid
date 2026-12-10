@@ -11,7 +11,9 @@ import "embed"
 // ERR: （本文件无直接 response.Error/Failure 码）
 const (
 	TableName          = "ugb_schema_migrations"
-	LatestVersion uint = 117
+	LatestVersion uint = 119
+	// Schema 119: ugb_recharge_order.vip_tier_snapshot/vip_days_snapshot/refund_state（现金会员按下单快照履约 + 补退款态，见 #72）.
+	// Schema 118: ugb_vip_plan.version/updated_by（套餐定价乐观锁 + 修改人留痕，见 #73）.
 	// Schema 117: ugb_vip_plan（会员四档定价落表，管理端改价 APP 端即时读最新）.
 	// Schema 116: ugb_office_contact（官网联系表单落表 + 10 分钟指纹去重；116 避开 114/115 的管理端迁移）.
 	// Schema 115: admin.must_change_password（建号强制首登改密）.
@@ -49,7 +51,7 @@ const (
 	// Schema 84: dual-pool wallet (welfare/paid) + welfare daily + ledger split cols.
 	MinMigrationVersion uint = 73
 	MinRuntimeVersion   uint = 74
-	MaxRuntimeVersion   uint = 117
+	MaxRuntimeVersion   uint = 119
 )
 
 // Embedded avoids dependence on a process working directory or a mounted source tree.
