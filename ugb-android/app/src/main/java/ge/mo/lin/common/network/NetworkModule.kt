@@ -46,6 +46,15 @@ object NetworkModule {
             .build()
     }
 
+    /** Foreground presence uses the same TLS and token refresh policy as the HTTP API. */
+    val presenceHttp: OkHttpClient by lazy {
+        authorizedClient().newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .pingInterval(8, TimeUnit.SECONDS)
+            .build()
+    }
+
     /** Large media only: same auth, refresh and TLS policy, bounded upload timeout. */
     val mediaApi: ApiService by lazy {
         val client = authorizedClient().newBuilder().writeTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS).build()

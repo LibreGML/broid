@@ -78,6 +78,9 @@ func (h handler) patchVipPrivacy(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
 		return
 	}
+	if body.HideOnline != nil && h.opts.PresenceChanged != nil {
+		h.opts.PresenceChanged(c.Request.Context(), body.UserID)
+	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "VIP_PRIVACY_PATCH",
 		"user:"+strconv.FormatInt(body.UserID, 10),

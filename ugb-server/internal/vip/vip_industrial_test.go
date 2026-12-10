@@ -314,6 +314,19 @@ func TestMySQLAppearsOnline(t *testing.T) {
 	if AppearsOnline(ctx, db, uid, true) {
 		t.Fatal("隐身后不应显示在线")
 	}
+	const permanent = int64(9108)
+	seedMembership(t, db, permanent, "PURPLE", nil)
+	if _, err := SetPrivacy(ctx, db, permanent, &hide, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	hidden, err := OnlineHiddenUntil(ctx, db, []int64{uid, permanent, 9109})
+	if err != nil {
+		t.Fatal(err)
+	}
+	permanentUntil, found := hidden[permanent]
+	if len(hidden) != 2 || !found || !permanentUntil.IsZero() || hidden[uid].Sub(future).Abs() > time.Second {
+		t.Fatalf("unexpected presence privacy deadlines: %+v", hidden)
+	}
 }
 
 // TestMySQLEitherMemberActive 双方任一会员即可（视频通话规则）。

@@ -164,7 +164,7 @@
                             android:maxLines="1"
                             android:textColor="#FF999999"
                             android:textSize="11sp"
-                            tools:text="6小时前" />
+                            android:text="@string/chat_presence_unknown" />
                     </LinearLayout>
                 </LinearLayout>
 

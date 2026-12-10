@@ -41,7 +41,8 @@ type RegisterOptions struct {
 	// nil 时退化为进程内计数：单副本部署仍然有效，只是不跨副本共享。
 	Redis *redis.Client
 	// RedisPrefix 与 Redis 配对，避免多环境共用一套键。
-	RedisPrefix string
+	RedisPrefix     string
+	PresenceChanged func(context.Context, int64)
 }
 
 // OrderCloseResult 支付域关单结果：WechatResult 写进审计，AlreadyClosed/Paid 决定回给运营的状态。

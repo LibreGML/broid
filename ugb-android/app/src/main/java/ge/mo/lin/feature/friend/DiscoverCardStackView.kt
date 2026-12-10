@@ -46,6 +46,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
         fun onOpen(user: DiscoverUserItem)
         fun onFollow(user: DiscoverUserItem)
         fun onNearEnd()
+        fun onVisibleUsersChanged()
     }
 
     var listener: Listener? = null
@@ -53,6 +54,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val users = ArrayList<DiscoverUserItem>()
+    private var presence = emptyMap<String, Boolean>()
     private var cursor = 0
     private var dragging = false
     private var animating = false
@@ -85,6 +87,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
         if (users.isEmpty()) {
             cursor = 0
             removeAllViews()
+            listener?.onVisibleUsersChanged()
             return
         }
         if (resetCursor) {
@@ -111,6 +114,16 @@ class DiscoverCardStackView @JvmOverloads constructor(
 
     private fun visibleDepth(): Int = minOf(VISIBLE_DEPTH, users.size)
 
+    fun visibleUserIds(): Set<String> = (0 until visibleDepth()).mapTo(mutableSetOf()) { userAt(it).id }
+
+    fun updatePresence(statuses: Map<String, Boolean>) {
+        presence = statuses
+        for (index in 0 until childCount) {
+            val dot = getChildAt(index).findViewById<View>(R.id.cardOnlineDot)
+            dot.visibility = if (presence[dot.tag as? String] == true) View.VISIBLE else View.GONE
+        }
+    }
+
     private fun rebuild(keepTopTransform: Boolean = false) {
         // 动画中 deferred.request 返回 false：等动画结束后统一重建一次。
         if (!deferred.request()) return
@@ -135,6 +148,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
                 card.rotation = topRot
             }
         }
+        listener?.onVisibleUsersChanged()
         maybePrefetch()
     }
 
@@ -173,7 +187,8 @@ class DiscoverCardStackView @JvmOverloads constructor(
         val follow = root.findViewById<TextView>(R.id.cardFollow)
 
         ge.mo.lin.common.ui.CircularAvatar.load(avatar, user.avatarUrl)
-        online.visibility = if (user.online) View.VISIBLE else View.GONE
+        online.tag = user.id
+        online.visibility = if (presence[user.id] == true) View.VISIBLE else View.GONE
         nickname.text = user.nickname.ifBlank { "用户${user.id}" }
         bio.text = user.bio?.takeIf { it.isNotBlank() } ?: "这个人很懒，什么都没写"
         val uid = user.publicId?.takeIf { it.isNotBlank() } ?: user.id
@@ -471,6 +486,7 @@ class DiscoverCardStackView @JvmOverloads constructor(
             card.alpha = 0f
             layoutStacked(card, depth, animate = true)
         }
+        listener?.onVisibleUsersChanged()
         val top = topCard()
         if (top != null) {
             // 顶卡换人后需重绑交互（原 depth>0 无点击）

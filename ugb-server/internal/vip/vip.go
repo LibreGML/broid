@@ -407,10 +407,11 @@ func resolveAvatarURL(path string) string {
 
 // Service 业务服务（类似 Spring @Service），一般持有 *gorm.DB。
 type Service struct {
-	store   Store
-	db      *gorm.DB
-	now     func() time.Time
-	notices *notice.Publisher
+	store           Store
+	db              *gorm.DB
+	now             func() time.Time
+	notices         *notice.Publisher
+	presenceChanged func(context.Context, int64)
 }
 
 // NewService 构造器（类似构造方法 / Bean 工厂）。
@@ -424,6 +425,15 @@ func NewService(store Store) *Service {
 
 // SetNotices：设置Notices。
 func (s *Service) SetNotices(p *notice.Publisher) { s.notices = p }
+
+func (s *Service) SetPresenceChanged(fn func(context.Context, int64)) { s.presenceChanged = fn }
+
+// PresenceChanged must be called after committing a membership or privacy change.
+func (s *Service) PresenceChanged(ctx context.Context, userID int64) {
+	if s.presenceChanged != nil {
+		s.presenceChanged(ctx, userID)
+	}
+}
 
 // claimedTiers：claimedTiers（见实现）。
 func (s *Service) claimedTiers(ctx context.Context, userID int64) ([]string, map[string]bool, error) {
@@ -1090,7 +1100,11 @@ func (h handler) privacyPut(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
 		return
 	}
-	prefs, err := SetPrivacy(c.Request.Context(), h.service.db, me, body.HideOnline, body.HidePopularity, body.AllowViewFans, body.BlockShare)
+	ctx := c.Request.Context()
+	prefs, err := SetPrivacy(ctx, h.service.db, me, body.HideOnline, body.HidePopularity, body.AllowViewFans, body.BlockShare)
+	if err == nil && body.HideOnline != nil {
+		h.service.PresenceChanged(ctx, me)
+	}
 	h.write(c, prefs, err)
 }
 

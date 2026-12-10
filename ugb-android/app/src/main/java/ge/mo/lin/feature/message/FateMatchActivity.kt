@@ -16,13 +16,17 @@ import android.app.Dialog
 import android.os.Build
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import ge.mo.lin.R
 import ge.mo.lin.common.base.BaseActivity
 import ge.mo.lin.common.network.ApiErrorMapper
 import ge.mo.lin.common.network.FateMatchRequest
 import ge.mo.lin.common.network.NetworkModule
+import ge.mo.lin.common.network.PublicProfile
+import ge.mo.lin.common.presence.PresenceClient
 import ge.mo.lin.common.storage.SessionStore
 import ge.mo.lin.common.ui.UgbSheets
 import ge.mo.lin.common.ui.UgbTip
@@ -32,6 +36,7 @@ import ge.mo.lin.databinding.DialogFateUnlockBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -49,7 +54,17 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
     private var unlockCost = 5L
     private var unlocking = false
     /** 仅预览轮盘，不参与匹配结果。 */
+    private val previewPresenceIds = MutableStateFlow(emptySet<String>())
+    private var previewProfile: PublicProfile? = null
+    private var previewOnline: Boolean? = null
     private var previewId: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            previewProfile = null
+            previewOnline = null
+            previewPresenceIds.value = if (value == null) emptySet() else setOf(value)
+        }
     private var matched: FateCandidate? = null
     private var conversationId: String? = null
     /** null=不限；男/女 与交友发现、服务端白名单一致。 */
@@ -92,6 +107,19 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
         binding.backButton.setOnClickListener { finish() }
         binding.filterButton.setOnClickListener { showFilterSheet() }
         renderFilter()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    PresenceClient.observe(previewPresenceIds).collect { statuses ->
+                        previewOnline = previewId?.let(statuses::get)
+                        renderPreviewMeta()
+                    }
+                } finally {
+                    previewOnline = null
+                    renderPreviewMeta()
+                }
+            }
+        }
         binding.startButton.setOnClickListener {
             val result = matched
             val cid = conversationId
@@ -413,7 +441,7 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
                     binding.wheel.select(index)
                     binding.heroName.text = candidate.name
                     // 小字只放这位用户的真实资料，先上屏本地已取到的字段，资料回来后整行覆盖。
-                    binding.heroMeta.text = previewMeta(candidate, null)
+                    renderPreviewMeta()
                     loadPreviewProfile(candidate)
                 }
             }
@@ -428,7 +456,13 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
      * profile 为 null 时只用列表已带回的字段，绝不编造，也不再出现「预览中」这类说明文案。
      * 资料回来后再调用一次，把同一行替换成完整信息。
      */
-    private fun previewMeta(candidate: FateCandidate, profile: ge.mo.lin.common.network.PublicProfile?): String {
+    private fun renderPreviewMeta() {
+        if (matched != null) return
+        val candidate = candidates.firstOrNull { it.userId == previewId } ?: return
+        binding.heroMeta.text = previewMeta(candidate, previewProfile, previewOnline)
+    }
+
+    private fun previewMeta(candidate: FateCandidate, profile: PublicProfile?, isOnline: Boolean?): String {
         val year = Calendar.getInstance().get(Calendar.YEAR)
         val age = profile?.birthYear
             ?.takeIf { it in 1900..year }
@@ -438,7 +472,7 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
             if (it.startsWith("男") || it == "MALE") "男" else if (it.startsWith("女") || it == "FEMALE") "女" else it
         }
         val city = profile?.city?.takeIf { it.isNotBlank() } ?: candidate.city?.takeIf { it.isNotBlank() }
-        val online = profile?.let { if (it.online) "在线" else "离线" }
+        val online = isOnline?.let { getString(if (it) R.string.chat_online else R.string.chat_offline) }
         val vip = profile?.takeIf { it.vipActive }
             ?.vipTier
             ?.let { tier ->
@@ -469,13 +503,14 @@ class FateMatchActivity : BaseActivity<ActivityFateMatchBinding>() {
                 val profile = NetworkModule.api.userProfile(candidate.userId)
                 if (previewId != candidate.userId || matched != null) return@launch
                 binding.heroName.text = profile.nickname.ifBlank { candidate.name }
-                binding.heroMeta.text = previewMeta(candidate, profile)
+                previewProfile = profile
+                renderPreviewMeta()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 // 拉不到就停在本地已知字段：宁可少显示，也不显示假信息。
                 if (previewId == candidate.userId && matched == null) {
-                    binding.heroMeta.text = previewMeta(candidate, null)
+                    renderPreviewMeta()
                 }
             }
         }
