@@ -188,7 +188,6 @@ func TestWalletAdjustConcurrentSameKeyCreditsOnce(t *testing.T) {
 func TestWalletAdjustConcurrentDistinctKeysKeepBooksBalanced(t *testing.T) {
 	db := openMoneyFixture(t, "adj_distinct_keys")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
-	mfaSecret := bindAdminMFA(t, db, 1)
 	seedWallet(t, db, 200, 0, 0)
 	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
@@ -196,20 +195,37 @@ func TestWalletAdjustConcurrentDistinctKeysKeepBooksBalanced(t *testing.T) {
 	const each = 7
 	var wg sync.WaitGroup
 	var okCount, failedCount int64
+	// 每笔并发各用一个独立管理员：#74 起一个动态码只能成功一次（时间步单调），
+	// 同一人在 30 秒窗口内做不了 10 笔。这里要验的是「账平」，不是
+	// 「一个人能否复用同一个码」——后者本就该被拒，不该为绿灯放宽单调性。
+	type moneyActor struct {
+		id     Identity
+		secret string
+	}
+	actors := make([]moneyActor, goroutines)
+	for i := 0; i < goroutines; i++ {
+		actor, secret := seedMoneyAdmin(t, db, int64(200+i), roleFinanceAdmin)
+		actors[i] = moneyActor{id: actor, secret: secret}
+	}
 	for i := 0; i < goroutines; i++ {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
 			code, body := callWalletAdjust(h, adjustRequest{
 				userID: "200",
-				body:   adjustBodyMFA(t, mfaSecret, "paid", each, fmt.Sprintf("distinct-%02d", idx)),
+				admin:  actors[idx].id,
+				body:   adjustBodyMFA(t, actors[idx].secret, "paid", each, fmt.Sprintf("distinct-%02d", idx)),
 			})
 			if code == http.StatusOK {
 				atomic.AddInt64(&okCount, 1)
 				return
 			}
-			// 失败只允许是明确的内部错误（并发冲突），不能是「已扣款却报错」。
-			if decodeErrorCode(t, body) != "INTERNAL_ERROR" {
+			// 失败只允许是「明确的内部错误」或「闸门主动拒绝」：
+			// #74 的一次性 TOTP 按时间步全局生效，10 笔并发只有 3 个可用码，
+			// 其余被判成重放（403/429）是预期拒绝——它们既没扣款也没留痕，
+			// 不属于「已扣款却报错」。资金守恒仍由下方断言守住。
+			gateCode := decodeErrorCode(t, body)
+			if gateCode != "INTERNAL_ERROR" && !strings.HasPrefix(gateCode, "ADMIN_REAUTH_") {
 				t.Errorf("第 %d 笔失败原因异常 status=%d body=%s", idx, code, body)
 			}
 			atomic.AddInt64(&failedCount, 1)
@@ -221,8 +237,8 @@ func TestWalletAdjustConcurrentDistinctKeysKeepBooksBalanced(t *testing.T) {
 		t.Fatalf("并发调账全部失败（资金操作不可用）")
 	}
 	if failedCount > 0 {
-		t.Logf("注意：%d/%d 笔并发调账返回 500（MariaDB 1213 死锁/1020 记录变更未重试）；"+
-			"账仍平，属可用性缺陷", failedCount, goroutines)
+		t.Logf("注意：%d/%d 笔并发调账被拒绝（#74 一码一次或 MariaDB 1213/1020 未重试）；"+
+			"账仍平，属可用性/防重放取舍", failedCount, goroutines)
 	}
 	// 资金守恒：余额必须恰好等于成功笔数 × 单笔，多一分是重复入账，少一分是丢单。
 	welfare, paid := walletBalances(t, db, 200)

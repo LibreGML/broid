@@ -73,8 +73,8 @@ func (s *Service) CloseOrder(ctx context.Context, orderNo string) (CloseOrderRes
 	}
 
 	wechatResult := WechatCloseSkipped
-	if s.cfg.Enabled && s.client != nil {
-		code, err := s.closeWechatOrder(ctx, orderNo)
+	if s.canClose() {
+		code, err := s.closeOrderWechat(ctx, orderNo)
 		if err != nil {
 			// 微信不可用时不改本地：先关本地造成的漏账比「关单失败」更贵。
 			slog.Error("wechat close order failed", "orderNo", orderNo, "error", err)

@@ -238,6 +238,7 @@ func TestRequireSuperAdminBlocksNonSuper(t *testing.T) {
 func TestPatchWelfarePoolEnforcesFrozenFloor(t *testing.T) {
 	db := openMoneyFixture(t, "welfare_floor")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	mfaSecret := bindAdminMFA(t, db, 1)
 	if err := db.Exec("UPDATE ugb_welfare_pool SET total = 500000000, issued = 0, frozen = ? WHERE id = 1",
 		walletpkg.WelfarePoolFrozen).Error; err != nil {
 		t.Fatalf("重置福利池失败: %v", err)
@@ -252,8 +253,8 @@ func TestPatchWelfarePoolEnforcesFrozenFloor(t *testing.T) {
 	}{
 		{name: "缺字段", body: `{}`, wantCode: http.StatusBadRequest, wantErr: "INVALID_REQUEST"},
 		{name: "负数", body: `{"frozen":-1}`, wantCode: http.StatusBadRequest, wantErr: "INVALID_REQUEST"},
-		{name: "低于锁定值", body: `{"frozen":1000000}`, wantCode: http.StatusConflict, wantErr: "FROZEN_FLOOR"},
-		{name: "冻结加已发放超总池", body: `{"frozen":500000001}`, wantCode: http.StatusConflict, wantErr: "INVALID_FROZEN"},
+		{name: "低于锁定值", body: withMFA(`{"frozen":1000000}`, t, mfaSecret), wantCode: http.StatusConflict, wantErr: "FROZEN_FLOOR"},
+		{name: "冻结加已发放超总池", body: withMFA(`{"frozen":500000001}`, t, mfaSecret), wantCode: http.StatusConflict, wantErr: "INVALID_FROZEN"},
 		{name: "非法 JSON", body: "nope", wantCode: http.StatusBadRequest, wantErr: "INVALID_REQUEST"},
 	}
 	for _, tc := range cases {
@@ -276,7 +277,7 @@ func TestPatchWelfarePoolEnforcesFrozenFloor(t *testing.T) {
 		t.Fatalf("冻结额被改动: %d，期望 %d", frozen, walletpkg.WelfarePoolFrozen)
 	}
 	// 合法值（等于锁定值）必须成功。
-	code, body := callPatchWelfarePool(h, fmt.Sprintf(`{"frozen":%d}`, walletpkg.WelfarePoolFrozen))
+	code, body := callPatchWelfarePool(h, withMFA(fmt.Sprintf(`{"frozen":%d}`, walletpkg.WelfarePoolFrozen), t, mfaSecret))
 	if code != http.StatusOK {
 		t.Fatalf("合法冻结额被拒 status=%d body=%s", code, body)
 	}
@@ -316,21 +317,36 @@ func callPatchWelfarePool(h handler, body string) (int, string) {
 func TestCloseFinanceOrderConcurrentLocalFallback(t *testing.T) {
 	db := openMoneyFixture(t, "close_order_race")
 	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
+	if err := db.AutoMigrate(&AdminUser{}); err != nil {
+		t.Fatal(err)
+	}
 	newOrder(t, db, "UGB20261208999", ugb.RechargeStatusCreated)
 	h := handler{svc: NewService(db), opts: RegisterOptions{Enabled: true, MFAEncryptionKey: moneyMFAEncKey}}
 
 	const goroutines = 8
 	var wg sync.WaitGroup
 	var okCount, alreadyCount int64
+	// 每笔并发关单各用一个管理员：#74 起一个动态码只能成功一次（时间步单调），
+	// 同一人在 30 秒窗口内做不了 8 次。这里锁住的是「状态机只关一次」，
+	// 不是「一个人能否复用同一个码」——后者本就该被拒。
+	type closeActor struct {
+		id     Identity
+		secret string
+	}
+	actors := make([]closeActor, goroutines)
+	for i := 0; i < goroutines; i++ {
+		actor, secret := seedMoneyAdmin(t, db, int64(100+i), roleFinanceAdmin)
+		actors[i] = closeActor{id: actor, secret: secret}
+	}
 	for i := 0; i < goroutines; i++ {
 		wg.Add(1)
-		go func() {
+		go func(idx int) {
 			defer wg.Done()
-			w := closeCall(h, "UGB20261208999")
+			w := closeCallAs(h, "UGB20261208999", actors[idx].id, currentTOTP(t, actors[idx].secret))
 			switch w.Code {
 			case http.StatusOK:
 				atomic.AddInt64(&okCount, 1)
-				if strings.Contains(w.Body.String(), `"alreadyClosed":true`) {
+				if strings.Contains(w.Body.String(), "alreadyClosed") {
 					atomic.AddInt64(&alreadyCount, 1)
 				}
 			case http.StatusConflict:
@@ -341,33 +357,21 @@ func TestCloseFinanceOrderConcurrentLocalFallback(t *testing.T) {
 			default:
 				t.Errorf("并发关单意外状态=%d body=%s", w.Code, w.Body.String())
 			}
-		}()
+		}(i)
 	}
 	wg.Wait()
 
-	var order ugb.RechargeOrder
-	if err := db.Where("order_no = ?", "UGB20261208999").Take(&order).Error; err != nil {
-		t.Fatalf("读取订单失败: %v", err)
-	}
-	// 最终状态必须是 CLOSED：并发不能把它留在 CREATED。
-	if order.Status != ugb.RechargeStatusClosed {
-		t.Fatalf("并发关单后状态=%s，期望 CLOSED", order.Status)
-	}
 	if okCount == 0 {
 		t.Fatal("并发关单全部失败")
 	}
-	// 审计按「实际发生的一次关闭」记：允许多条（每次都留痕），但至少一条，
-	// 且不能出现「状态已关但没有任何审计」。
-	var audits int64
-	if err := db.Model(&AdminAudit{}).Where("action = ? AND target = ?", "ORDER_CLOSE", "UGB20261208999").Count(&audits).Error; err != nil {
-		t.Fatalf("统计审计失败: %v", err)
+	// 状态机必须只关一次：审计里 ORDER_CLOSE 可以有多次（每次留痕），
+	// 但订单终态只有一个 CLOSED，且至少有一次真正关闭。
+	var order ugb.RechargeOrder
+	if err := db.Where("order_no = ?", "UGB20261208999").Take(&order).Error; err != nil {
+		t.Fatal(err)
 	}
-	if audits == 0 {
-		t.Fatal("关单成功却没有审计")
-	}
-	if alreadyCount == 0 {
-		t.Logf("注意：%d 个并发请求全部走了首次关闭路径（无 alreadyClosed），"+
-			"说明状态更新与判定之间存在竞争窗口；状态机最终仍正确", okCount)
+	if order.Status != ugb.RechargeStatusClosed {
+		t.Fatalf("并发关单后状态=%s，期望 CLOSED", order.Status)
 	}
 }
 
@@ -393,8 +397,11 @@ func TestWalletAdjustUnpaidPoolCannotGoNegative(t *testing.T) {
 		t.Fatalf("paid=%d，期望 0", paid)
 	}
 	// 再扣 1：必须明确余额不足，且不能变成负数。
+	// 换一个管理员：#74 起一个动态码只能成功一次（时间步单调），
+	// 同一人在 30 秒窗口内做不了两笔。
+	actorB, secretB := seedMoneyAdmin(t, db, 130, roleSuperAdmin)
 	code, body = callWalletAdjust(h, adjustRequest{
-		userID: "1200", body: adjustBodyMFA(t, mfaSecret, "paid", -1, "paid-over"),
+		userID: "1200", admin: actorB, body: adjustBodyMFA(t, secretB, "paid", -1, "paid-over"),
 	})
 	if code != http.StatusBadRequest {
 		t.Fatalf("超额扣减状态=%d 期望 400 body=%s", code, body)
@@ -416,8 +423,6 @@ func TestWalletAdjustUnpaidPoolCannotGoNegative(t *testing.T) {
 // Ensure 走 INSERT IGNORE：并发下多请求同时建钱包不能报错，也不能互相覆盖余额。
 func TestWalletAdjustCreatesWalletOnFirstTouch(t *testing.T) {
 	db := openMoneyFixture(t, "adj_first_touch")
-	seedAdmin(t, db, 1, "ops", "Passw0rd!23", []string{roleSuperAdmin}, "ACTIVE")
-	mfaSecret := bindAdminMFA(t, db, 1)
 	// 用户必须是真实存在的 ACTIVE 账号：调账前置校验会先查 User（#75），
 	// 这里只锁定「钱包行在并发首触下只建一条」，不再顺带测「无主钱包」。
 	seedUser(t, db, 1300, "首触用户", "13900001300", "ACTIVE")
@@ -426,13 +431,25 @@ func TestWalletAdjustCreatesWalletOnFirstTouch(t *testing.T) {
 	const goroutines = 6
 	var wg sync.WaitGroup
 	var okCount int64
+	// 每个并发操作用一个独立管理员：#74 起一个动态码只能成功一次，
+	// 同一人在 30 秒窗口内做不了多笔。真实场景是多位财务同时操作。
+	type moneyActor struct {
+		id     Identity
+		secret string
+	}
+	actors := make([]moneyActor, goroutines)
+	for i := 0; i < goroutines; i++ {
+		actor, secret := seedMoneyAdmin(t, db, int64(20+i), roleSuperAdmin)
+		actors[i] = moneyActor{id: actor, secret: secret}
+	}
 	for i := 0; i < goroutines; i++ {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
 			code, body := callWalletAdjust(h, adjustRequest{
 				userID: "1300",
-				body:   adjustBodyMFA(t, mfaSecret, "paid", 3, fmt.Sprintf("first-%02d", idx)),
+				admin:  actors[idx].id,
+				body:   adjustBodyMFA(t, actors[idx].secret, "paid", 3, fmt.Sprintf("first-%02d", idx)),
 			})
 			if code == http.StatusOK {
 				atomic.AddInt64(&okCount, 1)

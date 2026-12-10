@@ -2575,3 +2575,40 @@
   font-size: 12.5px;
   line-height: 1.8;
 }
+
+/* ── 二次校验输入（密码 / 动态码）────────────────────────────
+   调账与改价都是资金操作，后端 verifyReauth 会要求二次校验；
+   前端只负责收集与提交，不做任何本地比对。 */
+.reauth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--gap-card) 0 0;
+  margin-top: var(--gap-inline);
+  border-top: 1px solid var(--gm-line);
+}
+
+.reauth__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+}
+
+.reauth__code.ant-input {
+  /* 动态码是 6 位数字：等宽 + 宽字距才好逐位核对 */
+  font-family: var(--gm-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 18px;
+  letter-spacing: 0.32em;
+  text-align: center;
+}
+
+.reauth__hint {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  line-height: 1.7;
+}

@@ -265,22 +265,33 @@ func currentTOTP(t *testing.T, secret string) string {
 	return code
 }
 
-// adminTOTPFor 为同一个幂等键分配一个稳定的「码」。
+// seedMoneyAdmin 造一个已绑定 MFA 的资金管理员，返回其 TOTP secret。
 //
-// 为什么要按 key 分配：#74 要求一个动态码只能成功使用一次，
-// 所以一个用例连续做的多笔操作必须各用各的码；而同一 key 的
-// 客户端重试必须拿到同一个码，才能测出「幂等重放」而不是
-// 「换一个码绕过校验」。
-// 码的形态是「窗口偏移 + 计数器」：偏移取标准容差内的 -1/0/+1，
-// 计数器区分同一偏移下的不同操作，二者一起保证用例内互不重复
-// 又不依赖真实 30 秒窗口推进（否则测试要跑几分钟）。
+// 为什么一个用例要多个管理员：#74 起同一个动态码只能成功使用一次
+// （时间步单调登记），而测试里一个用例常要连续成功多笔资金操作
+// （扣光再超扣、并发多笔调账…）。真实世界里这是「多个财务分别操作」，
+// 不是「一个人在同一 30 秒窗口内做 8 笔」。所以这里按需造多个管理员，
+// 各自独立 secret，既满足一码一次，也不为了测试绿灯去放宽单调性。
+func seedMoneyAdmin(t *testing.T, db *gorm.DB, adminID int64, roles ...string) (Identity, string) {
+	t.Helper()
+	username := fmt.Sprintf("fin%d", adminID)
+	if len(roles) == 0 {
+		roles = []string{roleFinanceAdmin}
+	}
+	seedAdmin(t, db, adminID, username, "Passw0rd!23", roles, "ACTIVE")
+	secret := bindAdminMFA(t, db, adminID)
+	return Identity{ID: adminID, Username: username, Roles: roles}, secret
+}
+
+// adminTOTPFor 取该 secret 当前时间步的动态码。
+//
+// 不再按幂等键分配偏移：新语义是「时间步严格单调」，同一 secret 在
+// 同一 30 秒窗口内只有一个可用 step（±1 容差也已被消费过）。
+// 需要连续成功多笔的用例，改用多个管理员（seedMoneyAdmin）。
 func adminTOTPFor(t *testing.T, secret, key string) string {
 	t.Helper()
-	h := 0
-	for _, ch := range key {
-		h = (h*31 + int(ch)) % 3
-	}
-	return totpAtOffset(t, secret, h-1)
+	_ = key
+	return currentTOTP(t, secret)
 }
 
 // totpAtOffset 取「当前窗口 ± n 个周期」的动态码。
@@ -382,4 +393,27 @@ func containsAll(body string, needles ...string) bool {
 		}
 	}
 	return true
+}
+
+// withMFA 把动态码合并进一个 JSON 请求体。
+//
+// 为什么用字符串合并而不是改每个 handler 的入参结构：
+// 资金闸门是从已缓存的 body 里读 password/mfaCode，
+// 用例只要保证请求体里带上这一项即可，不必为每个接口再造一个 body 类型。
+func withMFA(body string, t *testing.T, secret string) string {
+	t.Helper()
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" || trimmed == "{}" {
+		return fmt.Sprintf(`{"mfaCode":%q}`, currentTOTP(t, secret))
+	}
+	if !strings.HasPrefix(trimmed, "{") || !strings.HasSuffix(trimmed, "}") {
+		return body
+	}
+	inner := strings.TrimSuffix(strings.TrimPrefix(trimmed, "{"), "}")
+	inner = strings.TrimSpace(inner)
+	pair := fmt.Sprintf(`"mfaCode":%q`, currentTOTP(t, secret))
+	if inner == "" {
+		return "{" + pair + "}"
+	}
+	return "{" + inner + "," + pair + "}"
 }

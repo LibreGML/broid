@@ -107,6 +107,8 @@ export type VipPlanConfig = {
   recommend: boolean
   sort: number
   enabled: boolean
+  /** 乐观锁版本：改价时原样带回，服务端据此挡住并发覆盖 */
+  version?: number
   updatedAt: string
 }
 
@@ -127,4 +129,21 @@ export type VipPlanUpdate = Partial<
     | 'sort'
     | 'enabled'
   >
->
+> & {
+  /** 乐观锁版本：带上页面读到的版本，并发编辑时后提交方会被 409 挡住 */
+  version?: number
+  /** 二次校验：改价/改赠币时服务端要求（已绑 MFA 用 mfaCode，未绑定用 password） */
+  password?: string
+  mfaCode?: string
+}
+
+/**
+ * 财务订单退款状态（依赖后端 #72：列表返回 `refundState` 字段）。
+ * - REFUND_REQUIRED：用户已获退款判定但尚未打款 → 管理端必须醒目提示并可处理
+ * - REFUNDED：已退款（带退款流水号 refundNo，用于与微信/银行回单对账）
+ * 空值（字段缺失）表示无需退款，前端按「—」展示，不臆造状态。
+ */
+export type RefundState = 'REFUND_REQUIRED' | 'REFUNDED'
+
+/** 退款状态筛选值；'' = 不过滤（请求里不带 refundState 参数） */
+export type RefundStateFilter = '' | RefundState

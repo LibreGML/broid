@@ -13,6 +13,10 @@ const DashboardPage = lazyPage(() => import('../pages/DashboardPage'))
 const UsersPage = lazyPage(() => import('../pages/users/UsersPage'))
 const FinanceDashboardPage = lazyPage(() => import('../pages/finance/FinanceDashboardPage'))
 const WelfarePoolPage = lazyPage(() => import('../pages/finance/WelfarePoolPage'))
+// 财务订单页已从声明式注册表升级为独立页面（#72）：ResourcePage 无法把
+// 「待退款」当成服务端参数 refundState=REFUND_REQUIRED 随筛选重新请求，
+// 也放不下带二次校验的行操作弹窗。
+const FinanceOrdersPage = lazyPage(() => import('../pages/finance/FinanceOrdersPage'))
 const VipPlansPage = lazyPage(() => import('../pages/vip/VipPlansPage'))
 const CsInboxPage = lazyPage(() => import('../pages/cs/CsInboxPage'))
 const CsConfigPage = lazyPage(() => import('../pages/cs/CsConfigPage'))
@@ -77,13 +81,16 @@ export function AppRoutes() {
         <Route path="users" element={guarded('/users', <UsersPage />)} />
         <Route path="finance/dashboard" element={guarded('/finance/dashboard', <FinanceDashboardPage />)} />
         <Route path="finance/welfare-pool" element={guarded('/finance/welfare-pool', <WelfarePoolPage />)} />
+        <Route path="finance/orders" element={guarded('/finance/orders', <FinanceOrdersPage />)} />
         <Route path="vip/plans" element={guarded('/vip/plans', <VipPlansPage />)} />
         <Route path="cs/inbox" element={guarded('/cs/inbox', <CsInboxPage />)} />
         <Route path="cs/config" element={guarded('/cs/config', <CsConfigPage />)} />
         <Route path="system/health" element={guarded('/system/health', <SystemHealthPage />)} />
         <Route path="system/roles" element={guarded('/system/roles', <SystemRolesPage />)} />
 
-        {RESOURCES.map((def) => (
+        {/* 注册表里保留 finance/orders 的旧定义（其它入口仍引用其说明），
+            但路由由上面的独立页面接管，这里过滤掉避免同 path 注册两次 */}
+        {RESOURCES.filter((def) => def.path !== 'finance/orders').map((def) => (
           <Route
             key={def.path}
             path={def.path}

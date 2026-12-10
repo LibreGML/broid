@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -68,6 +69,12 @@ type Service struct {
 	client  *core.Client
 	notices *notice.Publisher
 	vip     *vip.Service
+	// 以下三个钩子只在测试里注入：真实运行走微信 HTTP（client 非空）。
+	// 抽成字段是因为「未付单收敛 / 查单冲终态 / 饿死修复」这些状态机
+	// 必须能在没有商户私钥的环境里被真实 MySQL 验证，而不是只测纯函数。
+	prepayFn     func(ctx context.Context, order ugb.RechargeOrder) (*AppPayParams, error)
+	queryOrderFn func(ctx context.Context, orderNo string) (state, transactionID string, amountFen int64, err error)
+	closeOrderFn func(ctx context.Context, orderNo string) (string, error)
 }
 
 // SetNotices：设置Notices。
@@ -119,7 +126,7 @@ type AppPayParams struct {
 
 // CreateWechatAppOrder 充值下单并预支付（requestId 幂等）。
 func (s *Service) CreateWechatAppOrder(ctx context.Context, userID int64, packageID int64, clientIP string, requestIDs ...string) (*AppPayParams, error) {
-	if !s.cfg.Enabled || s.client == nil {
+	if !s.canPay() {
 		return nil, errors.New("微信支付未开通")
 	}
 	rawID := ""
@@ -161,8 +168,14 @@ func (s *Service) CreateWechatAppOrder(ctx context.Context, userID int64, packag
 }
 
 // CreateVipWechatAppOrder creates a cash VIP order + WeChat APP prepay (no U币 debit).
+//
+// 下单前必须先收敛该用户其它未付 VIP 单（#72）：
+// 同一用户在微信里同时挂着两笔可支付订单时，任何一笔付款都可能落在「另一笔被关单」上，
+// 钱进了商户号、本地只有已关单，只能走对账；两笔都付则变成两笔权益或一笔退款。
+// 收敛顺序固定「先关微信、再关本地」（复用 CloseOrder）：只关本地会让微信侧继续可付。
+// 关单时微信返回已支付，则当场查单补单，并拒绝本单（VP_ORDER_SETTLING）。
 func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, planID, clientIP string, requestIDs ...string) (*AppPayParams, error) {
-	if !s.cfg.Enabled || s.client == nil {
+	if !s.canPay() {
 		return nil, errors.New("微信支付未开通")
 	}
 	if s.vip == nil {
@@ -174,7 +187,8 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 		return nil, planErr
 	}
 	if !ok || plan.PriceFen <= 0 {
-		return nil, errPlanUnavailable
+		// 套餐下架是业务上可解释的拒绝：包成 *vip.Error，handler 才能透传文案（#72 F10）。
+		return nil, &vip.Error{Status: 400, Code: "PLAN_NOT_FOUND", Message: "套餐不存在或已下架"}
 	}
 	rawID := ""
 	if len(requestIDs) > 0 {
@@ -187,15 +201,54 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	parameters := struct {
 		PlanID string `json:"planId"`
 	}{plan.ID}
+
+	// 幂等短路：预支付参数已缓存，说明这个 requestId 已经完整走完（建单 + 预支付）。
+	// 直接返回缓存，绝不能再走一次收敛——否则会把用户正在支付的那一笔当旧单关掉。
+	if cached, found, err := securityops.Lookup[AppPayParams](s.db.WithContext(ctx), userID, "VIP_CASH_PARAMS", requestID, parameters); err != nil {
+		return nil, err
+	} else if found {
+		return &cached, nil
+	}
+
+	// 同一 requestId 上次已建过单（建单成功但预支付失败 / 进程中断）：只续做预支付。
+	// 否则这里会把自己刚建的单当「别人的未付单」关掉，用户正在支付的窗口和预支付都补不回来。
+	ownOrderNo, ownFound, err := s.ownVipCashOrderNo(ctx, userID, requestID)
+	if err != nil {
+		return nil, err
+	}
+	if ownFound {
+		return s.prepayForOrder(ctx, userID, ownOrderNo, "VIP_CASH_PARAMS", requestID, parameters, plan.ID)
+	}
+
+	settled, err := s.settlePendingVipOrders(ctx, userID, "")
+	if err != nil {
+		// 关不掉旧单就不建新单：否则「同一用户只有一笔未付单」重新被打破。
+		return nil, err
+	}
+	if settled > 0 {
+		// 旧单其实已经支付过：已在同一次调用里补单，本单必须拒绝，避免用户再付一次。
+		return nil, errVipSettling
+	}
+
 	var orderNo string
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 复查必须和建单在同一事务、同一把用户锁里：
+		// 两个并发下单在收敛阶段都会看到「没有旧单」，
+		// 只有锁内复查才能保证最终只落一笔未付单。
+		if err := lockVipCheckoutUser(ctx, tx, userID); err != nil {
+			return err
+		}
+		open, err := countOpenVipOrders(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if open > 0 {
+			// 另一笔刚建出来、还在支付窗口：不抢着关它，让客户端稍后重试。
+			return errVipPending
+		}
 		if err := s.vip.ValidateCashCheckout(ctx, tx, userID, plan); err != nil {
-			// 钻级冲突是业务上可解释的拒绝，单独标记：
-			// 其它错误一律交给上层记日志并回统一文案（#72 F10）。
-			var vipErr *vip.Error
-			if errors.As(err, &vipErr) && (vipErr.Code == "DOWNGRADE_FORBIDDEN" || vipErr.Code == "ALREADY_PURPLE") {
-				return errVipActive
-			}
+			// 钻级冲突是业务上可解释的拒绝（*vip.Error），handler 直接透传 Message；
+			// 其它错误交给上层记日志并回统一文案（#72 F10）。
 			return err
 		}
 		var e error
@@ -226,14 +279,20 @@ func (s *Service) CreateVipWechatAppOrder(ctx context.Context, userID int64, pla
 	return s.prepayForOrder(ctx, userID, orderNo, "VIP_CASH_PARAMS", requestID, parameters, plan.ID)
 }
 
-// 下单可解释的业务错误：handler 据此回稳定文案，
+// 下单时可映射到稳定文案的业务错误：handler 据此回明确错误码，
 // 不再把 SDK/数据库错误原文透给客户端（#72 F10）。
+// 套餐/钻级冲突用 *vip.Error 直接透传 Message（见 CreateVipWechatAppOrder），
+// 这里只处理「上一笔订单」这一层的状态机冲突。
 var (
-	errPlanUnavailable = errors.New("vip plan unavailable")
-	errVipActive       = errors.New("vip tier already active")
+	// errVipSettling：上一笔 VIP 单其实已支付，本单必须拒绝（补单已在同一次调用里完成）。
+	// handler 把它映射成 VP_ORDER_SETTLING，客户端据此提示「正在处理」而不是再付一次。
+	errVipSettling = errors.New("previous vip order settled")
+	// errVipPending：同一用户还有一笔 VIP 单在支付窗口里，本单必须拒绝。
+	// 这是「同一用户不能同时存在两笔未付 VIP 单」的正面约束：并发下单只能一笔成功。
+	errVipPending = errors.New("previous vip order pending")
 )
 
-// prepayForOrder：prepayFor订单。
+// prepayForOrder：下单后向微信取预支付参数，并把参数按 requestId 缓存。
 func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, paramsOp, requestID string, parameters any, logRef any) (*AppPayParams, error) {
 	if cached, found, err := securityops.Lookup[AppPayParams](s.db.WithContext(ctx), userID, paramsOp, requestID, parameters); err != nil {
 		return nil, err
@@ -251,48 +310,62 @@ func (s *Service) prepayForOrder(ctx context.Context, userID int64, orderNo, par
 		order.ClientIP = "127.0.0.1"
 	}
 
-	svc := app.AppApiService{Client: s.client}
-	resp, _, err := svc.PrepayWithRequestPayment(ctx,
-		app.PrepayRequest{
-			Appid:       core.String(s.cfg.AppID),
-			Mchid:       core.String(s.cfg.MchID),
-			Description: core.String(order.ProductName),
-			OutTradeNo:  core.String(orderNo),
-			NotifyUrl:   core.String(s.cfg.NotifyURL),
-			Amount: &app.Amount{
-				Total:    core.Int64(int64(order.AmountFen)),
-				Currency: core.String("CNY"),
+	var params AppPayParams
+	if s.prepayFn != nil {
+		// 测试注入：只有订单号与金额是断言点，其余字段由实现给出占位值。
+		injected, err := s.prepayFn(ctx, order)
+		if err != nil {
+			slog.Error("wechat app prepay failed", "orderNo", orderNo, "userID", userID, "ref", logRef, "reason", "injected")
+			return nil, fmt.Errorf("%s", wechatPayUserMessage(err))
+		}
+		if injected == nil {
+			return nil, errors.New("微信未返回支付凭据")
+		}
+		params = *injected
+	} else {
+		svc := app.AppApiService{Client: s.client}
+		resp, _, err := svc.PrepayWithRequestPayment(ctx,
+			app.PrepayRequest{
+				Appid:       core.String(s.cfg.AppID),
+				Mchid:       core.String(s.cfg.MchID),
+				Description: core.String(order.ProductName),
+				OutTradeNo:  core.String(orderNo),
+				NotifyUrl:   core.String(s.cfg.NotifyURL),
+				// 显式下发失效时间（下单后 2 小时）：查单任务用同一个时长判断
+				// 「NOTPAY 是否已经过期」，两边口径必须一致，否则会关掉用户还在支付的单。
+				TimeExpire: core.Time(time.Now().UTC().Add(prepayExpire)),
+				Amount: &app.Amount{
+					Total:    core.Int64(int64(order.AmountFen)),
+					Currency: core.String("CNY"),
+				},
+				SceneInfo: &app.SceneInfo{
+					PayerClientIp: core.String(order.ClientIP),
+				},
 			},
-			SceneInfo: &app.SceneInfo{
-				PayerClientIp: core.String(order.ClientIP),
-			},
-		},
-	)
-	if err != nil {
-		slog.Error("wechat app prepay failed", "orderNo", orderNo, "userID", userID, "ref", logRef, "reason", "provider_rejected")
-		return nil, fmt.Errorf("%s", wechatPayUserMessage(err))
+		)
+		if err != nil {
+			slog.Error("wechat app prepay failed", "orderNo", orderNo, "userID", userID, "ref", logRef, "reason", "provider_rejected")
+			return nil, fmt.Errorf("%s", wechatPayUserMessage(err))
+		}
+		params = AppPayParams{
+			AppID:     s.cfg.AppID,
+			PartnerID: deref(resp.PartnerId),
+			PrepayID:  deref(resp.PrepayId),
+			Package:   deref(resp.Package),
+			NonceStr:  deref(resp.NonceStr),
+			Timestamp: deref(resp.TimeStamp),
+			Sign:      deref(resp.Sign),
+		}
 	}
-	prepayID := ""
-	if resp.PrepayId != nil {
-		prepayID = *resp.PrepayId
-	}
-	if prepayID == "" {
+	// 订单号以本地为准：注入实现不得改写它，返回给客户端的 out_trade_no 必须就是这一单。
+	params.OrderNo = orderNo
+	if params.PrepayID == "" {
 		return nil, errors.New("微信未返回支付凭据")
 	}
 
-	params := AppPayParams{
-		OrderNo:   orderNo,
-		AppID:     s.cfg.AppID,
-		PartnerID: deref(resp.PartnerId),
-		PrepayID:  prepayID,
-		Package:   deref(resp.Package),
-		NonceStr:  deref(resp.NonceStr),
-		Timestamp: deref(resp.TimeStamp),
-		Sign:      deref(resp.Sign),
-	}
 	var result AppPayParams
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&order).Update("wx_prepay_id", prepayID).Error; err != nil {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&order).Update("wx_prepay_id", params.PrepayID).Error; err != nil {
 			return err
 		}
 		var e error
@@ -504,4 +577,175 @@ func ParsePackageID(raw string) (int64, error) {
 		return 0, errors.New("invalid packageId")
 	}
 	return id, nil
+}
+
+// canPay 判断是否具备向微信下单/预支付的能力：真实运行看 client，测试里看注入的 prepayFn。
+func (s *Service) canPay() bool {
+	return s.prepayFn != nil || (s.cfg.Enabled && s.client != nil)
+}
+
+// canQuery 判断是否具备主动查单的能力（真实 client 或测试注入）。
+func (s *Service) canQuery() bool {
+	return s.queryOrderFn != nil || (s.cfg.Enabled && s.client != nil)
+}
+
+// canClose 判断是否具备向微信关单的能力（真实 client 或测试注入）。
+func (s *Service) canClose() bool {
+	return s.closeOrderFn != nil || (s.cfg.Enabled && s.client != nil)
+}
+
+// queryOrder 是主动查单的唯一入口：生产走微信 HTTP，测试注入可替换。
+func (s *Service) queryOrder(ctx context.Context, orderNo string) (state, transactionID string, amountFen int64, err error) {
+	if s.queryOrderFn != nil {
+		return s.queryOrderFn(ctx, orderNo)
+	}
+	return s.queryWechatOrder(ctx, orderNo)
+}
+
+// closeOrderWechat 是向微信关单的唯一入口：生产走微信 HTTP，测试注入可替换。
+func (s *Service) closeOrderWechat(ctx context.Context, orderNo string) (string, error) {
+	if s.closeOrderFn != nil {
+		return s.closeOrderFn(ctx, orderNo)
+	}
+	return s.closeWechatOrder(ctx, orderNo)
+}
+
+// lockVipCheckoutUser 拿「该用户的下单锁」。
+//
+// 为什么用 ugb_user_domain_lock 的 (user_id,'VIP_CASH_ORDER') 行做用户级串行化：
+// 它和资金闸门的 (0,'ASSET_PROTOCOL_BARRIER')、(0,'PAYMENT_SETTLE') 不冲突，
+// 也不依赖 ugb_user 表在展开阶段是否已就绪；INSERT ... ON DUPLICATE KEY 保证行存在，
+// 随后的 SELECT ... FOR UPDATE 才是真正的排他点（只 INSERT 不会锁住后续读者）。
+func lockVipCheckoutUser(ctx context.Context, tx *gorm.DB, userID int64) error {
+	if userID <= 0 {
+		return errors.New("invalid user")
+	}
+	if err := tx.WithContext(ctx).Exec(`INSERT INTO ugb_user_domain_lock (user_id,domain,created_at) VALUES (?,'VIP_CASH_ORDER',?)
+		ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)`, userID, time.Now().UTC()).Error; err != nil {
+		return err
+	}
+	var held int64
+	if err := tx.WithContext(ctx).Raw(`SELECT user_id FROM ugb_user_domain_lock
+		WHERE user_id=? AND domain='VIP_CASH_ORDER' FOR UPDATE`, userID).Scan(&held).Error; err != nil {
+		return err
+	}
+	if held != userID {
+		return errors.New("vip checkout lock not acquired")
+	}
+	return nil
+}
+
+// listOpenVipOrders 列出该用户还没落终态的现金会员单（锁内读，看到的是已提交的最新状态）。
+func listOpenVipOrders(ctx context.Context, tx *gorm.DB, userID int64, excludeOrderNo string) ([]ugb.RechargeOrder, error) {
+	q := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("user_id=? AND product_kind=? AND channel=? AND status=?",
+			userID, ugb.ProductKindVIP, ugb.RechargeChannelWechat, ugb.RechargeStatusCreated)
+	if excludeOrderNo != "" {
+		q = q.Where("order_no<>?", excludeOrderNo)
+	}
+	var rows []ugb.RechargeOrder
+	if err := q.Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// countOpenVipOrders 数该用户还没落终态的现金会员单：建单前的锁内复查用它。
+func countOpenVipOrders(ctx context.Context, tx *gorm.DB, userID int64) (int64, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Model(&ugb.RechargeOrder{}).
+		Where("user_id=? AND product_kind=? AND channel=? AND status=?",
+			userID, ugb.ProductKindVIP, ugb.RechargeChannelWechat, ugb.RechargeStatusCreated).
+		Count(&n).Error; err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// ownVipCashOrderNo 返回「同一个 requestId 已经建出来的现金会员单号」。
+//
+// 为什么要查：建单成功后预支付可能失败（网络抖动 / 微信报错），客户端会用同一个 requestId 重试。
+// 此时若把它当成「别人的未付单」关掉，用户正在支付的窗口就没了，预支付也永远补不回来。
+// 记录来自资金闸门的 ugb_security_operation（operation=VIP_CASH_ORDER, result_json=订单号）。
+func (s *Service) ownVipCashOrderNo(ctx context.Context, userID int64, requestID string) (string, bool, error) {
+	var raw []byte
+	if err := s.db.WithContext(ctx).Raw(`SELECT result_json FROM ugb_security_operation
+		WHERE actor_user_id=? AND operation=? AND request_id=? AND status='DONE'`,
+		userID, "VIP_CASH_ORDER", requestID).Scan(&raw).Error; err != nil {
+		return "", false, err
+	}
+	if len(raw) == 0 {
+		return "", false, nil
+	}
+	var orderNo string
+	if err := json.Unmarshal(raw, &orderNo); err != nil || orderNo == "" {
+		// 记录存在但内容异常：不能当作「没有」继续下单，否则会绕过幂等重复建单。
+		return "", false, fmt.Errorf("invalid vip cash order receipt: %w", err)
+	}
+	return orderNo, true, nil
+}
+
+// pendingCloseGrace 是「新单刚建出来多久内不主动关」的宽限。
+// 为什么要宽限：用户点击下单后立刻在微信里付款，另一次下单请求（重试/并发）若把这笔关掉，
+// 就会出现「已预支付却被关单」的漏账；30 秒足够覆盖正常支付窗口，又短到不影响换套餐。
+const pendingCloseGrace = 30 * time.Second
+
+// settlePendingVipOrders 把该用户所有「未付 VIP 单」收敛掉，返回本次当场补单成功的笔数。
+//
+// 为什么分成「锁内列出」+「锁外逐笔关单」两段：
+// CloseOrder 自己开事务（微信关单 + 本地 CAS），补单 MarkPaid 也必须独立事务——
+// 在同一个长事务里既持用户锁又去补单，会和 MarkPaid 的订单行锁互相等待（死锁）。
+// 锁只用来保证「列出旧单」看到的是已提交的最新状态；关单本身幂等，重复执行不会出错。
+func (s *Service) settlePendingVipOrders(ctx context.Context, userID int64, excludeOrderNo string) (int, error) {
+	if !s.canClose() {
+		// 关单能力不可用时不能建新单：否则「先关旧单」的约束会退化成没有约束。
+		return 0, errors.New("微信支付未开通")
+	}
+	var pendings []ugb.RechargeOrder
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockVipCheckoutUser(ctx, tx, userID); err != nil {
+			return err
+		}
+		var e error
+		pendings, e = listOpenVipOrders(ctx, tx, userID, excludeOrderNo)
+		return e
+	}); err != nil {
+		return 0, err
+	}
+	now := time.Now().UTC()
+	settled := 0
+	for _, order := range pendings {
+		if ctx.Err() != nil {
+			return settled, ctx.Err()
+		}
+		if order.CreatedAt.After(now.Add(-pendingCloseGrace)) {
+			// 刚建出来、用户可能正在微信里支付：不抢着关，交给建单复查返回 VP_ORDER_PENDING，
+			// 让客户端「稍后重试」；30 秒后再下单时它才会被当成旧单收敛。
+			continue
+		}
+		_, err := s.CloseOrder(ctx, order.OrderNo)
+		if errors.Is(err, ErrOrderPaid) {
+			// 微信侧已支付：当场查单补单，钱不能停在「已关单」上。
+			state, txID, amountFen, qErr := s.queryOrder(ctx, order.OrderNo)
+			if qErr != nil {
+				return settled, fmt.Errorf("settle pending vip order %s: %w", order.OrderNo, qErr)
+			}
+			if state != "SUCCESS" {
+				// 关单返回已支付、查单却不是终态：不建新单，等下一轮查单确认。
+				return settled, errVipSettling
+			}
+			if pErr := s.MarkPaid(ctx, order.OrderNo, txID, amountFen); pErr != nil {
+				var reconcile *ReconcileRequiredError
+				if !errors.As(pErr, &reconcile) {
+					return settled, fmt.Errorf("settle pending vip order %s: %w", order.OrderNo, pErr)
+				}
+			}
+			settled++
+			continue
+		}
+		if err != nil {
+			return settled, fmt.Errorf("close pending vip order %s: %w", order.OrderNo, err)
+		}
+	}
+	return settled, nil
 }

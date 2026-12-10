@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/yougeban/ugb-server/internal/mall"
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 	"github.com/yougeban/ugb-server/internal/vip"
@@ -142,7 +142,9 @@ type vipPlanItem struct {
 	Recommend    bool   `json:"recommend"`
 	Sort         int    `json:"sort"`
 	Enabled      bool   `json:"enabled"`
-	UpdatedAt    string `json:"updatedAt"`
+	// Version 供前端改价时原样带回：并发编辑时后提交方会被 409 挡住（#73）。
+	Version   int64  `json:"version"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // toVipPlanItem：to会员Plan道具。
@@ -156,7 +158,8 @@ func toVipPlanItem(r ugb.VipPlanConfig) vipPlanItem {
 		ID: r.ID, Tier: r.Tier, Name: r.Name, Subtitle: r.Subtitle, Days: r.Days,
 		PriceFen: r.PriceFen, PriceYuan: yuan, PriceDiamond: r.PriceDiamond,
 		PriceU: r.PriceU, GiftU: r.GiftU, Tag: r.Tag, Recommend: r.Recommend,
-		Sort: r.Sort, Enabled: r.Enabled, UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339),
+		Sort: r.Sort, Enabled: r.Enabled, Version: r.Version,
+		UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -174,30 +177,68 @@ func (h handler) listVipPlans(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
 
-// vipGiftPriceRatio 是赠币相对价格的上限倍率：赠币 U币数不得超过价格的该倍数。
-//
-// 为什么按价格挂钩而不是给一个固定数字：四档价格相差一个数量级，
-// 固定上限要么卡死高价档（紫钻 6980 赠币本来就不小），要么放过低价档
-// （1 元套餐赠 1000 万）。按价格的倍率约束才能同时守住两头。
-const vipGiftPriceRatio = 100
+// maxVipPlanDays 是会员天数的上限（10 年）。
+// 超过它的「长期会员」不是运营档位，而是到期计算与权益表的溢出风险。
+const maxVipPlanDays = 3650
 
-// validateGiftAgainstPrice 校验赠币与价格挂钩，挡住「1 元买千万赠币」。
+// validateGiftAgainstPrice 校验赠币与价格等价，挡住「1 元买千万赠币」。
+//
+// 为什么按「1 元 = 10 U币」而不是「价格的 100 倍」：U 币本身就是按
+// 1 元 = 10 U 计价的（与商城结算同一常量 mall.DefaultFenPerU）。
+// 按 100 倍封顶等于允许 1 元套餐配 1 万赠币（价值 1000 元），
+// 上限宽了 1000 倍、形同虚设——这正是 #73 复核要求修掉的那一条。
+// 这个比例是资金安全参数：改它必须走代码评审，不进可配置项。
 func validateGiftAgainstPrice(p ugb.VipPlanConfig) error {
 	if p.GiftU <= 0 {
 		return nil
 	}
-	// 只收钻石/U币的档位没有金额，赠币按钻石单价换算成「等价分」再比。
-	base := int64(p.PriceFen)
-	if base <= 0 {
-		base = p.PriceU*100 + p.PriceDiamond
+	// 现金档位：赠币 ≤ price_fen / FenPerU。种子 1:1（98 元送 980 U币）
+	// 正好落在边界上，不因修复而被拒。
+	if p.PriceFen > 0 {
+		limit := int64(p.PriceFen) / mall.DefaultFenPerU
+		if p.GiftU > limit {
+			return fmt.Errorf("赠币 %d 超过上限 %d（%d 分折 %d U币，1 元 = %d U币）",
+				p.GiftU, limit, p.PriceFen, limit, mall.DefaultFenPerU)
+		}
+		return nil
 	}
-	if base <= 0 {
+	// U币/钻石计价的档位没有金额：赠币不得超过所付 U币数，
+	// 否则「只收 U币」的档位同样能凭空铸币。
+	baseU := p.PriceU
+	if baseU <= 0 {
+		baseU = p.PriceDiamond
+	}
+	if baseU <= 0 {
 		return fmt.Errorf("赠币套餐必须有价格（金额或钻石/U币）")
 	}
-	if p.GiftU > base*vipGiftPriceRatio {
-		return fmt.Errorf("赠币 %d 超过上限 %d（价格的 %d 倍）", p.GiftU, base*vipGiftPriceRatio, vipGiftPriceRatio)
+	if p.GiftU > baseU {
+		return fmt.Errorf("赠币 %d 超过所付 U币 %d", p.GiftU, baseU)
 	}
 	return nil
+}
+
+// planPriceJumped 判断本次改价是否超过 ±50%（任一计价字段）。
+// 改 priceU / priceDiamond 而绕过确认的路径也要被同一阈值覆盖。
+func planPriceJumped(before, after ugb.VipPlanConfig) bool {
+	return moneyJumpTooLarge(int64(before.PriceFen), int64(after.PriceFen)) ||
+		moneyJumpTooLarge(before.PriceDiamond, after.PriceDiamond) ||
+		moneyJumpTooLarge(before.PriceU, after.PriceU)
+}
+
+// moneyJumpTooLarge 判断 after 相对 before 是否涨超 50% 或跌超 50%。
+// 严格比较：涨 50% / 跌到一半仍在正常促销区间，不需要额外确认。
+func moneyJumpTooLarge(before, after int64) bool {
+	if before == after {
+		return false
+	}
+	if before <= 0 {
+		// 从「不计价」变成计价也是无界跳变。
+		return after > 0
+	}
+	if after <= 0 {
+		return true
+	}
+	return after*2 > before*3 || after*2 < before
 }
 
 // changesMoney 判断本次请求是否动了资金参数（价格或赠币）。
@@ -281,11 +322,16 @@ func (h handler) updateVipPlan(c *gin.Context) {
 		// Version 是客户端读到的乐观锁版本：并发编辑时后提交的一方会给
 		// 409 并重读，而不是把别人刚改的价格整行覆盖回去（#73）。
 		Version *int64 `json:"version"`
+		// ConfirmLargeChange 是「单次改价超过 ±50%」的显式确认：
+		// 98 元一次改成 200 元（或 1 元）是改价事故的典型形态，
+		// 前端二次确认过才允许落库，服务端据此拒绝误触与脚本化改价。
+		ConfirmLargeChange bool `json:"confirmLargeChange"`
 		// 改价是不可逆资金参数：价格/赠币变动必须在服务端再校验一次。
 		Password string `json:"password"`
 		MFACode  string `json:"mfaCode"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	// 用 ShouldBindBodyWith：后面的 moneyGate 还要从同一份 body 取密码/动态码。
+	if err := bindMoneyBody(c, &body); err != nil {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "请求体不合法")
 		return
 	}
@@ -297,38 +343,28 @@ func (h handler) updateVipPlan(c *gin.Context) {
 	}
 	// 展开阶段的库还没有 version 列：此时无从比对版本，
 	// 由下面的 updated_at CAS 兜住并发，不能在这里误判 409。
-	hasVersion := ugb.HasVipPlanVersion(ctx, h.svc.db)
+	// 用按库探测的 hasColumn，而不是进程内全局缓存的 ugb.HasVipPlanVersion：
+	// 测试每个用例一个隔离库，全局缓存会把 version 校验整体跳过。
+	hasVersion := hasColumn(ctx, h.svc.db, "ugb_vip_plan", "version")
+	// 有版本列时 PUT 必须带 version（#73）：允许不带等于允许「整行旧值覆盖」，
+	// 运营 A 刚改的价会被运营 B 手上没带版本的页面静默改回原价。
+	if hasVersion && body.Version == nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "缺少 version，请刷新后重试")
+		return
+	}
 	// 先比版本：别人已经改过就必须让运营重读最新价再决定，
 	// 否则页面上的旧值会静默盖掉一次真实改价。
-	if hasVersion && body.Version != nil && *body.Version != row.Version {
+	if hasVersion && *body.Version != row.Version {
 		response.Error(c, http.StatusConflict, "PLAN_VERSION_CONFLICT", "套餐已被他人修改，请刷新后重试")
 		return
 	}
 	// 改价/改赠币是资金参数（gift_u 会进用户付费池），必须二次校验；
 	// 只改文案、排序、上下架不走二次校验，避免运营日常维护被卡。
 	if changesMoney(row, body.PriceFen, body.GiftU, body.PriceDiamond, body.PriceU) {
-		actor := CurrentAdmin(c)
-		// 资金类角色必须先绑定 MFA（#74）：否则改价只剩「再输一遍密码」。
-		if err := h.requireMoneyMFA(ctx, actor); err != nil {
-			if errors.Is(err, errMFARequired) {
-				response.Error(c, http.StatusForbidden, "ADMIN_MFA_REQUIRED", "资金类操作必须先绑定 MFA")
-				return
-			}
-			response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-			return
-		}
-		// scope 用套餐 id + 版本：同一次改价的客户端重试不会被判重放。
-		if err := h.verifyReauth(ctx, actor, body.Password, body.MFACode, fmt.Sprintf("vip-plan:%s:%d", id, row.Version)); err != nil {
-			switch {
-			case errors.Is(err, errReauthRequired):
-				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_REQUIRED", "修改价格或赠币需校验密码或 MFA 动态码")
-			case errors.Is(err, errReauthLocked):
-				response.Error(c, http.StatusTooManyRequests, "ADMIN_REAUTH_LOCKED", "二次校验失败次数过多，请稍后再试")
-			case errors.Is(err, errReauthInvalid):
-				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_FAILED", "二次校验失败")
-			default:
-				response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-			}
+		// 与另外 6 个资金写接口共用同一个闸门（moneygate.go）：
+		// 改价/改赠币会进用户付费池，必须走「已绑 MFA + 服务端二次校验」。
+		// opKey 带上版本：审计能定位「改的是哪一版」，事后可回溯。
+		if _, ok := h.moneyGate(c, fmt.Sprintf("vip-plan:%s:%d", id, row.Version)); !ok {
 			return
 		}
 	}
@@ -391,6 +427,8 @@ func (h handler) updateVipPlan(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_GIFT_U", err.Error())
 		return
 	}
+	// 天数边界 1–3650（紫钻固定 0）：负数与 10 万天都不是运营档位，
+	// 而是到期计算/权益表的溢出风险，属于资金参数错误（#73）。
 	if next.Days < 0 {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "会员天数不能为负数")
 		return
@@ -399,8 +437,22 @@ func (h handler) updateVipPlan(c *gin.Context) {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "紫钻为终身档，天数必须为 0")
 		return
 	}
-	if !strings.EqualFold(next.Tier, "PURPLE") && next.Days == 0 {
-		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "非终身档的会员天数必须大于 0")
+	if !strings.EqualFold(next.Tier, "PURPLE") {
+		if next.Days == 0 {
+			response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "非终身档的会员天数必须大于 0")
+			return
+		}
+		if next.Days > maxVipPlanDays {
+			response.Error(c, http.StatusBadRequest, "INVALID_REQUEST",
+				fmt.Sprintf("会员天数不能超过 %d", maxVipPlanDays))
+			return
+		}
+	}
+	// 单次改价幅度超过 ±50% 必须显式确认：这是「一次点错就整档改价」的
+	// 典型形态，服务端不认前端 confirm 之外的任何隐式假设（#73）。
+	if planPriceJumped(row, next) && !body.ConfirmLargeChange {
+		response.Error(c, http.StatusBadRequest, "PRICE_CHANGE_CONFIRM_REQUIRED",
+			"单次改价幅度超过 50%，需 confirmLargeChange=true")
 		return
 	}
 	actor := CurrentAdmin(c)
@@ -422,8 +474,15 @@ func (h handler) updateVipPlan(c *gin.Context) {
 		// 只是冲突窗口比行版本略宽（同一毫秒内的并发改价）。
 		updates["updated_at"] = time.Now().UTC()
 	}
-	res := h.svc.db.WithContext(ctx).Model(&ugb.VipPlanConfig{}).
-		Where("id = ? AND updated_at = ?", id, row.UpdatedAt).Updates(updates)
+	// hasVersion 时按行版本 CAS（#73）：两人几乎同时提交时，只有先落库的
+	// 一方 RowsAffected=1，后一方得到 0 → 409，值不会被互相覆盖。
+	cas := h.svc.db.WithContext(ctx).Model(&ugb.VipPlanConfig{}).Where("id = ?", id)
+	if hasVersion {
+		cas = cas.Where("version = ?", row.Version)
+	} else {
+		cas = cas.Where("updated_at = ?", row.UpdatedAt)
+	}
+	res := cas.Updates(updates)
 	if res.Error != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "保存失败")
 		return
@@ -439,7 +498,9 @@ func (h handler) updateVipPlan(c *gin.Context) {
 	}
 	// 审计必须有全字段修改前后对比：只记价格与上下架，
 	// 天数/名称/旧赠币被改了也查不出来，等于给资金参数留后门。
-	detail := vipPlanAuditDetail(row, saved)
+	// 审计必须记下本次走的是哪个资金闸门（moneygate.go 挂在 c 上）：
+	// 只记前后值，事后无法确认这次改动有没有经过二次校验。
+	detail := moneyAuditDetail(c, vipPlanAuditDetail(row, saved))
 	_ = AppendAudit(ctx, h.svc.db, actor, "VIP_PLAN_UPDATE", "plan:"+id, detail, clientIP(c))
 	response.Data(c, http.StatusOK, toVipPlanItem(saved))
 }

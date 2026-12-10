@@ -1,21 +1,7 @@
-export const WALLET_EDIT_PASSWORD = 'yinglianwansui'
-const UNLOCK_KEY = 'ugb-admin:wallet-edit-ok'
-
-export function isWalletUnlocked(): boolean {
-  try {
-    return sessionStorage.getItem(UNLOCK_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function markWalletUnlocked() {
-  try {
-    sessionStorage.setItem(UNLOCK_KEY, '1')
-  } catch {
-    /* ignore */
-  }
-}
+// 二次校验（密码 / MFA 动态码）一律交服务端判定，前端不再持有任何口令：
+// 早先这里硬编码了一个「操作密码」并在 sessionStorage 里记一个解锁标记，
+// 那既挡不住任何人（密码就在 bundle 里），也让后端完全不知情。
+// 现在由 ReauthField 收集输入、随请求发给服务端 verifyReauth。
 
 export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

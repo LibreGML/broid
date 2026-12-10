@@ -1,16 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, InputNumber, Skeleton, Tag } from 'antd'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, InputNumber, Skeleton, Tag } from 'antd'
 import { useState } from 'react'
 import { api } from '../../api/admin'
-import { ApiError } from '../../api/http'
 import { PageHeader, StatCard, Surface } from '../../components/ui'
+import { MoneyActionDialog } from './MoneyActionDialog'
 import { usePerm } from '../../stores/auth'
 import { BankOutlined, LockOutlined, SendOutlined, WalletOutlined, SwapOutlined } from '@ant-design/icons'
 
 export default function WelfarePoolPage() {
-  const { message, modal } = App.useApp()
   const qc = useQueryClient()
   const [frozen, setFrozen] = useState<number | null>(null)
+  // PATCH /finance/welfare-pool 已加 moneyGate：必须走带二次校验的弹窗（#73），
+  // 原先只有 modal.confirm，请求里不带任何校验字段，必然 403。
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['welfare-pool'],
@@ -22,16 +24,6 @@ export default function WelfarePoolPage() {
 
   // 后端 PATCH /finance/welfare-pool 需要 requireSuperAdmin；其余角色只读
   const canEdit = usePerm('super')
-
-  const save = useMutation({
-    mutationFn: (value: number) => api.patchWelfarePool(value),
-    onSuccess: () => {
-      message.success('发放上限冻结值已更新')
-      void qc.invalidateQueries({ queryKey: ['welfare-pool'] })
-      setFrozen(null)
-    },
-    onError: (e) => message.error(e instanceof ApiError ? e.message : '更新失败'),
-  })
 
   if (isLoading || !data) {
     return (
@@ -59,6 +51,8 @@ export default function WelfarePoolPage() {
   const circulating = data.circulating ?? data.issued
   const invariantOk = data.invariantOk ?? circulating === data.issued
   const lockedTarget = data.remainingLocked ?? 298_000_000
+  // 弹窗提交时要用的目标值；用户没改就等同当前值（此时保存按钮本身已禁用）
+  const nextFrozen = frozen ?? data.frozen
 
   return (
     <div className="page">
@@ -119,18 +113,8 @@ export default function WelfarePoolPage() {
             />
             <Button
               type="primary"
-              loading={save.isPending}
               disabled={frozen == null || frozen === data.frozen}
-              onClick={() =>
-                modal.confirm({
-                  title: '调整发放上限冻结值',
-                  content: `将冻结值从 ${data.frozen.toLocaleString('zh-CN')} 调整为 ${(frozen ?? 0).toLocaleString('zh-CN')}（影响可发放上限，不改写可用额度口径）。`,
-                  okText: '确认调整',
-                  cancelText: '取消',
-                  okButtonProps: { danger: true },
-                  onOk: () => save.mutateAsync(frozen ?? 0),
-                })
-              }
+              onClick={() => setConfirmOpen(true)}
             >
               保存
             </Button>
@@ -146,6 +130,28 @@ export default function WelfarePoolPage() {
           </p>
         )}
       </Surface>
+
+      <MoneyActionDialog
+        open={confirmOpen}
+        title="调整发放上限冻结值"
+        okText="确认调整"
+        danger
+        successText="发放上限冻结值已更新"
+        intro={
+          <>
+            将冻结值从 <b>{data.frozen.toLocaleString('zh-CN')}</b> 调整为{' '}
+            <b>{nextFrozen.toLocaleString('zh-CN')}</b>（影响可发放上限，不改写可用额度口径）。
+            冻结值不得低于 2.98 亿，下调会让账面倒挂。
+          </>
+        }
+        reauthHint="福利池调整属于资金操作，需服务端二次校验"
+        onCancel={() => setConfirmOpen(false)}
+        onSubmit={(reauth) => api.patchWelfarePool(nextFrozen, reauth)}
+        onDone={() => {
+          void qc.invalidateQueries({ queryKey: ['welfare-pool'] })
+          setFrozen(null)
+        }}
+      />
     </div>
   )
 }

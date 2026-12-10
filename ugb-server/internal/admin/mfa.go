@@ -4,10 +4,12 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
@@ -34,14 +36,48 @@ func generateTOTPSecret(issuer, account string) (secret, otpauthURL string, err 
 	return key.Secret(), key.URL(), nil
 }
 
-// validateTOTP：校验TOTP。
+// validateTOTP：布尔便捷包装，供「绑定动态码」这类一次性动作使用。
+//
+// 需要「只能成功一次」的调用方不能用它：布尔值丢掉了时间步，
+// 只能按码字符串去重，换一个 scope（幂等键）就绕过去了（#74）。
+// 这类调用方必须用 matchTOTPStep 取时间步，再交给凭据闸门登记。
 func validateTOTP(secret, code string) bool {
+	_, ok := matchTOTPStep(secret, code)
+	return ok
+}
+
+// matchTOTPStep 返回 code 命中的时间步（unix/30）与是否命中。
+//
+// 容差与 pquerna 的默认 Validate 一致（前后各一个 30 秒窗口），
+// 所以「屏幕上刚过期的码」在 30 秒内仍然可用，但它的时间步是更小的值，
+// 被一次成功消费后就会被单调规则挡住，不能再被重放。
+// 顺序是先当前窗口再相邻窗口：同一个码在多个窗口下只有当前窗口最可信。
+func matchTOTPStep(secret, code string) (int64, bool) {
 	secret = strings.TrimSpace(secret)
-	code = strings.TrimSpace(code)
-	if secret == "" || code == "" {
-		return false
+	code = trimSpaceASCII(code)
+	if secret == "" || len(code) != 6 {
+		return 0, false
 	}
-	return totp.Validate(code, secret)
+	nowStep := time.Now().Unix() / adminTOTPStepSeconds
+	opts := totp.ValidateOpts{
+		Period:    adminTOTPStepSeconds,
+		Skew:      1,
+		Digits:    otp.DigitsSix,
+		Algorithm: otp.AlgorithmSHA1,
+	}
+	for _, offset := range []int64{0, -1, 1} {
+		step := nowStep + offset
+		// GenerateCodeCustom 按秒取商，所以直接用时间步的起点构造时间。
+		candidate, err := totp.GenerateCodeCustom(secret, time.Unix(step*adminTOTPStepSeconds, 0).UTC(), opts)
+		if err != nil {
+			continue
+		}
+		// 常数时间比较：码的比对不该因为提前返回泄漏「前几位对上了」。
+		if subtle.ConstantTimeCompare([]byte(candidate), []byte(code)) == 1 {
+			return step, true
+		}
+	}
+	return 0, false
 }
 
 // mfaPendingPrefix 标记「已生成但尚未用动态码确认」的密钥。

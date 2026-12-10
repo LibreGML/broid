@@ -1,0 +1,123 @@
+/* ==========================================================================
+   资金操作确认弹窗（#73）—— 追加样式，不改任何既有选择器
+   容器圆角/玻璃底由 antd-md3.css 的 .ant-modal 统一（28px），
+   这里只补内容排版：说明块、字段行、错误条、底部免责语。
+   ========================================================================== */
+
+.money-dialog .ant-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inline);
+}
+
+/* 顶部风险说明：整块浅底 + 圆角，不用大红块吓人，但必须一眼看到 */
+.money-dialog__intro {
+  padding: 12px 14px;
+  border: 1px solid var(--gm-line);
+  border-radius: var(--md-shape-md);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 4.5%, transparent);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.money-dialog__intro b,
+.money-dialog__intro strong {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 660;
+}
+
+/* 附加字段（原因 / 流水号 / 凭证号）：label 在控件上方，圆角一致 */
+.money-dialog__form {
+  margin: 0;
+}
+
+.money-dialog__form .ant-form-item {
+  margin-bottom: var(--gap-inline);
+}
+
+.money-dialog__form .ant-form-item-label > label {
+  font-size: 12.5px;
+  font-weight: 640;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* 字段提示：说明为什么必填，避免用户随便填一串数字糊过去 */
+.money-dialog__hint {
+  margin: 0;
+  color: var(--md-sys-color-warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 错误条：语义色 + 圆角，和说明块同一套质感 */
+.money-dialog__error {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 26%, transparent);
+  border-radius: var(--md-shape-md);
+  background: color-mix(in srgb, var(--md-sys-color-error) 9%, transparent);
+  color: var(--md-sys-color-error);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* 底部免责语：弱化但保留，资金操作需要一句「不可撤销」 */
+.money-dialog__foot {
+  margin: 0;
+  padding-top: 2px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.8;
+}
+
+/* ==========================================================================
+   财务订单「退款状态」列（#72）：待退款必须醒目，已退款安静
+   ========================================================================== */
+
+.refund-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--md-shape-full);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 待退款：警示色实底描边 + 加粗，扫列表时第一眼就能挑出来 */
+.refund-state--alert {
+  background: color-mix(in srgb, var(--md-sys-color-warning) 20%, transparent);
+  color: var(--md-sys-color-warning);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-warning) 42%, transparent);
+  font-weight: 700;
+}
+
+/* 「只看待退款」快捷筛选：与 dt__toolbar 的胶囊型筛选控件同高同圆角 */
+.refund-quick.ant-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--md-shape-full);
+  border-color: color-mix(in srgb, var(--md-sys-color-warning) 32%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-warning) 10%, transparent);
+  color: var(--md-sys-color-warning);
+  font-size: 12.5px;
+  font-weight: 640;
+}
+
+.refund-quick.ant-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--md-sys-color-warning) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--md-sys-color-warning) 16%, transparent) !important;
+  color: var(--md-sys-color-warning) !important;
+}
+
+/* 选中态：实底，明确告诉用户「正在只看待退款」 */
+.refund-quick--on.ant-btn {
+  background: color-mix(in srgb, var(--md-sys-color-warning) 24%, transparent) !important;
+  border-color: color-mix(in srgb, var(--md-sys-color-warning) 58%, transparent) !important;
+  color: var(--md-sys-color-on-warning-container) !important;
+}

@@ -14,7 +14,6 @@ import (
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
-
 // 文件 ugb-server/internal/admin/handlers_mall.go — 管理台 HTTP：商城 相关接口。
 // 定位：全局搜索本文件 LOC: 行，或下方 搜:/ERR:/API: 关键词。
 // LOC: ugb-server/internal/admin/handlers_mall.go
@@ -39,10 +38,12 @@ func registerMall(authed *gin.RouterGroup, h *handler) {
 
 	g.GET("/orders", requirePerm("read"), h.listMallOrders)
 	g.POST("/orders/:id/ship", requirePerm("write"), h.shipMallOrder)
+	// 资金写 #4：商城退款。h.moneyGate("mall-refund:<订单 id>")。
 	g.POST("/orders/:id/refund", requirePerm("finance"), h.refundMallOrder)
 
 	g.GET("/payables", requirePerm("read"), h.listMallPayables)
 	g.GET("/payables/summary", requirePerm("read"), h.mallPayableSummary)
+	// 资金写 #5：商户结算。h.moneyGate("mall-payables-settle:<shopId>")。
 	g.POST("/payables/settle", requirePerm("finance"), h.settleMallPayables)
 }
 
@@ -401,7 +402,13 @@ func (h handler) refundMallOrder(c *gin.Context) {
 		Reason  string `json:"reason"`
 		Confirm bool   `json:"confirm"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || !body.Confirm {
+	// 退款会退回双池余额并冲减商户应付，是资金写接口（#73）：
+	// 与另外 6 处共用同一个闸门，未过二次校验时不退款、不落审计。
+	if _, ok := h.moneyGate(c, "mall-refund:"+strconv.FormatInt(id, 10)); !ok {
+		return
+	}
+	// 用 ShouldBindBodyWith：上面的闸门已读过一次 body，缓存里仍是同一份。
+	if err := bindMoneyBody(c, &body); err != nil || !body.Confirm {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "退款须 confirm=true")
 		return
 	}
@@ -412,7 +419,7 @@ func (h handler) refundMallOrder(c *gin.Context) {
 	}
 	if !res.Replayed {
 		h.mallAudit(c, "MALL_ORDER_REFUND", fmt.Sprintf("mall_order:%d", id),
-			fmt.Sprintf("welfare=%d paid=%d payable=%s reason=%s", res.CreditWelfare, res.CreditPaid, res.PayableAction, body.Reason))
+			moneyAuditDetail(c, fmt.Sprintf("welfare=%d paid=%d payable=%s reason=%s", res.CreditWelfare, res.CreditPaid, res.PayableAction, body.Reason)))
 	}
 	response.Data(c, http.StatusOK, res)
 }
@@ -479,8 +486,14 @@ func (h handler) settleMallPayables(c *gin.Context) {
 		IDs       []int64 `json:"ids"`
 		SettleRef string  `json:"settleRef"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	// 用 ShouldBindBodyWith：后面的 moneyGate 还要从同一份 body 取密码/动态码。
+	if err := bindMoneyBody(c, &body); err != nil {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "参数错误")
+		return
+	}
+	// 结算会把商户应付打成已结算，是资金写接口（#73）：
+	// 与另外 6 处共用同一个闸门，未过二次校验时不结算、不落审计。
+	if _, ok := h.moneyGate(c, "mall-payables-settle:"+strconv.FormatInt(body.ShopID, 10)); !ok {
 		return
 	}
 	res, err := h.mallSvc().SettlePayables(c.Request.Context(), body.ShopID, body.IDs, body.SettleRef)
@@ -489,6 +502,6 @@ func (h handler) settleMallPayables(c *gin.Context) {
 		return
 	}
 	h.mallAudit(c, "MALL_PAYABLE_SETTLE", fmt.Sprintf("shop:%d", body.ShopID),
-		fmt.Sprintf("count=%d totalFen=%d ref=%s", res.Count, res.TotalFen, body.SettleRef))
+		moneyAuditDetail(c, fmt.Sprintf("count=%d totalFen=%d ref=%s", res.Count, res.TotalFen, body.SettleRef)))
 	response.Data(c, http.StatusOK, res)
 }

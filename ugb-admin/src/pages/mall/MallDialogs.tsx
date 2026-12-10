@@ -4,6 +4,9 @@ import { api } from '../../api/admin'
 import type { Row } from '../../api/http'
 import { num, str } from '../../components/cells'
 import type { ResourceCtx } from '../../components/ResourcePage'
+// 退款/结算是资金写操作：二次校验弹窗统一放在资金域（pages/finance），
+// 避免在商城域再长一份必然走样的 403/429 处理。
+import { MoneyActionDialog, MoneyActionTrigger } from '../finance/MoneyActionDialog'
 
 /** 行内「编辑 / 审批」弹窗：打开时以 initial 填表，确认后调用 submit 并刷新列表 */
 function FormDialogButton<V extends object>({
@@ -297,46 +300,100 @@ export function EditProductButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) 
 }
 
 export function RefundOrderButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const trimmed = reason.trim()
   return (
-    <FormDialogButton<{ reason: string }>
-      ctx={ctx}
-      danger
-      label="退款"
-      title={`退款订单 ${str(row, 'orderNo')}`}
-      okText="确认退款"
-      successText="已退款"
-      submit={(v) => api.refundMallOrder(str(row, 'id'), v.reason)}
-    >
-      <p style={{ marginTop: 0 }}>
-        共 {num(row, 'amountU')} U币（福利 {num(row, 'welfareDebit')} / 充值 {num(row, 'paidDebit')}）将原路退回，库存回补；
-        商家应付若已结算会生成负数冲正行。此操作不可逆并写入审计。
-      </p>
-      <Form.Item name="reason" label="退款原因（用户可见）" rules={[{ required: true, message: '请填写原因' }]}>
-        <Input.TextArea rows={2} maxLength={120} showCount />
-      </Form.Item>
-    </FormDialogButton>
+    <>
+      <MoneyActionTrigger
+        label="退款"
+        danger
+        onClick={() => {
+          setReason('')
+          setOpen(true)
+        }}
+      />
+      <MoneyActionDialog
+        open={open}
+        title={`退款订单 ${str(row, 'orderNo')}`}
+        okText="确认退款"
+        danger
+        successText="已退款"
+        onCancel={() => setOpen(false)}
+        onDone={ctx.refresh}
+        intro={
+          <>
+            共 <b>{num(row, 'amountU')}</b> U币（福利 {num(row, 'welfareDebit')} / 充值{' '}
+            {num(row, 'paidDebit')}）将<b>原路退回</b>，库存回补；商家应付若已结算会生成负数
+            冲正行。此操作<b>不可逆</b>并写入审计。
+          </>
+        }
+        fields={
+          <Form.Item label="退款原因（用户可见）" required extra="APP 端订单详情会展示这句话">
+            <Input.TextArea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={2}
+              maxLength={120}
+              showCount
+              placeholder="如：用户取消，商品缺货"
+            />
+          </Form.Item>
+        }
+        fieldsReady={trimmed.length > 0}
+        fieldsHint="请填写退款原因（用户可见），否则无法提交"
+        onSubmit={(reauth) => api.refundMallOrder(str(row, 'id'), trimmed, reauth)}
+      />
+    </>
   )
 }
 
 export function SettleShopButton({ row, ctx }: { row: Row; ctx: ResourceCtx }) {
   const pending = num(row, 'pendingFen')
+  // hooks 必须先于「无待结算就隐藏」的早退，否则行数变化会打乱 hooks 顺序
+  const [open, setOpen] = useState(false)
+  const [settleRef, setSettleRef] = useState('')
+  const trimmed = settleRef.trim()
   if (num(row, 'pendingCount') === 0) return null
   return (
-    <FormDialogButton<{ settleRef: string }>
-      ctx={ctx}
-      primary
-      label="确认打款"
-      title={`确认打款：${str(row, 'shopName')}`}
-      okText="标记已结算"
-      successText="已标记结算"
-      submit={(v) => api.settleMallPayables(num(row, 'shopId'), v.settleRef)}
-    >
-      <p style={{ marginTop: 0 }}>
-        本次净额 ¥{(pending / 100).toFixed(2)}（含退款冲正行）。请先线下完成打款，再填写打款凭证号。
-      </p>
-      <Form.Item name="settleRef" label="打款凭证号" rules={[{ required: true, message: '请填写凭证号' }]}>
-        <Input maxLength={120} autoComplete="off" />
-      </Form.Item>
-    </FormDialogButton>
+    <>
+      <MoneyActionTrigger
+        label="确认打款"
+        primary
+        onClick={() => {
+          setSettleRef('')
+          setOpen(true)
+        }}
+      />
+      <MoneyActionDialog
+        open={open}
+        title={`确认打款：${str(row, 'shopName')}`}
+        okText="标记已结算"
+        successText="已标记结算"
+        onCancel={() => setOpen(false)}
+        onDone={ctx.refresh}
+        intro={
+          <>
+            本次净额 <b>¥{(pending / 100).toFixed(2)}</b>（含退款冲正行）。请先
+            <b>线下完成打款</b>，再填写打款凭证号；标记后不可改，只能对新的应付单重新结算。
+          </>
+        }
+        fields={
+          <Form.Item label="打款凭证号" required extra="银行 / 微信转账单号，商家侧对账用">
+            <Input
+              value={settleRef}
+              onChange={(e) => setSettleRef(e.target.value)}
+              maxLength={120}
+              autoComplete="off"
+              allowClear
+              placeholder="如 2026121000001"
+            />
+          </Form.Item>
+        }
+        fieldsReady={trimmed.length > 0}
+        fieldsHint="请填写打款凭证号，否则无法与商家对账"
+        onSubmit={(reauth) => api.settleMallPayables(num(row, 'shopId'), trimmed, reauth)}
+      />
+    </>
   )
 }

@@ -9,8 +9,6 @@ package pay
 
 import (
 	"errors"
-	"log/slog"
-	"net/http"
 	"github.com/gin-gonic/gin"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/auth/verifiers"
 	"github.com/wechatpay-apiv3/wechatpay-go/core/notify"
@@ -18,6 +16,9 @@ import (
 	"github.com/wechatpay-apiv3/wechatpay-go/utils"
 	"github.com/yougeban/ugb-server/internal/securejson"
 	"github.com/yougeban/ugb-server/internal/securityops"
+	"github.com/yougeban/ugb-server/internal/vip"
+	"log/slog"
+	"net/http"
 )
 
 // 文件 ugb-server/internal/pay/handler.go — HTTP 入口（Controller）：Register 挂路由，方法内取参/鉴权后调 Service。
@@ -135,17 +136,29 @@ func (h handler) createVipApp(c *gin.Context) {
 		}
 		// 不能把 err.Error() 原文回给客户端（#72 F10）：
 		// gorm / 数据库 / 微信 SDK 的错误文本会带出表名、字段甚至 SQL 片段。
-		// 这里只区分「业务上可解释」的几种情况，其余一律回统一提示。
-		if errors.Is(err, errPlanUnavailable) {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "套餐不存在或已下架"})
+		// 只有领域层明确包装过的 *vip.Error 才透传它的 Message（套餐下架、钻级冲突等），
+		// 其余一律回统一文案。
+		var vipErr *vip.Error
+		if errors.As(err, &vipErr) && vipErr.Message != "" {
+			status := vipErr.Status
+			if status < 400 || status > 599 {
+				status = http.StatusBadRequest
+			}
+			c.JSON(status, gin.H{"code": vipErr.Code, "message": vipErr.Message})
 			return
 		}
-		if errors.Is(err, errVipActive) {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "更高钻级生效中，无需重复购买"})
+		// 上一笔订单的状态机冲突：给客户端明确错误码，让它提示「正在处理/稍后重试」，
+		// 而不是笼统的 500（用户会重复点击，反而制造第二笔待支付单）。
+		if errors.Is(err, errVipSettling) {
+			c.JSON(http.StatusConflict, gin.H{"code": "VP_ORDER_SETTLING", "message": "上一笔订单已支付，正在处理"})
+			return
+		}
+		if errors.Is(err, errVipPending) {
+			c.JSON(http.StatusConflict, gin.H{"code": "VP_ORDER_PENDING", "message": "上一笔订单待支付，请稍后重试"})
 			return
 		}
 		slog.Error("create wechat app vip order failed", "userId", userID, "planId", req.PlanID, "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "服务器繁忙，请稍后再试"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "下单失败，请稍后重试"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok", "data": params})

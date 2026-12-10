@@ -48,10 +48,24 @@ func (h handler) login(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	// 账号锁定期内直接拒绝，不再比密码：
-	// 否则锁定只是「返回 429」的装饰，密码仍在被无限次尝试。
-	if h.guardOf().isLocked(ctx, body.Username) {
+	// 闸门先于比对：账号锁与 IP 锁都在跑 bcrypt 之前查（#74）。
+	// 早先 IP 计数只在「比对失败之后」才检查，第 11 次及以后的请求照样比密码，
+	// 猜对就能登录；轮换用户名撞库更不受影响。
+	gate := h.credentialGate()
+	accountLocked, ipLimited, gateErr := gate.Precheck(ctx, body.Username, c.ClientIP())
+	if gateErr != nil {
+		// Redis 故障时 fail closed（503），不放行：
+		// 后台用户少，宁可暂时不可用，也不能退化成「无限制重试」。
+		// 与 C 端限流的 fail-open 相反，因为这里保护的是管理员凭据。
+		response.Error(c, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE", "服务暂时不可用，请稍后再试")
+		return
+	}
+	if accountLocked {
 		response.Error(c, http.StatusTooManyRequests, "ADMIN_LOCKED", "账号已锁定，请稍后再试")
+		return
+	}
+	if ipLimited {
+		response.Error(c, http.StatusTooManyRequests, "RATE_LIMITED", "尝试过于频繁，请稍后再试")
 		return
 	}
 	token, display, roles, mustChange, exp, err := h.svc.login(ctx, body.Username, body.Password, body.MFACode, h.opts.JWTSecret, h.opts.MFAEncryptionKey)
@@ -62,8 +76,13 @@ func (h handler) login(c *gin.Context) {
 	if errors.Is(err, errInvalidCredentials) || errors.Is(err, errDisabled) {
 		// 不存在的用户名、已停用账号、密码错误三种情况共用一次失败计数：
 		// 分开计数会让「哪种账号不存在」从计数行为上被看出来。
-		locked, ipLimited := h.guardOf().noteFailure(ctx, body.Username, c.ClientIP())
+		locked, ipLimited, noteErr := gate.NoteFailure(ctx, body.Username, c.ClientIP())
 		h.auditLoginFailure(c, body.Username, err)
+		if noteErr != nil {
+			// 计数写不进去也不能当成「没失败」放行：fail closed。
+			response.Error(c, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE", "服务暂时不可用，请稍后再试")
+			return
+		}
 		switch {
 		case locked:
 			response.Error(c, http.StatusTooManyRequests, "ADMIN_LOCKED", "账号已锁定，请稍后再试")
@@ -79,7 +98,7 @@ func (h handler) login(c *gin.Context) {
 		return
 	}
 	// 登录成功清零该账号的失败计数：正常用户偶尔输错一次不该被历史拖累。
-	h.guardOf().reset(ctx, "fail:user:"+body.Username)
+	gate.Reset(ctx, body.Username)
 	response.Data(c, http.StatusOK, gin.H{
 		"token": token, "displayName": display, "roles": roles, "expiresIn": exp,
 		// 首登强制改密：客户端看到后必须先跳改密，不能先进仪表盘。
@@ -485,7 +504,9 @@ func (h handler) walletAdjust(c *gin.Context) {
 		Password string `json:"password"`
 		MFACode  string `json:"mfaCode"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || !body.Confirm || body.Delta == 0 {
+	// 用 ShouldBindBodyWith：后面的 moneyGate 还要从同一份 body 取密码/动态码，
+	// ShouldBindJSON 会把 body 读空，让闸门永远读不到凭证（#73）。
+	if err := bindMoneyBody(c, &body); err != nil || !body.Confirm || body.Delta == 0 {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "需要 confirm 且 delta 非零")
 		return
 	}
@@ -519,14 +540,18 @@ func (h handler) walletAdjust(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	// 资金类角色必须先绑定 MFA：否则撞到密码就能直接调账（#74）。
-	if err := h.requireMoneyMFA(ctx, actor); err != nil {
-		if errors.Is(err, errMFARequired) {
-			response.Error(c, http.StatusForbidden, "ADMIN_MFA_REQUIRED", "资金类操作必须先绑定 MFA")
+	// 幂等已经成功过的请求，不再走二次校验：
+	// 这次请求本来就不会再动钱（下游只会返回 replayed=true），
+	// 再校验一次反而会把「同一个码 + 同一个键」的正常客户端重试
+	// 判成重放攻击，把幂等语义打成 403。
+	if !h.adjustAlreadyDone(ctx, actor.ID, requestID) {
+		// 与另外 6 个资金写接口共用同一个闸门（moneygate.go）：
+		// 资金角色必须已绑 MFA，再从请求体取密码/动态码做服务端二次校验。
+		// 幂等重试在上面已经短路（adjustAlreadyDone），不会重复消耗动态码；
+		// #74 的一次性 TOTP 按时间步全局生效，换一个幂等键也不能复用同一个码。
+		if _, ok := h.moneyGate(c, "wallet-adjust:"+requestID); !ok {
 			return
 		}
-		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-		return
 	}
 	// 调账目标必须是一个真实存在的在用用户。原先直接交给 Ensure，
 	// INSERT IGNORE 会给不存在的 ID 建出一个孤儿钱包，钱进了一个
@@ -545,28 +570,6 @@ func (h handler) walletAdjust(c *gin.Context) {
 		// 让运营侧对「查无此人」和「账号未启用」处理一致。
 		response.Error(c, http.StatusNotFound, "USER_NOT_FOUND", "目标用户不存在或已注销")
 		return
-	}
-	// 幂等已经成功过的请求，不再走二次校验：
-	// 这次请求本来就不会再动钱（下游只会返回 replayed=true），
-	// 再校验一次反而会把「同一个码 + 同一个键」的正常客户端重试
-	// 判成重放攻击，把幂等语义打成 403。
-	if !h.adjustAlreadyDone(ctx, actor.ID, requestID) {
-		// scope 用幂等键：同一次操作的客户端重试（同一个键 + 同一个码）
-		// 走幂等重放，不会被 TOTP 防重放判成攻击；
-		// 换成另一个幂等键再用同一个码，才是真正的重放，一律拒绝。
-		if err := h.verifyReauth(ctx, actor, body.Password, body.MFACode, "wallet-adjust:"+requestID); err != nil {
-			switch {
-			case errors.Is(err, errReauthRequired):
-				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_REQUIRED", "调账需校验密码或 MFA 动态码")
-			case errors.Is(err, errReauthLocked):
-				response.Error(c, http.StatusTooManyRequests, "ADMIN_REAUTH_LOCKED", "二次校验失败次数过多，请稍后再试")
-			case errors.Is(err, errReauthInvalid):
-				response.Error(c, http.StatusForbidden, "ADMIN_REAUTH_FAILED", "二次校验失败")
-			default:
-				response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
-			}
-			return
-		}
 	}
 	bizID := "OPS_ADJ_" + requestID
 	params := map[string]any{
@@ -695,18 +698,44 @@ func (h handler) financeLedgers(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
-// financeOrders：财务订单。
+// financeOrders：财务订单（含 #72 的退款态）。
+//
+// refundState 筛选只接受 pay 域定义的两个值，未知值按无命中返回：
+// 当成「不过滤」会让「待退款」筛选静默失效，财务看不到待退队列。
+// 旧库（展开阶段）没有退款态/流水号列时退化为空值，不能让列表 500。
 func (h handler) financeOrders(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)
-	db := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.RechargeOrder{}).Order("id DESC").Limit(limit)
+	ctx := c.Request.Context()
+	refundCols := "'' AS refund_state, '' AS refund_no"
+	hasRefundState := hasColumn(ctx, h.svc.db, "ugb_recharge_order", "refund_state")
+	if hasRefundState {
+		refundCols = "refund_state, '' AS refund_no"
+		if hasColumn(ctx, h.svc.db, "ugb_recharge_order", "refund_no") {
+			refundCols = "refund_state, COALESCE(refund_no, '') AS refund_no"
+		}
+	}
+	q := h.svc.db.WithContext(ctx).Table("ugb_recharge_order").
+		Select("id, order_no, user_id, product_kind, product_name, amount_fen, diamond, channel, " +
+			"status, " + refundCols + ", paid_at, created_at, updated_at").
+		Order("id DESC").Limit(limit)
 	if uid, ok := queryUserID(c); ok {
-		db = db.Where("user_id = ?", uid)
+		q = q.Where("user_id = ?", uid)
 	}
 	if st := strings.TrimSpace(c.Query("status")); st != "" {
-		db = db.Where("status = ?", strings.ToUpper(st))
+		q = q.Where("status = ?", strings.ToUpper(st))
 	}
-	var rows []ugb.RechargeOrder
-	if err := db.Find(&rows).Error; err != nil {
+	if rs := strings.ToUpper(strings.TrimSpace(c.Query("refundState"))); rs != "" {
+		state, ok := financeRefundStateFilter(rs)
+		if !ok || !hasRefundState {
+			// 未知筛选值 / 旧库没有退款态列：都是「无命中」，
+			// 不能返回全部订单（那会让财务以为没有待退款单）。
+			response.Data(c, http.StatusOK, gin.H{"items": []financeOrderWire{}})
+			return
+		}
+		q = q.Where("refund_state = ?", state)
+	}
+	rows := make([]financeOrderWire, 0, limit)
+	if err := q.Scan(&rows).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
