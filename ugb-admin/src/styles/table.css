@@ -142,9 +142,12 @@
   box-shadow: none !important;
 }
 
+/* 工具栏搜索框与全局输入框同一套留白：原来写死 14px（且 !important），
+   特异性高于主题的 Input.paddingInline，所以怎么调 token 都不生效 ——
+   光标/图标直接挤在胶囊圆角上。改成 22px 与全局对齐。 */
 .dt__toolbar .ant-input-affix-wrapper,
 .dt__toolbar .ant-input-search .ant-input-affix-wrapper {
-  padding-inline: 14px !important;
+  padding-inline: 22px !important;
   display: inline-flex;
   align-items: center;
   flex: 1 1 auto;
@@ -156,6 +159,8 @@
 .dt__toolbar .ant-input-search .ant-input-affix-wrapper .ant-input,
 .dt__toolbar .ant-input-search input.ant-input,
 .dt__toolbar input.ant-input {
+  /* 留白由外层 wrapper 承担，内层清零避免 22+22 叠加 */
+  padding-inline: 0 !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -202,11 +207,12 @@
 .dt__toolbar .ant-input-search .ant-input-group-addon .ant-btn:not(.ant-btn-icon-only) {
   width: auto !important;
   min-width: 64px !important;
-  padding-inline: 14px !important;
+  /* 与输入框留白一致（原来是 14px，比输入框窄一档，看着按钮文字挤 */
+  padding-inline: 22px !important;
 }
 
 .dt__toolbar .ant-select-single .ant-select-selector {
-  padding-inline: 14px !important;
+  padding-inline: 22px !important;
   align-items: center;
 }
 

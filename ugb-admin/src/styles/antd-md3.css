@@ -738,4 +738,23 @@ textarea.ant-input {
 .ant-picker {
   padding-inline: 22px !important;
 }
+/* 数字输入框（调账 / 定价面板里的金额、赠币、排序）必须补 inline 留白：
+   AntD 的 InputNumber token 在不同版本里对 paddingInline 支持不一致，
+   而且这些框常常带 suffix（单位「分」「U」），只靠 token 会出现数字贴着单位。 */
+.ant-input-number {
+  padding-inline: 22px !important;
+}
 
+.ant-input-number .ant-input-number-input {
+  padding-inline: 0 !important;
+  text-align: left;
+}
+
+/* 带 suffix 的数字框：右侧给单位留出一档，单位不压数字 */
+.ant-input-number-affix-wrapper {
+  padding-inline: 22px !important;
+}
+
+.ant-input-number-affix-wrapper .ant-input-number {
+  padding-inline: 0 !important;
+}
