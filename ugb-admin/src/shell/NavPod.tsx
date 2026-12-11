@@ -2,9 +2,10 @@ import {
   DownloadOutlined,
   LockOutlined,
   LogoutOutlined,
+  MoonOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
-  SkinOutlined,
+  SunOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,8 @@ import { SecuritySheet } from './SecuritySheet'
 import { useAuthStore, usePermissions } from '../stores/auth'
 import { canInstall, onInstallAvailable, promptInstall } from '../pwa'
 import { THEMES } from '../theme/schemes'
-import { useThemeStore } from '../theme/themeStore'
+import { useThemeStore, systemMode } from '../theme/themeStore'
+import { primeThemeTransition } from '../theme/themeTransition'
 
 /**
  * NavPod —— 导航浮岛（右上角）。
@@ -49,6 +51,7 @@ export function NavPod({
   const themeId = useThemeStore((s) => s.themeId)
   const setTheme = useThemeStore((s) => s.setTheme)
   const mode = useThemeStore((s) => s.mode)
+  const effectiveMode = mode === 'system' ? systemMode() : mode
   const setMode = useThemeStore((s) => s.setMode)
   const toggleMode = useThemeStore((s) => s.toggleMode)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -188,12 +191,16 @@ export function NavPod({
                 ) : null}
                 <button
                   type="button"
-                  className="pod__foot-btn"
-                  onClick={toggleMode}
-                  title="切换明暗"
+                  className="pod__foot-btn pod__foot-btn--mode"
+                  onClick={(event) => {
+                    primeThemeTransition(event.currentTarget)
+                    toggleMode()
+                  }}
+                  title={effectiveMode === 'dark' ? '切到浅色模式' : '切到深色模式'}
+                  aria-label={effectiveMode === 'dark' ? '切到浅色模式' : '切到深色模式'}
                 >
-                  <SkinOutlined />
-                  外观
+                  {effectiveMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+                  {effectiveMode === 'dark' ? '浅色' : '深色'}
                 </button>
                 <button
                   type="button"
@@ -243,7 +250,10 @@ export function NavPod({
                       key={t.id}
                       type="button"
                       className={`pod__theme${themeId === t.id ? ' pod__theme--on' : ''}`}
-                      onClick={() => setTheme(t.id)}
+                      onClick={(event) => {
+                        primeThemeTransition(event.currentTarget)
+                        setTheme(t.id)
+                      }}
                       title={t.label}
                     >
                       <span className="pod__theme-dot" style={{ background: t.swatch }} />
@@ -252,11 +262,27 @@ export function NavPod({
                   ))}
                   <button
                     type="button"
-                    className="pod__theme pod__theme--wide"
-                    onClick={() => setMode(mode === 'dark' ? 'light' : mode === 'light' ? 'dark' : mode === 'system' ? 'light' : 'system')}
-                    title="明暗：浅色 → 深色 → 自动"
+                    className="pod__theme pod__theme--wide pod__theme--mode"
+                    onClick={(event) => {
+                      primeThemeTransition(event.currentTarget)
+                      setMode(
+                        mode === 'system'
+                          ? effectiveMode === 'dark' ? 'light' : 'dark'
+                          : mode === 'dark' ? 'light' : 'system',
+                      )
+                    }}
+                    title="明暗模式：深色 → 浅色 → 跟随系统"
+                    aria-label={`当前${mode === 'system' ? '跟随系统，' : ''}${effectiveMode === 'dark' ? '深色' : '浅色'}模式，点击切换`}
                   >
-                    {mode === 'dark' ? '深色' : mode === 'light' ? '浅色' : '自动'} · 点击切换
+                    <span className="pod__theme-mode-icon" aria-hidden>
+                      {effectiveMode === 'dark' ? <MoonOutlined /> : <SunOutlined />}
+                    </span>
+                    <span className="pod__theme-mode-label">
+                      {mode === 'system'
+                        ? `跟随系统 · 当前${effectiveMode === 'dark' ? '深色' : '浅色'}`
+                        : `${effectiveMode === 'dark' ? '深色' : '浅色'}模式`}
+                    </span>
+                    <span className="pod__theme-mode-action">切换</span>
                   </button>
                 </div>
               ) : null}

@@ -5,19 +5,27 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { buildAntdTheme } from './antdTheme'
 import { applyScheme, schemeOf, type ThemeMode } from './schemes'
 import { applySystemBars } from '../systemBars'
+import { clearThemeTransitionOrigin } from './themeTransition'
 import { systemMode, useThemeStore } from './themeStore'
+
+const THEME_TRANSITION_MS = 760
+const THEME_TRANSITION_CLEANUP_MS = THEME_TRANSITION_MS + 180
 
 type ViewTransition = { finished: Promise<void> }
 
-function startThemeTransition(apply: () => void): void {
-  const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => ViewTransition
+type TransitionDocument = Document & {
+  startViewTransition?: (cb: () => void) => ViewTransition
+}
+
+function startThemeTransition(apply: () => void): ViewTransition | undefined {
+  const doc = document as TransitionDocument
+  if (typeof doc.startViewTransition !== 'function') return undefined
+  try {
+    return doc.startViewTransition(apply)
+  } catch {
+    // 快速连续切换时浏览器可能仍在结束上一帧动画；交给颜色插值回退继续切换。
+    return undefined
   }
-  if (typeof doc.startViewTransition === 'function') {
-    doc.startViewTransition(apply)
-    return
-  }
-  apply()
 }
 
 function useResolvedMode(): ThemeMode {
@@ -41,6 +49,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = useResolvedMode()
   const scheme = useMemo(() => schemeOf(themeId, mode), [themeId, mode])
   const first = useRef(true)
+  const transitionEpoch = useRef(0)
 
   useEffect(() => {
     const root = document.documentElement
@@ -59,9 +68,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    const epoch = ++transitionEpoch.current
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const cleanup = () => {
+      if (transitionEpoch.current !== epoch) return
+      root.classList.remove('theme-morphing')
+      clearThemeTransitionOrigin()
+    }
+
+    if (!prefersReducedMotion) {
+      const transition = startThemeTransition(apply)
+      if (transition) {
+        const fallbackTimer = window.setTimeout(cleanup, THEME_TRANSITION_CLEANUP_MS)
+        transition.finished.then(cleanup, cleanup)
+        return () => window.clearTimeout(fallbackTimer)
+      }
+    }
+
+    // 不支持 View Transitions 或系统要求减少动态效果时，以短促色彩插值回退。
     root.classList.add('theme-morphing')
-    startThemeTransition(apply)
-    const timer = window.setTimeout(() => root.classList.remove('theme-morphing'), 560)
+    apply()
+    const timer = window.setTimeout(cleanup, prefersReducedMotion ? 80 : 480)
     return () => window.clearTimeout(timer)
   }, [themeId, mode, scheme])
 

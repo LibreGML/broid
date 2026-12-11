@@ -7,6 +7,7 @@ import { ApiError } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import type { AdminRole } from '../api/types'
 import { systemMode, useThemeStore } from '../theme/themeStore'
+import { primeThemeTransition } from '../theme/themeTransition'
 
 type FormValues = { username: string; password: string; mfaCode?: string }
 
@@ -62,7 +63,15 @@ export default function LoginPage() {
     <div className="login">
       <div className="login__mode">
         <Tooltip title={effectiveMode === 'dark' ? '切到浅色' : '切到深色'}>
-          <button type="button" className="icon-btn" onClick={toggleMode} aria-label="切换明暗">
+          <button
+            type="button"
+            className="icon-btn login__mode-toggle"
+            onClick={(event) => {
+              primeThemeTransition(event.currentTarget)
+              toggleMode()
+            }}
+            aria-label={effectiveMode === 'dark' ? '切到浅色模式' : '切到深色模式'}
+          >
             {effectiveMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
           </button>
         </Tooltip>

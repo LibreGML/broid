@@ -217,21 +217,45 @@ html.theme-morphing {
     --md-sys-color-inverse-on-surface var(--md-dur-long) var(--md-ease-standard);
 }
 
-::view-transition-old(root) {
-  animation: theme-vt-out var(--md-dur-medium2) var(--md-ease-emphasized-accelerate) both;
-}
-::view-transition-new(root) {
-  animation: theme-vt-in var(--md-dur-medium2) var(--md-ease-emphasized-decelerate) both;
+::view-transition-group(root) {
+  animation-duration: var(--theme-switch-duration, 760ms);
 }
 
-@keyframes theme-vt-out {
-  to {
-    opacity: 0;
-  }
+::view-transition-image-pair(root) {
+  isolation: isolate;
 }
-@keyframes theme-vt-in {
-  from {
-    opacity: 0;
+
+::view-transition-old(root) {
+  z-index: 0;
+  animation: theme-old-stay var(--theme-switch-duration, 760ms) linear both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-radial-reveal var(--theme-switch-duration, 760ms)
+    cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: var(--theme-origin-x, 50vw) var(--theme-origin-y, 50vh);
+  backface-visibility: hidden;
+  mix-blend-mode: normal;
+}
+
+@keyframes theme-old-stay {
+  from { opacity: 1; filter: brightness(1); }
+  to { opacity: 0.94; filter: brightness(0.96); }
+}
+
+@keyframes theme-radial-reveal {
+  0% {
+    clip-path: circle(0 at var(--theme-origin-x, 50vw) var(--theme-origin-y, 50vh));
+    filter: brightness(1.16) saturate(1.16);
+  }
+  58% {
+    filter: brightness(1.045) saturate(1.07);
+  }
+  100% {
+    clip-path: circle(var(--theme-reveal-radius, 150vmax) at var(--theme-origin-x, 50vw) var(--theme-origin-y, 50vh));
+    filter: brightness(1) saturate(1);
   }
 }
 

@@ -37,10 +37,15 @@
     font-size: 16px !important;
   }
 
-  /* 触控目标 */
-  .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only) {
+  /* 触控目标：小尺寸按钮也保留可点面积，图标按钮保持方形触控区 */
+  .ant-btn {
     min-height: var(--mobile-touch);
-    padding-inline: 18px;
+    padding-inline: 16px;
+  }
+
+  .ant-btn-sm:not(.ant-btn-icon-only) {
+    min-height: 44px;
+    padding-inline: 14px;
   }
 
   .ant-btn-icon-only {
@@ -56,6 +61,34 @@
 
   .ant-btn:not(:disabled):hover {
     transform: none;
+  }
+
+  .ant-btn:not(:disabled):active {
+    transform: scale(0.97);
+    transition-duration: var(--md-dur-press) !important;
+  }
+
+  /* 可选择控件的标签本身也是触控区域，避免只能点中小方框/圆点。 */
+  .ant-checkbox-wrapper,
+  .ant-radio-wrapper {
+    min-height: 44px;
+    align-items: center;
+    margin-inline-end: 12px;
+  }
+
+  .ant-segmented .ant-segmented-item {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* 下拉菜单项更容易单手点中；保留 AntD 原有弹出定位与信息结构。 */
+  .ant-select-dropdown .ant-select-item,
+  .ant-dropdown-menu-item {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    padding-block: 10px;
   }
 
   /* ---- 壳：安全区 + 紧凑顶栏 ---- */
@@ -218,9 +251,14 @@
 
   .dt__filters {
     width: 100%;
+    min-height: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: min-content;
+    align-content: start;
     gap: var(--gap-inline);
+    /* 桌面工具条的 flex-basis:480px 在纵向布局中会被扩张，制造大块空白。 */
+    flex: 0 0 auto;
   }
 
   .dt__filters > .dt__control-search { grid-column: 1 / -1; }
@@ -257,6 +295,7 @@
 
   .form-row > .ant-input-affix-wrapper,
   .form-row > .ant-input-number,
+  .form-row > .ant-input-number-affix-wrapper,
   .form-row > .ant-picker {
     flex-basis: 100%;
     max-width: none;
@@ -271,29 +310,33 @@
     overscroll-behavior-x: contain;
   }
 
-  /* 单元格极度紧凑：小屏多看行列 */
+  /* 单元格优先保证扫读和触达，不再把文字压到难读的 12px 以下。 */
   .dt--mobile .ant-table {
-    font-size: 12px !important;
-    line-height: 1.35 !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
   }
 
   .dt--mobile .ant-table-thead > tr > th {
-    padding: 6px 8px !important;
-    font-size: 11px !important;
+    padding: 14px 10px !important;
+    font-size: 12px !important;
   }
 
   .dt--mobile .ant-table-tbody > tr > td,
   .dt--mobile.dt--compact .ant-table-tbody > tr > td {
-    padding: 5px 8px !important;
-    font-size: 12px !important;
+    padding: 14px 10px !important;
+    font-size: 13px !important;
   }
 
   .dt--mobile.dt--compact .ant-table-thead > tr > th {
-    padding: 6px 8px !important;
+    padding: 14px 10px !important;
+  }
+
+  .dt--mobile .ant-table-selection-column {
+    padding-inline: 4px !important;
   }
 
   .dt--mobile .dt__id {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .dt--mobile .dt__ellipsis {
@@ -302,34 +345,45 @@
 
   .dt--mobile .chip,
   .dt--mobile .ant-tag {
-    font-size: 10.5px !important;
-    line-height: 16px !important;
-    padding-inline: 6px !important;
+    font-size: 11.5px !important;
+    line-height: 20px !important;
+    padding-inline: 8px !important;
     margin-inline-end: 0 !important;
   }
 
   .dt--mobile .ant-btn-link {
-    font-size: 12px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px !important;
     height: auto !important;
-    padding: 0 !important;
+    padding: 0 8px !important;
+    font-size: 12.5px !important;
+  }
+
+  .dt--mobile .dt__money-edit {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding-block: 6px;
   }
 
   .dt--mobile .dt__money-edit,
   .dt--mobile .num {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .dt__foot,
   .dt__footer {
     flex-wrap: wrap;
     gap: 4px 8px;
-    min-height: 40px !important;
-    padding: 6px 8px !important;
+    min-height: 48px !important;
+    padding: 6px 10px !important;
     padding-bottom: calc(6px + var(--mobile-safe-bottom)) !important;
   }
 
   .dt__foot-info {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .dt__foot-pager {
@@ -343,17 +397,37 @@
     flex-wrap: wrap;
   }
 
+  .dt__foot .ant-pagination-simple .ant-pagination-prev,
+  .dt__foot .ant-pagination-simple .ant-pagination-next {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+
+  .dt__foot .ant-pagination-simple .ant-pagination-item-link {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+
   .dt__row-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0;
+    opacity: 1;
+    gap: 2px;
   }
 
   .dt__row-actions .ant-btn {
-    min-height: 28px;
-    height: 28px;
-    padding-inline: 6px;
-    font-size: 12px;
+    min-height: 44px;
+    height: auto;
+    padding-inline: 8px;
+    font-size: 12.5px;
+  }
+
+  .dt__row-actions .ant-btn-icon-only {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
   }
 
   /* 密度开关仅桌面；全屏在移动端保留 */
@@ -635,6 +709,24 @@
 
   .user-drawer-actions .ant-btn {
     width: 100%;
+  }
+}
+
+/* 系统设置减少动态效果时保留状态变化，避免按压缩放造成眩晕。 */
+@media (prefers-reduced-motion: reduce) {
+  .ant-btn,
+  .dt__tool-btn,
+  .dt__row-action,
+  .dt__body::before,
+  .dt__body::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .ant-btn:not(:disabled):active,
+  .dt__tool-btn:hover,
+  .dt__row-action:hover {
+    transform: none !important;
   }
 }
 

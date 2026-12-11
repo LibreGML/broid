@@ -14,7 +14,7 @@
 |---|---|
 | 待审 | #78 前台在线状态改为 WebSocket 首次快照与变更推送。服务端和 Android 等 PR 审查后发布。 |
 | 阶段 | 资金操作二次校验界面已补齐：调账/改价都能在界面上填密码或动态码（schema **119**） |
-| 本次 | 见 DELTA 1：`#75` 调账校验目标用户存在 + 单笔上限 + 回带脱敏标识；`#73` 改价需 finance 权限 + 二次校验 + 赠币按价格封顶 + `version` 乐观锁 + 全字段审计 + 全部下架不再回落写死旧价；`#74` 登录 5 次锁定 15 分钟 / 同 IP 每分钟 10 次 429 / 二次校验共用计数 / TOTP 防重放 / 三种失败不可枚举 / 资金角色未绑 MFA 禁操作资金；`#72` 现金会员按下单快照履约（下架/改价/改天数不影响已付单）+ 紫钻覆盖落「已付待退款」+ 主动查单补偿丢回调（每分钟一轮）+ 现金单退款明确错误码 + 下单不再外泄内部错误原文；迁移 118（`ugb_vip_plan.version/updated_by`）、119（`ugb_recharge_order.vip_tier_snapshot/vip_days_snapshot/refund_state`） |
+| 本次 | 管理端明暗切换圆形揭幕动画及冻结输入宽度修复已部署；此前移动端表格/过滤间距和浮岛遮罩问题也已修复。详见 DELTA 最新条目。 |
 | 未完成 | 无（生产已分两阶段滚动上线；4 张工单 + 跟踪单验收项均有用例覆盖） |
 | 下一步 | 改价需 `finance` 角色 + 二次校验（密码或动态码）；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
 | 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
@@ -30,7 +30,7 @@
 | schema | 生产 **117**（`ugb_vip_plan`：四档会员定价可配置） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
-| 管理端 | `/ugb-admin/` static `20261209-173148`（含「会员定价」页） |
+| 管理端 | `/ugb-admin/` static `20261211-181957`（明暗圆形揭幕动效 + 冻结输入宽度修复） |
 | 官网 | `https://minip.jsxzygb.com/` · `ugb-office` static `20261108-143931` |
 | 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261113-1735` · ~89MB · SHA256 `BCAD041A…0F2600` · 非 GitHub） |
 | 部署 | `scripts/deploy/deploy-server.ps1` · `deploy-office.ps1` · 主机见灾备（文档禁抄密钥） |
@@ -73,6 +73,21 @@
 ---
 
 ## DELTA（近 5 条 · 仅代码/功能）
+
+**2026-12-11 · 管理端明暗主题动画与冻结输入修复**
+
+- 明暗切换采用 View Transitions 从触发控件位置向外圆形揭幕，带轻微亮度/饱和度过渡；主题面板、登录页和浮岛外观入口共用该动画，尊重系统减少动态效果，浏览器不支持时平滑回退到 token 色彩插值。
+- 冻结额度输入修复 AntD `.ant-input-number-affix-wrapper` 默认 controlWidth 固定 90px 导致单位前缀和长数字挤压的问题；配置表单改为服从弹性行宽（本地实测包装器 320px、数字输入区 234px）。
+- 验证：`npm run lint`（32 条 warning、0 error）、`npm run build` 通过；本地明暗切换浅/深状态正常、冻结数值可完整显示；生产发布 release `20261211-181957`，Nginx 配置检查通过，后台首页、CSS 和 JS 资源 HTTP 200。
+
+**2026-12-11 · 管理端移动端原生交互与表格可读性优化**
+
+- 表格横向列宽在移动端保持可读下限，操作列与行内按钮给足触控区；单元格字号、行高与选择控件尺寸适配手指阅读/操作；横向可滚动时用边缘淡影提示，滚动边缘状态随滑动更新。
+- 移动端统一 AntD 小尺寸按钮、勾选项、分段控件与下拉选项的触控目标；遵循系统「减少动态效果」，仍保留键盘、文本选择及系统缩放能力。
+- 修复浮岛菜单展开时遮罩压暗/模糊顶部搜索框的问题：遮罩改为透明且无模糊、保留点击空白处关闭导航。
+- 修复移动端筛选表单超大间距：纵向工具栏下覆盖桌面 `.dt__filters` 的 `flex: 1 1 480px`，改为按字段内容自然排布，避免过滤控件被拉开数百像素。
+- 未改页面信息架构、导航与组件布局。
+- 验证：`npm run lint`（32 条 warning、0 error）、`npm run build` 通过；生产发布 release `20261211-172521`，Nginx 配置检查通过，管理端首页和新 CSS 资源 HTTP 200。
 
 **2026-12-11 · 管理端表单控件圆角与布局统一**
 

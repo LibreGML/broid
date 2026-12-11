@@ -4,7 +4,7 @@
  * 三件事：
  *  1) 注册 Service Worker（离线壳 + 静态资源秒开），只在生产构建下注册；
  *  2) 接管安装提示，暴露 install() 给界面的「安装到桌面」按钮；
- *  3) 原生手感：禁用双指缩放与长按菜单、iOS 键盘不顶起页面、禁用浏览器下拉刷新。
+ *  3) 原生手感：仅在独立窗口禁用下拉刷新；保留系统缩放与文本长按选择，便于无障碍浏览和复制管理数据。
  *
  * 说明：接口一律不进缓存，后台数据必须实时；SW 只负责外壳与静态资源。
  */
@@ -69,22 +69,12 @@ function registerServiceWorker() {
 }
 
 /**
- * 原生手感：把浏览器「像网页」的三件事关掉。
- * 只在已安装或手机断点下启用，桌面浏览器仍保留正常的页面行为。
+ * 原生手感：仅在独立窗口下阻止下拉刷新，系统缩放与文本选择保留。
+ * 表单字号由移动端 CSS 保持 16px，避免聚焦输入框时浏览器自动放大。
  */
 function applyNativeFeel() {
-  const doc = document.documentElement
-  // 1) 双击/双指缩放会让固定的悬浮岛错位，禁用
-  const meta = document.querySelector('meta[name="viewport"]')
-  if (meta) {
-    meta.setAttribute(
-      'content',
-      'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content',
-    )
-  }
-  // 2) 长按弹出「保存图片 / 打开链接」是浏览器味，禁掉
-  doc.style.setProperty('-webkit-touch-callout', 'none')
-  // 3) 下拉刷新会把整页拉走（悬浮岛跟着跳），在独立窗口里禁用
+  // 浏览器 index.html 已声明 viewport-fit=cover 与 interactive-widget；不覆盖
+  // user-scalable，尊重系统放大手势与无障碍设置。
   if (isStandalone()) {
     document.body.style.overscrollBehaviorY = 'none'
   }

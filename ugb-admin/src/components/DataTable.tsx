@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type UIEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useIsMobile } from '../hooks/useIsMobile'
@@ -189,6 +190,33 @@ export function DataTable<T extends object>({
   const bodyRef = useRef<HTMLDivElement>(null)
   const [scrollY, setScrollY] = useState(embedded ? 220 : 360)
   const [bodyWidth, setBodyWidth] = useState(0)
+  const [scrollEdges, setScrollEdges] = useState({ leading: false, trailing: false })
+
+  const syncScrollEdges = useCallback(
+    (element: HTMLElement | null) => {
+      const maxScrollLeft = element
+        ? Math.max(0, element.scrollWidth - element.clientWidth)
+        : 0
+      const leading = Boolean(mobile && element && element.scrollLeft > 1)
+      const trailing = Boolean(
+        mobile && element && maxScrollLeft > 1 && element.scrollLeft < maxScrollLeft - 1,
+      )
+      setScrollEdges((current) =>
+        current.leading === leading && current.trailing === trailing
+          ? current
+          : { leading, trailing },
+      )
+    },
+    [mobile],
+  )
+
+  const handleTableScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement
+      if (target.classList.contains('ant-table-body')) syncScrollEdges(target)
+    },
+    [syncScrollEdges],
+  )
 
   useEffect(() => {
     setPage(1)
@@ -212,6 +240,7 @@ export function DataTable<T extends object>({
     const header = el.querySelector<HTMLElement>('.ant-table-header')
     const headerH = Math.max(header?.offsetHeight ?? 0, mobile ? 28 : dense ? 36 : 44)
     const inner = el.querySelector<HTMLElement>('.ant-table-body')
+    syncScrollEdges(inner)
     // 用表体 clientWidth（已扣竖向滚动条），避免列宽=外壳宽时再挤出横向滚动条
     const w = Math.floor(inner?.clientWidth || el.clientWidth)
     if (w > 0) setBodyWidth((prev) => (Math.abs(prev - w) > 1 ? w : prev))
@@ -220,7 +249,7 @@ export function DataTable<T extends object>({
     const available = el.clientHeight - headerH - hBar
     const next = available >= floorY ? available : Math.max(48, available)
     if (next > 0) setScrollY((prev) => (Math.abs(prev - next) > 1 ? next : prev))
-  }, [dense, floorY, mobile])
+  }, [dense, floorY, mobile, syncScrollEdges])
 
   useLayoutEffect(() => {
     measure()
@@ -286,11 +315,11 @@ export function DataTable<T extends object>({
   const visibleColumns = useMemo(() => {
     const cols = columns.filter((c) => !hidden.includes(colKey(c)))
     if (bodyWidth <= 0) return cols
-    const selectionW = selection ? (mobile ? 36 : 48) : 0
-    // 移动端按更小目标宽缩放，保证横滑时能露出更多列
-    const minScroll = mobile ? Math.min(scrollX, Math.round(scrollX * 0.72)) : scrollX
+    const selectionW = selection ? (mobile ? 44 : 48) : 0
+    // 移动端减少列宽但保留可读性；剩余列通过原生横向滚动查看
+    const minScroll = mobile ? Math.min(scrollX, Math.round(scrollX * 0.78)) : scrollX
     const target = Math.max(minScroll, bodyWidth) - selectionW
-    const scale = mobile ? 0.68 : 1
+    const scale = mobile ? 0.82 : 1
     // 无 width 的列给缺省宽，再按比例把余量摊到所有非固定列 → 端正铺满，不偏左
     const base = cols.map((c) => {
       const raw =
@@ -303,10 +332,10 @@ export function DataTable<T extends object>({
               : 140
       const floored =
         c.key === '__actions' || c.fixed === 'right'
-          ? Math.max(88, Math.round(raw * scale))
+          ? Math.max(mobile ? 112 : 88, Math.round(raw * (mobile ? 0.76 : 1)))
           : c.fixed === 'left'
-            ? Math.max(56, Math.round(raw * scale))
-            : Math.max(64, Math.round(raw * scale))
+            ? Math.max(mobile ? 72 : 56, Math.round(raw * scale))
+            : Math.max(mobile ? 80 : 64, Math.round(raw * scale))
       return { ...c, width: floored }
     })
     const sum = base.reduce((s, c) => s + Number(c.width), 0)
@@ -339,7 +368,7 @@ export function DataTable<T extends object>({
     [visibleColumns],
   )
   const effectiveScrollX = Math.max(
-    mobile ? columnsScrollX + (selection ? 36 : 0) : scrollX,
+    mobile ? columnsScrollX + (selection ? 44 : 0) : scrollX,
     bodyWidth || 0,
     1,
   )
@@ -484,7 +513,13 @@ export function DataTable<T extends object>({
         </div>
       ) : null}
 
-      <div className="dt__body" ref={bodyRef}>
+      <div
+        className={`dt__body${scrollEdges.leading ? ' dt__body--more-left' : ''}${
+          scrollEdges.trailing ? ' dt__body--more-right' : ''
+        }`}
+        ref={bodyRef}
+        onScrollCapture={handleTableScroll}
+      >
         <Table<T>
           key={`dt-${tableEpoch}-${dense ? 'c' : 'n'}`}
           columns={visibleColumns}
@@ -502,7 +537,7 @@ export function DataTable<T extends object>({
               ? {
                   selectedRowKeys: selection.selectedKeys,
                   onChange: selection.onChange,
-                  columnWidth: mobile ? 36 : 48,
+                  columnWidth: mobile ? 44 : 48,
                   preserveSelectedRowKeys: true,
                 }
               : undefined

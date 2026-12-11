@@ -217,3 +217,33 @@ a:hover {
 .md-stagger > *:nth-child(6) { animation-delay: 180ms; }
 .md-stagger > *:nth-child(7) { animation-delay: 216ms; }
 .md-stagger > *:nth-child(n + 8) { animation-delay: 252ms; }
+
+/* 明暗揭幕：尊重系统减少动态效果，不启动裁切/闪光动画。 */
+@media (prefers-reduced-motion: reduce) {
+  body,
+  html.theme-morphing {
+    transition-duration: 1ms !important;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms !important;
+  }
+
+  .pod__theme,
+  .pod__theme-mode-icon,
+  .pod__foot-btn--mode .anticon,
+  .login__mode-toggle,
+  .login__mode-toggle .anticon {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+
+  .pod__theme:active,
+  .pod__theme--mode:hover .pod__theme-mode-icon,
+  .pod__foot-btn--mode:hover .anticon,
+  .login__mode-toggle:hover .anticon {
+    transform: none !important;
+  }
+}

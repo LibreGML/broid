@@ -279,10 +279,12 @@
   min-height: 0;
   overflow: hidden;
   background: var(--md-sys-color-surface-container-lowest);
+  --dt-scroll-edge-color: var(--md-sys-color-surface-container-lowest);
 }
 
 .dt--embedded .dt__body {
   background: var(--md-sys-color-surface-container-low);
+  --dt-scroll-edge-color: var(--md-sys-color-surface-container-low);
 }
 
 /* ---------- 底栏分页 ---------- */
@@ -555,6 +557,27 @@
   border-end-end-radius: 0 !important;
   border-start-start-radius: 0 !important;
   border-start-end-radius: 0 !important;
+}
+
+/* 手机表格可横滑时，用边缘淡影提示还有内容；浮层不拦截触摸。 */
+.dt__body--more-left::before,
+.dt__body--more-right::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  z-index: 4;
+  width: 8px;
+  pointer-events: none;
+}
+
+.dt__body--more-left::before {
+  inset-inline-start: 0;
+  background: linear-gradient(90deg, var(--dt-scroll-edge-color), transparent);
+}
+
+.dt__body--more-right::after {
+  inset-inline-end: 0;
+  background: linear-gradient(270deg, var(--dt-scroll-edge-color), transparent);
 }
 
 .dt .ant-table-sticky-holder {

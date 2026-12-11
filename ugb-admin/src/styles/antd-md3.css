@@ -704,6 +704,12 @@ textarea.ant-input {
   min-height: var(--field-height);
 }
 
+/* AntD 为前后缀数字框包装器设固定 controlWidth（默认 90px）；
+   配置表单里改为服从 form-row 的弹性宽度，避免单位前缀挤掉输入文本。 */
+.form-row > .ant-input-number-affix-wrapper {
+  width: auto !important;
+}
+
 /* 独立配置表单同行排布，空间不足时整项换行。 */
 .form-row {
   display: flex;
@@ -715,6 +721,7 @@ textarea.ant-input {
 
 .form-row > .ant-input-affix-wrapper,
 .form-row > .ant-input-number,
+.form-row > .ant-input-number-affix-wrapper,
 .form-row > .ant-picker {
   flex: 1 1 220px;
   width: auto;
