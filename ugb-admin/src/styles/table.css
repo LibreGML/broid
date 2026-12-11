@@ -20,7 +20,11 @@
   box-shadow: var(--md-elev-1);
   backdrop-filter: blur(22px) saturate(1.35);
   -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  overflow: hidden;
+  /* 卡片圆角与玻璃保留，但**不自己裁内容**：原来这里的 overflow: hidden
+     会把表头首格的左上角裁成圆弧，于是 ID 列头（唯一贴着卡片左上角的
+     单元格）看起来和别的普通列不一样。裁切交给内部滚动容器
+     （.ant-table-body / .ant-table-content 各自已是 overflow: auto）。 */
+  overflow: visible;
 }
 
 .dt--embedded {
@@ -348,11 +352,13 @@
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  /* 表格四角跟随面板圆角：表头首格与末行首格必须一起圆，否则就是「方角顶着圆底」 */
-  border-start-start-radius: calc(var(--md-shape-lg) - 1px) !important;
-  border-start-end-radius: calc(var(--md-shape-lg) - 1px) !important;
-  border-end-start-radius: calc(var(--md-shape-lg) - 1px) !important;
-  border-end-end-radius: calc(var(--md-shape-lg) - 1px) !important;
+  /* 表格内部不给圆角：列头/单元格与普通列一致（直角）。
+     外层 .dt 的圆角与玻璃保留，这里只管表格自身的四角。
+     必须写成逻辑属性：`border-radius: 0` 是物理简写，会被上面的逻辑属性覆盖。 */
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
   overflow: hidden;
 }
 
@@ -542,8 +548,8 @@
   overflow: auto !important;
   overscroll-behavior: contain;
   min-height: 0;
-  border-end-start-radius: calc(var(--md-shape-lg) - 1px) !important;
-  border-end-end-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
   border-start-start-radius: 0 !important;
   border-start-end-radius: 0 !important;
 }
@@ -736,6 +742,10 @@
    这里给每一层都补圆 + 裁切，任何一个滚动层都不会再顶出方角。
    ========================================================================== */
 
+/* 表格内部每一层都是直角：列头与单元格要和普通列保持一致。
+   原来这里给 wrapper / container / table / content / header / body 都补了
+   23px 圆角，于是唯一贴着卡片左上角的 ID 列头被切成圆弧。
+   卡片（.dt）自己的圆角与边框在下面单独声明，不在这里。 */
 .dt .ant-table-wrapper,
 .dt .ant-spin-nested-loading,
 .dt .ant-spin-container,
@@ -745,7 +755,7 @@
 .dt .ant-table-header,
 .dt .ant-table-body,
 .dt .ant-table-summary {
-  border-radius: calc(var(--md-shape-lg) - 1px) !important;
+  border-radius: 0 !important;
 }
 
 /* 滚动层必须真的裁角，否则内容会盖住圆角 */
@@ -760,7 +770,12 @@
 
 /* 表格外层再包一层裁切，双保险：任何子层都逃不出去 */
 .dt {
-  overflow: hidden;
+  /* 这里是「表格外层卡片」：圆角、玻璃、边框都保留，
+     但**不再自己裁内容** —— 原来 overflow: hidden 会把表头首格
+     的左上角裁成圆弧，ID 列头看着和别的列不一样。
+     裁切交给内部滚动容器（.ant-table-body / .ant-table-content 各自
+     已有 overflow: auto），卡片边框、搜索栏、分页的圆角都不受影响。 */
+  overflow: visible;
   isolation: isolate;
 }
 
@@ -772,11 +787,18 @@
    ========================================================================== */
 
 /* 外层唯一负责圆角的三层：面板 → 表格外层 → 圆角裁切 */
-.dt,
+/* 卡片自身：圆角、玻璃、边框保持原样（搜索栏与分页也在这张卡里），
+   但不再裁内容 —— 否则表格首格的左上角仍会被这层裁成圆弧。
+   滚动仍由 .ant-table-body / .ant-table-content 各自负责。 */
+.dt {
+  border-radius: var(--md-shape-lg) !important;
+  overflow: visible;
+}
+
 .dt .ant-table-wrapper,
 .dt .ant-spin-nested-loading {
-  border-radius: var(--md-shape-lg) !important;
-  overflow: hidden;
+  border-radius: 0 !important;
+  overflow: visible;
 }
 
 /* 任何单元格都不给圆角（写成显式 0，防止 AntD 内部再补） */
@@ -797,5 +819,10 @@
 .dt .ant-table-body,
 .dt .ant-table-summary {
   border-radius: 0 !important;
+  /* 逻辑属性必须显式写 0：只写物理简写挡不住上面那条逻辑长写 */
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
 }
 
