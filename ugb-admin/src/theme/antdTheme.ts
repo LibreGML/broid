@@ -97,12 +97,14 @@ export function buildAntdTheme(scheme: ColorScheme, mode: ThemeMode): ThemeConfi
         cellPaddingInlineSM: 14,
         footerBg: 'transparent',
         stickyScrollBarBg: scheme.outlineVariant,
-        // 表格自身的圆角：之前写死 0，AntD 会用内联/优先级更高的方式把圆角抹平，
-        // 外层再怎么设圆角也顶不过它 —— 这是「圆角改不动」的真正原因。
-        headerBorderRadius: 24,
-        borderRadius: 24,
-        borderRadiusLG: 24,
-        borderRadiusSM: 16,
+        // 表格自身圆角必须为 0：AntD 用 CSS-in-JS 运行时注入这几个 token，
+        // 优先级高于 table.css 里的静态规则（这就是前几轮怎么改都改不掉的
+        // 真正原因）。设置成 0 之后，表头首格不再被切出圆弧，ID 列与普通列一致。
+        // 卡片（.dt）的圆角、边框、搜索栏、分页都不在这里，不受影响。
+        headerBorderRadius: 0,
+        borderRadius: 0,
+        borderRadiusLG: 0,
+        borderRadiusSM: 0,
       },
       Modal: {
         contentBg: 'var(--gm-overlay)',
