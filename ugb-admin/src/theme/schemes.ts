@@ -47,8 +47,12 @@ type Palettes = {
   nv: TonalPalette
   ok: TonalPalette
   warn: TonalPalette
-  /** 零彩度的纯中性灰：页面底色与表面色阶专用，不掺任何主题色相 */
+  /** 零彩度的纯中性灰：控件描边/分隔线用 */
   neutral: TonalPalette
+  /** 白天偏蓝的页面底（与主色同色相、极低彩度） */
+  bgLight: TonalPalette
+  /** 夜间偏紫的页面底（色相往紫偏 40°、低彩度） */
+  bgDark: TonalPalette
 }
 
 function palettesFor(spec: ThemeSpec): Palettes {
@@ -64,6 +68,11 @@ function palettesFor(spec: ThemeSpec): Palettes {
     nv: palette(h, 0.009),
     // 页面底与表面：零彩度纯灰，换主题时底色不变色，避免「忽然一层蓝/紫」
     neutral: palette(h, 0),
+    // 页面最底层底色：原 neutral 是零彩度纯灰，底色永远发灰、没有品牌感。
+    // 按用户要求：白天偏蓝的白（与主色同色相、极低彩度），
+    // 夜间偏紫的黑（色相往紫偏 40°、低彩度）。
+    bgLight: palette(h, 0.022),
+    bgDark: palette(h + 40, 0.03),
     ok: palette(152, 0.1),
     warn: palette(72, 0.11),
   }
@@ -107,10 +116,11 @@ function lightScheme(q: Palettes): ColorScheme {
     warningContainer: q.warn(93),
     onWarningContainer: q.warn(18),
 
-    /* 页面底与表面：零彩度纯灰，换主题时底色不跟着变色 */
-    background: q.neutral(96),
+    /* 页面底与表面：白天偏蓝的白（像 QQ 安卓版的浅蓝底），
+       用主色相 + 极低彩度，不再是零彩度纯灰。 */
+    background: q.bgLight(96),
     onBackground: q.nv(20),
-    surface: q.neutral(98),
+    surface: q.bgLight(98),
     onSurface: q.nv(20),
     surfaceDim: q.neutral(88),
     surfaceBright: q.neutral(100),
@@ -168,10 +178,12 @@ function darkScheme(q: Palettes): ColorScheme {
     warningContainer: q.warn(28),
     onWarningContainer: q.warn(92),
 
-    /* 深色底取 12/14：太黑（tone < 8）会让面板与底色糊成一片，失去原生深灰的层次 */
-    background: q.neutral(13),
+    /* 深色底：用户要求偏紫的黑（不再是中性深灰），
+       色相往紫偏 40°；tone 仍取 11/13 保证面板与底有色阶层次，
+       太黑（tone < 8）会让面板与底色糊成一片。 */
+    background: q.bgDark(11),
     onBackground: q.nv(91),
-    surface: q.neutral(15),
+    surface: q.bgDark(13),
     onSurface: q.nv(91),
     surfaceDim: q.neutral(13),
     surfaceBright: q.neutral(30),

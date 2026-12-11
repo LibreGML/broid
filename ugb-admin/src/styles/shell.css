@@ -1547,7 +1547,9 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  box-shadow: var(--md-elev-2);
+  /* 不要投影：浮岛展开时，这层投影在玻璃上叠成一块方块阴影，非常脏。
+     顶部这条胶囊只需要描边 + 玻璃底就够，靠 --gm-line 分层。 */
+  box-shadow: none;
   backdrop-filter: blur(24px) saturate(1.5);
   -webkit-backdrop-filter: blur(24px) saturate(1.5);
   transition:
@@ -1558,7 +1560,7 @@
 
 .omni-launcher:hover {
   border-color: var(--gm-line-strong);
-  box-shadow: var(--md-elev-3);
+  box-shadow: none;
   color: var(--md-sys-color-on-surface);
 }
 

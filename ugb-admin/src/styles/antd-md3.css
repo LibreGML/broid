@@ -572,11 +572,10 @@ textarea.ant-input {
   animation-timing-function: var(--md-ease-emphasized-decelerate) !important;
 }
 
-.ant-select-dropdown,
-.ant-popover-inner,
-.ant-dropdown-menu {
-  animation: overlay-rise var(--md-dur-medium) var(--md-ease-emphasized-decelerate);
-}
+/* 这里**不能**再加 animation：AntD 自己在进出场时会切 .ant-slide-up-enter /
+   .ant-zoom-big-fast-enter 这些 class，两条动画同时作用在同一个节点上会互相
+   打断 —— 表现就是下拉菜单展开/收起时闪好几次。
+   进出场统一交给上面的 class 动画（时长与曲线已对齐 MD3）。 */
 
 @keyframes overlay-rise {
   from {
