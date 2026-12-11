@@ -136,6 +136,7 @@ func main() {
 	userService.SetNotices(noticePublisher)
 	vipService := vip.NewService(vip.New(mysql.GORM()))
 	vipService.SetNotices(noticePublisher)
+	vipService.SetPresenceChanged(presenceTracker.VisibilityChanged)
 	mallService := mall.NewService(mall.New(mysql.GORM()))
 	mallService.SetNotices(noticePublisher)
 	mallService.SetAdminToken(os.Getenv("UGB_MALL_ADMIN_TOKEN"))
@@ -231,7 +232,7 @@ func main() {
 			func(router *gin.Engine) { auth.Register(router, authService) },
 			func(router *gin.Engine) { user.Register(router, userService, authService.RequireAuth()) },
 			func(router *gin.Engine) {
-				presence.Register(router, presenceTracker, mysql.GORM(), authService.RequireAuth())
+				presence.Register(router, presenceTracker, mysql.GORM(), authService.RequireAuth(), authService.Authenticate)
 			},
 			func(router *gin.Engine) { party.Register(router, partyService, authService.RequireAuth()) },
 			func(router *gin.Engine) {
@@ -436,8 +437,9 @@ func main() {
 					},
 					// 登录/二次校验的失败计数与 TOTP 防重放走 Redis：#74 要求
 					// 双副本共享计数，本机内存计数在负载均衡下等于各锁各的。
-					Redis:       rdb,
-					RedisPrefix: redis.KeyPrefix(),
+					Redis:           rdb,
+					RedisPrefix:     redis.KeyPrefix(),
+					PresenceChanged: presenceTracker.VisibilityChanged,
 				})
 			},
 		).Router(),
@@ -459,6 +461,11 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	presenceStopped := make(chan struct{})
+	go func() {
+		defer close(presenceStopped)
+		presenceTracker.Run(ctx)
+	}()
 	// 掼蛋：服务端到点推进超时/托管，不依赖客户端轮询。
 	go guandanService.Run(ctx)
 	// 媒体审核对账：补传/补提交超时仍 AUDITING 的图；超阈转人工并告警。
@@ -492,6 +499,12 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)
 		os.Exit(1)
+	}
+	// net/http does not wait for hijacked WebSocket connections.
+	select {
+	case <-presenceStopped:
+	case <-shutdownCtx.Done():
+		logger.Warn("presence shutdown timed out")
 	}
 	logger.Info("http server stopped")
 }

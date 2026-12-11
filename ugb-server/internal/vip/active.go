@@ -43,6 +43,10 @@ func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, e
 	if err != nil {
 		return false, tierNone, err
 	}
+	return activeMembership(row, time.Now().UTC())
+}
+
+func activeMembership(row ugb.VipMembership, now time.Time) (bool, string, error) {
 	tier := strings.ToUpper(strings.TrimSpace(row.Tier))
 	if tier == "" || tier == tierNone {
 		return false, tierNone, nil
@@ -53,7 +57,7 @@ func ActiveTier(ctx context.Context, db *gorm.DB, userID int64) (bool, string, e
 	if row.ExpireAt == nil {
 		return false, tierNone, nil
 	}
-	if !row.ExpireAt.After(time.Now().UTC()) {
+	if !row.ExpireAt.After(now) {
 		return false, tierNone, nil
 	}
 	return true, tier, nil

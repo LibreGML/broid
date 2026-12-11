@@ -31,17 +31,6 @@ interface ApiService {
     @POST("api/ugb/security/risk")
     suspend fun reportRisk(@Body request: ClientRiskReport): ApiEnvelope<ClientRiskResult>
 
-    /** 仅 App 前台（RESUMED）心跳（约 20s）；后台必须 leave。服务端 TTL≈45s。 */
-    @POST("api/ugb/presence/heartbeat")
-    suspend fun presenceHeartbeat(): ApiEnvelope<PresenceHeartbeatResult>
-
-    /** 退后台/登出时立刻下线。 */
-    @POST("api/ugb/presence/leave")
-    suspend fun presenceLeave(): ApiEnvelope<PresenceOkResult>
-
-    /** 批量查询他人真实在线态。 */
-    @GET("api/ugb/presence")
-    suspend fun presenceBatch(@Query("ids") ids: String): ApiEnvelope<PresenceBatchResult>
     @GET("api/auth/capabilities")
     suspend fun authCapabilities(): AuthCapabilities
 
@@ -939,16 +928,7 @@ data class ClientRiskReport(
 data class ClientRiskResult(val accepted: Boolean, val mode: String)
 
 @Serializable
-data class PresenceHeartbeatResult(val ok: Boolean = false, val ttlSec: Int = 45)
-
-@Serializable
 data class PresenceOkResult(val ok: Boolean = false)
-
-@Serializable
-data class PresenceBatchResult(val items: List<PresenceItem> = emptyList())
-
-@Serializable
-data class PresenceItem(val id: String = "", val online: Boolean = false)
 
 @Serializable
 data class RefreshRequest(val refreshToken: String, val requestId: String? = null)

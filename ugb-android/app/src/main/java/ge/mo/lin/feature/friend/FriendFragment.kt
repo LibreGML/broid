@@ -21,6 +21,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -38,12 +40,14 @@ import ge.mo.lin.common.config.MediaUrl
 import ge.mo.lin.common.location.CityCatalogLocal
 import ge.mo.lin.common.location.LocationHelper
 import ge.mo.lin.common.network.DiscoverUserItem
+import ge.mo.lin.common.presence.PresenceClient
 import ge.mo.lin.common.ui.UgbTip
 import ge.mo.lin.databinding.FragmentFriendTabBinding
 import ge.mo.lin.databinding.ItemFriendUserBinding
 import ge.mo.lin.feature.main.ScrollToTop
 import ge.mo.lin.feature.mine.UserProfileActivity
 import ge.mo.lin.feature.web.WebViewActivity
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
@@ -63,6 +67,7 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
     private var pullBeforeIds: Set<String>? = null
     private var draggingAgeRange = false
     private var filterPopup: ListPopupWindow? = null
+    private val presenceIds = MutableStateFlow(emptySet<String>())
     private var cardMode = false
     private var lastCardPrefixId: String? = null
     private val locationPermission = registerForActivityResult(
@@ -105,6 +110,7 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         feedLoading = ge.mo.lin.common.ui.FeedLoadingController(binding.userList, R.layout.item_friend_user)
         binding.userList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                updatePresenceWatch()
                 if (dy <= 0 || cardMode) return
                 val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
                 val last = lm.findLastVisibleItemPosition()
@@ -126,6 +132,7 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
             override fun onNearEnd() {
                 viewModel.loadMore()
             }
+            override fun onVisibleUsersChanged() = updatePresenceWatch()
         }
         cardMode = MMKV.defaultMMKV().decodeBool(KEY_CARD_MODE, false)
         applyViewMode(animateToggle = false)
@@ -167,18 +174,37 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
                 viewModel.state.collect(::render)
             }
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    PresenceClient.observe(presenceIds).collect(::renderPresence)
+                } finally {
+                    renderPresence(emptyMap())
+                }
+            }
+        }
         viewModel.load()
     }
 
-    override fun onStart() {
-        super.onStart()
-        // 仅前台可见时轮询在线点：退后台 / 切 Tab 后不再每 5s 打 presence。
-        viewModel.setPresenceVisible(true)
+    private fun updatePresenceWatch() {
+        if (view == null) return
+        val list = binding.userList
+        presenceIds.value = if (cardMode) {
+            binding.userCardStack.visibleUserIds()
+        } else {
+            val manager = list.layoutManager as LinearLayoutManager
+            val first = manager.findFirstVisibleItemPosition()
+            val last = manager.findLastVisibleItemPosition()
+            if (first == RecyclerView.NO_POSITION) emptySet() else (first..last).mapNotNullTo(mutableSetOf()) {
+                userAdapter.currentList.getOrNull(it)?.id
+            }
+        }
     }
 
-    override fun onStop() {
-        viewModel.setPresenceVisible(false)
-        super.onStop()
+    private fun renderPresence(statuses: Map<String, Boolean>) {
+        if (view == null) return
+        userAdapter.updatePresence(binding.userList, statuses)
+        binding.userCardStack.updatePresence(statuses)
     }
 
     override fun onResume() {
@@ -203,6 +229,7 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         MMKV.defaultMMKV().encode(KEY_CARD_MODE, enabled)
         applyViewMode(animateToggle = true)
         syncCardStack(viewModel.state.value.users, forceReset = enabled)
+        updatePresenceWatch()
     }
 
     private fun applyViewMode(animateToggle: Boolean) {
@@ -610,6 +637,7 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
         if (state.loading && state.users.isEmpty()) feedLoading?.setLoading(true)
         syncCardStack(state.users)
         userAdapter.submitList(state.users) {
+            updatePresenceWatch()
             if (state.loading || viewModel.state.value.loading) {
                 if (state.users.isNotEmpty()) feedLoading?.ready(state.users.map { it.id })
                 return@submitList
@@ -626,6 +654,8 @@ class FriendFragment : BaseFragment<FragmentFriendTabBinding>(), ScrollToTop {
 
     override fun onDestroyView() {
         dismissFilterPopup()
+        presenceIds.value = emptySet()
+        binding.userCardStack.listener = null
         draggingAgeRange = false
         feedLoading?.dispose()
         feedLoading = null
@@ -647,7 +677,19 @@ private class FriendUserAdapter(
     private val onFollow: (DiscoverUserItem) -> Unit,
 ) : ListAdapter<DiscoverUserItem, FriendUserAdapter.Holder>(DIFF) {
 
-    class Holder(val binding: ItemFriendUserBinding) : RecyclerView.ViewHolder(binding.root)
+    private var presence = emptyMap<String, Boolean>()
+
+    class Holder(val binding: ItemFriendUserBinding) : RecyclerView.ViewHolder(binding.root) {
+        var userId = ""
+    }
+
+    fun updatePresence(list: RecyclerView, statuses: Map<String, Boolean>) {
+        presence = statuses
+        list.children.forEach { child ->
+            val holder = list.getChildViewHolder(child) as? Holder ?: return@forEach
+            holder.binding.onlineDot.isVisible = presence[holder.userId] == true
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemFriendUserBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -661,7 +703,8 @@ private class FriendUserAdapter(
         val uid = user.publicId?.takeIf { it.isNotBlank() } ?: user.id
         binding.root.setOnClickListener { onOpen(user) }
         ge.mo.lin.common.ui.CircularAvatar.load(binding.avatar, user.avatarUrl)
-        binding.onlineDot.visibility = if (user.online) View.VISIBLE else View.GONE
+        holder.userId = user.id
+        binding.onlineDot.isVisible = presence[user.id] == true
         binding.nickname.text = user.nickname.ifBlank { "用户${user.id}" }
         binding.bio.text = user.bio?.takeIf { it.isNotBlank() } ?: "这个人很懒，什么都没写"
         binding.publicId.text = context.getString(R.string.friend_user_id_fmt, uid)

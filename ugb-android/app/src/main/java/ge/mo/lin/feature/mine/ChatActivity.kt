@@ -33,7 +33,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -59,6 +61,7 @@ import ge.mo.lin.common.network.ConversationItem
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.PublicProfile
 import ge.mo.lin.common.network.TrendItem
+import ge.mo.lin.common.presence.PresenceClient
 import ge.mo.lin.common.realtime.TimCallClient
 import ge.mo.lin.common.realtime.TimChatClient
 import ge.mo.lin.databinding.ActivityChatBinding
@@ -68,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,13 +97,15 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
     private val api = NetworkModule.api
     private val sessions = NetworkModule.sessions
     private val conversationId: String by lazy { intent.getStringExtra(EXTRA_CONVERSATION_ID).orEmpty() }
+    private val presencePeer = MutableStateFlow(emptySet<String>())
     private var peerId: String = ""
+        set(value) {
+            field = value
+            presencePeer.value = if (value.isBlank()) emptySet() else setOf(value)
+        }
     private var peerImUserId: String = ""
     private var convType: String = ""
     private var refreshJob: Job? = null
-    /** 对方真实前台在线（资料/presence 批量），禁止用「最近消息时间」冒充。 */
-    private var peerOnline: Boolean = false
-    private var presencePollJob: Job? = null
     /** 对端「正在输入」气泡（列表尾部 ChatRow.Typing）。 */
     private var peerTypingVisible: Boolean = false
     private var peerTypingHideJob: Job? = null
@@ -314,6 +320,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             }
         }
         peerId = intent.getStringExtra(EXTRA_PEER_ID).orEmpty()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                PresenceClient.observe(presencePeer).collect { applyHeaderOnlineStatus(it[peerId]) }
+            }
+        }
         peerAvatarUrl = intent.getStringExtra(EXTRA_PEER_AVATAR).orEmpty()
         convType = intent.getStringExtra(EXTRA_CONV_TYPE).orEmpty()
         // 圈子（FAMILY）已彻底下线：旧入口/深链直接关闭
@@ -482,13 +493,11 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         retryPendingFlashBurns()
         applyChatBackground()
         applyChatTheme()
-        startPresencePolling()
         refreshPeerBlockShare()
     }
 
     override fun onPause() {
-        presencePollJob?.cancel()
-        presencePollJob = null
+        applyHeaderOnlineStatus(null)
         typingEmitter.stop()
         super.onPause()
     }
@@ -4113,35 +4122,13 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
         }
     }
 
-    /** 顶栏在线：仅真实 presence；离线显示「离线」。 */
-    private fun applyHeaderOnlineStatus(online: Boolean = peerOnline) {
-        peerOnline = online
-        binding.onlineDot.isVisible = online
-        binding.onlineStatus.text = getString(
-            if (online) R.string.chat_online else R.string.chat_offline,
-        )
-    }
-
-    private fun startPresencePolling() {
-        presencePollJob?.cancel()
-        if (peerId.isBlank()) return
-        presencePollJob = lifecycleScope.launch {
-            while (isActive) {
-                refreshPeerPresence()
-                // 开聊页加快轮询：对方进出前台约 3s 内反映（无推送时的折中）
-                delay(3_000L)
-            }
-        }
-    }
-
-    private suspend fun refreshPeerPresence() {
-        if (peerId.isBlank()) return
-        val online = runCatchingCancellable {
-            api.presenceBatch(peerId).data.items.firstOrNull { it.id == peerId }?.online
-        }.getOrNull()
-        if (online != null) {
-            applyHeaderOnlineStatus(online)
-        }
+    private fun applyHeaderOnlineStatus(online: Boolean?) {
+        binding.onlineDot.isVisible = online == true
+        binding.onlineStatus.setText(when (online) {
+            true -> R.string.chat_online
+            false -> R.string.chat_offline
+            null -> R.string.chat_presence_unknown
+        })
     }
 
     private fun collectImageAsSticker(uri: android.net.Uri) {
@@ -4369,9 +4356,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
             if (profile != null) {
                 if (profile.nickname.isNotBlank()) binding.peerName.text = profile.nickname
                 peerAvatarUrl = profile.avatarUrl.orEmpty().ifBlank { peerAvatarUrl }
-                applyHeaderOnlineStatus(profile.online)
-            } else {
-                refreshPeerPresence()
             }
             val trends = if (peerId.isNotBlank()) {
                 runCatching { api.trends(limit = 30) }.getOrNull()
@@ -4379,7 +4363,6 @@ class ChatActivity : BaseActivity<ActivityChatBinding>() {
                     .filter { it.userId == peerId }
                     .take(3)
             } else emptyList()
-            startPresencePolling()
             val cardMessages = latestChatRows.filterIsInstance<ChatRow.Message>().map { it.message }
                 .ifEmpty { visibleHistory }
             paintHistory(

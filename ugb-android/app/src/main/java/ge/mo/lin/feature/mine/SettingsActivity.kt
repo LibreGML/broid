@@ -213,8 +213,7 @@ class SettingsActivity : BaseActivity<ActivitySettingsBinding>() {
 
     private fun logout() {
         lifecycleScope.launch {
-            ge.mo.lin.common.presence.PresenceReporter.leaveNow()
-            runCatching { api.presenceLeave() }
+            ge.mo.lin.common.presence.PresenceClient.leaveNow()
             runCatching { api.logout() }
             sessions.clear()
             CsGuestIds.clear()

@@ -786,6 +786,7 @@
     <string name="chat_input_hint">请输入消息...</string>
     <string name="chat_online">在线</string>
     <string name="chat_offline">离线</string>
+    <string name="chat_presence_unknown">状态未知</string>
     <string name="chat_more">更多</string>
     <string name="chat_voice">语音</string>
     <string name="chat_emoji">表情</string>

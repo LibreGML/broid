@@ -8,9 +8,11 @@
 package presence
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/yougeban/ugb-server/internal/auth"
@@ -27,23 +29,32 @@ import (
 // ERR: PRESENCE_UNAVAILABLE
 // handler HTTP 控制器（类似 Spring @RestController），方法参数多是 *gin.Context。
 type handler struct {
-	tracker *Tracker
-	db      *gorm.DB
+	tracker       *Tracker
+	db            *gorm.DB
+	authenticate  func(context.Context, string) (auth.Identity, error)
+	onlinePrivacy func(context.Context, []int64) (map[int64]time.Time, error)
 }
 
 // Register 注册本域 HTTP 路由（≈ Spring 注册 Controller 映射）。
 // 路由：/api/ugb/presence。
 // 排查：路径 404 → 是否调用了本函数；401 → 是否挂了 authMiddleware。
-func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc) {
+func Register(router *gin.Engine, tracker *Tracker, db *gorm.DB, authMiddleware gin.HandlerFunc,
+	authenticate func(context.Context, string) (auth.Identity, error),
+) {
 	if tracker == nil {
 		return
 	}
-	h := &handler{tracker: tracker, db: db}
+	h := &handler{tracker: tracker, db: db, authenticate: authenticate,
+		onlinePrivacy: func(ctx context.Context, ids []int64) (map[int64]time.Time, error) {
+			return vip.OnlineHiddenUntil(ctx, db, ids)
+		},
+	}
 	g := router.Group("/api/ugb/presence")
 	g.Use(authMiddleware)
 	g.POST("/heartbeat", h.heartbeat)
 	g.POST("/leave", h.leave)
 	g.GET("", h.batch)
+	g.GET("/stream", h.stream)
 }
 
 // heartbeat：心跳。
@@ -59,7 +70,10 @@ func (h handler) heartbeat(c *gin.Context) {
 // leave：离开。
 func (h handler) leave(c *gin.Context) {
 	me := auth.CurrentUser(c).ID
-	_ = h.tracker.Leave(c.Request.Context(), me)
+	if err := h.tracker.Leave(c.Request.Context(), me); err != nil {
+		response.Error(c, http.StatusServiceUnavailable, "PRESENCE_UNAVAILABLE", "在线状态暂不可用")
+		return
+	}
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 

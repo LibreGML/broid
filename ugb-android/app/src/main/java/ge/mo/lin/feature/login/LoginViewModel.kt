@@ -195,7 +195,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         sessions.save(accessToken, refreshToken, userId, nickname)
         // Drop anonymous CS guest so prior guest threads cannot bleed into this account.
         ge.mo.lin.feature.mine.CsGuestIds.clear()
-        ge.mo.lin.common.presence.PresenceReporter.onForeground()
+        ge.mo.lin.common.presence.PresenceClient.onSessionChanged()
         val generation = sessions.snapshot().generation
         sessions.lastLoginMethod = method
         // IM bootstrap is best-effort: UI rebuild must not block on Tencent

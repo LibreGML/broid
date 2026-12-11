@@ -102,6 +102,16 @@ upstream ugb_api_upstream {
     keepalive_requests 10000;
 }
 
+map \$uri \$ugb_presence_upgrade {
+    default "";
+    /api/ugb/presence/stream \$http_upgrade;
+}
+
+map \$ugb_presence_upgrade \$ugb_presence_connection {
+    default upgrade;
+    "" "";
+}
+
 server {
     listen 80;
     server_name _;
@@ -110,7 +120,8 @@ server {
     location / {
         proxy_pass http://ugb_api_upstream;
         proxy_http_version 1.1;
-        proxy_set_header Connection "";
+        proxy_set_header Upgrade \$ugb_presence_upgrade;
+        proxy_set_header Connection \$ugb_presence_connection;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;

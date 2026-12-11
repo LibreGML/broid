@@ -498,6 +498,9 @@ func (s *Service) MarkPaid(ctx context.Context, orderNo, transactionID string, a
 	if err != nil {
 		return err
 	}
+	if productKind == ugb.ProductKindVIP && creditedUser > 0 {
+		s.vip.PresenceChanged(ctx, creditedUser)
+	}
 	if s.notices != nil && creditedUser > 0 {
 		if productKind == ugb.ProductKindVIP {
 			s.notices.Notify(ctx, notice.Event{

@@ -71,6 +71,9 @@ func (h handler) grantVipMember(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "开通失败")
 		return
 	}
+	if h.opts.PresenceChanged != nil {
+		h.opts.PresenceChanged(ctx, body.UserID)
+	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(ctx, h.svc.db, actor, "VIP_GRANT", fmt.Sprintf("user:%d", body.UserID), tier, clientIP(c))
 	response.Data(c, http.StatusOK, row)
@@ -92,6 +95,9 @@ func (h handler) revokeVipMember(c *gin.Context) {
 	if err := h.svc.db.WithContext(c.Request.Context()).Save(&row).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "撤销失败")
 		return
+	}
+	if h.opts.PresenceChanged != nil {
+		h.opts.PresenceChanged(c.Request.Context(), body.UserID)
 	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "VIP_REVOKE", fmt.Sprintf("user:%d", body.UserID), "", clientIP(c))

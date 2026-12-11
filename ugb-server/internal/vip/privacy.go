@@ -128,9 +128,38 @@ func AppearsOnline(ctx context.Context, db *gorm.DB, userID int64, rawOnline boo
 	return rawOnline
 }
 
+// OnlineHiddenUntil returns effective hide-online preferences. A zero deadline means permanent membership.
+func OnlineHiddenUntil(ctx context.Context, db *gorm.DB, ids []int64) (map[int64]time.Time, error) {
+	hidden := make(map[int64]time.Time)
+	if len(ids) == 0 {
+		return hidden, nil
+	}
+	if db == nil {
+		return nil, errors.New("presence privacy database unavailable")
+	}
+	var rows []ugb.VipMembership
+	err := db.WithContext(ctx).Model(&ugb.VipMembership{}).
+		Select("ugb_vip_membership.user_id, ugb_vip_membership.tier, ugb_vip_membership.expire_at").
+		Joins("JOIN ugb_vip_privacy p ON p.user_id = ugb_vip_membership.user_id AND p.hide_online = ?", true).
+		Where("ugb_vip_membership.user_id IN ?", ids).Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	for _, row := range rows {
+		if active, _, _ := activeMembership(row, now); active {
+			until := time.Time{}
+			if row.ExpireAt != nil {
+				until = *row.ExpireAt
+			}
+			hidden[row.UserID] = until
+		}
+	}
+	return hidden, nil
+}
+
 // QuietReadActive is true when membership is active (不触发已读).
-// On lookup error returns (false, err) — callers must fail-closed (treat as not quiet).
-// QuietReadActive：Quiet读取Active。
+// Callers treat lookup errors as not quiet.
 func QuietReadActive(ctx context.Context, db *gorm.DB, userID int64) (bool, error) {
 	return MemberActive(ctx, db, userID)
 }

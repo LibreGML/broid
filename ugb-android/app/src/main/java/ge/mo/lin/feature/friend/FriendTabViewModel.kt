@@ -11,11 +11,9 @@ import ge.mo.lin.common.network.DiscoverUserItem
 import ge.mo.lin.common.network.NetworkModule
 import ge.mo.lin.common.network.UpdateLocationRequest
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class FriendTabViewModel : ViewModel() {
@@ -23,56 +21,10 @@ class FriendTabViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(FriendTabUiState())
     val state = mutableState.asStateFlow()
     private var loadJob: Job? = null
-    private var presenceJob: Job? = null
     private var requestGeneration = 0
-    /** 只有「前台 + 页面可见」才轮询在线点；退后台 / 切 Tab 时停。 */
-    private val presenceGate = ge.mo.lin.common.presence.PresencePollGate()
-
-    init {
-        presenceJob = viewModelScope.launch {
-            while (isActive) {
-                delay(5_000L)
-                if (!presenceGate.shouldPoll) continue
-                refreshPresenceDots()
-            }
-        }
-    }
-
-    /** 页面 onStart/onStop 驱动：退后台或切走时停止 5s 轮询。 */
-    fun setPresenceVisible(visible: Boolean) {
-        presenceGate.setForeground(visible)
-        presenceGate.setHostVisible(visible)
-        if (visible) {
-            // 回到前台立刻校正一次，避免绿点在后台期间已经过期。
-            viewModelScope.launch { refreshPresenceDots() }
-        }
-    }
-
     fun load(force: Boolean = false) {
         if (!force && (mutableState.value.initialized || mutableState.value.loading)) return
         refresh()
-    }
-
-    /** 列表在线点：不整表刷新，只批量校正 presence，避免退后台后绿点卡死约 1 分钟。 */
-    private suspend fun refreshPresenceDots() {
-        val users = mutableState.value.users
-        if (users.isEmpty()) return
-        val ids = users.map { it.id }.filter { it.isNotBlank() }.distinct().take(100)
-        if (ids.isEmpty()) return
-        val onlineMap = runCatchingCancellable {
-            api.presenceBatch(ids.joinToString(",")).data.items.associate { it.id to it.online }
-        }.getOrNull() ?: return
-        mutableState.update { state ->
-            var changed = false
-            val next = state.users.map { u ->
-                val o = onlineMap[u.id] ?: return@map u
-                if (u.online == o) u else {
-                    changed = true
-                    u.copy(online = o)
-                }
-            }
-            if (!changed) state else state.copy(users = next)
-        }
     }
 
     fun refresh() {

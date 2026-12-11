@@ -105,7 +105,7 @@ class UgbApplication : Application(), ImageLoaderFactory {
         private var resumedCount = 0
         private val leaveRunnable = Runnable {
             if (resumedCount == 0) {
-                ge.mo.lin.common.presence.PresenceReporter.onBackground()
+                ge.mo.lin.common.presence.PresenceClient.setForeground(false)
             }
         }
 
@@ -125,7 +125,7 @@ class UgbApplication : Application(), ImageLoaderFactory {
             resumedCount++
             mainHandler.removeCallbacks(leaveRunnable)
             if (becameFg) {
-                ge.mo.lin.common.presence.PresenceReporter.onForeground()
+                ge.mo.lin.common.presence.PresenceClient.setForeground(true)
             }
         }
 
