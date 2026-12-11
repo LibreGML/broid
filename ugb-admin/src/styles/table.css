@@ -493,9 +493,15 @@
   background: var(--md-sys-color-surface-container-low) !important;
 }
 
+/* 表头的固定列（ID 列就是固定列）必须和普通表头**同色**：
+   普通 th 是 transparent（透出卡片底色），而这里原本是不透明的
+   surface-container —— 于是 ID 列是一块颜色不同的方块，左上角那道圆角
+   就显出来了。改成 transparent 后，它透出的就是卡片底色，
+   与圆弧区域完全一致，看不出边界。
+   表体的固定列仍保持不透明（横向滚动时要遮住下层内容）。 */
 .dt .ant-table-thead .ant-table-cell-fix-left,
 .dt .ant-table-thead .ant-table-cell-fix-right {
-  background: var(--md-sys-color-surface-container) !important;
+  background: transparent !important;
 }
 
 .dt .ant-table-tbody > tr:hover > td.ant-table-cell-fix-left,
