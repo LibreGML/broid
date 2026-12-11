@@ -128,13 +128,17 @@ export function buildAntdTheme(scheme: ColorScheme, mode: ThemeMode): ThemeConfi
         itemHoverColor: scheme.onSurface,
         horizontalItemPadding: '12px 16px',
       },
+      // 输入框是 999 全圆角胶囊：左右内边距必须大于圆弧半径的视觉占比，
+      // 否则文字落在圆弧里，看着就是「贴着边框」。16px 在 40px 高的胶囊里
+      // 明显偏紧（水平圆弧半径 20px），这里放到 22px 并补上下留白。
       Input: {
-        paddingInline: 16,
+        paddingInline: 22,
+        paddingBlock: 10,
         activeShadow: 'none',
         borderRadius: 999,
         borderRadiusLG: 999,
       },
-      InputNumber: { paddingInline: 16, activeShadow: 'none' },
+      InputNumber: { paddingInline: 22, paddingBlock: 10, activeShadow: 'none' },
       Select: {
         optionSelectedBg: scheme.primaryContainer,
         optionSelectedFontWeight: 620,

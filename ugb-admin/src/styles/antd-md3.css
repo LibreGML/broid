@@ -150,7 +150,8 @@
 /* 多行输入不能全圆，否则第一行两侧被切 */
 textarea.ant-input {
   border-radius: var(--md-shape-lg) !important;
-  padding: 12px 16px;
+  /* 多行输入同样留 22px，与单行 / 选择器一致 */
+  padding: 12px 22px;
 }
 
 /* Input.Search：胶囊输入 + 独立圆形按钮；内层 input 透明防露黑 */
@@ -163,7 +164,9 @@ textarea.ant-input {
 
 .ant-input-search .ant-input-affix-wrapper {
   border-radius: var(--md-shape-full) !important;
-  padding-inline-start: 16px;
+  /* 与 Input 的 paddingInline 对齐：胶囊左端要留够，否则放大镜贴着圆角 */
+  padding-inline-start: 22px;
+  padding-inline-end: 22px;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
   border-color: var(--gm-line) !important;
 }
@@ -708,5 +711,32 @@ textarea.ant-input {
 /* 开关行与其它行对齐，不被拉伸 */
 .dt-desc .ant-form-item-label > label {
   height: auto !important;
+}
+
+
+/* 选择器与输入框同一套左右留白：AntD 的 Select token 没有 paddingInline，
+   只能用 CSS 补齐，否则「下拉框文字贴边、输入框不贴」，同一页两种观感。 */
+.ant-select .ant-select-selector {
+  padding-inline: 22px !important;
+}
+
+.ant-select .ant-select-selection-search {
+  inset-inline-start: 22px !important;
+  inset-inline-end: 22px !important;
+}
+
+/* 带 suffix 的输入框（如动态码 / 单位）：右侧同样留 22px，单位不压字 */
+.ant-input-number-affix-wrapper .ant-input-number-input,
+.ant-input-affix-wrapper > input.ant-input {
+  padding-inline: 0 !important;
+}
+
+/* 日期 / 时间选择器也是输入类：左右留白与 Input 保持一致 */
+.ant-picker input.ant-picker-input > input {
+  padding-inline: 0 !important;
+}
+
+.ant-picker {
+  padding-inline: 22px !important;
 }
 
