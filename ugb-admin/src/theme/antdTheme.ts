@@ -54,7 +54,7 @@ export function buildAntdTheme(scheme: ColorScheme, mode: ThemeMode): ThemeConfi
       borderRadiusXS: 8,
 
       controlHeight: 40,
-      controlHeightLG: 50,
+      controlHeightLG: 48,
       controlHeightSM: 30,
 
       lineWidth: 1,
@@ -128,25 +128,32 @@ export function buildAntdTheme(scheme: ColorScheme, mode: ThemeMode): ThemeConfi
         itemHoverColor: scheme.onSurface,
         horizontalItemPadding: '12px 16px',
       },
-      // 输入框是 999 全圆角胶囊：左右内边距必须大于圆弧半径的视觉占比，
-      // 否则文字落在圆弧里，看着就是「贴着边框」。16px 在 40px 高的胶囊里
-      // 明显偏紧（水平圆弧半径 20px），这里放到 22px 并补上下留白。
+      // 与 --field-radius / --field-padding-inline 对齐，输入与选择控件同高同留白。
       Input: {
-        paddingInline: 26,
-        paddingBlock: 12,
+        paddingInline: 16,
+        paddingBlock: 8,
         activeShadow: 'none',
-        // 输入框是方形直角（不是胶囊），留白放到 26 才不显挤
-        borderRadius: 0,
-        borderRadiusLG: 0,
+        borderRadius: 12,
+        borderRadiusLG: 12,
+        borderRadiusSM: 12,
       },
-      InputNumber: { paddingInline: 26, paddingBlock: 12, activeShadow: 'none' },
+      InputNumber: {
+        paddingInline: 16,
+        paddingBlock: 8,
+        activeShadow: 'none',
+        borderRadius: 12,
+        borderRadiusLG: 12,
+        borderRadiusSM: 12,
+      },
       Select: {
         optionSelectedBg: scheme.primaryContainer,
         optionSelectedFontWeight: 620,
-        // 选择器与输入框同为方形直角
-        borderRadius: 0,
-        borderRadiusLG: 0,
+        borderRadius: 12,
+        borderRadiusLG: 12,
+        borderRadiusSM: 12,
       },
+      DatePicker: { borderRadius: 12, borderRadiusLG: 12, borderRadiusSM: 12 },
+      Form: { itemMarginBottom: 20, verticalLabelPadding: '0 0 8px' },
       Segmented: {
         itemSelectedBg: 'var(--gm-overlay)',
         trackBg: 'transparent',

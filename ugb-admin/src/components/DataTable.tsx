@@ -414,8 +414,7 @@ export function DataTable<T extends object>({
             <span className="dt__count">{data.length}</span>
           </div>
         ) : null}
-        {filters}
-        <div className="dt__toolbar-spacer" />
+        {filters ? <div className="dt__filters">{filters}</div> : null}
         <div className="dt__tools" role="toolbar" aria-label="表格工具">
           {actions}
           {exportable && data.length > 0 ? (

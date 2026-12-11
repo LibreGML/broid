@@ -255,7 +255,6 @@ export default function UsersPage() {
               allowClear
               placeholder="手机号 / 昵称 / 用户 ID"
               className="dt__control-search"
-              style={{ width: 260 }}
               onSearch={setQ}
               onChange={(e) => {
                 if (!e.target.value) setQ('')

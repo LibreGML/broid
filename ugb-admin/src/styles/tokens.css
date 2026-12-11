@@ -40,6 +40,11 @@
   --pad-card: 20px;      /* 卡片内边距 */
   --pad-section: 32px;   /* 大区块内边距 */
 
+  /* 表单：输入框、选择器、搜索按钮共用尺寸与留白 */
+  --field-radius: var(--md-shape-sm);
+  --field-height: 40px;
+  --field-padding-inline: 16px;
+
   /* ---- Motion：M3 emphasized / standard + 按压回弹 ---- */
   --md-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);

@@ -99,9 +99,9 @@
 
 /* 「只看待退款」快捷筛选：与 dt__toolbar 的胶囊型筛选控件同高同圆角 */
 .refund-quick.ant-btn {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--md-shape-full);
+  height: var(--field-height);
+  padding: 0 var(--field-padding-inline);
+  border-radius: var(--field-radius);
   border-color: color-mix(in srgb, var(--md-sys-color-warning) 32%, transparent);
   background: color-mix(in srgb, var(--md-sys-color-warning) 10%, transparent);
   color: var(--md-sys-color-warning);

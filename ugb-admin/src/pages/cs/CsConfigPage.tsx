@@ -70,7 +70,7 @@ export default function CsConfigPage() {
             <p className="md-body-medium text-variant" style={{ marginBottom: 16 }}>
               时段外用户仍可留言，消息会在坐席上线后出现在工作台。
             </p>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="form-row">
               <TimePicker.RangePicker
                 format="HH:mm"
                 value={range}
@@ -81,7 +81,6 @@ export default function CsConfigPage() {
                 value={tz}
                 onChange={(e) => setTz(e.target.value)}
                 prefix={<span className="field-unit field-unit--lead">时区</span>}
-                style={{ width: 260 }}
               />
             </div>
           </Surface>

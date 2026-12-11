@@ -68,18 +68,18 @@
 .dt__toolbar {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--gap-inline);
   flex: 0 0 auto;
-  min-height: 56px;
-  padding: var(--sp-2) var(--sp-4);
+  min-height: 72px;
+  padding: var(--gap-card) var(--pad-card);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container-low);
   flex-wrap: wrap;
 }
 
 .dt--embedded .dt__toolbar {
-  min-height: 48px;
-  padding: var(--sp-2) var(--sp-3);
+  min-height: 56px;
+  padding: var(--gap-inline) var(--gap-card);
 }
 
 .dt__toolbar-title {
@@ -89,7 +89,6 @@
   font-size: 14px;
   font-weight: 650;
   color: var(--md-sys-color-on-surface);
-  margin-right: var(--sp-1);
 }
 
 .dt__count {
@@ -102,96 +101,95 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dt__toolbar-spacer {
-  flex: 1 1 auto;
-  min-width: var(--sp-2);
+.dt__filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
+  flex: 1 1 480px;
+  min-width: 0;
 }
 
-/* 工具按钮组：始终横向一排（导出 / 刷新 / 列设置 / 全屏） */
+.dt__filters:empty {
+  display: none;
+}
+
+.dt__filters > * {
+  max-width: 100%;
+}
+
+.dt__filters > .ant-select,
+.dt__filters > .ant-btn {
+  height: var(--field-height) !important;
+}
+
 .dt__tools {
-  display: inline-flex;
-  flex-direction: row;
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   flex: 0 0 auto;
-  gap: 2px;
+  margin-inline-start: auto;
+  gap: var(--sp-2);
 }
 
-/* 工具条筛选控件：胶囊输入 + 独立圆形搜索钮；内层 input 必须透明，否则聚焦露黑底 */
+.dt__tools > .ant-btn {
+  height: var(--field-height);
+}
+
 .dt__toolbar .ant-input-search {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
 }
 
-.dt__toolbar .ant-input-search .ant-input-wrapper,
 .dt__toolbar .ant-input-search .ant-input-group {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: var(--sp-2);
 }
 
 .dt__toolbar .ant-input-affix-wrapper,
-.dt__toolbar .ant-input-search .ant-input-affix-wrapper,
 .dt__toolbar .ant-input-search .ant-input-group > .ant-input,
 .dt__toolbar .ant-select .ant-select-selector {
-  height: 36px !important;
-  /* 与全局输入框一致：方形直角，不再是胶囊 */
-  border-radius: 0 !important;
+  height: var(--field-height) !important;
+  border-radius: var(--field-radius) !important;
   background: var(--md-sys-color-surface-container-high) !important;
   border-color: transparent !important;
   box-shadow: none !important;
+  padding-inline: var(--field-padding-inline) !important;
 }
 
-/* 工具栏搜索框与全局输入框同一套留白：原来写死 14px（且 !important），
-   特异性高于主题的 Input.paddingInline，所以怎么调 token 都不生效 ——
-   光标/图标直接挤在胶囊圆角上。改成 22px 与全局对齐。 */
-.dt__toolbar .ant-input-affix-wrapper,
-.dt__toolbar .ant-input-search .ant-input-affix-wrapper {
-  padding-inline: 26px !important;
+.dt__toolbar .ant-input-affix-wrapper {
   display: inline-flex;
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
+  padding-block: 0;
 }
 
-/* 内层原生 input：透明，继承外层圆角底，杜绝「胶囊里再套一块黑」 */
-.dt__toolbar .ant-input-affix-wrapper .ant-input,
-.dt__toolbar .ant-input-search .ant-input-affix-wrapper .ant-input,
-.dt__toolbar .ant-input-search input.ant-input,
-.dt__toolbar input.ant-input {
-  /* 留白由外层 wrapper 承担，内层清零避免 22+22 叠加 */
-  padding-inline: 0 !important;
+/* 内层透明 input 不重复绘制边框，留白统一交给外壳。 */
+.dt__toolbar .ant-input-affix-wrapper input.ant-input {
+  padding: 0 !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
   border-radius: 0 !important;
   height: 100% !important;
-  padding-block: 0 !important;
   color: var(--md-sys-color-on-surface) !important;
 }
 
-.dt__toolbar .ant-input-affix-wrapper-focused,
 .dt__toolbar .ant-input-affix-wrapper:focus-within,
+.dt__toolbar .ant-input-search .ant-input-group > .ant-input:focus,
 .dt__toolbar .ant-select-focused .ant-select-selector {
-  background: var(--md-sys-color-surface-container-high) !important;
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary) !important;
-}
-
-.dt__toolbar .ant-input-search .ant-input-group-addon {
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
-  width: auto !important;
+  border-color: var(--md-sys-color-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent) !important;
 }
 
 .dt__toolbar .ant-input-search .ant-input-group-addon .ant-btn {
-  width: 36px !important;
-  min-width: 36px !important;
-  height: 36px !important;
+  width: var(--field-height) !important;
+  min-width: var(--field-height) !important;
+  height: var(--field-height) !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: var(--md-shape-full) !important;
+  border-radius: var(--field-radius) !important;
   background: var(--md-sys-color-surface-container-high) !important;
   color: var(--md-sys-color-on-surface-variant) !important;
   box-shadow: none !important;
@@ -204,39 +202,37 @@
   background: var(--md-sys-color-surface-container-highest) !important;
 }
 
-/* 带文字的查询按钮（如会话页）保持胶囊，不硬塞成圆 */
 .dt__toolbar .ant-input-search .ant-input-group-addon .ant-btn:not(.ant-btn-icon-only) {
   width: auto !important;
   min-width: 64px !important;
-  /* 与输入框留白一致（原来是 14px，比输入框窄一档，看着按钮文字挤 */
-  padding-inline: 26px !important;
+  padding-inline: var(--field-padding-inline) !important;
 }
 
 .dt__toolbar .ant-select-single .ant-select-selector {
-  padding-inline: 26px !important;
   align-items: center;
 }
 
 .dt__toolbar .ant-select-selection-item,
 .dt__toolbar .ant-select-selection-placeholder {
-  line-height: 34px !important;
+  line-height: calc(var(--field-height) - 2px) !important;
 }
 
 .dt__control-search {
-  width: 240px;
+  width: 280px;
 }
 
 .dt__control-userid {
-  width: 140px;
+  width: 160px;
 }
 
 .dt__control-status {
-  width: 148px;
+  width: 180px;
 }
 
+
 .dt__tool-btn.ant-btn {
-  width: 36px;
-  height: 36px;
+  width: var(--field-height);
+  height: var(--field-height);
   color: var(--md-sys-color-on-surface-variant);
   transition:
     color var(--md-dur-short2) var(--md-ease-standard),

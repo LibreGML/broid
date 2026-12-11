@@ -102,11 +102,10 @@ export default function WelfarePoolPage() {
           禁止把冻结调到低于 {lockedTarget.toLocaleString('zh-CN')}。仅超级管理员可上调。
         </p>
         {canEdit ? (
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="form-row">
             <InputNumber
               min={0}
               max={data.total}
-              style={{ width: 220 }}
               value={frozen ?? data.frozen}
               onChange={(v) => setFrozen(Number(v ?? 0))}
               prefix={<span className="field-unit field-unit--lead">冻结</span>}

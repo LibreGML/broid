@@ -89,7 +89,7 @@
 }
 
 .ant-btn-lg {
-  height: 50px;
+  height: 48px;
   font-size: 15px;
   padding-inline: 26px;
 }
@@ -108,7 +108,7 @@
   background: color-mix(in srgb, var(--md-sys-color-on-error) 10%, var(--md-sys-color-error)) !important;
 }
 
-/* ---------- 输入类：玻璃底 + 12dp 圆角 → 聚焦主色环 ---------- */
+/* ---------- 输入类：统一 12px 圆角与内容留白 ---------- */
 
 .ant-input,
 .ant-input-affix-wrapper,
@@ -116,9 +116,7 @@
 .ant-input-number-affix-wrapper,
 .ant-picker,
 .ant-select .ant-select-selector {
-  /* 输入内容区必须是方形直角：原来是 999 胶囊，浏览器自动填充的背景
-     会跟着胶囊切成圆角，看起来像「输入的文字带个圆角色块」。 */
-  border-radius: 0 !important;
+  border-radius: var(--field-radius) !important;
   border-color: var(--gm-line) !important;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
   transition:
@@ -149,26 +147,27 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent) !important;
 }
 
-/* 多行输入不能全圆，否则第一行两侧被切 */
+/* 多行输入保持适度圆角，首行与单行输入左侧对齐。 */
 textarea.ant-input {
-  border-radius: var(--md-shape-lg) !important;
-  /* 多行输入同样留 22px，与单行 / 选择器一致 */
-  padding: 12px 22px;
+  border-radius: var(--field-radius) !important;
+  padding: 12px var(--field-padding-inline);
 }
 
-/* Input.Search：胶囊输入 + 独立圆形按钮；内层 input 透明防露黑 */
+/* Input.Search：圆角输入 + 独立搜索按钮，两者同高。 */
 .ant-input-search .ant-input-wrapper,
 .ant-input-search .ant-input-group {
   display: inline-flex !important;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
+  width: 100%;
 }
 
+.ant-input-search .ant-input-group > .ant-input,
 .ant-input-search .ant-input-affix-wrapper {
-  border-radius: 0 !important;
-  /* 与 Input 的 paddingInline 对齐：胶囊左端要留够，否则放大镜贴着圆角 */
-  padding-inline-start: 22px;
-  padding-inline-end: 22px;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: var(--field-radius) !important;
+  padding-inline: var(--field-padding-inline);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
   border-color: var(--gm-line) !important;
 }
@@ -177,21 +176,24 @@ textarea.ant-input {
 .ant-input-search input.ant-input,
 .ant-input-affix-wrapper .ant-input,
 .ant-input-affix-wrapper input.ant-input {
+  border-radius: 0 !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
 .ant-input-search .ant-input-group-addon {
+  flex: 0 0 auto;
+  width: auto !important;
   background: transparent !important;
   border: 0 !important;
   padding: 0 !important;
 }
 
 .ant-input-search .ant-input-group-addon .ant-btn.ant-btn-icon-only {
-  width: 36px !important;
-  min-width: 36px !important;
-  height: 36px !important;
+  width: var(--field-height) !important;
+  min-width: var(--field-height) !important;
+  height: var(--field-height) !important;
   padding: 0 !important;
   border-radius: var(--md-shape-full) !important;
   border: 0 !important;
@@ -202,8 +204,8 @@ textarea.ant-input {
 }
 
 .ant-input-search .ant-input-group-addon .ant-btn:not(.ant-btn-icon-only) {
-  border-radius: var(--md-shape-full) !important;
-  height: 36px !important;
+  border-radius: var(--field-radius) !important;
+  height: var(--field-height) !important;
   border: 0 !important;
   background: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-on-primary) !important;
@@ -458,7 +460,7 @@ textarea.ant-input {
 }
 
 .ant-pagination .ant-pagination-options .ant-select-selector {
-  border-radius: 0 !important;
+  border-radius: var(--field-radius) !important;
 }
 
 /* ---------- Tag / Badge ---------- */
@@ -534,7 +536,7 @@ textarea.ant-input {
 }
 
 .ant-form-vertical .ant-form-item-label {
-  padding-bottom: 5px;
+  padding-bottom: var(--sp-2);
 }
 
 .ant-alert {
@@ -639,124 +641,90 @@ textarea.ant-input {
   padding-inline: 0 !important;
 }
 
-/* ---------- 兜底：仍用 addon 的地方也应收成胶囊，不允许出现直角 ---------- */
-
-.ant-input-group-wrapper .ant-input-group {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 6px;
-  border-radius: 0 !important;
-  overflow: visible !important;
-}
-
-.ant-input-group-wrapper .ant-input-group-addon {
-  border: 1px solid var(--gm-line) !important;
-  border-radius: 0 !important;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent) !important;
-  color: var(--md-sys-color-on-surface-variant) !important;
-  font-size: 11.5px !important;
-  font-weight: 620 !important;
-  padding: 0 10px !important;
-  min-width: 0;
-  height: 30px;
+/* 附加单位与搜索按钮分开排布，避免 addon 规则覆盖 Input.Search。 */
+.ant-input-group-wrapper:not(.ant-input-search) .ant-input-group {
   display: inline-flex;
   align-items: center;
-  line-height: 1;
+  gap: var(--sp-2);
+  width: 100%;
 }
 
-.ant-input-group-wrapper .ant-input-group > .ant-input,
-.ant-input-group-wrapper .ant-input-group > .ant-input-number {
-  border-radius: 0 !important;
+.ant-input-group-wrapper:not(.ant-input-search) .ant-input-group-addon {
+  flex: 0 0 auto;
+  border: 1px solid var(--gm-line);
+  border-radius: var(--field-radius) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 0 var(--gap-inline);
 }
 
-/* addon 在左侧时：左侧圆角、右侧不给圆角，避免两个胶囊中间断开 */
-.ant-input-group-wrapper .ant-input-group-addon:first-child {
-  border-start-end-radius: var(--md-shape-full) !important;
-  border-end-end-radius: var(--md-shape-full) !important;
-}
-
-.ant-input-group-wrapper .ant-input-group-addon:last-child {
-  border-start-start-radius: var(--md-shape-full) !important;
-  border-end-start-radius: var(--md-shape-full) !important;
-}
-
-
-/* 表格圆角统一由 table.css 负责：只圆外框、单元格一律矩形。
-   这里删掉旧规则 —— 给首格加圆角会在窄格里切出尖嘴椭圆。 */
-
-/* ============================ 会员定价页表单 ============================ */
-
-/* 表单输入框统一圆角胶囊，与表格四角同一套形状语言 */
-.dt-desc .ant-input,
-.dt-desc .ant-input-affix-wrapper,
-.dt-desc .ant-input-number,
-.dt-desc .ant-input-number-affix-wrapper,
-.dt-desc .ant-select .ant-select-selector {
-  border-radius: 0 !important;
-}
-
-/* 表单里的多行输入用中圆角（全圆会切掉第一行两侧） */
-.dt-desc textarea.ant-input {
-  border-radius: var(--md-shape-lg) !important;
-}
-
-/* 表单分组之间的间距，避免挤在一起 */
-.dt-desc .ant-form-item {
-  margin-bottom: var(--sp-5);
+.ant-input-group-wrapper:not(.ant-input-search) .ant-input-group > .ant-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: var(--field-radius) !important;
 }
 
 .dt-desc .ant-form-item:last-child {
   margin-bottom: 0;
 }
 
-/* 开关行与其它行对齐，不被拉伸 */
 .dt-desc .ant-form-item-label > label {
-  height: auto !important;
+  height: auto;
 }
 
-
-/* 选择器与输入框同一套左右留白：AntD 的 Select token 没有 paddingInline，
-   只能用 CSS 补齐，否则「下拉框文字贴边、输入框不贴」，同一页两种观感。 */
+/* 留白由外壳承担，内层输入保持透明，避免边框和自动填充底色叠加。 */
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-input-number-affix-wrapper,
+.ant-picker,
 .ant-select .ant-select-selector {
-  padding-inline: 26px !important;
+  padding-inline: var(--field-padding-inline) !important;
 }
 
-.ant-select .ant-select-selection-search {
-  inset-inline-start: 22px !important;
-  inset-inline-end: 22px !important;
-}
-
-/* 带 suffix 的输入框（如动态码 / 单位）：右侧同样留 22px，单位不压字 */
-.ant-input-number-affix-wrapper .ant-input-number-input,
-.ant-input-affix-wrapper > input.ant-input {
+.ant-input-affix-wrapper > input.ant-input,
+.ant-input-number .ant-input-number-input,
+.ant-picker .ant-picker-input > input {
   padding-inline: 0 !important;
-}
-
-/* 日期 / 时间选择器也是输入类：左右留白与 Input 保持一致 */
-.ant-picker input.ant-picker-input > input {
-  padding-inline: 0 !important;
-}
-
-.ant-picker {
-  padding-inline: 26px !important;
-}
-/* 数字输入框（调账 / 定价面板里的金额、赠币、排序）必须补 inline 留白：
-   AntD 的 InputNumber token 在不同版本里对 paddingInline 支持不一致，
-   而且这些框常常带 suffix（单位「分」「U」），只靠 token 会出现数字贴着单位。 */
-.ant-input-number {
-  padding-inline: 26px !important;
-}
-
-.ant-input-number .ant-input-number-input {
-  padding-inline: 0 !important;
-  text-align: left;
-}
-
-/* 带 suffix 的数字框：右侧给单位留出一档，单位不压数字 */
-.ant-input-number-affix-wrapper {
-  padding-inline: 26px !important;
 }
 
 .ant-input-number-affix-wrapper .ant-input-number {
   padding-inline: 0 !important;
+}
+
+.ant-select .ant-select-selection-search {
+  inset-inline-start: var(--field-padding-inline) !important;
+  inset-inline-end: var(--field-padding-inline) !important;
+}
+
+.ant-input-number .ant-input-number-input {
+  text-align: left;
+}
+
+.ant-picker {
+  min-height: var(--field-height);
+}
+
+/* 独立配置表单同行排布，空间不足时整项换行。 */
+.form-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
+  min-width: 0;
+}
+
+.form-row > .ant-input-affix-wrapper,
+.form-row > .ant-input-number,
+.form-row > .ant-picker {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.form-row__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
 }
