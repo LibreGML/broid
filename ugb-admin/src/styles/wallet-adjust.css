@@ -236,8 +236,10 @@
 .was__unlock .ant-input-affix-wrapper {
   flex: 1 1 auto;
   min-width: 0;
-  height: 32px !important;
-  border-radius: var(--md-shape-full) !important;
+  height: 34px !important;
+  /* 调账面板的二次校验输入框：方形直角，与全局输入框一致，
+     不再是胶囊（原来 32px 高 + 999 圆角，文字挤在圆弧里）。 */
+  border-radius: 0 !important;
   background: color-mix(in srgb, var(--md-sys-color-surface) 80%, transparent) !important;
 }
 

@@ -132,18 +132,20 @@ export function buildAntdTheme(scheme: ColorScheme, mode: ThemeMode): ThemeConfi
       // 否则文字落在圆弧里，看着就是「贴着边框」。16px 在 40px 高的胶囊里
       // 明显偏紧（水平圆弧半径 20px），这里放到 22px 并补上下留白。
       Input: {
-        paddingInline: 22,
-        paddingBlock: 10,
+        paddingInline: 26,
+        paddingBlock: 12,
         activeShadow: 'none',
-        borderRadius: 999,
-        borderRadiusLG: 999,
+        // 输入框是方形直角（不是胶囊），留白放到 26 才不显挤
+        borderRadius: 0,
+        borderRadiusLG: 0,
       },
-      InputNumber: { paddingInline: 22, paddingBlock: 10, activeShadow: 'none' },
+      InputNumber: { paddingInline: 26, paddingBlock: 12, activeShadow: 'none' },
       Select: {
         optionSelectedBg: scheme.primaryContainer,
         optionSelectedFontWeight: 620,
-        borderRadius: 999,
-        borderRadiusLG: 999,
+        // 选择器与输入框同为方形直角
+        borderRadius: 0,
+        borderRadiusLG: 0,
       },
       Segmented: {
         itemSelectedBg: 'var(--gm-overlay)',

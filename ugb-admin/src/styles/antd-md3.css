@@ -116,7 +116,9 @@
 .ant-input-number-affix-wrapper,
 .ant-picker,
 .ant-select .ant-select-selector {
-  border-radius: var(--md-shape-full) !important;
+  /* 输入内容区必须是方形直角：原来是 999 胶囊，浏览器自动填充的背景
+     会跟着胶囊切成圆角，看起来像「输入的文字带个圆角色块」。 */
+  border-radius: 0 !important;
   border-color: var(--gm-line) !important;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent) !important;
   transition:
@@ -163,7 +165,7 @@ textarea.ant-input {
 }
 
 .ant-input-search .ant-input-affix-wrapper {
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
   /* 与 Input 的 paddingInline 对齐：胶囊左端要留够，否则放大镜贴着圆角 */
   padding-inline-start: 22px;
   padding-inline-end: 22px;
@@ -456,7 +458,7 @@ textarea.ant-input {
 }
 
 .ant-pagination .ant-pagination-options .ant-select-selector {
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
 }
 
 /* ---------- Tag / Badge ---------- */
@@ -643,13 +645,13 @@ textarea.ant-input {
   display: inline-flex !important;
   align-items: center;
   gap: 6px;
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
   overflow: visible !important;
 }
 
 .ant-input-group-wrapper .ant-input-group-addon {
   border: 1px solid var(--gm-line) !important;
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent) !important;
   color: var(--md-sys-color-on-surface-variant) !important;
   font-size: 11.5px !important;
@@ -664,7 +666,7 @@ textarea.ant-input {
 
 .ant-input-group-wrapper .ant-input-group > .ant-input,
 .ant-input-group-wrapper .ant-input-group > .ant-input-number {
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
 }
 
 /* addon 在左侧时：左侧圆角、右侧不给圆角，避免两个胶囊中间断开 */
@@ -690,7 +692,7 @@ textarea.ant-input {
 .dt-desc .ant-input-number,
 .dt-desc .ant-input-number-affix-wrapper,
 .dt-desc .ant-select .ant-select-selector {
-  border-radius: var(--md-shape-full) !important;
+  border-radius: 0 !important;
 }
 
 /* 表单里的多行输入用中圆角（全圆会切掉第一行两侧） */
@@ -716,7 +718,7 @@ textarea.ant-input {
 /* 选择器与输入框同一套左右留白：AntD 的 Select token 没有 paddingInline，
    只能用 CSS 补齐，否则「下拉框文字贴边、输入框不贴」，同一页两种观感。 */
 .ant-select .ant-select-selector {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
 }
 
 .ant-select .ant-select-selection-search {
@@ -736,13 +738,13 @@ textarea.ant-input {
 }
 
 .ant-picker {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
 }
 /* 数字输入框（调账 / 定价面板里的金额、赠币、排序）必须补 inline 留白：
    AntD 的 InputNumber token 在不同版本里对 paddingInline 支持不一致，
    而且这些框常常带 suffix（单位「分」「U」），只靠 token 会出现数字贴着单位。 */
 .ant-input-number {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
 }
 
 .ant-input-number .ant-input-number-input {
@@ -752,7 +754,7 @@ textarea.ant-input {
 
 /* 带 suffix 的数字框：右侧给单位留出一档，单位不压数字 */
 .ant-input-number-affix-wrapper {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
 }
 
 .ant-input-number-affix-wrapper .ant-input-number {

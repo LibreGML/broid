@@ -136,7 +136,8 @@
 .dt__toolbar .ant-input-search .ant-input-group > .ant-input,
 .dt__toolbar .ant-select .ant-select-selector {
   height: 36px !important;
-  border-radius: var(--md-shape-full) !important;
+  /* 与全局输入框一致：方形直角，不再是胶囊 */
+  border-radius: 0 !important;
   background: var(--md-sys-color-surface-container-high) !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -147,7 +148,7 @@
    光标/图标直接挤在胶囊圆角上。改成 22px 与全局对齐。 */
 .dt__toolbar .ant-input-affix-wrapper,
 .dt__toolbar .ant-input-search .ant-input-affix-wrapper {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
   display: inline-flex;
   align-items: center;
   flex: 1 1 auto;
@@ -208,11 +209,11 @@
   width: auto !important;
   min-width: 64px !important;
   /* 与输入框留白一致（原来是 14px，比输入框窄一档，看着按钮文字挤 */
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
 }
 
 .dt__toolbar .ant-select-single .ant-select-selector {
-  padding-inline: 22px !important;
+  padding-inline: 26px !important;
   align-items: center;
 }
 
