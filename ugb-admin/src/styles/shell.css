@@ -2612,3 +2612,153 @@
   font-size: 11.5px;
   line-height: 1.7;
 }
+
+
+/* ==========================================================================
+   浮岛 + 搜索栏：一个新的整体（本轮重构）
+   
+   为什么改：原来搜索栏在顶部居中、浮岛钉在左下角（移动端右上），
+   两个控件各自漂浮、互不相干，视觉上是「两个悬浮物」而不是一个导航入口。
+   现在它们组成一条统一的顶栏胶囊组：
+     - 桌面端：整组水平居中，搜索栏在左、浮岛在右，同高；
+     - 移动端：分布在屏幕两端（搜索栏贴左、浮岛贴右）。
+   高度统一用 --omni-h（44px），圆角、玻璃、阴影共用同一套令牌。
+   ========================================================================== */
+
+:root {
+  /* 统一高度：搜索栏与浮岛同高，才能拼成一条整体 */
+  --omni-h: 44px;
+  --omni-gap: 10px;
+  /* 整组相对视口顶部的距离（桌面端居中时的上边距） */
+  --omni-top: 20px;
+}
+
+/* 常驻容器：搜索栏 + 浮岛，作为一个整体参与定位 */
+.omni-dock {
+  position: fixed;
+  top: calc(var(--omni-top) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--omni-gap);
+  /* 容器本身不拦截点击：只有里面的两个控件可点，下方内容不被挡 */
+  pointer-events: none;
+  max-width: calc(100vw - 32px);
+}
+
+.omni-dock > * {
+  pointer-events: auto;
+}
+
+/* 搜索栏：在组内自动撑开，不再自己 fixed 居中 */
+.omni-dock .omni-launcher {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: min(380px, calc(100vw - 140px));
+  height: var(--omni-h);
+  order: 1;
+  /* 与浮岛同高后，内边距按高度重算，文字才垂直居中 */
+  padding: 0 10px 0 16px;
+}
+
+/* 浮岛：在组内排到搜索栏右边，高度与搜索栏一致 */
+.omni-dock .pod {
+  position: static;
+  left: auto;
+  bottom: auto;
+  top: auto;
+  right: auto;
+  order: 2;
+  flex: 0 0 auto;
+  /* 触发钮在上、面板向下展开：它现在位于屏幕顶部，
+     原来 column-reverse 会把面板顶到状态栏 / 屏幕外面去 */
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* 浮岛触发钮：与搜索栏同高（44px），不再是 56px 的大圆 */
+.omni-dock .pod__trigger {
+  width: var(--omni-h);
+  height: var(--omni-h);
+  border-radius: var(--md-shape-full);
+}
+
+/* 移动端：分布在屏幕两端（搜索栏贴左，浮岛贴右） */
+@media (max-width: 820px) {
+  .omni-dock {
+    left: 0;
+    right: 0;
+    transform: none;
+    max-width: none;
+    padding: 0 12px;
+    /* 两端对齐 = 搜索栏在左、浮岛在右 */
+    justify-content: space-between;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+
+  .omni-dock .omni-launcher {
+    /* 移动端收缩成圆钮，仍与浮岛同高 */
+    width: var(--omni-h);
+    height: var(--omni-h);
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* 搜索栏文字与快捷键在移动端隐藏，只留图标 */
+  .omni-dock .omni-launcher__text,
+  .omni-dock .omni-launcher kbd {
+    display: none;
+  }
+
+  /* 移动端浮岛面板从右侧展开，不能超出屏幕 */
+  .omni-dock .pod__panel {
+    width: min(420px, calc(100vw - 24px));
+  }
+}
+
+/* 独立窗口（PWA）：安全区已由容器统一处理，这里只保留展开方向 */
+@media (display-mode: standalone) {
+  .omni-dock {
+    top: calc(var(--omni-top) + env(safe-area-inset-top, 0px));
+  }
+
+  /* 覆盖早先 standalone 里对 .pod / .omni-launcher 的 top/right 单独定位，
+     否则它们会从组里脱开、回到各自的角落 */
+  .omni-dock .pod,
+  .omni-dock .omni-launcher {
+    top: auto;
+    right: auto;
+    left: auto;
+  }
+}
+
+/* 舞台顶部只需要给这一条胶囊组让位 */
+.stage {
+  padding-top: calc(var(--omni-h) + var(--omni-top) * 2 + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 820px) {
+  .stage,
+  .stage--fixed {
+    padding-top: calc(var(--omni-h) + 26px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* 面板从触发钮下方展开，右边缘与浮岛对齐，不撑高顶栏组 */
+.omni-dock .pod {
+  position: relative;
+}
+
+.omni-dock .pod__panel {
+  position: absolute;
+  top: calc(var(--omni-h) + 8px);
+  right: 0;
+  z-index: 60;
+  /* 面板从右上角展开，方向与浮岛所在位置一致 */
+  transform-origin: top right;
+}
+

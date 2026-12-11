@@ -85,25 +85,35 @@ export function AppShell() {
 
   return (
     <div className={`canvas${narrow ? ' canvas--mobile' : ''}`}>
-      <NavPod
-        activeDomain={activeDomain}
-        open={podOpen}
-        onOpenChange={setPodOpen}
-        onSelectDomain={handleSelectDomain}
-        onOpenPalette={() => setPaletteOpen(true)}
-      />
+      {/*
+        搜索栏 + 浮岛 = 一个整体（本轮重构）。
 
-      {/* 搜索胶囊常驻：点开就是参考图那样的瓦片流命令面板，不必先展开浮岛 */}
-      <button
-        type="button"
-        className="omni-launcher"
-        onClick={() => setPaletteOpen(true)}
-        aria-label="搜索页面、功能域"
-      >
-        <SearchOutlined />
-        <span className="omni-launcher__text">搜索页面、功能域…</span>
-        <kbd>Ctrl K</kbd>
-      </button>
+        为什么这样排：原来两者各自 fixed、各占一个角落（搜索栏顶部居中、浮岛左下角），
+        看起来是两个互不相干的悬浮物。现在放进同一个容器：
+          - 桌面端：整组居中，搜索栏在左、浮岛在右，同高（--omni-h）；
+          - 移动端：分布在屏幕两端（搜索栏贴左、浮岛贴右）。
+        点击只落在两个控件上，容器本身 pointer-events: none，不挡下方内容。
+      */}
+      <div className="omni-dock">
+        <button
+          type="button"
+          className="omni-launcher"
+          onClick={() => setPaletteOpen(true)}
+          aria-label="搜索页面、功能域"
+        >
+          <SearchOutlined />
+          <span className="omni-launcher__text">搜索页面、功能域…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+
+        <NavPod
+          activeDomain={activeDomain}
+          open={podOpen}
+          onOpenChange={setPodOpen}
+          onSelectDomain={handleSelectDomain}
+          onOpenPalette={() => setPaletteOpen(true)}
+        />
+      </div>
 
       <main className={`stage${fullHeight ? ' stage--fixed' : ''}`}>
         <div className="stage__view" key={location.pathname}>
