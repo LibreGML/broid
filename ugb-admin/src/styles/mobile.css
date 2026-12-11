@@ -158,27 +158,30 @@
 
   /* ---- 登录：近全屏卡片 ---- */
   .login {
-    padding: 16px;
-    padding-top: calc(16px + var(--mobile-safe-top));
-    padding-bottom: calc(16px + var(--mobile-safe-bottom));
-    align-items: stretch;
+    padding: 14px;
+    padding-top: calc(14px + var(--mobile-safe-top));
+    padding-bottom: calc(14px + var(--mobile-safe-bottom));
+    /* 不能 stretch：会把卡片拉伸到整屏高，卡片比视口还高时
+       下半截被裁、也滑不到。居中 + 可滚动才对。 */
+    align-items: center;
   }
 
   .login__card {
     width: 100%;
-    margin: auto 0;
-    padding: 28px 20px;
-    border-radius: 28px;
+    /* margin auto：内容超出时可以从顶部完整滚动到 */
+    margin: auto;
+    padding: 22px 18px;
+    border-radius: 26px;
     box-shadow: var(--md-elev-2);
   }
 
   .login__title {
-    font-size: 24px;
+    font-size: 20px;
   }
 
   .login__card .ant-btn {
-    min-height: 52px;
-    font-size: 16px;
+    min-height: 46px;
+    font-size: 15px;
   }
 
   .login__mode {

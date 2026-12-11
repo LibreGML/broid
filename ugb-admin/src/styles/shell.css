@@ -903,19 +903,26 @@
 
 .login {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 100dvh;
-  padding: var(--sp-6);
+  padding: var(--sp-5);
   background-color: var(--md-sys-color-background);
-  overflow: hidden;
+  /* 必须可滚动：原来 overflow: hidden 在窄屏 / 小高度窗口下会把卡片下半截
+     直接裁掉，底部按钮点不到也滑不动。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .login__card {
   position: relative;
   z-index: 1;
-  width: min(432px, 100%);
-  padding: var(--pad-section);
+  /* 更紧凑：432 -> 372，内边距按小面板收一档 */
+  width: min(372px, 100%);
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  /* margin auto：flex 居中时内容超出视口也能从顶部完整滚动到 */
+  margin: auto;
   border-radius: var(--md-shape-xl);
   background: var(--gm-glass);
   border: 1px solid var(--gm-line);
@@ -933,9 +940,9 @@
 .login__logo {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  margin-bottom: var(--sp-6);
+  width: 42px;
+  height: 42px;
+  margin-bottom: var(--sp-4);
   border-radius: var(--md-shape-md);
   background: var(--gm-brand-solid);
   color: var(--gm-brand-solid-text);
@@ -946,22 +953,38 @@
 }
 
 .login__title {
-  font-size: 26px;
+  font-size: 21px;
   font-weight: 680;
   letter-spacing: -0.03em;
   color: var(--md-sys-color-on-surface);
 }
 
 .login__sub {
-  margin-top: var(--sp-2);
-  margin-bottom: var(--sp-8);
-  font-size: 13.5px;
+  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-4);
+  font-size: 12.5px;
   color: var(--md-sys-color-on-surface-variant);
 }
 
+/* 登录表单的字段间距收紧：AntD 默认每个 Form.Item 24px，
+   三个字段加起来就多出 70px 左右，是面板过高的主因之一。
+   控件本身仍有 50px 高（触屏好点），只压缩字段之间的空隙。 */
+.login__card .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.login__card .ant-form-item-label {
+  padding-bottom: 4px !important;
+}
+
+/* 按钮与上方最后一个字段之间留一档即可 */
+.login__card .ant-form-item:last-of-type {
+  margin-bottom: 18px;
+}
+
 .login__foot {
-  margin-top: var(--sp-6);
-  padding-top: var(--sp-5);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
   border-top: 1px solid var(--gm-line);
   font-size: 12px;
   text-align: center;
