@@ -71,15 +71,27 @@ export function AppShell() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (paletteOpen) {
+          e.preventDefault()
+          setPaletteOpen(false)
+          return
+        }
+        if (podOpen) {
+          e.preventDefault()
+          setPodOpen(false)
+        }
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setPodOpen(false)
         setPaletteOpen((v) => !v)
       }
-      if (e.key === 'Escape') setPodOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [paletteOpen, podOpen])
 
   const fullHeight = FULL_HEIGHT_ROUTES.includes(location.pathname)
 

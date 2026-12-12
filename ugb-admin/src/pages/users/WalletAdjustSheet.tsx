@@ -1,3 +1,4 @@
+import { CloseOutlined } from '@ant-design/icons'
 import { App, Button, Drawer, InputNumber, Modal, Segmented } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -248,17 +249,15 @@ export function WalletAdjustSheet({ open, target, onClose, onSaved }: Props) {
     </div>
   )
 
-  const title = target
-    ? target.allowPoolSwitch
-      ? '调账'
-      : `调账 · ${poolLabel(pool)}`
-    : '调账'
+  const title = target ? `调账 · ${poolLabel(pool)}` : '调账'
 
   if (mobile) {
     return (
       <Drawer
         open={open}
         title={title}
+        closeIcon={<CloseOutlined />}
+        closable={!saving}
         placement="bottom"
         height="auto"
         rootClassName="was-drawer"

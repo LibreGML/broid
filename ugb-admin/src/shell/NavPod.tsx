@@ -9,7 +9,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { visibleNav, type NavDomain } from './nav'
 import { api } from '../api/admin'
@@ -55,6 +55,18 @@ export function NavPod({
   const setMode = useThemeStore((s) => s.setMode)
   const toggleMode = useThemeStore((s) => s.toggleMode)
   const [menuOpen, setMenuOpen] = useState(false)
+  const podRef = useRef<HTMLDivElement>(null)
+  // The visual scrim is constrained by the transformed top dock; document-level outside handling
+  // makes dismissal reliable even when the pointer lands outside that stacking context.
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && !podRef.current?.contains(target)) onOpenChange(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true)
+  }, [open, onOpenChange])
   // 「安装到桌面」：只有浏览器真的发起安装提示时才出现，不做假入口
   const [installable, setInstallable] = useState(canInstall)
   const [securityOpen, setSecurityOpen] = useState(false)
@@ -90,7 +102,7 @@ export function NavPod({
         />
       ) : null}
 
-      <div className={`pod${open ? ' pod--open' : ''}`}>
+      <div ref={podRef} className={`pod${open ? ' pod--open' : ''}`}>
         {open ? (
           <div className="pod__panel" role="navigation" aria-label="业务域">
             <div className="pod__head">

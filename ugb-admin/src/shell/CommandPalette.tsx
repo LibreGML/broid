@@ -86,6 +86,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     <Modal
       open={open}
       onCancel={onClose}
+      maskClosable
+      keyboard
       footer={null}
       closable={false}
       width={620}

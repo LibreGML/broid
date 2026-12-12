@@ -14,7 +14,7 @@
 |---|---|
 | 待审 | #78 前台在线状态改为 WebSocket 首次快照与变更推送。服务端和 Android 等 PR 审查后发布。 |
 | 阶段 | 资金操作二次校验界面已补齐：调账/改价都能在界面上填密码或动态码（schema **119**） |
-| 本次 | 客服工作台优化已完成：修复 PascalCase 后端消息字段映射，完整显示历史消息与坐席回复；移动端列表/会话分屏、完整历史分页、键盘可达回复栏和精简顶部栏；登录用户显示真实昵称与审核头像，访客仍标访客。Android 客服前台增量轮询坐席回复（本地编译/单测通过，严格未操作手机）。前序明暗动画、输入框、版本/启屏与 Banner 管理入口移除也均已部署。 |
+| 本次 | 管理端交互/视觉更新已部署：导航浮岛支持点击外部关闭，Escape 按层级关闭导航或搜索面板；四档会员套餐表容器与外框圆角统一并优化表头/行态；手机调账 BottomSheet 移除拖拽柄，顶部只保留“调账 · 充值 U 币”和关闭按钮。发布 static `20261212-151042`。此前客服工作台与用户真实资料展示也已部署。 |
 | 未完成 | 无（生产已分两阶段滚动上线；4 张工单 + 跟踪单验收项均有用例覆盖） |
 | 下一步 | 改价需 `finance` 角色 + 二次校验（密码或动态码）；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
 | 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
@@ -30,7 +30,7 @@
 | schema | 生产 **117**（`ugb_vip_plan`：四档会员定价可配置） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
-| 管理端 | `/ugb-admin/` static `20261212-134211`（客服工作台移动端与真实资料显示） |
+| 管理端 | `/ugb-admin/` static `20261212-151042`（导航/搜索关闭、会员套餐表、调账 sheet 顶栏） |
 | 官网 | `https://minip.jsxzygb.com/` · `ugb-office` static `20261108-143931` |
 | 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261113-1735` · ~89MB · SHA256 `BCAD041A…0F2600` · 非 GitHub） |
 | 部署 | `scripts/deploy/deploy-server.ps1` · `deploy-office.ps1` · 主机见灾备（文档禁抄密钥） |
@@ -73,6 +73,13 @@
 ---
 
 ## DELTA（近 5 条 · 仅代码/功能）
+
+**2026-12-12 · 管理端导航、套餐表与调账 BottomSheet 收口**
+
+- 导航浮岛在 pointerdown 点击组件外关闭；全局 Escape 优先关闭搜索面板，否则关闭导航；Ctrl/⌘K 打开搜索同时收起导航；搜索 Modal 明确启用遮罩关闭与 Escape。
+- 会员套餐表加一致圆角内框、柔和表头/行分隔/hover 和档位强调色，移动端仍横向滚动且与外层 Surface 圆角协调。
+- 调账 BottomSheet 移除泛用拖拽柄，顶栏改为“调账 · {福利/充值} U 币”及单一关闭按钮；所选池切换时标题同步更新。
+- 部署：管理端 static `20261212-151042`，发布脚本 build 通过，入口 HTTP 200。
 
 **2026-12-12 · 客服工作台移动端、真实资料显示与消息闭环修复**
 

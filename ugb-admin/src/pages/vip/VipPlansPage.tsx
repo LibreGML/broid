@@ -21,6 +21,7 @@ import { DateCell, fen, num, pick, str } from '../../components/cells'
 import { ReauthField, reauthPayload, reauthReady } from '../../components/ReauthField'
 import { Chip, PageHeader, StatCard, Surface, type ChipTone } from '../../components/ui'
 import { usePerm } from '../../stores/auth'
+import './vip-plans.css'
 
 /** 档位顺序：与 APP 会员中心的展示顺序一致（sort 相同时兜底） */
 const TIER_ORDER: VipTier[] = ['BLUE', 'RED', 'GOLD', 'PURPLE']
@@ -356,15 +357,21 @@ export default function VipPlansPage() {
         <p className="md-body-medium text-variant" style={{ marginBottom: 16 }}>
           价格以「分」保存、按「元」展示（priceFen ÷ 100）；赠 U 为开通即赠，推荐档会在 APP 高亮。
         </p>
-        <Table<VipPlanConfig>
-          rowKey="id"
-          dataSource={plans}
-          columns={columns}
-          pagination={false}
-          loading={isLoading}
-          scroll={{ x: 1240 }}
-          size="middle"
-        />
+        <div className="vip-plans__table-frame">
+          <Table<VipPlanConfig>
+            rowKey="id"
+            dataSource={plans}
+            columns={columns}
+            pagination={false}
+            loading={isLoading}
+            scroll={{ x: 1240 }}
+            size="middle"
+            className="vip-plans__table"
+            rowClassName={(plan) =>
+              `vip-plan-row vip-plan-row--${plan.tier.toLowerCase()}${plan.enabled ? '' : ' vip-plan-row--disabled'}`
+            }
+          />
+        </div>
       </Surface>
 
       <Modal
