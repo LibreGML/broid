@@ -14,7 +14,7 @@
 |---|---|
 | 待审 | #78 前台在线状态改为 WebSocket 首次快照与变更推送。服务端和 Android 等 PR 审查后发布。 |
 | 阶段 | 资金操作二次校验界面已补齐：调账/改价都能在界面上填密码或动态码（schema **119**） |
-| 本次 | 管理端明暗切换圆形揭幕动画及冻结输入宽度修复已部署；此前移动端表格/过滤间距和浮岛遮罩问题也已修复。详见 DELTA 最新条目。 |
+| 本次 | 客服工作台优化已完成：修复 PascalCase 后端消息字段映射，完整显示历史消息与坐席回复；移动端列表/会话分屏、完整历史分页、键盘可达回复栏和精简顶部栏；登录用户显示真实昵称与审核头像，访客仍标访客。Android 客服前台增量轮询坐席回复（本地编译/单测通过，严格未操作手机）。前序明暗动画、输入框、版本/启屏与 Banner 管理入口移除也均已部署。 |
 | 未完成 | 无（生产已分两阶段滚动上线；4 张工单 + 跟踪单验收项均有用例覆盖） |
 | 下一步 | 改价需 `finance` 角色 + 二次校验（密码或动态码）；财务按 `refund_state=REFUND_REQUIRED` 队列处理被覆盖付款 |
 | 坑 | 部署脚本「目标 schema > 回滚镜像 max」会拒发 → 必须先发一次 `LatestVersion=116 / MaxRuntimeVersion=117` 的兼容基线再滚 117（改 `MaxRuntimeVersion` 会让旧镜像启动被 schema guard 拒绝，因此基线必须带上新上限）；`gofmt -l` 对既有文件有历史噪声，只格式化本次改动文件；Gradle 需要可写 `GRADLE_USER_HOME`；`deploy-admin.sh` 的 `NEW_CONF` 必须与 scp 目标 `/tmp/ugb-admin.conf` 一致 |
@@ -26,11 +26,11 @@
 | 键 | 值 |
 |---|---|
 | 客户端 | `ugb-android` / `ge.mo.lin` → `https://minip.jsxzygb.com/ugb-api` |
-| 后端 release | `20261209-171311-31c8ce14`（Go · `/opt/200gb-ssd/ugb-server` · ready） |
+| 后端 release | `20261212-133915-30c8f77a`（Go · `/opt/200gb-ssd/ugb-server` · ready；含客服身份/头像列表接口） |
 | schema | 生产 **117**（`ugb_vip_plan`：四档会员定价可配置） |
 | 拓扑 | `ugb-api` + `ugb-api-2` + lb `ugb-server` |
 | 池 / FD | MySQL 16/12 · Redis 64 · nofile 65535 · lb keepalive 2048 |
-| 管理端 | `/ugb-admin/` static `20261211-181957`（明暗圆形揭幕动效 + 冻结输入宽度修复） |
+| 管理端 | `/ugb-admin/` static `20261212-134211`（客服工作台移动端与真实资料显示） |
 | 官网 | `https://minip.jsxzygb.com/` · `ugb-office` static `20261108-143931` |
 | 正式包 | `https://minip.jsxzygb.com/download/GemorinIM-android-latest.apk`（`1.0-20261113-1735` · ~89MB · SHA256 `BCAD041A…0F2600` · 非 GitHub） |
 | 部署 | `scripts/deploy/deploy-server.ps1` · `deploy-office.ps1` · 主机见灾备（文档禁抄密钥） |
@@ -74,11 +74,26 @@
 
 ## DELTA（近 5 条 · 仅代码/功能）
 
-**2026-12-11 · 管理端明暗主题动画与冻结输入修复**
+**2026-12-12 · 客服工作台移动端、真实资料显示与消息闭环修复**
 
-- 明暗切换采用 View Transitions 从触发控件位置向外圆形揭幕，带轻微亮度/饱和度过渡；主题面板、登录页和浮岛外观入口共用该动画，尊重系统减少动态效果，浏览器不支持时平滑回退到 token 色彩插值。
-- 冻结额度输入修复 AntD `.ant-input-number-affix-wrapper` 默认 controlWidth 固定 90px 导致单位前缀和长数字挤压的问题；配置表单改为服从弹性行宽（本地实测包装器 320px、数字输入区 234px）。
-- 验证：`npm run lint`（32 条 warning、0 error）、`npm run build` 通过；本地明暗切换浅/深状态正常、冻结数值可完整显示；生产发布 release `20261211-181957`，Nginx 配置检查通过，后台首页、CSS 和 JS 资源 HTTP 200。
+- 修复管理端 GORM PascalCase (`ID/Role/Content/Category/CreatedAt`) 与前端 camelCase 的映射；列表/回复统一序列化，初始取最新100条、`beforeId` 分页取旧记录、支持图片/语音/系统消息，历史保持滚动锚点。
+- 服务端客服会话列表为登录用户关联真实昵称与有效头像：优先本人审核通过头像、否则启用的平台头像；访客继续显示访客 ID。
+- 手机端列表/会话分屏，移动会话时隐藏全局页头释放空间；会话头/关闭操作改为紧凑合理排列，头像/刷新工具避免挤压身份区；底部回复栏含 16px 输入避免缩放、控件对齐并适配键盘安全区；历史全文滚动、到达底部才自动跟随新消息。
+- Android 客服页前台每3.5秒通过 `afterId` 拉取真实坐席回复，去重；不覆盖进行中的 AI 流；将延迟保存的 AI 消息按服务端 ID 重新排序。
+- 验证：Web `npm run lint`（37 条全仓既有 warning、0 error）+ build；Go `verify-server` 全套通过（含路由分页、camelCase 序列化、昵称/头像 SQL 映射与共享访客线程 MySQL 闭环用例）；Android `verify-android` 全套通过，含组装、单测和 releaseValidation。遵照要求未对手机执行 adb；只用电脑 Firefox 桌面与 402×874 移动模拟视口检查，测试访客会话坐席回复成功入库并由同一用户消息 API 读回。
+- 部署：Go release `20261212-133915-30c8f77a` ready 200；管理端 static `20261212-134211` HTTP 200。
+**2026-12-12 · 移除首页 Banner 管理功能**
+
+- 删除管理端「首页 Banner」菜单、资源列表页与前端 API；删除 Go 管理端 `/ops/banners` 列表/创建/更新路由和处理器。
+- 保留 APP 使用的公共首页 Banner 读取接口、现有 Banner 数据及 Android 首页展示；本次只撤掉管理端运营入口与编辑能力。
+- 验证/部署：管理端 `npm run lint`（32 条 warning、0 error）与 `npm run build` 通过；新增 Go 路由回归测试并通过，`bash scripts/build/verify-server.sh` 通过（LatestVersion=120）；生产 Go release `20261212-085008-1036d9b2` ready 200，管理端 static `20261212-085412` HTTP 200；管理端 `/ops/banners` 返回 404，APP 公共 `/home/banners` 路由仍存在（未登录验证返回 401）。
+
+**2026-12-11 · 管理端明暗主题动画、占位页移除与冻结输入修复**
+
+- 明暗切换采用 View Transitions 从触发控件位置向外圆形揭幕，主题面板、登录页和浮岛外观入口共用；遵循系统减少动态效果，浏览器不支持时回退到 token 色彩插值。
+- 冻结额度输入修复 AntD `.ant-input-number-affix-wrapper` 默认 controlWidth 固定 90px 导致单位前缀和长数字挤压的问题；表单包装器服从弹性行宽。
+- 彻底移除版本/启屏假功能：删除管理端导航与资源页、移除 Go `GET /ops/splash` 硬编码占位响应及路由，并从后台规格中删除未建设对象。
+- 验证/部署：管理端 lint（32 条 warning、0 error）与 build 通过；Go `bash scripts/build/verify-server.sh` 通过（LatestVersion=120）；生产 Go release `20261211-234129-a0df53bc` ready 200，管理端 static `20261211-234532` HTTP 200；原 `/ugb-api/api/ugb/admin/ops/splash` 返回 404 `RESOURCE_NOT_FOUND`。
 
 **2026-12-11 · 管理端移动端原生交互与表格可读性优化**
 

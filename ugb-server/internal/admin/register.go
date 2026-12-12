@@ -124,11 +124,7 @@ func Register(router *gin.Engine, svc *Service, opts RegisterOptions) {
 	authed.GET("/ops/notices", requirePerm("read"), h.listNotices)
 	authed.POST("/ops/notices", requirePerm("write"), h.createNotice)
 	authed.PATCH("/ops/notices/:id", requirePerm("write"), h.patchNotice)
-	authed.GET("/ops/banners", requirePerm("read"), h.listOpsBanners)
-	authed.POST("/ops/banners", requirePerm("write"), h.createOpsBanner)
-	authed.PATCH("/ops/banners/:id", requirePerm("write"), h.patchOpsBanner)
 	authed.GET("/ops/user-notices", requirePerm("read"), h.listOpsUserNotices)
-	authed.GET("/ops/splash", requirePerm("read"), h.splashConfig)
 
 	authed.GET("/party/rooms", requirePerm("read"), h.listPartyRooms)
 	authed.POST("/party/rooms/:id/close", requirePerm("write"), h.closePartyRoom)

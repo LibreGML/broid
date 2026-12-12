@@ -104,7 +104,6 @@
 | `report` | 举报工单 | 新建 ugb_report | P0基线 |
 | `notice` | 系统公告 | ugb_notice；notice/ 只读现网 | P0基线 |
 | `user-notice` | 个人通知扇出 | ugb_user_notice `000065` | P1差集 |
-| `banner` | 首页 Banner | ugb_home_banner `000009` | P1差集 |
 | `party-room` | 房间 | Nest PartyRoom legacy/party.go | P0基线 |
 | `party-category` | 分类 | PartyCategory | P1差集 |
 | `party-member` | 成员 | PartyMember | P1差集 |
@@ -161,7 +160,6 @@
 | `audit-log` | 审计日志 | 新建 | P0差集 |
 | `sys-dict` | 系统参数字典 | 新建 | P1新建 |
 | `health` | 第三方健康 | IM/Pay/IMS/Map/ready | P1差集 |
-| `splash` | 版本/启屏弹窗 | 无实体 | P2 |
 
 #### 排除清单（不做管理页）
 
@@ -186,7 +184,7 @@
 | 语聊房 | P0 | 中 | Party* | 是#6 |
 | 公告 | P0 | 低 | ugb_notice | 是#5 |
 | 商家商城 | P0-P1 | 高 | mall | 是#2 |
-| 运营 Banner/通知/敏感词 | P1 | 中 | 新建/表 | 否 |
+| 运营通知/敏感词 | P1 | 中 | 新建/表 | 否 |
 | 虚拟经济 | P1 | 中 | gift/item | 否 |
 | 社交/IM/玩法 | P1-P2 | 中 | 多表 | 否 |
 
@@ -262,7 +260,6 @@
 | 举报工单 | `/admin/moderation/reports` | 内容安全 | ProTable/Drawer/Modal | 新建 ugb_report | 底栏+全屏抽屉 |
 | 系统公告 | `/admin/ops/notices` | 运营配置 | ProTable/Drawer/Modal | ugb_notice；notice/ 只读现网 | 底栏+全屏抽屉 |
 | 个人通知扇出 | `/admin/ops/user-notices` | 运营配置 | ProTable/Drawer/Modal | ugb_user_notice `000065` | 底栏+全屏抽屉 |
-| 首页 Banner | `/admin/ops/banners` | 运营配置 | ProTable/Drawer/Modal | ugb_home_banner `000009` | 底栏+全屏抽屉 |
 
 续表 · 页面清单
 
@@ -324,7 +321,6 @@
 | 审计日志 | `/admin/system/audits` | 系统 | ProTable/Drawer/Modal | 新建 | 底栏+全屏抽屉 |
 | 系统参数字典 | `/admin/system/settings` | 系统 | ProTable/Drawer/Modal | 新建 | 底栏+全屏抽屉 |
 | 第三方健康 | `/admin/system/health` | 系统 | ProTable/Drawer/Modal | IM/Pay/IMS/Map/ready | 底栏+全屏抽屉 |
-| 版本/启屏弹窗 | `/admin/system/splash` | 系统 | ProTable/Drawer/Modal | 无实体 | 底栏+全屏抽屉 |
 
 ## 4. 模块规格（七要素 · 按对象）
 
@@ -830,20 +826,6 @@
 | 6 状态机 | unread→read；触发角色=持 `admin.ops.user_notice` 的员工 |
 | 7 权限与日志 | 权限点 `admin.ops.user_notice`；写审计=是（不可删）；保留≥365天 |
 
-#### 对象 `banner` · 首页 Banner
-- 归属模块：运营配置　优先级：P1差集　路由：`/admin/ops/banners`
-- 代码/数据：ugb_home_banner `000009`
-
-| 七要素 | 规格 |
-|---|---|
-| 1 列表字段 | id,slot,sort,status,action（默认可展示；id/时间可排序） |
-| 2 筛选与排序 | slot；启停；默认按创建时间倒序 |
-| 3 详情页 | 图；跳转 |
-| 4 操作动作 | CRUD；排序；启停；失败回滚：DB 事务或调账冲正；敏感操作二次确认 |
-| 5 批量操作 | 不支持批量 |
-| 6 状态机 | status TINYINT 启停；触发角色=持 `admin.ops.banner` 的员工 |
-| 7 权限与日志 | 权限点 `admin.ops.banner`；写审计=是（不可删）；保留≥365天 |
-
 ### 4 · 语聊房
 
 #### 对象 `party-room` · 房间
@@ -938,13 +920,15 @@
 
 | 七要素 | 规格 |
 |---|---|
-| 1 列表字段 | threadKey,user/guest,category,lastAt,unread（默认可展示；id/时间可排序） |
-| 2 筛选与排序 | 分类；未关闭；在线时段；默认按创建时间倒序 |
-| 3 详情页 | 消息时间线；AI 历史 |
-| 4 操作动作 | 坐席回复；转接；关闭；失败回滚：DB 事务或调账冲正；敏感操作二次确认 |
+| 1 列表字段 | threadKey,userId/guestId,nickname,avatarUrl,category,lastContent,lastAt,open；按最近消息倒序，列表轮询刷新 |
+| 2 筛选与排序 | 用户/访客/最近消息关键词；全部/待处理/已结束 |
+| 3 详情页 | 按时间正序的完整消息时间线；默认取最新100条，使用 beforeId 游标逐页加载更早记录；文本、图片、语音均完整呈现 |
+| 4 操作动作 | 坐席回复写入同一 `ugb_cs_message` 线程，role=`agent`；发送失败保留草稿；关闭写系统结束消息；失败回滚：DB 事务或调账冲正；敏感操作二次确认 |
 | 5 批量操作 | 不支持批量关闭>20 |
-| 6 状态机 | open→assigned→closed；触发角色=持 `admin.cs.inbox` 的员工 |
+| 6 状态机 | 最新消息为结束标记时 closed；新用户消息重新进入 open；触发角色=持 `admin.cs.inbox` 的员工 |
 | 7 权限与日志 | 权限点 `admin.cs.inbox`；写审计=是（不可删）；保留≥365天 |
+
+移动端客服台以会话列表/单会话分屏切换，返回按钮回列表；回复栏避让键盘并保持可达。用户 App 前台周期拉取坐席写入的同线程 agent 消息。
 
 #### 对象 `cs-hours` · 在线时段配置
 - 归属模块：客服台　优先级：P1差集　路由：`/admin/cs/hours`
@@ -1433,20 +1417,6 @@
 | 5 批量操作 | 不支持批量 |
 | 6 状态机 | up/down；触发角色=持 `admin.system.health` 的员工 |
 | 7 权限与日志 | 权限点 `admin.system.health`；写审计=读操作可抽检；保留≥365天 |
-
-#### 对象 `splash` · 版本/启屏弹窗
-- 归属模块：系统　优先级：P2　路由：`/admin/system/splash`
-- 代码/数据：无实体
-
-| 七要素 | 规格 |
-|---|---|
-| 1 列表字段 | —（默认可展示；id/时间可排序） |
-| 2 筛选与排序 | —；默认按创建时间倒序 |
-| 3 详情页 | 【待确认是否建设】 |
-| 4 操作动作 | 若确认则新建；失败回滚：DB 事务或调账冲正；敏感操作二次确认 |
-| 5 批量操作 | 不支持批量 |
-| 6 状态机 | —；触发角色=持 `admin.system.splash` 的员工 |
-| 7 权限与日志 | 权限点 `admin.system.splash`；写审计=是（不可删）；保留≥365天 |
 
 ## 5. 在线客服方案选型
 
@@ -2201,7 +2171,7 @@ function flipExpand(node, target) {
 | 批次 | 页面（对象ID摘要） | 人日 | 可验收产出 | 风险/前置 |
 |---|---|---|---|---|
 | P0 | admin-user/rbac/audit-log；user-*；wallet/ledger/recharge/dashboard/welfare-pool；media-audit/report/trend/avatar/photo；party-room；notice；cs-thread；vip-membership；mall-apply/shop | 45–60 | 可登录后台完成封禁/调账/审核/强关房/发公告/客服回复 | 迁入 IMS 三变量；新建表迁移 |
-| P1 | mall 全链路；vip 赠币/订单；评论话题 Banner 通知；gift/item；intimate/fate；im-conv/msg；sensitive；health；welfare-daily；cs-hours | 35–45 | 日常运营闭环 | 结算状态字面待确认 |
+| P1 | mall 全链路；vip 赠币/订单；评论话题通知；gift/item；intimate/fate；im-conv/msg；sensitive；health；welfare-daily；cs-hours | 35–45 | 日常运营闭环 | 结算状态字面待确认 |
 | P2 | games；dress；vip-privacy；consent；splash；短信真实通道；主题云同步 | 20–30 | 增强项 | splash 需产品确认 |
 
 第一批（P0）可独立上线：解决封禁、资金可见可调、内容审核与举报、语聊房治理、客服接入等最高优先级阻塞。
@@ -2219,7 +2189,6 @@ function flipExpand(node, target) {
 | 客服时段配置表 | 客服 | 新建 `ugb_cs_config` | 后端 |
 | 房间「封禁」字段 | 语聊房 | `ugb_party_room_ban` 旁路表 | 后端 |
 | 账号主题偏好字段 | 主题云同步 | `ugb_admin_user.theme_json` | 后端 |
-| 启屏弹窗是否要做 | 运营 | P2 不做除非运营催 | 产品 |
 | 装扮表精确名 | 虚拟经济 | 跟 mine 源码表名 | 后端 |
 | 商城订单/结算状态字面 | 商城 | 以 migrations 注释+代码常量为准上线前再核 | 后端 |
 ## 11. 验收标准

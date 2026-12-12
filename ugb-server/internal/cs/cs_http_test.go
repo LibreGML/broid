@@ -1,15 +1,18 @@
 package cs
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/yougeban/ugb-server/internal/auth"
+	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
 )
 
 // 本文件覆盖 HTTP 入口：身份解析（游客/登录/Bearer 失效）、请求体安全解码、
@@ -200,6 +203,34 @@ func TestHTTPListLimitBoundary(t *testing.T) {
 				t.Fatalf("透传 limit=%d 期望 %d", store.listLimit, tc.want)
 			}
 		})
+	}
+}
+
+func TestHTTPListAfterIdReturnsOnlyNewerMessages(t *testing.T) {
+	guest := validGuest(t)
+	store := &fakeStore{}
+	for _, content := range []string{"first", "second", "agent reply"} {
+		row := &ugb.CsMessage{GuestID: &guest, Role: "agent", Content: content, CreatedAt: time.Now()}
+		if err := store.Insert(context.Background(), row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	router := newCSRouter(NewService(store, nil))
+	w := doJSON(t, router, http.MethodGet, "/api/ugb/cs/messages?guestId="+guest+"&afterId=1&limit=10", "", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	var env messageEnvelope
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Data.Items) != 2 || env.Data.Items[0].Content != "second" || env.Data.Items[1].Content != "agent reply" {
+		t.Fatalf("afterId returned wrong messages: %+v", env.Data.Items)
+	}
+
+	w = doJSON(t, router, http.MethodGet, "/api/ugb/cs/messages?guestId="+guest+"&afterId=invalid", "", nil)
+	if w.Code != http.StatusBadRequest || decodeError(t, w).Error.Code != "INVALID_CURSOR" {
+		t.Fatalf("invalid cursor status=%d body=%s", w.Code, w.Body.String())
 	}
 }
 

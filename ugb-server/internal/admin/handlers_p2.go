@@ -506,17 +506,6 @@ func (h handler) listNestPointPackages(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"items": rows})
 }
 
-// splashConfig：开屏配置。
-func (h handler) splashConfig(c *gin.Context) {
-	response.Data(c, http.StatusOK, gin.H{
-		"items": []gin.H{{
-			"key":    "splash",
-			"note":   "启屏/强更由客户端与发布渠道配置；此处仅占位登记，无独立 ugb 表",
-			"status": "documented",
-		}},
-	})
-}
-
 // listPartyMembersAll：列出派对/语聊房成员All。
 func (h handler) listPartyMembersAll(c *gin.Context) {
 	limit := parseLimit(c, 50, 200)

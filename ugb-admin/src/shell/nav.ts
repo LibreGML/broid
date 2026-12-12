@@ -147,12 +147,10 @@ export const NAV: NavDomain[] = [
     label: '运营',
     icon: NotificationOutlined,
     hue: 28,
-    hint: '公告、Banner、启屏',
+    hint: '公告与个人通知',
     items: [
       { path: '/ops/notices', perm: 'read', label: '系统公告', hint: '发布与撤回', icon: NotificationOutlined, keywords: 'notice 公告 发布' },
-      { path: '/ops/banners', perm: 'read', label: '首页 Banner', hint: '轮播配置', icon: PictureOutlined, keywords: 'banner 轮播' },
       { path: '/ops/user-notices', perm: 'read', label: '个人通知扇出', hint: '点对点群发', icon: BellOutlined, keywords: 'user notice 群发' },
-      { path: '/ops/splash', perm: 'read', label: '版本 / 启屏', hint: '启屏与版本闸', icon: ThunderboltOutlined, keywords: 'splash 启屏 版本' },
       { path: '/social/fate', perm: 'read', label: '随缘匹配', hint: '匹配策略', icon: DeploymentUnitOutlined, keywords: 'fate 随缘 匹配' },
     ],
   },

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/yougeban/ugb-server/internal/server/response"
 	"github.com/yougeban/ugb-server/internal/store/mysql/legacy"
 	"github.com/yougeban/ugb-server/internal/store/mysql/ugb"
+	"github.com/yougeban/ugb-server/internal/upload"
 	walletpkg "github.com/yougeban/ugb-server/internal/wallet"
 )
 
@@ -1080,25 +1083,48 @@ func (h handler) banPartyRoom(c *gin.Context) {
 	response.Data(c, http.StatusOK, gin.H{"ok": true})
 }
 
-// listCSThreads：列出客服会话线程。
-func (h handler) listCSThreads(c *gin.Context) {
-	// threadRow 结构体：会话线程Row。
-	type threadRow struct {
-		ThreadKey   string    `gorm:"column:thread_key" json:"key"`
-		UserID      *int64    `gorm:"column:user_id" json:"userId"`
-		GuestID     *string   `gorm:"column:guest_id" json:"guestId"`
-		Category    string    `gorm:"column:category" json:"category"`
-		LastContent string    `gorm:"column:last_content" json:"lastContent"`
-		LastAt      time.Time `gorm:"column:last_at" json:"lastAt"`
-		Open        int       `gorm:"column:open" json:"open"`
+type csThreadRow struct {
+	ThreadKey   string    `gorm:"column:thread_key"`
+	UserID      *int64    `gorm:"column:user_id"`
+	GuestID     *string   `gorm:"column:guest_id"`
+	Nickname    string    `gorm:"column:nickname"`
+	AvatarPath  string    `gorm:"column:avatar_path"`
+	Category    string    `gorm:"column:category"`
+	LastContent string    `gorm:"column:last_content"`
+	LastAt      time.Time `gorm:"column:last_at"`
+	Open        int       `gorm:"column:open"`
+}
+
+func csUserAvatarURL(raw string) string {
+	avatar := strings.TrimSpace(raw)
+	if avatar == "" {
+		return ""
 	}
-	var rows []threadRow
+	if strings.HasPrefix(avatar, "https://") || strings.HasPrefix(avatar, "http://") {
+		return avatar
+	}
+	// Platform presets are stored as short filenames and served by the legacy avatar route.
+	if strings.HasPrefix(avatar, "avatar-") && strings.HasSuffix(avatar, ".png") && !strings.ContainsAny(avatar, "/\\") {
+		path := "/api/users/media/platform-avatars/" + url.PathEscape(avatar)
+		if base := strings.TrimRight(strings.TrimSpace(os.Getenv("PROFILE_MEDIA_PUBLIC_BASE_URL")), "/"); base != "" {
+			return base + path
+		}
+		return path
+	}
+	return upload.PublicURL(avatar)
+}
+
+// listCSThreads：列出客服会话，并带回真实用户昵称和审核通过的头像。
+func (h handler) listCSThreads(c *gin.Context) {
+	var rows []csThreadRow
 	err := h.svc.db.WithContext(c.Request.Context()).Raw(`
 		SELECT
 		  CASE WHEN m.user_id IS NOT NULL AND m.user_id > 0 THEN CONCAT('u:', m.user_id) ELSE CONCAT('g:', m.guest_id) END AS thread_key,
 		  m.user_id AS user_id, m.guest_id AS guest_id,
+		  COALESCE(NULLIF(TRIM(u.nickname), ''), '') AS nickname,
+		  COALESCE(NULLIF(TRIM(media.path), ''), avatar.path, '') AS avatar_path,
 		  COALESCE(m.category, '') AS category,
-		  SUBSTRING(m.content, 1, 120) AS last_content, m.created_at AS last_at,
+		  SUBSTRING(COALESCE(m.content, ''), 1, 120) AS last_content, m.created_at AS last_at,
 		  CASE
 		    WHEN m.category = 'system' AND m.content LIKE '%结束会话%' THEN 0
 		    ELSE 1
@@ -1107,6 +1133,10 @@ func (h handler) listCSThreads(c *gin.Context) {
 		INNER JOIN (
 		  SELECT MAX(id) AS max_id FROM ugb_cs_message GROUP BY COALESCE(user_id, 0), COALESCE(guest_id, '')
 		) t ON t.max_id = m.id
+		LEFT JOIN User u ON u.id = m.user_id
+		LEFT JOIN PlatformAvatar avatar ON avatar.id = u.avatarId AND avatar.enabled = 1 AND avatar.deletedAt IS NULL
+		LEFT JOIN ugb_user_avatar ua ON ua.user_id = u.id
+		LEFT JOIN ugb_media media ON media.id = ua.media_id AND media.owner_user_id = u.id AND media.kind = 'avatar' AND media.status = 'NORMAL'
 		ORDER BY m.id DESC
 		LIMIT 100`).Scan(&rows).Error
 	if err != nil {
@@ -1115,11 +1145,18 @@ func (h handler) listCSThreads(c *gin.Context) {
 	}
 	items := make([]gin.H, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, gin.H{
-			"key": r.ThreadKey, "userId": r.UserID, "guestId": r.GuestID,
-			"category": r.Category, "lastContent": r.LastContent, "lastAt": r.LastAt,
-			"open": r.Open != 0,
-		})
+		item := gin.H{
+			"key": r.ThreadKey, "category": r.Category, "lastContent": r.LastContent,
+			"lastAt": r.LastAt, "open": r.Open != 0,
+		}
+		if r.UserID != nil && *r.UserID > 0 {
+			item["userId"] = strconv.FormatInt(*r.UserID, 10)
+			item["nickname"] = strings.TrimSpace(r.Nickname)
+			item["avatarUrl"] = csUserAvatarURL(r.AvatarPath)
+		} else if r.GuestID != nil {
+			item["guestId"] = *r.GuestID
+		}
+		items = append(items, item)
 	}
 	response.Data(c, http.StatusOK, gin.H{"items": items})
 }
@@ -1137,26 +1174,67 @@ func parseCSKey(key string) (userID int64, guestID string, ok bool) {
 	return 0, "", false
 }
 
-// csThreadMessages：客服会话线程消息。
+type csAdminMessageItem struct {
+	ID        string    `json:"id"`
+	UserID    *int64    `json:"userId,omitempty"`
+	GuestID   *string   `json:"guestId,omitempty"`
+	Role      string    `json:"role"`
+	Content   string    `json:"content"`
+	Category  string    `json:"category"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+func toCSAdminMessageItem(row ugb.CsMessage) csAdminMessageItem {
+	return csAdminMessageItem{
+		ID: strconv.FormatInt(row.ID, 10), UserID: row.UserID, GuestID: row.GuestID,
+		Role: row.Role, Content: row.Content, Category: row.Category, CreatedAt: row.CreatedAt,
+	}
+}
+
+// csThreadMessages：读取最新消息窗口，支持 beforeId 分页加载更早历史。
 func (h handler) csThreadMessages(c *gin.Context) {
 	userID, guestID, ok := parseCSKey(c.Param("key"))
 	if !ok {
 		response.Error(c, http.StatusBadRequest, "INVALID_KEY", "线程 key 无效")
 		return
 	}
-	limit := parseLimit(c, 80, 200)
-	q := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.CsMessage{}).Order("id ASC").Limit(limit)
+	limit := parseLimit(c, 100, 200)
+	var beforeID int64
+	if raw := strings.TrimSpace(c.Query("beforeId")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed <= 0 {
+			response.Error(c, http.StatusBadRequest, "INVALID_CURSOR", "消息游标无效")
+			return
+		}
+		beforeID = parsed
+	}
+	q := h.svc.db.WithContext(c.Request.Context()).Model(&ugb.CsMessage{})
 	if userID > 0 {
 		q = q.Where("user_id = ?", userID)
 	} else {
 		q = q.Where("guest_id = ?", guestID)
 	}
+	if beforeID > 0 {
+		q = q.Where("id < ?", beforeID)
+	}
 	var rows []ugb.CsMessage
-	if err := q.Find(&rows).Error; err != nil {
+	if err := q.Order("id DESC").Limit(limit + 1).Find(&rows).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
-	response.Data(c, http.StatusOK, gin.H{"items": rows})
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+	// Query newest first for the index, then return chronological order for the timeline.
+	items := make([]csAdminMessageItem, len(rows))
+	for left, right := 0, len(rows)-1; left <= right; left, right = left+1, right-1 {
+		items[left] = toCSAdminMessageItem(rows[right])
+		if left != right {
+			items[right] = toCSAdminMessageItem(rows[left])
+		}
+	}
+	response.Data(c, http.StatusOK, gin.H{"items": items, "hasMore": hasMore})
 }
 
 // csThreadReply：客服会话线程Reply。
@@ -1183,7 +1261,7 @@ func (h handler) csThreadReply(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "发送失败")
 		return
 	}
-	response.Data(c, http.StatusCreated, row)
+	response.Data(c, http.StatusCreated, toCSAdminMessageItem(row))
 }
 
 // csThreadClose：客服会话线程关闭。
@@ -1200,7 +1278,10 @@ func (h handler) csThreadClose(c *gin.Context) {
 	} else {
 		row.GuestID = &guestID
 	}
-	_ = h.svc.db.WithContext(c.Request.Context()).Create(&row).Error
+	if err := h.svc.db.WithContext(c.Request.Context()).Create(&row).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "结束会话失败")
+		return
+	}
 	actor := CurrentAdmin(c)
 	_ = AppendAudit(c.Request.Context(), h.svc.db, actor, "CS_CLOSE", c.Param("key"), "", clientIP(c))
 	response.Data(c, http.StatusOK, gin.H{"ok": true})

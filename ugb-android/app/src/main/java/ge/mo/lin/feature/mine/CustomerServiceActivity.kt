@@ -96,9 +96,11 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     /** 重叠点击时后一次请求胜出：旧请求返回后自删文件、不再建第二个播放器。 */
     private val playbackToken = ge.mo.lin.common.media.VoicePlaybackToken()
     private var aiStreamJob: Job? = null
+    private var historySyncJob: Job? = null
     private var cursorVisible = true
     private var streamWaitTick = 0
     private var historyLoadGen = 0
+    private var lastServerMessageId = 0L
     private var mediaBusy = false
     /** Same source as private chat / 我的 — resolved via MediaUrl inside CircularAvatar. */
     private var myAvatarUrl: String = ""
@@ -232,10 +234,56 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
         loadHistory()
     }
 
+    override fun onStart() {
+        super.onStart()
+        startHistorySync()
+    }
+
+    override fun onStop() {
+        historySyncJob?.cancel()
+        historySyncJob = null
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // Profile may have changed while this page was paused.
         loadMyAvatar()
+    }
+
+    private fun startHistorySync() {
+        if (historySyncJob?.isActive == true) return
+        historySyncJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(CS_AGENT_SYNC_INTERVAL_MS)
+                if (sending) continue
+                val generation = historyLoadGen
+                runCatching {
+                    // The same persisted thread is shared with the Web admin agent reply.
+                    api.csMessages(
+                        guestId = CsGuestIds.current(),
+                        limit = 100,
+                        afterId = lastServerMessageId.takeIf { it > 0L }?.toString(),
+                    ).data
+                }.onSuccess { list ->
+                    if (isFinishing || isDestroyed || generation != historyLoadGen) return@onSuccess
+                    applyOnline(list.online)
+                    if (list.notice.isNotBlank()) {
+                        binding.noticeText.text = list.notice
+                        binding.noticeBar.isVisible = true
+                    }
+                    val unseen = list.items
+                        .sortedWith(compareBy<CsMessageItem> { it.createdAt.orEmpty() }.thenBy { it.id })
+                        .filter { it.id.isNotBlank() && it.id !in renderedIds }
+                    if (unseen.isNotEmpty()) {
+                        val wasAtBottom = isNearBottom()
+                        unseen.forEach { appendRemote(it, animate = false) }
+                        binding.quickFaqRow.isVisible = false
+                        if (wasAtBottom) scrollToBottom(smooth = true) else updateScrollFab()
+                    }
+                }
+            }
+        }
     }
 
     private fun loadMyAvatar() {
@@ -251,6 +299,8 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     }
 
     override fun onDestroy() {
+        historySyncJob?.cancel()
+        historySyncJob = null
         CsAiChatClient.cancelActive()
         aiStreamJob?.cancel()
         stopVoicePlayback()
@@ -389,6 +439,7 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
                 applyOnline(result.online)
                 if (result.userMessage.id.isNotBlank()) {
                     renderedIds.add(result.userMessage.id)
+                    result.userMessage.id.toLongOrNull()?.let { lastServerMessageId = maxOf(lastServerMessageId, it) }
                     val idx = messages.indexOfFirst { it.id == local.id }
                     if (idx >= 0) messages[idx] = local.copy(id = result.userMessage.id)
                 }
@@ -633,16 +684,26 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
                 ).data
                 if (saved.id.isBlank()) error("empty id")
                 withContext(Dispatchers.Main) {
+                    saved.id.toLongOrNull()?.let { lastServerMessageId = maxOf(lastServerMessageId, it) }
                     renderedIds.add(saved.id)
                     val idx = messages.indexOfFirst { it.id == agentId || it.id == currentId }
                     if (idx >= 0) {
-                        messages[idx] = messages[idx].copy(
+                        val updated = messages[idx].copy(
                             id = saved.id,
                             content = cleaned,
                             payload = CsMediaContent.Payload.Text(cleaned),
                             streaming = false,
                             displayText = null,
                         )
+                        messages.removeAt(idx)
+                        val persistedID = saved.id.toLongOrNull()
+                        val insertAt = if (persistedID == null) messages.size else messages.indexOfFirst { existing ->
+                            val existingID = existing.id.toLongOrNull()
+                            existingID == null || existingID > persistedID
+                        }.let { if (it < 0) messages.size else it }
+                        messages.add(insertAt, updated)
+                        adapter.notifyDataSetChanged()
+                        scrollToBottomIfNeeded(smooth = false)
                     }
                 }
             }
@@ -992,6 +1053,7 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
 
     private fun appendRemote(item: CsMessageItem, animate: Boolean) {
         if (item.id.isNotBlank() && !renderedIds.add(item.id)) return
+        item.id.toLongOrNull()?.let { lastServerMessageId = maxOf(lastServerMessageId, it) }
         val mine = item.role == "user"
         val ui = CsUiMessage(
             id = item.id.ifBlank { "${if (mine) "u" else "a"}_${messages.size}" },
@@ -1299,6 +1361,7 @@ class CustomerServiceActivity : BaseActivity<ActivityCustomerServiceBinding>() {
     companion object {
         private const val PAYLOAD_STREAM = "cs_stream"
         private const val MAX_INPUT_CHARS = 1800
+        private const val CS_AGENT_SYNC_INTERVAL_MS = 3_500L
 
         fun intent(context: Context) =
             android.content.Intent(context, CustomerServiceActivity::class.java)

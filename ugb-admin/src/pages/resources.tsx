@@ -539,37 +539,6 @@ export const RESOURCES: ResourceDef[] = [
     },
   },
 {
-    path: 'ops/banners',
-    title: '首页 Banner',
-    description: '首页轮播位；排序值小的靠前',
-    endpoint: '/ops/banners',
-    columns: [
-      idCol,
-      colThumb('imageUrl'),
-      colText('slot', '位置', { width: 120 }),
-      colNum('sort', '排序', { width: 90 }),
-      colText('action', '跳转'),
-      colStatus(),
-    ],
-    actions: (r, ctx) => {
-      const on = String(r.status ?? r.Status) === '1'
-      return (
-        <Button
-          size="small"
-          type="text"
-          onClick={() =>
-            void ctx.run(
-              () => api.patchBanner(str(r, 'id'), { status: on ? 0 : 1 }),
-              on ? '已下架' : '已上架',
-            )
-          }
-        >
-          {on ? '下架' : '上架'}
-        </Button>
-      )
-    },
-  },
-{
     path: 'ops/user-notices',
     title: '个人通知扇出',
     description: '用户维度的通知投递记录（只读）',
@@ -582,18 +551,6 @@ export const RESOURCES: ResourceDef[] = [
       colText('payload', '载荷'),
       colDate('readAt', '已读时间'),
       colDate(),
-    ],
-  },
-{
-    path: 'ops/splash',
-    title: '版本 / 启屏',
-    description: '客户端版本与启屏配置',
-    endpoint: '/ops/splash',
-    rowKey: (r, i) => str(r, 'key') || `splash-${i}`,
-    columns: [
-      colText('key', '配置键', { width: 220 }),
-      colText('value', '值'),
-      colDate('updatedAt', '更新时间'),
     ],
   },
 {

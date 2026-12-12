@@ -37,6 +37,8 @@ type Store interface {
 	Insert(ctx context.Context, row *ugb.CsMessage) error
 	ListByUser(ctx context.Context, userID int64, limit int) ([]ugb.CsMessage, error)
 	ListByGuest(ctx context.Context, guestID string, limit int) ([]ugb.CsMessage, error)
+	ListAfterUser(ctx context.Context, userID, afterID int64, limit int) ([]ugb.CsMessage, error)
+	ListAfterGuest(ctx context.Context, guestID string, afterID int64, limit int) ([]ugb.CsMessage, error)
 	HasRecentUser(ctx context.Context, userID int64, guestID string, within time.Duration) (bool, error)
 }
 
@@ -80,6 +82,27 @@ func (s gormStore) ListByGuest(ctx context.Context, guestID string, limit int) (
 	}
 	reverseCsRows(rows)
 	return rows, nil
+}
+
+// ListAfterUser and ListAfterGuest fetch only messages newer than a timeline cursor.
+func (s gormStore) ListAfterUser(ctx context.Context, userID, afterID int64, limit int) ([]ugb.CsMessage, error) {
+	var rows []ugb.CsMessage
+	err := s.db.WithContext(ctx).
+		Where("user_id = ? AND id > ?", userID, afterID).
+		Order("id ASC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+func (s gormStore) ListAfterGuest(ctx context.Context, guestID string, afterID int64, limit int) ([]ugb.CsMessage, error) {
+	var rows []ugb.CsMessage
+	err := s.db.WithContext(ctx).
+		Where("guest_id = ? AND id > ?", guestID, afterID).
+		Order("id ASC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
 }
 
 // HasRecentUser：HasRecent用户。
@@ -187,8 +210,21 @@ func (h handler) list(c *gin.Context) {
 			limit = n
 		}
 	}
-	items, err := h.service.List(c.Request.Context(), userID, guestID, limit)
+	items, err := func() ([]MessageItem, error) {
+		if raw := strings.TrimSpace(c.Query("afterId")); raw != "" {
+			afterID, parseErr := strconv.ParseInt(raw, 10, 64)
+			if parseErr != nil || afterID <= 0 {
+				return nil, &serviceError{Status: http.StatusBadRequest, Code: "INVALID_CURSOR", Message: "消息游标无效"}
+			}
+			return h.service.ListAfter(c.Request.Context(), userID, guestID, afterID, limit)
+		}
+		return h.service.List(c.Request.Context(), userID, guestID, limit)
+	}()
 	if err != nil {
+		if serviceErr, ok := err.(*serviceError); ok {
+			response.Error(c, serviceErr.Status, serviceErr.Code, serviceErr.Message)
+			return
+		}
 		response.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "服务器内部错误")
 		return
 	}
@@ -337,6 +373,32 @@ func (s *Service) List(ctx context.Context, userID int64, guestID string, limit 
 		rows, err = s.store.ListByUser(ctx, userID, limit)
 	} else {
 		rows, err = s.store.ListByGuest(ctx, guestID, limit)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MessageItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toItem(row))
+	}
+	return out, nil
+}
+
+func (s *Service) ListAfter(ctx context.Context, userID int64, guestID string, afterID int64, limit int) ([]MessageItem, error) {
+	if userID == 0 && guestID == "" {
+		return []MessageItem{}, nil
+	}
+	if afterID <= 0 {
+		return nil, &serviceError{Status: http.StatusBadRequest, Code: "INVALID_CURSOR", Message: "消息游标无效"}
+	}
+	var (
+		rows []ugb.CsMessage
+		err  error
+	)
+	if userID > 0 {
+		rows, err = s.store.ListAfterUser(ctx, userID, afterID, limit)
+	} else {
+		rows, err = s.store.ListAfterGuest(ctx, guestID, afterID, limit)
 	}
 	if err != nil {
 		return nil, err

@@ -72,6 +72,8 @@ export type CsThread = {
   key: string
   userId: string | null
   guestId: string | null
+  nickname?: string
+  avatarUrl?: string
   category: string
   lastContent: string
   lastAt: string
@@ -79,10 +81,18 @@ export type CsThread = {
 }
 
 export type CsMessage = {
-  id: string
+  id: string | number
+  userId?: string
+  guestId?: string
   role: 'user' | 'agent'
+  category?: string
   content: string
   createdAt: string
+}
+
+export type CsMessagePage = {
+  items: CsMessage[]
+  hasMore: boolean
 }
 
 /** 会员四档：紫钻为终身档（days=0），其余为周期档（days>0） */

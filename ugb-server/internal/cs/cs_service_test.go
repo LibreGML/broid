@@ -100,7 +100,53 @@ func (f *fakeStore) ListByGuest(ctx context.Context, guestID string, limit int) 
 		}
 	}
 	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+		out = out[len(out)-limit:]
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListAfterUser(ctx context.Context, userID, afterID int64, limit int) ([]ugb.CsMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listCalls++
+	f.listUser, f.listGuest, f.listLimit = userID, "", limit
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	out := make([]ugb.CsMessage, 0)
+	for _, row := range f.rows {
+		if row.UserID != nil && *row.UserID == userID && row.ID > afterID {
+			out = append(out, row)
+			if limit > 0 && len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListAfterGuest(ctx context.Context, guestID string, afterID int64, limit int) ([]ugb.CsMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listCalls++
+	f.listUser, f.listGuest, f.listLimit = 0, guestID, limit
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	out := make([]ugb.CsMessage, 0)
+	for _, row := range f.rows {
+		if row.GuestID != nil && *row.GuestID == guestID && row.ID > afterID {
+			out = append(out, row)
+			if limit > 0 && len(out) == limit {
+				break
+			}
+		}
 	}
 	return out, nil
 }
@@ -465,6 +511,29 @@ func TestServiceListScoping(t *testing.T) {
 	}
 	if store.listUser != 42 || store.listGuest != "" {
 		t.Fatalf("登录用户未走 user 分支: user=%d guest=%q", store.listUser, store.listGuest)
+	}
+}
+
+func TestServiceListAfterUsesIdentityAndCursor(t *testing.T) {
+	guest := validGuest(t)
+	store := &fakeStore{}
+	svc := NewService(store, nil)
+	if _, err := svc.Send(context.Background(), 0, guest, "first", true); err != nil {
+		t.Fatal(err)
+	}
+	firstID := store.rows[0].ID
+	if _, err := svc.Send(context.Background(), 0, guest, "second", true); err != nil {
+		t.Fatal(err)
+	}
+	items, err := svc.ListAfter(context.Background(), 0, guest, firstID, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Content != "second" || store.listGuest != guest || store.listLimit != 20 {
+		t.Fatalf("unexpected after page items=%+v guest=%q limit=%d", items, store.listGuest, store.listLimit)
+	}
+	if _, err := svc.ListAfter(context.Background(), 0, guest, 0, 20); err == nil {
+		t.Fatal("expected invalid cursor error")
 	}
 }
 

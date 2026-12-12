@@ -23,6 +23,43 @@ import type {
   WelfarePool,
 } from './types'
 
+
+function csField(row: Record<string, unknown>, name: string): unknown {
+  const target = name.toLowerCase()
+  const key = Object.keys(row).find((candidate) => candidate.toLowerCase() === target)
+  return key ? row[key] : undefined
+}
+
+function normalizeCsMessage(value: unknown): CsMessage {
+  const row = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+  return {
+    id: String(csField(row, 'id') ?? ''),
+    userId: csField(row, 'userId') == null ? undefined : String(csField(row, 'userId')),
+    guestId: csField(row, 'guestId') == null ? undefined : String(csField(row, 'guestId')),
+    role: String(csField(row, 'role') ?? '').toLowerCase() === 'agent' ? 'agent' : 'user',
+    content: typeof csField(row, 'content') === 'string' ? csField(row, 'content') as string : '',
+    category: String(csField(row, 'category') ?? ''),
+    createdAt: String(csField(row, 'createdAt') ?? ''),
+  }
+}
+
+function normalizeCsThread(value: unknown): CsThread {
+  const row = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+  const userId = csField(row, 'userId')
+  const guestId = csField(row, 'guestId')
+  return {
+    key: String(csField(row, 'key') ?? ''),
+    userId: userId == null || userId === '' ? null : String(userId),
+    guestId: guestId == null || guestId === '' ? null : String(guestId),
+    nickname: String(csField(row, 'nickname') ?? ''),
+    avatarUrl: String(csField(row, 'avatarUrl') ?? ''),
+    category: String(csField(row, 'category') ?? ''),
+    lastContent: String(csField(row, 'lastContent') ?? ''),
+    lastAt: String(csField(row, 'lastAt') ?? ''),
+    open: csField(row, 'open') === true || csField(row, 'open') === 1 || csField(row, 'open') === '1',
+  }
+}
+
 export type ListParams = {
   limit?: number
   q?: string
@@ -214,8 +251,6 @@ export const api = {
   createNotice: (body: { title: string; content: string; noticeType: string; status: number }) =>
     apiPost('/ops/notices', body),
   patchNotice: (id: string, body: Row) => apiPatch(`/ops/notices/${id}`, body),
-  createBanner: (body: Row) => apiPost('/ops/banners', body),
-  patchBanner: (id: string, body: Row) => apiPatch(`/ops/banners/${id}`, body),
 
   // ---------- 语聊房 ----------
   closeRoom: (id: string) => apiPost(`/party/rooms/${id}/close`),
@@ -229,10 +264,15 @@ export const api = {
     apiPost(`/party/rooms/${roomId}/seats/${seatNo}/force-off`),
 
   // ---------- 客服 ----------
-  csThreads: () => apiList<CsThread>('/cs/threads?limit=100'),
-  csMessages: (key: string) => apiList<CsMessage>(`/cs/threads/${encodeURIComponent(key)}/messages`),
-  csReply: (key: string, content: string) =>
-    apiPost(`/cs/threads/${encodeURIComponent(key)}/reply`, { content }),
+  csThreads: async () => (await apiList<unknown>('/cs/threads?limit=100')).map(normalizeCsThread),
+  csMessagePage: async (key: string, beforeId?: string) => {
+    const page = await apiGet<{ items?: unknown[]; hasMore?: boolean }>(
+      `/cs/threads/${encodeURIComponent(key)}/messages${qs({ limit: 100, beforeId })}`,
+    )
+    return { items: (page.items ?? []).map(normalizeCsMessage), hasMore: page.hasMore === true }
+  },
+  csReply: async (key: string, content: string) =>
+    normalizeCsMessage(await apiPost<unknown>(`/cs/threads/${encodeURIComponent(key)}/reply`, { content })),
   csClose: (key: string) => apiPost(`/cs/threads/${encodeURIComponent(key)}/close`),
   csConfig: () => apiGet<Row>('/cs/config'),
   putCsConfig: (body: { hoursJson: unknown; aiEnabled?: boolean }) => apiPut('/cs/config', body),

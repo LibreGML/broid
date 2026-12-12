@@ -897,6 +897,7 @@ interface ApiService {
     suspend fun csMessages(
         @Query("guestId") guestId: String? = null,
         @Query("limit") limit: Int = 80,
+        @Query("afterId") afterId: String? = null,
     ): ApiEnvelope<CsMessageList>
 
     @POST("api/ugb/cs/messages")
